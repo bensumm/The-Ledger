@@ -8,6 +8,33 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## pipeline 2026-11-30 — PLAN-ENTRY-PLACEMENT EPL2a + EPL2: one placement harness, and the registered entry test built (no APP_VERSION bump)
+
+EPL2a. The fill/exit/bail core that `crash-entry.mjs` held privately is now `pipeline/lib/market/placement.mjs`.
+It provides a resting order (strict or `≤`, at least one unit on the side), the end-of-window bail (last print, or
+`median24`, which ignores a junk bucket), the after-tax round trip (sell-first is a reverse flip), and
+`scoreRoundTrip`/`scorePaired`, whose arms share one exit and one bail so they cannot drift apart. A level carries the
+ts of the newest bucket it read, and the harness refuses one that was not readable at t. `crash-entry.mjs` fills,
+exits and bails through it. `join-crash-entry.mjs` stdout and `--json` are byte-identical before and after: the old
+and new code ran side by side on the same archive state, and that state did not change during the runs. `holm`
+moved to `cluster-ci.mjs` (a shared helper).
+
+EPL2. `pipeline/commands/join-entry-placement.mjs` implements the plan's pre-registered rule, which is copied into
+its header along with every reading the plan leaves open. It covers the primary, the p50 secondary, the
+descriptive rows, and the big-ticket and below-guide registrations; below-guide is skipped when
+`pipeline/.cache/guide-series/` is absent. `--selftest` runs a synthetic market whose expected values were worked
+out by hand. It has NOT been run on the real archive: the script and selftest are reviewed and frozen first, and
+the commit sha then goes into the header's FROZEN-AT line. Until then the script refuses the real archive, and its
+output says whether the file still matches the frozen commit.
+
+Pre-data amendments from the pre-run review (flagged to Ben for veto). Every depth arm is capped at the control bid,
+because a GE bid above market fills at market; uncapped, the p25 arm sat above control on a measurable share of
+setups, which built a mechanical bias into the contrast. With the cap, the bottom-quarter cohort is a zero contrast,
+so it is now descriptive and p50 is the lone, uncorrected secondary. A horizon is scored only when the archive
+covers its whole window; otherwise early exits would be kept while late bails were dropped. A registration with
+fewer than 4 clusters says INSUFFICIENT DATA instead of null. The below-guide WARN is proposed only when under-guide
+items underperform. The per-item read names the `obs_item` index; synthetic output is identical with or without it.
+
 ## 0.76.6 — 2026-11-30 — log falling-excluded rows; drop the reverse gate's false rationale
 
 `falling-exclusion-study.mjs` was INCONCLUSIVE in the pre-09-30 era on its merits and UNDERPOWERED after it (too

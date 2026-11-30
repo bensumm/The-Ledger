@@ -5,10 +5,10 @@
  * Every decision at hour t reads only buckets the imported `readableCut` admits (ts ≤ t − 3600).
  * Outcome windows are (t, t + H] — the bucket stamped t belongs to neither side. Every forward read is
  * also capped at `nowSec`, so an outcome the archive has not resolved yet is `pending`, never a miss.
- * Thresholds are the plan's pre-registered placeholders. */
-import { readableCut, firstIndexAfter, endLowWithin, endHighWithin, HOUR } from '../../../js/forward-reach.mjs';
+ * The fill, exit and bail loops are placement.mjs's. Thresholds are the plan's pre-registered placeholders. */
+import { readableCut, firstIndexAfter, HOUR } from '../../../js/forward-reach.mjs';
 import { breakEven } from '../../../js/quotecore.js';
-import { tax } from '../../../js/money-math.js';
+import { restingFill, bailPrice, roundTripNet, lastSeen } from './placement.mjs';
 import { floorCeilingTrack, hourProfile } from '../../../js/windowread.mjs';
 import { dailyMidsFrom1h, trailingDeviation, bucketOf } from '../signal/dislocation.mjs';
 
@@ -51,7 +51,6 @@ export const PERSIST_MIN_UNITS = 5;
 export const LOOKBACK_D = 22;
 
 const dayStart = ts => Math.floor(ts / DAY) * DAY;
-const lastSeen = nowSec => Math.floor(nowSec / HOUR) * HOUR - HOUR;
 export const utcDay = ts => new Date(ts * 1000).toISOString().slice(0, 10);
 const midOf = b => (b && b.avgHighPrice != null && b.avgLowPrice != null ? (b.avgHighPrice + b.avgLowPrice) / 2 : null);
 const turnoverOf = b => (b.avgHighPrice ?? 0) * (b.highPriceVolume ?? 0) + (b.avgLowPrice ?? 0) * (b.lowPriceVolume ?? 0);
@@ -245,38 +244,33 @@ export function qtyFor(cls, bid, { trancheGp = TRANCHE_GP[cls], limit = null } =
 export function simulateFill(series, t, nowSec, { hFill = H_FILL, bidAdj = 0, qty = 1, volMult = 1 } = {}) {
   const last = lastReadable(series, t, 'avgLowPrice');
   if (last == null) return { status: 'no-bid' };
-  const bid = Math.floor(last * (1 + bidAdj)), end = t + hFill * HOUR, seen = lastSeen(nowSec);
-  for (let i = firstIndexAfter(series, t); i < series.length && series[i].ts <= Math.min(end, seen); i++) {
-    const b = series[i];
-    if (b.avgLowPrice != null && b.avgLowPrice <= bid && (b.lowPriceVolume ?? 0) >= volMult * qty) return { status: 'filled', bid, fillTs: b.ts };
-  }
-  return { status: end <= seen ? 'unfilled' : 'pending', bid };
+  const bid = Math.floor(last * (1 + bidAdj));
+  const f = restingFill(series, t, bid, { side: 'buy', windowH: hFill, strict: false, minVol: volMult * qty, nowSec });
+  return f.status === 'filled' ? { status: 'filled', bid, fillTs: f.ts } : { status: f.status, bid };
 }
 
 function exitOutcome(fill, price) {
-  const net = price - tax(price) - fill;
-  return { price, net, frac: net / fill };
+  const { net, netFrac } = roundTripNet('buy', fill, price);
+  return { price, net, frac: netFrac };
 }
 
 function bailOut(series, fillTs, fill, nowSec, hExit, bail) {
   if (fillTs + hExit * HOUR > lastSeen(nowSec)) return { status: 'pending' };
-  const p = (bail === 'high' ? endHighWithin : endLowWithin)(series, fillTs, hExit);
+  const p = bailPrice(series, fillTs, hExit, bail === 'high' ? 'endHigh' : 'endLow');
   return p == null ? { status: 'no-bail' } : { status: 'bailed', ...exitOutcome(fill, p) };
 }
 
 /* EX1: list at breakEven(fill)×(1+m) for hExit; reached iff avgHigh ≥ ask AND highPriceVolume ≥ qty. */
 export function exitCertainClear(series, fillTs, fill, nowSec, { qty = 1, hExit = H_EXIT, margin = EXIT_MARGIN, bail = 'low' } = {}) {
-  const ask = Math.ceil(breakEven(fill) * (1 + margin)), end = Math.min(fillTs + hExit * HOUR, lastSeen(nowSec));
-  for (let i = firstIndexAfter(series, fillTs); i < series.length && series[i].ts <= end; i++) {
-    const b = series[i];
-    if (b.avgHighPrice != null && b.avgHighPrice >= ask && (b.highPriceVolume ?? 0) >= qty) return { status: 'reached', ask, exitTs: b.ts, ...exitOutcome(fill, ask) };
-  }
+  const ask = Math.ceil(breakEven(fill) * (1 + margin));
+  const x = restingFill(series, fillTs, ask, { side: 'sell', windowH: hExit, strict: false, minVol: qty, nowSec });
+  if (x.status === 'filled') return { status: 'reached', ask, exitTs: x.ts, ...exitOutcome(fill, ask) };
   return { ask, ...bailOut(series, fillTs, fill, nowSec, hExit, bail) };
 }
 
 /* EX2: ask = min daily HIGH of the three completed UTC days before each bucket's day, same bail. */
 export function exitLadder(series, fillTs, fill, nowSec, { qty = 1, hExit = H_EXIT, bail = 'low' } = {}) {
-  const end = Math.min(fillTs + hExit * HOUR, lastSeen(nowSec)), asks = new Map();
+  const asks = new Map();
   const askFor = ts => {
     const d = dayStart(ts);
     if (!asks.has(d)) {
@@ -285,10 +279,8 @@ export function exitLadder(series, fillTs, fill, nowSec, { qty = 1, hExit = H_EX
     }
     return asks.get(d);
   };
-  for (let i = firstIndexAfter(series, fillTs); i < series.length && series[i].ts <= end; i++) {
-    const b = series[i], ask = askFor(b.ts);
-    if (ask != null && b.avgHighPrice != null && b.avgHighPrice >= ask && (b.highPriceVolume ?? 0) >= qty) return { status: 'reached', ask, exitTs: b.ts, ...exitOutcome(fill, ask) };
-  }
+  const x = restingFill(series, fillTs, askFor, { side: 'sell', windowH: hExit, strict: false, minVol: qty, nowSec });
+  if (x.status === 'filled') return { status: 'reached', ask: x.price, exitTs: x.ts, ...exitOutcome(fill, x.price) };
   return bailOut(series, fillTs, fill, nowSec, hExit, bail);
 }
 

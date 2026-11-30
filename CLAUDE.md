@@ -31,14 +31,14 @@ This repo is worked in repeated sessions. Check `git log` and this file before a
     movable split and the shared-module ripple map (`js/quotecore.js`, `js/money-math.js`,
     `js/money-format.js`): README "Map of the repo".
 
-## Where shipped work is documented (check before assuming something is new)
+## Where shipped work is documented
 
 | Need | Home |
 | --- | --- |
 | Shipped changes and why | `CHANGELOG.md`, `git log` |
 | Every file and artifact (the ONE registry; never duplicate it here) | `README.md` "Files" + "Map of the repo" |
 | Architecture; invariants marked guard-enforced or judgment | `docs/ARCHITECTURE.md` |
-| How a price, trade, suggestion or verdict moves through the system | `docs/FLOW.md` |
+| How a price, trade, suggestion or verdict flows | `docs/FLOW.md` |
 | Market-read doctrine | `docs/MARKET-ANALYSIS.md` |
 | Terms and codenames | `docs/GLOSSARY.md` |
 | History and superseded approaches | `docs/LORE.md` |
@@ -48,8 +48,8 @@ This repo is worked in repeated sessions. Check `git log` and this file before a
 | Executor rules and shipped shas | `PLAN.md` |
 
 A folded plan's text: `git show 1cfdda0:plans/<NAME>.md`. A "don't rebuild" invariant lives in the header of
-the module or test that governs it; read the header before editing the file. Read `js/trends.js`'s header
-before editing `runTrends` (the Trends view's tier structure).
+the module or test that governs it; read the header before editing the file (e.g.
+`js/trends.js` before `runTrends`).
 
 ## Market analysis workflow — standard output format
 Every market read shown to Ben (screen, quote, position review) is ONE table, the **table v2** columns:
@@ -57,9 +57,8 @@ Every market read shown to Ben (screen, quote, position review) is ONE table, th
 patient 2h-band edges. The console default swaps Quick + Optimistic for `Est. buy` / `Est. sell` + `Net/u` /
 `BE` (`--raw` restores them). Break-even is the tax-capped `breakEven()` in `js/quotecore.js`, the ONE definition.
 
-Column meanings, gates, validators, rank/grade, pricing and timing: `docs/MARKET-ANALYSIS.md`. The judgment
-applied over a screen or a position review lives in the skills (`.claude/skills/*/SKILL.md`) and loads only
-when the skill runs.
+Column meanings, gates, validators, rank/grade, pricing and timing: `docs/MARKET-ANALYSIS.md`. Judgment over a
+screen or position review lives in the skills (`.claude/skills/*/SKILL.md`).
 
 **The scripts ARE the workflow. ALWAYS use them; NEVER hand-write a `node -e` fetch for a market read.** They
 import `js/quotecore.js`, so their numbers match the app's.
@@ -81,6 +80,7 @@ import `js/quotecore.js`, so their numbers match the app's.
 | "re-anchor my cash to X" | `derive-cash.mjs 16m` — caveat above |
 | "is the patient pair real?", "does the deep bid fill?" | `join-asym-outcomes.mjs [--entry H] [--horizon H] [--item "<item>"]` — the pair rarely completes, worst on big-ticket; a random-offset null was rejected (header) |
 | "did buying the dump work?", "score the crash-entry rules" | `join-crash-entry.mjs [--items N]` — read its verdict line first (no rule beat never buying); every fill is an upper bound |
+| "run the EPL2 placement test", "does a deeper bid beat the band bid?" | `join-entry-placement.mjs [--json path]` — pre-registered: read the verdict lines |
 | "does askStar beat what we have?", "which exit ask makes the most gp?" | `join-exit-ev.mjs [--items N] [--horizon H]` — the null branch fired: the reach surface only describes; retire nothing on a gap under the instrument's noise |
 | "does the fade alert measure anything?", "score hours-under-profile" | `join-fade-outcomes.mjs [--items N] [--cost-ratio r] [--item "<item>"]` — wins only at miss-cost ratio 3, loses at 2 and under, weakest on big-ticket |
 | "rebuild outcomes", "fill-time distributions" | `join-outcomes.mjs [--report]` — several minutes, networked |

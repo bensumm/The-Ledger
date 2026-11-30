@@ -60,6 +60,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
 - `f1-calibrate.mjs` — F1 calibration proposals off outcomes.json; changes nothing
 - `join-asym-outcomes.mjs` — Forward-scores the patient (asym) pair's two legs
 - `join-crash-entry.mjs` — Replays the crash-entry rules on archived dump events
+- `join-entry-placement.mjs` — Registered EPL2 test: does a bid deeper in the daily-low range beat the screen's band bid
 - `join-exit-ev.mjs` — Realised-gp backtest of every exit estimator
 - `join-fade-outcomes.mjs` — Pre-registered scorer behind the watch FADE alert
 - `join-outcomes.mjs` — Rebuilds outcomes.json: campaigns, fill times, bands
@@ -634,6 +635,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   values in the test move with it — and so do `exit-ev.test.mjs`'s interior-maximum, non-monotone and
   per-cell-bail groups, which assert properties of THIS DATA as well as of the code. Read a failure
   there as "check the fixture era" before suspecting chunk-2 arithmetic.
+- `pipeline/test/fixtures/placement-item-day.json` — two frozen 1h days of one item (`placement.test.mjs`).
 - `manifest.json`, `icon-*.png` — PWA manifest and icons
 - `fills.json` — raw real-trade event stream synced from RuneLite; the pipeline source
   `positions.json` is FIFO-reconstructed from (the app fetches the derived `positions.json`,
@@ -1875,6 +1877,10 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     fill and reach is an upper bound; block R (re-run 2026-11-25): every rule's mean is negative, one cluster. Pure core
     `scoreEvent`/`contrast`/`holm`/`primaryVerdict`/`caseSeries`/`versusNothing`/`report` pinned by
     `pipeline/test/join-crash-entry.test.mjs`. `--json`, `--items N`. Inform-only, gates nothing),
+    `join-entry-placement.mjs` (EPL2 — the pre-registered entry-placement test, read-only on `placement.mjs`:
+    verdict lines for the primary (p25-of-14-daily-lows bid, capped at the band-proxy bid, vs that bid), the
+    big-ticket and below-guide registrations; the rule, FROZEN-AT sha and plan-silent readings are its header. It
+    refuses the real archive while FROZEN-AT is unfilled. `--selftest`, `--json <path>`, `--db`/`--items`),
     `join-window-clears.mjs` (WC2, PLAN-WINDOW-CLEAR-OUTCOMES — the window-clear ask-RUNG fill-attribution
     join, read-only. PRODUCER: the WC1 `windowExit` shadow rows on `suggestions.jsonl` (the surfaced list
     level + peak window + the daily-HIGH vs 5m-grain reach pair, logged on `quote-items.mjs --positions` /
@@ -2216,22 +2222,24 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     is dropped), and
     `breadthRead`/`stabilityRead` (for a future `/scan` header line). Every decision
     at hour t reads only what `js/forward-reach.mjs` `readableCut` admits; forward reads are capped at
-    `nowSec`, so an unresolved window is `pending`, never a miss. REUSES `breakEven`, `tax`,
+    `nowSec`, so an unresolved window is `pending`, never a miss. REUSES `placement.mjs` (fill, exit, bail), `breakEven`,
     `floorCeilingTrack` (R2) and `dislocation.mjs` `trailingDeviation`/`bucketOf` (RB2, called with
     `{ utc: true }` so the replay is timezone-independent). A staged tranche smaller than one unit still
     buys one. Thresholds are the plan's
     pre-registered placeholders. Consumer: `join-crash-entry.mjs` (CRX2); `stabilityRead` keeps its
     `@test-only` marker until that line is built. Inform-only, gates nothing. Pinned by
     `pipeline/test/crash-entry.test.mjs`),
+    **`placement.mjs`** (EPL2a — the PURE placement harness every lane study scores with: `restingFill`,
+    `bailPrice` (last print or `median24`), `roundTripNet`, `scoreRoundTrip` (nofill/exit/bail/censored; sell-first
+    = reverse; `cover` censors a window the archive does not reach), `scorePaired` (arms share one exit and bail);
+    levels carry an `asOf` asserted readable at t.
+    `crash-entry.mjs` runs on it),
     `marketfetch.mjs`
     (node-side price/guide fetch layer + historical bands `loadHistBands`/past-anchored 6h series
-    `loadHistDaily` (YF1) + `loadBands(hours,{db})` — the whole-market 5m intraday band read, PERF-1
-    (2026-07-19) re-pointed at the D0 SQLite archive (`marketAt('5m',w)`, check-before-fetch,
-    optional shared `db` handle) off the retired `.cache/bands/` flat-file day-cache that was read in
-    full every scan pass; `BANDS_DIR`/`BANDS_RETENTION_DAYS` gone (archive is append-forever). Pinned
+    `loadHistDaily` (YF1) + `loadBands(hours,{db})` — the whole-market 5m intraday band read off the D0
+    SQLite archive (`marketAt('5m',w)`, check-before-fetch, optional shared `db` handle). Pinned
     by `pipeline/test/loadbands.test.mjs`. `loadHistBands` (its own per-item outcomes-band cache) is a
-    SEPARATE function, untouched + `loadDaily` re-pointed at the D0 archive (byte-identical `{ts,mid}` output,
-    proven vs the old cache) + `loadSnapshot()` — the D0 per-pass immutable context `{ts, latest, v24,
+    SEPARATE function + `loadDaily` (reads the D0 archive) + `loadSnapshot()` — the D0 per-pass immutable context `{ts, latest, v24,
     mapping, guide, archive, series(id)}` composed from the existing loaders, passively accruing the
     archive (appends the current bulk `/1h`+`/5m` buckets, check-before-fetch) + the FC1 opt-in cross-invocation fetch
     cache — `setFetchCache`/`cachedJget` serve the per-item GETs from gitignored `.cache/fetch/`
@@ -2553,7 +2561,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     `BOOTSTRAP_SEED` — PURE, seeded; rows carry `rec.itemId` as the resampling unit, which the caller
     chooses: an item for `join-exit-ev.mjs`, an onset day for `crash-entry.mjs`. Moved out of
     `join-exit-ev.mjs` at CRX1 so the lib does not import a command. Also returns `p`, the two-sided bootstrap
-    p of a zero difference (used by `join-crash-entry.mjs`'s Holm step). Pinned by `join-exit-ev.test.mjs`
+    p of a zero difference, and `holm` (`join-crash-entry.mjs`'s step-down adjustment). Pinned by `join-exit-ev.test.mjs`
     and `crash-entry.test.mjs`),
     `freed-capital.mjs` (V6 Companion — PURE `freedCapital`: detects capital freed by a booked SELL between
     passes off V1's prior-pass state and prompts a redeploy scan ≥ `FREED_CAPITAL_SCAN_GP` — surface-
@@ -3227,7 +3235,9 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     `join-crash-entry.test.mjs` (CRX2 — the scorer's own logic on synthetic per-event results: the
     `MIN_CLUSTERS` refusal (rows on one onset day add rows, not clusters), Holm's step-down order, block
     assignment (only big/1–10m in P or R, block R never feeding the primary), block R never getting an
-    interval, and the all-conditions "beats" verdict)
+    interval, and the all-conditions "beats" verdict),
+    `placement.test.mjs` (EPL2a — the plan's fixtures plus a real item-day from `fixtures/placement-item-day.json`),
+    `join-entry-placement.test.mjs` (that command's `--selftest`; never the real archive)
     — all auto-discovered by
     `run-tests.mjs` (below), which CI runs once
   - `pipeline/test/fixtures/replay/snapshot.json` + `golden.json` (**tracked**, P1) — the committed inputs +
@@ -3252,7 +3262,8 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     the daemon manager's own heartbeat/throttle bookkeeping: a keyed map `{[daemonName]: {lastRan, lastChecked,
     ok, detail}}` written by `pipeline/daemons/manager.mjs`'s `saveState`. DELIBERATELY SEPARATE from
     root-level `heartbeat.json` (LW3 — watch-log's browser-facing 30s pulse): this one is desk-only,
-    whole-fleet, never fetched by the app. Missing/corrupt → `{}`, never throws. Disposable), and the AO1
+    whole-fleet, never fetched by the app. Missing/corrupt → `{}`, never throws. Disposable), `guide-series/<id>.json`
+    (Weird Gloop `last90d` guides, saved by hand; read by `join-entry-placement.mjs`), and the AO1
     `last-report/<kind>.json`
     dumps (`screen.json`/`quote.json`/`watch.json`/`watchlist.json`, plus `exit-surface.json` — which is NOT a render.mjs
 report object but `read-exit-surface.mjs`'s own report array; the screen dump also carries `laneRows`, and `digestRows` under `--digest`) — the compact-JSON render.mjs report object(s)
@@ -3368,21 +3379,10 @@ runner once, so **adding a test file is the whole job** — nothing else wires i
 same rule for `js/` and `pipeline/lib/` subjects: put the test beside the file (tests for `js/`
 subjects live under `pipeline/`, which is where the runner globs — the `quotecore.test.mjs`/
 `format.test.mjs` precedent).
-**CLOSED — the runner now fails a suite that produced NO OUTPUT.** It captures each child's
-stdout/stderr (re-emitting them verbatim, so the pass-through contract is unchanged) and rejects a
-suite whose combined output is empty or whitespace-only. Pinned by `pipeline/test/run-tests-silence.test.mjs`,
-verified against a deliberately silent canary suite: `✗ … — SILENT: exited 0 but produced no output`,
-runner exit 1. **It is a FLOOR, not a ceiling** — it proves a suite SPOKE, never that what it asserted
-was meaningful; a suite whose regression check never calls the function it guards still passes.
-Fixing this also required moving the runner's own body behind an entrypoint guard: it ran at IMPORT
-scope, so importing `isSilent` from the new test spawned all 122 suites — one of which is that test —
-and recursed without bound. Same class as the defect below, inside the guard written to catch it.
-The history that motivated it: `quote-items.mjs` no-op'd global `console.log` at IMPORT scope, and every test importing
-`buildQuoteReport` inherited it — `render.test.mjs` (31 checks) and `reverseflip-surfacing.test.mjs` (13)
-each emitted **zero bytes**, exited 0, and were indistinguishable from an empty file. The assertions did
-run and the suites did gate, so nothing was silently broken; nothing was silently VISIBLE either. **Rule:
-a library module must never mutate global `console` at import scope** — a quiet-mode override belongs
-inside the entrypoint guard, where the two sibling commands already had theirs.
+**The runner fails a suite that produced NO OUTPUT** (captured and re-emitted verbatim; pinned by
+`pipeline/test/run-tests-silence.test.mjs`). It is a FLOOR, not a ceiling: it proves a suite SPOKE, never that
+what it asserted was meaningful. **Rule: a library module must never mutate global `console` at import
+scope** — a quiet-mode override belongs inside the entrypoint guard (the silent-suite history: CHANGELOG).
 
 ## Local development
 

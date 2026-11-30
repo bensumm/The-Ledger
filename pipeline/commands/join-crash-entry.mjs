@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import * as archive from '../lib/market/archive.mjs';
 import { loadMapping } from '../lib/market/marketfetch.mjs';
 import { parseArgs } from '../lib/render/cli.mjs';
-import { pairedClusterCI } from '../lib/signal/cluster-ci.mjs';
+import { pairedClusterCI, holm } from '../lib/signal/cluster-ci.mjs';
 import {
   detectEvents, eventWindow, entriesFor, scoreEntries, scoreOracle, persistentOnset, pairedRows,
   classOf, CRASH_CLASSES, CRASH_MIN_PRICE, H_EXIT,
@@ -62,15 +62,6 @@ export function scoreEvent(series, ev, nowSec, { limit = null } = {}) {
 export function splitBlocks(events) {
   const ok = e => CRASH_CLASSES.includes(e.cls);
   return { P: events.filter(e => ok(e) && e.block === 'P'), R: events.filter(e => ok(e) && e.block === 'R') };
-}
-
-/* Holm step-down adjusted p-values, same order as the input; null stays null. */
-export function holm(ps) {
-  const idx = ps.map((p, i) => [p, i]).filter(([p]) => p != null).sort((a, b) => a[0] - b[0]);
-  const out = ps.map(() => null), m = idx.length;
-  let run = 0;
-  idx.forEach(([p, i], r) => { run = Math.max(run, Math.min(1, (m - r) * p)); out[i] = run; });
-  return out;
 }
 
 const mean = xs => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);

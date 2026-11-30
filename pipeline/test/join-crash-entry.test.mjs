@@ -14,7 +14,8 @@
  *     "no detectable edge".
  */
 import assert from 'node:assert/strict';
-import { contrast, holm, splitBlocks, report, primaryVerdict, versusNothing, pTxt, MIN_CLUSTERS, SIGN_EXIT_H, SENSITIVITIES, RULE_KEYS } from '../commands/join-crash-entry.mjs';
+import { contrast, splitBlocks, report, primaryVerdict, versusNothing, pTxt, MIN_CLUSTERS, SIGN_EXIT_H, SENSITIVITIES, RULE_KEYS } from '../commands/join-crash-entry.mjs';
+import { holm } from '../lib/signal/cluster-ci.mjs';
 
 let pass = 0;
 const ok = (name, fn) => { fn(); pass++; console.log('  ✓ ' + name); };

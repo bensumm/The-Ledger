@@ -2,7 +2,8 @@
 
 Status: **v3 (2026-11-30): EPL2 is the priority and is now one shared placement harness (EPL2a) with lane cells
 (EPL2 entry, EPL2b exit, EPL2c reverse-flip mirror); the spec was adversarially reviewed before any build.** EPL1 is
-information only (Ben 2026-11-25). Nothing built. Chunk prefix `EPL`.
+information only (Ben 2026-11-25). EPL2a and EPL2 are built and await review and the freeze (no real-data run
+yet); nothing else is built. Chunk prefix `EPL`.
 
 **Decision it changes:** which bid `/scan` quotes, and whether a pick with a high bid is pitched at all.
 **If the answer is "no effect":** EPL1's printed placement is deleted (it is provisional), EPL3 never opens, and one line
@@ -143,7 +144,9 @@ A read-only `pipeline/commands/join-entry-placement.mjs` on the EPL2a harness ov
 - **Win:** the paired interval excludes zero in both eras (pre/post 2026-09-30) and the sign agrees at 48h and 96h.
   **UNDERPOWERED:** fewer than 20 origin days post-era → no claim, EPL1 stays to its decide-by, one re-run.
   Otherwise "no detectable edge" → EPL3 does not open, EPL1's placement line is deleted, one BACKLOG line.
-- **Secondary (Holm over two):** p50 depth; the bottom-quarter cohort. EPL3 uses p25 only, never a secondary's depth.
+- **Secondary:** p50 depth alone, uncorrected. EPL3 uses p25 only, never a secondary's depth. *Amended pre-data
+  2026-11-30 (flagged to Ben for veto):* every depth arm is capped at the control bid (a GE bid above market fills at
+  market), which makes the bottom-quarter cohort a zero contrast, so it is now DESCRIPTIVE (p25's own net vs zero).
   Descriptive only: p10/p90, decision hours, class and volume splits, a deep bid under today's low on a fading
   cushion (the `fadingBidAboveTodaysLow` conflict EPL3 must resolve), and EV per slot-hour (an unfilled deep bid
   ties up a slot).

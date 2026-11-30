@@ -1,4 +1,4 @@
-/* cluster-ci.mjs — the paired cluster-bootstrap interval join-exit-ev and crash-entry share. PURE; seeded, so deterministic.
+/* cluster-ci.mjs — the paired cluster-bootstrap interval and Holm step the joiners share. PURE; seeded, so deterministic.
  * A row is { rec: { itemId }, per: { [key]: { edgeFrac } } }; `rec.itemId` is the resampling unit, whatever
  * the caller makes it (an item for join-exit-ev, an onset day for crash-entry). */
 export const BOOTSTRAP_ITERS = 2000;
@@ -34,4 +34,13 @@ export function pairedClusterCI(rows, keyA, keyB, { iters = BOOTSTRAP_ITERS, see
   const below = out.filter(x => x <= 0).length, above = out.filter(x => x >= 0).length;
   const p = Math.min(1, (2 * Math.min(below, above)) / out.length);
   return { point: allSum / allN, lo: out[Math.floor(out.length * 0.025)], hi: out[Math.floor(out.length * 0.975)], items: items.length, p };
+}
+
+/* Holm step-down adjusted p-values, same order as the input; null stays null. */
+export function holm(ps) {
+  const idx = ps.map((p, i) => [p, i]).filter(([p]) => p != null).sort((a, b) => a[0] - b[0]);
+  const out = ps.map(() => null), m = idx.length;
+  let run = 0;
+  idx.forEach(([p, i], r) => { run = Math.max(run, Math.min(1, (m - r) * p)); out[i] = run; });
+  return out;
 }
