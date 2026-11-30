@@ -89,13 +89,6 @@ ok('committed near-live bid → GLANCE', () => {
   const r = pace({ lots: 0, offers: [liveBid], prevTier: 'GLANCE' });
   assert.equal(r.tier, 'GLANCE');
 });
-ok('dip pool armed: empty book never loosens past GLANCE, never stops', () => {
-  let ticks = 0;
-  let r = pace({ lots: 0, offers: [], dipArmed: true, prevTier: 'GLANCE', idleTicks: 0 });
-  while (ticks++ < 5) r = pace({ lots: 0, offers: [], dipArmed: true, prevTier: r.tier, idleTicks: r.idleTicks });
-  assert.equal(r.tier, 'GLANCE');
-  assert.equal(r.stop, false);
-});
 
 // --- ACTIVE / tightening ------------------------------------------------------------------------
 ok('alert on a deep-bid book → ACTIVE the same tick (tightening is instant)', () => {
@@ -158,11 +151,6 @@ ok('fills on a now-empty book → ACTIVE (the event tightens) but startable:fals
 ok('empty book → startable:false even though tier is DRY (auto-start must not rebuild the anchor incident)', () => {
   const r = pace({ lots: 0, offers: [], prevTier: null, idleTicks: 0 });
   assert.equal(r.tier, 'DRY');
-  assert.equal(r.startable, false);
-});
-ok('dip-armed empty book → GLANCE but startable:false (dip watch stays an explicit ask)', () => {
-  const r = pace({ lots: 0, offers: [], dipArmed: true, prevTier: null, idleTicks: 0 });
-  assert.equal(r.tier, 'GLANCE');
   assert.equal(r.startable, false);
 });
 ok('deep bid / held lot → startable:true', () => {

@@ -56,7 +56,7 @@ including one tick that landed 5 minutes before anything was due and reported "n
   decides to stop polling is not the same as a script that decides to place an offer, but it is the
   same shape of "the tool acting on its own", so it stays a recommendation the agent (or Ben) applies.
 - **R-AL-3 (proposed default — veto?):** STOP is recommended only on an EMPTY book (no open lots, no
-  active offers, no `--dip` pool armed) AND no pending agent action — the "pending agent action"
+  active offers) AND no pending agent action — the "pending agent action"
   half is judged by the DRIVER at apply time (R-AL-2), not an input to `pace()`. A book with even one resting deep
   bid never stops — it slows to the deep-bid floor cadence (§4) because a fill is still a real event.
 - **R-AL-4 (proposed default — veto?):** the pending reverse-flip rebuy (`awaitingRebuy`, the
@@ -66,14 +66,14 @@ including one tick that landed 5 minutes before anything was due and reported "n
   ≥-cron-granularity floor `run-loop.mjs` already assumes (`GRACE_MS`, 1-minute cron floor), and
   the loop NEVER recommends faster than the tightest per-item class already recommends — this plan
   only adds tiers ABOVE 15m.
-- **R-AL-6 (proposed default — veto?):** a fill, a new offer, a new lot, a CANCEL-BID/CUT/FLUSH alert,
+- **R-AL-6 (proposed default — veto?):** a fill, a new offer, a new lot, a CANCEL-BID/CUT alert,
   or Ben's own message resets the cadence to the tight side immediately (the "something happened"
   branch). Loosening is gradual (one tier per quiet tick); tightening is instant.
 - **R-AL-7 (proposed default — veto?):** AUTO-START is the symmetric half of stop (Ben 2026-09-19:
   "if the loop isn't running we could automatically start it when bids are placed"). Any agent turn
   that OBSERVES a startable book (`pace().startable` — REAL EXPOSURE on the book; tier is NOT the
-  predicate, since an empty book paces `DRY` and a dip-armed empty book paces `GLANCE`, and
-  starting a loop into either rebuilds the anchor incident) while the loop is presumed dead starts it in that
+  predicate, since an empty book paces `DRY`, and starting a loop into it rebuilds the anchor
+  incident) while the loop is presumed dead starts it in that
   same turn and reports one line — no ask. Detection is PASSIVE: nothing polls for this; the
   observation rides surfaces that already read a fresh book (the SY1 auto-sync under `/scan` and
   `/positions`, `/morning`, a bare sync, or Ben saying "placed"). No daemon, no scheduler — the
@@ -127,14 +127,13 @@ CLAUDE.md `/loop` row + MONITORING §Cadence ← the driver doctrine: run run-lo
 
 | Tier | Trigger (evaluated top-down; first match wins) | nextWake | stop? |
 |---|---|---|---|
-| `ACTIVE` | any watch alert this tick (CUT / LIST-TO-CLEAR / CANCEL-BID / FLUSH / fill since last tick / new lot or offer) OR any item's class cadence ≤ 5m | tightest per-item class cadence (3/5m) — unchanged | no |
+| `ACTIVE` | any watch alert this tick (CUT / LIST-TO-CLEAR / CANCEL-BID / fill since last tick / new lot or offer) OR any item's class cadence ≤ 5m | tightest per-item class cadence (3/5m) — unchanged | no |
 | `GLANCE` | held lots exist, or ≥1 `committed` (near-live) bid with `BID-OK`/`CROSSING` | 15m (= `CADENCE_LOOSE`) | no |
 | `DEEP` | every resting bid is `deep` (≥5% under band low) or `BID-BEHIND`, and no held lots | `PACE_DEEP_MIN` = 60m — a deep bid's touch cadence is days, not minutes; a fill is caught at the next tick and the book sync is what matters, not the glance | no |
 | `DRY` | no held lots, no offers — the pre-debounce empty book (the cash gate stays `run-loop.mjs`'s `--min-idle`, not a `pace()` input) | scan cadence only (`--scan`), watch OFF until an offer appears | no |
-| `IDLE` | empty book (0 lots, 0 offers) for ≥ `PACE_IDLE_TICKS` = 2 consecutive ticks and no `--dip` pool armed | recommend **STOP** — print the restart line | **yes** |
+| `IDLE` | empty book (0 lots, 0 offers) for ≥ `PACE_IDLE_TICKS` = 2 consecutive ticks | recommend **STOP** — print the restart line | **yes** |
 
 Loosening moves at most ONE tier per tick (R-AL-6); tightening jumps straight to the matching tier.
-A `--dip` armed loop never goes below `GLANCE` (the flush window is ~5m latency — MONITORING DL2).
 
 **Inputs, and where each already comes from (no new fetches on a quiet tick):**
 - lots / offers: `positions.json` `open`, `offers.json` `offers` (already read by sync/watch).
@@ -180,7 +179,6 @@ startable, run one `run-loop.mjs` tick immediately (tick 0 doubles as the first 
 | `/morning` ends with a non-empty book | **yes** | Ben is back at the desk; the loop is the attention layer for the day |
 | `/scan` ends with picks but nothing placed yet | no — **offer** (Ben 2026-09-19) | picks are not exposure; the agent offers in ONE line ("start the loop when you place?") and starts the turn Ben says "placed" — his statement is the trigger, not the picks |
 | `/overnight` | no (R-AL-10) | no actor overnight; `/morning` catches up and starts it |
-| dip pool armed, book empty | no | DL2 stays an explicit ask — a flush watch is a choice, not ambient state |
 | muted (Ben's explicit stop) and no NEW offer since | no (R-AL-9) | an old stop holds until fresh exposure overrides it |
 
 ## 5. Staged chunks
@@ -188,12 +186,12 @@ startable, run one `run-loop.mjs` tick immediately (tick 0 doubles as the first 
 **AL1 — `pace.mjs`, pure + fixture-pinned (foundation).**
 Files: `pipeline/lib/loop/pace.mjs` (new), `pipeline/test/pace.test.mjs` (new), README inventory.
 Input is a plain object (`{lots, offers:[{side,qty,filled,verdict,placement}], alerts, fillsSince,
-newExposure, awaitingRebuy, dipArmed, prevTier, idleTicks, classCadenceMin, scanMin}` — the cash
+newExposure, awaitingRebuy, prevTier, idleTicks, classCadenceMin, scanMin}` — the cash
 gate's `deployable`/`--min-idle` stay in `run-loop.mjs`, never `pace()` inputs); output as §4 plus
 `startable` (the R-AL-7 auto-start predicate — real exposure, never tier) and the carried
 `idleTicks`. Fixtures: empty
 book ×1 tick → `DRY`/`IDLE` progression; one deep bid → `DEEP` 60m; deep bid + one alert → `ACTIVE`;
-held lot → never below `GLANCE`; `--dip` armed → never below `GLANCE`; tightening is instant,
+held lot → never below `GLANCE`; tightening is instant,
 loosening one tier per tick (a `DEEP`→`IDLE` jump in one tick must FAIL the fixture). Verification:
 `run-tests.mjs` green; the module imports nothing from the network or fs (pin with a test that
 greps its import list — same pattern as `check-daemon-safety`). Also exports
@@ -222,7 +220,7 @@ grep for `/loop 15m node pipeline/commands/run-loop` returns only CHANGELOG/LORE
 
 **AL4 — event tighteners beyond the watch pass (optional, after AL1–3 measure).**
 A cheap `offers.json` mtime / `positions.json` closed-count poll so a fill detected on a DEEP tick
-snaps to `ACTIVE` without waiting for a full watch pass; and a `--dip` pool interaction test. Ship
+snaps to `ACTIVE` without waiting for a full watch pass. Ship
 only if AL2's measured tick log shows fills being noticed late (>1 tier interval) in practice.
 
 **AL5 — auto-start doctrine (prose + skill hooks; needs AL1's `loopPresumedDead` + AL2's mute).**
@@ -288,6 +286,6 @@ pinned by fixture; don't "fix" the sawtooth by reordering tiers.
   place one real bid with the loop stopped, run `/positions`, confirm the loop starts at the
   pace() tier in that same turn and reports one line.
 - Adversarial review (CLAUDE.md rule 10): one pass briefed to attack the tier ordering (can a state
-  ever LOOSEN past a live alert?), one pass scoped AWAY — the `--dip` and `awaitingRebuy`
-  interactions, plus the auto-start edges (can mute + a stale snapshot start a loop Ben just
+  ever LOOSEN past a live alert?), one pass scoped AWAY — the `awaitingRebuy`
+  interaction, plus the auto-start edges (can mute + a stale snapshot start a loop Ben just
   stopped? can auto-start fire twice in one turn off two surfaces?).

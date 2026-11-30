@@ -428,8 +428,8 @@ function main() {
     // state — never a blanket `git add -A` (that would also sweep in in-progress code/doc edits),
     // just this named list, added only when the file exists on disk. When present but unchanged
     // they simply contribute nothing to the porcelain status below.
-    // Ben 2026-07-18: "nothing valuable can be lost" — dip-watchlist.json (DL4 auto-nominations),
-    // hold-thesis.json / bid-thesis.json (declared thesis state) and alerts.json (trigger-alerts.mjs) are all
+    // Ben 2026-07-18: "nothing valuable can be lost" — hold-thesis.json /
+    // bid-thesis.json (declared thesis state) and alerts.json (trigger-alerts.mjs) are all
     // pipeline-WRITTEN derived state that was previously left to accumulate uncommitted between
     // sessions; folded in here alongside the pre-existing offers/screen/suggestions set. Deliberately
     // EXCLUDED: watchlist.json / ignored-items.json — those are Ben's own hand-maintained config,
@@ -441,7 +441,6 @@ function main() {
     // local-only history (75MB, ~13k rows/day) and is no longer published. Do NOT re-add it —
     // `git()` runs execSync with stdio:'pipe' and THROWS on a non-zero exit, and `git add` on an
     // ignored path exits 1, so listing it here would abort every `--publish` run.
-    const DIP_WATCHLIST_REL = 'dip-watchlist.json';
     const HOLD_THESIS_REL = 'hold-thesis.json';
     const BID_THESIS_REL = 'bid-thesis.json';
     const ALERTS_REL = 'alerts.json';
@@ -449,7 +448,6 @@ function main() {
     if (existsSync(join(REPO_DIR, OFFERS_REL))) commitFiles.push(OFFERS_REL);
     if (existsSync(join(REPO_DIR, SCREEN_REL))) commitFiles.push(SCREEN_REL);
     if (existsSync(join(REPO_DIR, SUGGEST_REL))) commitFiles.push(SUGGEST_REL);
-    if (existsSync(join(REPO_DIR, DIP_WATCHLIST_REL))) commitFiles.push(DIP_WATCHLIST_REL);
     if (existsSync(join(REPO_DIR, HOLD_THESIS_REL))) commitFiles.push(HOLD_THESIS_REL);
     if (existsSync(join(REPO_DIR, BID_THESIS_REL))) commitFiles.push(BID_THESIS_REL);
     if (existsSync(join(REPO_DIR, ALERTS_REL))) commitFiles.push(ALERTS_REL);

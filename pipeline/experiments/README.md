@@ -466,3 +466,20 @@ RESULTS; inform-only, gates nothing.
 
 - `frozen-market.mjs` — preload (`node --import`) that records or replays every fetch and pins the clock, for PLAN-LEAN LN0 comparisons. Header has the usage and the isolation rules.
 - `break-size-study.mjs` — pre-registered: does 2h-breakdown size predict a further drop? NULL. Spec, result and defects in its header.
+- `dl-flush-replay.mjs` — pre-registered 2026-11-30: did the DL2 flush dip-buy rule carry a gp edge
+  over the 5m archive? Run `node pipeline/experiments/dl-flush-replay.mjs [--json <path>] [--selftest]
+  [--limit-items N]` (needs the local archive and mapping cache). **FAIL**, and the loop was deleted
+  the same day: on the pre-registered DL4 universe, sized by fill volume, gp/day sits under the 250k
+  floor. Only the whole liquid universe clears it, by taking every trigger (~150 fills a day, no slot
+  or capital limit), which is not executable. A % edge over a distance-matched control shows on the
+  wider universes, not the live 15-item pool. It carries a frozen copy of the deleted
+  `flushSignal`/`nominateDip`; its POOL15 universe reads `dip-watchlist.json` from `cc77bbb`.
+- `falling-exclusion-study.mjs` — pre-registered 2026-11-30: does the band/churn falling exclusion
+  throw away good entries? Run `node pipeline/experiments/falling-exclusion-study.mjs [--arms L,R,P]
+  [--json out.json]`. **INCONCLUSIVE** before the 2026-09-30 guide era, **UNDERPOWERED** after it:
+  falling-labelled rows earn about the same as admitted ones. The decisive data, logged
+  would-have-dropped rows, does not exist yet. Gates nothing.
+- `reverse-gate-study.mjs` — pre-registered 2026-11-30: does the reverse-flip `invertedRegimeGate`
+  reject the wrong shapes? Run `node pipeline/experiments/reverse-gate-study.mjs [--json out.json]
+  [--limit N] [--robust-forced]`. **INCONCLUSIVE**: the gate's premise that a rising shape keeps
+  rising is false (rising reverts most), but changing the gate moves EV by about zero, so it stays.

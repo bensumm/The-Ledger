@@ -116,7 +116,7 @@ function topReason(why = []) {
   return top ? `${top[0]} x${top[1]}` : null;
 }
 
-/* Every lane gets a slot. lanes = [{ label, n, top, note }]; n null = the lane did not run. */
+/* Every lane gets a slot. lanes = [{ label, n, top }]; n null = the lane did not run. */
 export function coverageLine(lanes) {
-  return 'coverage: ' + lanes.map(l => l.n == null ? `${l.label} NOT RUN` : `${l.label} ${l.n}${l.top ? ` (top ${l.top})` : ''}${l.note ? ` ${l.note}` : ''}`).join(' · ');
+  return 'coverage: ' + lanes.map(l => l.n == null ? `${l.label} NOT RUN` : `${l.label} ${l.n}${l.top ? ` (top ${l.top})` : ''}`).join(' · ');
 }

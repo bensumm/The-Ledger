@@ -41,9 +41,7 @@ window, no recency split.
 | `askHeadroom` | traded-in-band top above the quoted Optimistic ask | same 2h window | when a Class-1 gap exists | n/a (2h) | quote/screen ask-headroom notes |
 | `moveShape` (shock vs bleed) | 2h down-move shape: concentrated spike-then-stable vs distributed lower-lows | last 24×5m | `momVerdict` Gate 2 | n/a (2h) | cut-trigger matrix |
 | `underwaterHours` | contiguous hours below break-even + did it cover a liquid window | last ~30h 5m | `momVerdict` Gate D | n/a | cut-trigger matrix |
-| `recentDirection` (DP1) | falling / reverting / flat off the last 3h of 5m lows, LAST-occurrence-of-min retest logic | 3h of 5m | `dipPostureValidator`, `flushSignal` | n/a (3h) | positions dip-posture note, DL2 flush loop |
-| `flushSignal` (DL2) | exogenous liquid-flush detector (depth% below 24h avg low + falling direction + exit clears) | live + 5m + 24h avg | `watch-positions.mjs --dip` | n/a | dip-loop alert |
-| `nominateDip`/`reconcileDipPool` (DL4) | scan-time suitability nomination into the dip-watchlist | 24h stats + 2h band (zero extra fetch) | scan `--mode all` | n/a | `dip-watchlist.json` |
+| `recentDirection` (DP1) | falling / reverting / flat off the last 3h of 5m lows, LAST-occurrence-of-min retest logic | 3h of 5m | `dipPostureValidator` | n/a (3h) | positions dip-posture note |
 | `termStructure`/`lookbackStat` | 1/3/7/14/28-day median/low/high/percentile-in-range; durable FLOOR = q15 of the longest lookback ≥6 points; typical swing = IQR of that lookback | daily-mid archive, ~28d | `floorValidator`, value niche, `valueAmplitudeValidator` | ❌ **the single biggest stale-read risk in the repo** — a pure quantile over the WHOLE lookback, no recency split at all | `floorValidator`, `trajectoryValidator` (via `classifyTrajectory`), `valueAmplitudeValidator`, value niche |
 | `classifyTrajectory` | knife / oscillating / based / rising / elevated / flat shape off short-vs-long medians + reversal count | daily-mid archive | `trajectoryValidator` (every thesis, inform by default) | ⚠️ short-median (1-3d) vs long-median (7-14d) IS a recency comparison, but the OSCILLATION/SPIKE reads are whole-recent-leg (7d) aggregates | `trajectoryValidator` |
 | `reachValidator` | wraps `windowStats`+recency-split reach/touch into pass/caution/reject | 1h, configurable nights/window | every gated buy candidate | ✅ (reuses RC1) | validator registry (quote, screen via P4c specs) |
@@ -153,7 +151,7 @@ read burns, worst first:
 
 ### Not stale reads (correctly scoped already)
 `computeQuote`'s Quick/Optimistic (2h + live only), `moveShape`/`underwaterHours` (2h/30h only),
-`recentDirection`/`dipPostureValidator`/`flushSignal` (3h only), `diurnalForecast` (explicitly
+`recentDirection`/`dipPostureValidator` (3h only), `diurnalForecast` (explicitly
 refuses on `spike`/`decay`/live-band-violation), `floorCeilingTrack` (least-squares + explicit
 floor-break + `run` duration field), `reachableBand`/`pressureModel` (recent-3 base + recent-7 IQR
 band, per PB5).

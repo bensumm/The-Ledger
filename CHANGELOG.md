@@ -8,6 +8,28 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 0.76.5 — 2026-11-30 — the DL2/DL4 dip/flush loop is deleted (scan skill 4.4)
+
+Ben approved deleting the reactive flush dip-buy loop after a pre-registered experiment and an adversarial
+review both returned FAIL. The loop never fired in use: no `dipLoop`, `FLUSH` or `FLUSH-SIGNAL` row exists in
+`suggestions.jsonl` or any monthly archive since DL2 shipped on 2026-07-10, and `--dip` ran only as a single
+pass. `pipeline/experiments/dl-flush-replay.mjs` replayed the production rule over the 5m archive and failed
+its gp test: sized by fill volume, gp/day sits under the 250k floor on the pre-registered DL4 universe; only the
+whole liquid universe clears it, by taking every trigger with no slot or capital limit. A per-trade % edge over
+a distance-matched control appears on the wider universes, not the live pool. The numbers live in the script's output, not here.
+
+Deleted: `flushSignal`, `nominateDip`, `pruneDipPool`, `reconcileDipPool` and the `DIP_LOOP_*`/`DL4_*`
+constants from `js/quotecore.js` (no app module imported them; the bump is for the shared-module edit);
+`watch-positions.mjs --dip` (now exits with a pointer to the experiment), its FLUSH alert, the dip-pool fold and
+the `dipLoop` ledger field; the scan's DL4 nomination pass and its `Dips` coverage slot (and `coverageLine`'s
+now-unused `note`); `dip-watchlist.json` and its place in the `--publish` add-list; `dipLoopAudit` and
+analyze-record's dip-loop section (ask-headroom is now §4); `pace()`'s `dipArmed` input; `diploop.test.mjs` and
+`dl4nominate.test.mjs`. Kept, because they are different concepts: `recentDirection` and `dipPostureValidator`
+(DP1), the ⬇DIP probe, windowread's `dipPool`/`dipWindow`, `DIURNAL_DIP_MARGIN`, `limits.mjs`, and
+`read-window-range --window dip`. BACKLOG's DL3 idea becomes a do-not-rebuild line. The experiment keeps a
+frozen copy of the deleted functions so it still runs. `falling-exclusion-study.mjs` and
+`reverse-gate-study.mjs` are registered beside it in `pipeline/experiments/README.md`.
+
 ## 0.76.4 — 2026-11-30 — the amplitude lane is deleted; PLAN-ARCHIVE-HISTORY folded (scan skill 4.3, overnight 1.33)
 
 Ben approved deleting the multi-day **amplitude** flip-niche (`--mode amplitude`, part of `--mode all` since

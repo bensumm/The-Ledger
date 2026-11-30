@@ -306,7 +306,7 @@ attach to a trending item:
 
 | Class | Trigger | Cadence | Playbook |
 |---|---|---|---|
-| `FALLING` | regime falling **or** (`mom==='breakdown'` **and** the quote is reliable — PLAN-3 Gate 0) | **3m** | cut/clear discipline; targets → SKIP (don't buy a drop) — **but see the DL2 FLUSH carve-out below** |
+| `FALLING` | regime falling **or** (`mom==='breakdown'` **and** the quote is reliable — PLAN-3 Gate 0) | **3m** | cut/clear discipline; targets → SKIP (don't buy a drop) |
 | `THIN_BIG_TICKET_VOLATILE` | thin (`vol<floor`) & unit ≥ 1m | **3m** | hair-trigger cut; strong adverse-selection warning |
 | `LIQUID_RANGING_WIDE` | liquid & flat regime & spread ≥ 3% | **5m** | **SCALP** — ladder band low→top; the only class that gets market-making |
 | `STABLE_LIQUID` | liquid & confirmed regime, narrow band | **15m** | ordinary patient flip; glance |
@@ -351,61 +351,6 @@ is unscanned; citing it would be right-for-the-wrong-reason.) The stale warning 
 refuse a perfectly safe unattended `/loop` in order to prevent `main` churn that cannot occur. (The
 separate, still-valid reason not to leave near-live offers unwatched is a TRADING judgment, not a git one.)
 
-### DL2 — the FLUSH carve-out (reactive liquid-flush → bid-into-the-fall)
-
-The `FALLING → SKIP` rule above is the right default for a **multi-day faller** (a knife). It is the
-**wrong** call for one narrow, distinct case: a fresh **off-schedule liquid flush** — a holder dumps
-units into a LIQUID book faster than buyers absorb them, so price gaps down and stays fillable for a
-short window before it reverts. The knife thesis LAGS these and the diurnal forecast is silent (they're
-unscheduled/exogenous), so DL2 adds a **reactive** detector that fires a `FLUSH` alert telling you to
-**bid INTO the fall** and list at the patient band top.
-
-- **Enable with `--dip`.** `node pipeline/commands/watch-positions.mjs --dip [targets…]` also folds the tracked repo-root
-  **`dip-watchlist.json`** pool (an array of item names/ids, mirrors `watchlist.json`) into the buy-side
-  target set. A firing prints as a headline alert:
-  `FLUSH — <item> dumping (<depth%> below 24h floor, <N> units this bucket) · bid-into-the-fall @ <buy>
-  now · list @ <sell> (BE <be>) · window closing — reverts fast.` (list-at is **break-even-floored**;
-  if the item's 4h buy limit is exhausted the bid clause becomes `buy limit exhausted — frees ~HH:MM`).
-  Multiple firings sort by `dipScore` desc (highest priority first). The `--dip` reader is **polymorphic**
-  — an entry is either a legacy plain name/id OR a DL4 `{ id, name, source, track, addedTs }` object.
-- **The SCAN feeds this pool (DL4 — the discovery half of the loop).** A flush is exogenous, so a hand-
-  curated `dip-watchlist.json` has a coverage gap. `node pipeline/commands/screen-flip-niches.mjs --mode all` — which already
-  fetches the whole liquid universe's 24h stats + 2h bands — runs a zero-fetch **nomination pass**
-  (`nominateDip`) over that universe and re-scores flush-SUITABLE candidates into a **self-pruning** pool
-  (`reconcileDipPool` — NOT append-only) so the reactive `--dip` loop always has a fresh, breadth-discovered,
-  BOUNDED pool to poll. Suitability = two-sided + wide-enough amplitude + **two floors**: a gp-SCALE floor
-  (gp-flow `mid × limitVol ≥ DL4_MIN_GP_FLOW` (9m since the PLAN-VOL24 recal — was 500k, scaled by a flat ~18×; ⚠ that factor came from the now-RETRACTED `/24h` under-report, so unlike the genuinely count-matched floors this one has no empirical anchor — see the `DL4_MIN_GP_FLOW` declaration in `js/quotecore.js`)) AND a **per-unit swing floor**
-  (`bandHi−bandLo ≥ DL4_MIN_ABS_SWING`, 2026-07-12) — the swing floor EXCLUDES cheap high-throughput churn
-  (a flush on a 2gp item is worth ~nothing/unit; that's the CHURN niche's job), superseding the old "cheap
-  churn passes" behavior. A survivor flushing NOW is score-bonused. **Pool hygiene:** each scan keeps the
-  top-N BY SCORE per track (`DL4_POOL_CAP_LIQUID` 15 / `DL4_POOL_CAP_ILLIQUID` 45), ages out non-qualifiers
-  after `DL4_POOL_MAX_AGE_DAYS`; **`--dip` watches the LIQUID track only** (each target is a live fetch per
-  ~5m pass; illiquid is DL3 backlog). It's a **proposal to watch, not a validated pick** (n=2, `DL4_*`
-  placeholders, F1 owns calibration). The scan prints a `Dip pool` line; curate it.
-- **FILLABILITY is UNIT-FLOW, not deployability.** The gate is `volDay ≥ DIP_LOOP_LIQUID_FLOOR` (40000/d since the PLAN-VOL24 recal — was 1000/d,
-  a PLACEHOLDER) — `price×limit` measures whether you can PARK capital, but whether a seller actually
-  crosses down to your bid is unit-flow. The retro anchor (n=2): a Searing-page flush (~14.4k/d, 4,732
-  units in one 5m bucket, fillable ~45 min) was missed by a ~15-min-stale scan; the Abyssal-bludgeon twin
-  (~83/d, ~16m/unit) was UN-fillable — only 2 units crossed all episode. The floor excludes the bludgeon,
-  admits Searing.
-- **REACTIVE, NOT a predictor.** It reads the CURRENT flush (live instasell ≥3% below the 24h avg low AND
-  the last-3h 5m shape still `falling` via `recentDirection`) — it does not forecast one. The detection
-  latency is **~5m** (the /timeseries bucket cadence), so run the `--dip` loop at the **5m cadence floor**
-  when hunting flushes (a coarser loop risks missing the front-loaded window, exactly the miss DL2 fixes).
-- **ALERTS, never places** (the watch-positions.mjs read-only guardrail is untouched — you place every offer).
-- **LOGGING IS WIDER THAN ALERTING.** The ALERT is liquid-only (above); the SIGNAL — a genuine deep +
-  still-falling flush — is logged for **every** watched item, LIQUID and ILLIQUID. An illiquid item never
-  alerts (you can't poll-fill it), but its flush depth/frequency history is exactly the evidence basis for
-  WHERE to rest a standing bid on it — the other half of the liquid/illiquid split, and DL3's input. Each
-  firing logs a `dipLoop` record with `alerted` (true = passed the fillability + exit gates → headline
-  FLUSH · false = SIGNAL-ONLY, logged silently) + `gatedReason` (`liquid-floor` / `exit-not-clear` / null).
-- **HONEST LIMITS.** `DIP_LOOP_LIQUID_FLOOR` / `DIP_LOOP_FLUSH_PCT` / the `dipScore` weights are NAMED
-  PLACEHOLDERS, n=2, none validated. Every signal is logged to `suggestions.jsonl` (`verdict` `FLUSH` when
-  alerted / `FLUSH-SIGNAL` when signal-only, + the `dipLoop` object) so the DL2 retro (`node
-  pipeline/commands/analyze-record.mjs` §4) can join firings against `fills.json` and **surface an n-gated re-fit candidate
-  to F1** — analyze SURFACES evidence, it never retunes a constant (F1 owns calibration, like every other
-  placeholder). That retro is the calibration path, not these constants.
-
 ### `--cycle` — the adaptive cycle-expectation loop (PLAN-OSCILLATION-CYCLE Chunk 4)
 
 For a multi-week OSCILLATOR item (Osmumten's fang / Toxic blowpipe — a ~6–8-day ~10% swing riding a
@@ -438,7 +383,7 @@ node pipeline/commands/watch-positions.mjs --cycle          # add the cycle-expe
 - **Band-breach → an INFORM-ONLY `⚠ ABORT-WATCH` note** (the live read diverged beyond the placeholder
   confidence band → the cycle likely rolled over — re-read, don't lean on the stale prior). It is a
   NOTE the operator reads, **never** an auto-cancel/auto-place at first landing — the same
-  ALERTS-never-places guardrail the `--dip`/`flushSignal` alert honors. This loop places/cancels nothing.
+  ALERTS-never-places guardrail as every watch alert. This loop places/cancels nothing.
 - **HONEST LIMITS (n≈0).** Every threshold (`CYCLE_CONF_BAND_FRAC`, `CYCLE_TRACK_ERR_FRAC`,
   `CYCLE_STALE_GAP_MS`, the confidence-band multiplier) is a NAMED PLACEHOLDER with no retro behind it;
   every cycle note carries the "expectation is a PRIOR, not a validated forecast — do not trade on it

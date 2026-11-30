@@ -1029,8 +1029,7 @@ response an agent needs). Current per-script behavior (facts, not doctrine):
   (value/reverse render on their own branches and never reach it). **The first gate has NO such
   exemption**: a held row whose posted pair nets ≤ 0 is still dropped there, which is long-standing
   behaviour and not what the code comment beside it claims. Neither gate touches rank, grade, or
-  `screen.json` ordering. `--posture` tunes the stack (§3). `--mode all` also runs the DL4 dip-nomination pass
-  (`nominateDip` → `dip-watchlist.json`, the "B feeds A" half). A flip-niche empty at the floors re-runs
+  `screen.json` ordering. `--posture` tunes the stack (§3). A flip-niche empty at the floors re-runs
   beneath it (`subFloorFallback`, grade-capped `C (sub-floor)`, stdout-only). Writing repo-root
   `screen.json` (the app Scan tab) is **DEFAULT-ON every run** (2026-07-16) — `--no-publish` opts out
   (a throwaway filtered console read). An un-calibrated estimator DOWNGRADES that write: A
@@ -1052,8 +1051,7 @@ response an agent needs). Current per-script behavior (facts, not doctrine):
   active GE offer). Output: headline alerts → numbers-only table → per-item note block → summary footer.
   Load-bearing: the **sell/list-at + break-even line is ALWAYS emitted on a held lot** (a fill you
   didn't see may have happened). Bids get rows (BID-OK/BID-BEHIND/CROSSING/CANCEL-BID — only CANCEL-BID
-  alerts). The ONE writer of the path fields on watch-state. `--dip` folds `dip-watchlist.json` and
-  fires the reactive FLUSH alert (DL2). Full tick contract: `pipeline/MONITORING.md`.
+  alerts). The ONE writer of the path fields on watch-state. Full tick contract: `pipeline/MONITORING.md`.
 - **`read-window-range.mjs`** — scores the last ~14 local days for a window: per-day low/high + volume,
   bid/ask levels touched/reached on ~50/75/all days, the RC1 recency split (+ `⚠ stale`), the `--exit`
   back-solve (§4), `--profile` (the diurnal read), and `--trajectory` (the recency-weighted forward

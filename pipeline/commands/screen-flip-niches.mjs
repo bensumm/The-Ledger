@@ -61,7 +61,7 @@
  *
  * ALL quote/tax/regime math is js/quotecore.js (imported); rating math is rating.mjs. This file only fetches, gates, rates and renders.
  */
-import { breakEven, computeQuote, isOvernightNow, phase, OVERNIGHT_SPAN_H, nominateDip, reconcileDipPool, flushSignal, askHeadroomText, BIG_TICKET_GP } from '../../js/quotecore.js';   // BIG_TICKET_GP (PLAN-CAPITAL-EFFICIENCY-AND-DIGEST): the ONE big-ticket threshold, reused for the weak-deploy flag's per-unit-mid analogue (never reinvented)
+import { breakEven, computeQuote, isOvernightNow, phase, OVERNIGHT_SPAN_H, askHeadroomText, BIG_TICKET_GP } from '../../js/quotecore.js';   // BIG_TICKET_GP (PLAN-CAPITAL-EFFICIENCY-AND-DIGEST): the ONE big-ticket threshold, reused for the weak-deploy flag's per-unit-mid analogue (never reinvented)
 import { tax } from '../../js/money-math.js';
 import { loadWatchlistEntries, loadWatchlistIds } from '../lib/config/watchlist.mjs';
 import { fmt, fmtP, fmtHour } from '../../js/money-format.js';
@@ -313,7 +313,7 @@ const FULL = A.full === true;
 const DIET = !FULL;
 const REPORTS = [];   // per-niche screen-report objects for this pass (renderMode niches only)
 function emitReport(report, printReport) { REPORTS.push(report); console.log(renderReport(printReport || report)); }   // REPORTS = the full report; console.log (a no-op unless --verbose) gets the winners view
-// VALUE / WATCHLIST / WATCH CLOSELY / Dip pool render as raw console.log streams rather
+// VALUE / WATCHLIST / WATCH CLOSELY render as raw console.log streams rather
 // than report objects; capturing the stream puts them in the dump. Each prints its own `##` header, so
 // the captured lines are self-describing and no title is injected. Handles an async fn: restoring the
 // sink synchronously around an `await` would hand it back mid-flight and drop every later line.
@@ -399,7 +399,7 @@ PUBLISH = refusePublishIfNonNeutral({
 // for the current description: the marketfetch.mjs loadAll24hRolling header.
 // The DEFAULT is `rolling`: the corrected trailing-24h volume composed from the healthy /1h grain (loadAll24hRolling — 24 bulk /1h windows, mostly warm from the SQLite 1h archive) is the
 // ACTIVE volDay behind every gate/rank/column, and the volume-denominated floors (FLOOR/GP_FLOOR/VALUE_LIQ_
-// FLOOR/CHURN_MIN_VOL/DIP_LOOP_LIQUID_FLOOR/DL4_MIN_GP_FLOW) were count-matched to the corrected distribution
+// FLOOR/CHURN_MIN_VOL) were count-matched to the corrected distribution
 // in the same change. `--vol-source legacy` switches to the raw bulk /24h map — but it does NOT reproduce
 // pre-recal output any more: bulk /24h is now a complete day that is only 24–48h stale, so legacy/rolling
 // measures median 1.151× and disagrees on just 5.2% of FLOOR admissions (n=1961 items). It is a
@@ -2198,7 +2198,7 @@ function wfArchive() {
 // REPO ROOT = TWO levels up from pipeline/commands/ (this file's dir), matching the sibling convention
 // (watch-positions.mjs uses HERE/../..). ONE `..` (→ pipeline/) makes the scan silently read
 // fills/watchlist/offers/outcomes from the wrong dir (degrading to empty) AND write
-// screen.json/dip-watchlist.json to pipeline/ instead of the ROOT the app/sync/dev-server all read,
+// screen.json to pipeline/ instead of the ROOT the app/sync/dev-server all read,
 // which freezes the deployed Scan tab.
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -2245,60 +2245,6 @@ let WATCHLIST_IDS = new Set();
 function loadBuysByItem() {
   try { return buysByItem(JSON.parse(readFileSync(join(REPO_ROOT, 'fills.json'), 'utf8')).events || []); }
   catch { return new Map(); }   // absent/unreadable fills.json → no limit context (validator degrades to pass)
-}
-
-
-// DL4: the "B feeds A" nomination pass — the SCAN feeds the DL2 dip-loop pool. Off the ALREADY-in-hand
-// gate-tier data (v24 + bands for the whole liquid universe) + the survivors' already-fetched series5m,
-// it runs nominateDip over the universe, bonuses any survivor that flushSignal says is flushing NOW
-// (zero extra fetch — both tiers are in hand), dedups against dip-watchlist.json, caps the new picks, and
-// APPENDS them as { id, name, source:'auto', track, addedTs } objects. A nomination is a PROPOSAL TO
-// WATCH (not a validated pick, not "trade this"); n=2, thresholds are PLACEHOLDERS (F1 owns calibration).
-// Whole pass is best-effort try/caught by the caller — a nomination failure NEVER breaks the scan output.
-const DIP_WATCHLIST_PATH = join(REPO_ROOT, 'dip-watchlist.json');
-function runDipNominations(v24, bands, map, qcache, series5m) {
-  const now = Date.now();
-  // 1) breadth: nominate over the whole liquid universe off zero-fetch gate-tier data only.
-  const cands = [];
-  for (const key of Object.keys(v24)) {
-    const id = Number(key);
-    if (!Number.isFinite(id)) continue;
-    const nom = nominateDip(v24[key], bands ? (bands[key] || bands[id]) : null, { now });
-    if (!nom) continue;
-    const name = map.byId[id]?.name || ('#' + id);
-    let score = nom.score, flushingNow = false;
-    // 2) survivor flush-now bonus (zero-fetch): a nominee already fetched as a survivor gets its fresh
-    // 5m series read by flushSignal; a real flush (or at least still-falling with depth) wins the cap.
-    if (qcache.has(id) && series5m.has(id)) {
-      try {
-        const fs2 = flushSignal(qcache.get(id), series5m.get(id), v24[key]?.avgLowPrice ?? v24[id]?.avgLowPrice, { now: new Date(now) });
-        if (fs2 && (fs2.flush || fs2.signal || fs2.dir === 'falling')) { flushingNow = !!(fs2.flush || fs2.signal); score = score * 2 + (fs2.dipScore || 0); }
-      } catch { /* best-effort bonus — a survivor read failure never drops the base nomination */ }
-    }
-    cands.push({ id, name, track: nom.track, score, amplitude: nom.amplitude, limitVol: nom.limitVol, flushingNow });
-  }
-  if (!cands.length) return { added: 0, watched: 0 };
-  // 3) dedup vs the current file + cap. Preserve existing entries verbatim (polymorphic legacy/object).
-  let existing = [];
-  try { const raw = JSON.parse(readFileSync(DIP_WATCHLIST_PATH, 'utf8')); if (Array.isArray(raw)) existing = raw; } catch { /* absent/garbled → treat as empty */ }
-  // 4) reconcile: re-score EVERY qualifier into the pool, age out non-qualifiers, keep top-N by score per
-  // track (liquid = the --dip live-watch set, illiquid = DL3 backlog). Runs every scan so the pool stays a
-  // quality-ranked, self-pruning set — the bloat fix. Best-effort write (screen-flip-niches.mjs never touches git).
-  const qualifiers = cands.map(c => ({ id: c.id, name: c.name, track: c.track, score: c.score }));
-  const existingIds = new Set(existing.filter(e => e && typeof e === 'object' && e.id != null).map(e => Number(e.id)));
-  const nextPool = reconcileDipPool(existing, qualifiers, { now });
-  try { writeFileSync(DIP_WATCHLIST_PATH, JSON.stringify(nextPool, null, 2) + '\n'); }
-  catch (err) { console.error('(dip-nominate: could not write dip-watchlist.json — ' + ((err && err.message) || err) + ')'); }
-  // 5) the /scan surface line — report the pool honestly + the items newly ADDED to it this scan (those that
-  // survived the score cap). flushingNow comes from the survivor bonus computed above.
-  const flushNow = new Set(cands.filter(c => c.flushingNow).map(c => c.id));
-  const liqPool = nextPool.filter(e => e && e.source === 'auto' && e.track === 'liquid');
-  const illiqPool = nextPool.filter(e => e && e.source === 'auto' && e.track === 'illiquid');
-  const added = nextPool.filter(e => e && e.source === 'auto' && !existingIds.has(Number(e.id)));
-  console.log(`## Dip pool — ${liqPool.length} liquid (watched live by --dip) / ${illiqPool.length} illiquid (DL3 backlog); ${added.length} added this scan → dip-watchlist.json (flush-suitability PROPOSALS, quality-capped; n=2 placeholders)`);
-  for (const p of added.slice(0, 10)) console.log(`- ${p.name} — ${p.track}${flushNow.has(p.id) ? ' ⚡flushing-now' : ''}`);
-  console.log('');
-  return { added: added.length, watched: liqPool.length };
 }
 
 // --- RF2 (PLAN-REVERSE-FLIP): the `--mode reverse` OWNED-item harvest table -----------------------
@@ -2740,10 +2686,6 @@ async function main() {
     for (const e of watchClosely.values()) console.log(`- ${e.name}: ${e.state} — ${e.note}`);
     console.log('');
   });
-  // DL4: nominate flush-suitable dip candidates into dip-watchlist.json — only in the routine `--mode all`
-  // scan Ben runs (not a single-niche run), best-effort so a failure never breaks the scan output.
-  let dips = null;
-  if (MODE === 'all') { try { dips = captureReport(() => runDipNominations(v24, bands, map, qcache, series5m)); } catch (err) { console.error('(dip-nominate: pass failed — ' + ((err && err.message) || err) + ')'); } }
   const watchlist = await captureReport(() => runWatchlist(map, ctx, guide, latest, qcache));   // S3: always-scanned watchlist
 
   const nicheCoverage = () => {
@@ -2764,7 +2706,6 @@ async function main() {
       return { label, n: rs.length, top: top?.name };
     };
     return [...RUN_MODES.map(m => nicheLine(stat(m))), coverageLine([
-      { label: 'Dips', n: dips ? dips.added : null, note: dips ? `added / ${dips.watched} watched` : null },
       lane('Band big-tickets', 'band', r => r.bigTicket), lane('Churn', 'churn'),
       { label: 'Watchlist', n: watchlist ? watchlist.rows.length : 0 },
     ])];

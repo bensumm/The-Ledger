@@ -103,7 +103,6 @@ import `js/quotecore.js`, so their numbers match the app's.
 | "verify X at bid/ask", "is this pick still good?", "re-check my picks" | `verify-pick.mjs "<item>@<bid>:<ask>[@<flip-niche>]" [...] [--why]` — run in the same turn as the rec; pitch only a PASS (no fill guarantee) |
 | "verify the whole scan", "does anything clear?" | `verify-pick.mjs --scan [N] [--all]` — caveat above |
 | "watch/monitor my positions", "run a flipping session", "keep an eye on X" (drive with /loop, pipeline/MONITORING.md) | `watch-positions.mjs ["<item>" ...]` |
-| "watch for dips/flushes", "run the dip loop" | `watch-positions.mjs --dip ["<item>" ...]` |
 <!-- /registry:asks -->
 
 ## Repo is public — no PII

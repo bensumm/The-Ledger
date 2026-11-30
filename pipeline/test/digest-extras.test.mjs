@@ -128,6 +128,6 @@ test('niche line: an empty niche says why', () => {
   assert.match(nicheLine({ mode: 'band', gated: 9, fetched: 3, shown: 0, subFloor: 'sub-floor fallback (liquidity)' }), /nothing: sub-floor fallback \(liquidity\)$/);
 });
 test('coverage line: a lane that did not run says so', () => {
-  assert.equal(coverageLine([{ label: 'Dips', n: 4, note: 'added / 15 watched' }, { label: 'Band big-tickets', n: 0 }, { label: 'Churn', n: 6, top: 'Rune' }, { label: 'Watchlist', n: null }]),
-    'coverage: Dips 4 added / 15 watched · Band big-tickets 0 · Churn 6 (top Rune) · Watchlist NOT RUN');
+  assert.equal(coverageLine([{ label: 'Band big-tickets', n: 0 }, { label: 'Churn', n: 6, top: 'Rune' }, { label: 'Watchlist', n: null }]),
+    'coverage: Band big-tickets 0 · Churn 6 (top Rune) · Watchlist NOT RUN');
 });

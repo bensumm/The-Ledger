@@ -824,7 +824,7 @@ path (`putJsonFile` → `watchlist.json`, ids) when a token is set.
 The PC sync and the phone are two writers to `origin/main` with **disjoint** file sets (the PC
 commits `fills.json` / `positions.json` / `offers.json` / `screen.json` / `suggestions.jsonl` (but NOT
 `pipeline/suggestions-archive/` — gitignored, local-only since 2026-08-07) — and, since 2026-07-18,
-`dip-watchlist.json` / `hold-thesis.json` / `alerts.json` when present — joined since 2026-09-03 by
+`hold-thesis.json` / `alerts.json` when present — joined since 2026-09-03 by
 `bid-thesis.json` (FD4 declared-bid state, the identical agent-written-declaration rationale as
 hold-thesis) — (all pipeline-WRITTEN derived
 state that was previously left to accumulate uncommitted between sessions; `watchlist.json` /
@@ -880,9 +880,9 @@ side effect, and crucially **no git**.
   un-pulled lines. The daemon inherits the same property.
 - The attended (`--publish`) path shares the same multi-writer guard, tombstone line, and summaries,
   **plus `offers.json` now joins its commit set** (added only when present on disk, alongside
-  an explicit add-list — never a blanket `git add -A`. **The list is NINE files; §13.3 is its one home
-  — do not restate it here.** This sentence used to name four, which is what §5.1's "see the `--publish`
-  add-list" pointed readers at; `dip-watchlist.json`/`hold-thesis.json`/`alerts.json` joined on 2026-07-18,
+  an explicit add-list — never a blanket `git add -A`. **§13.3 is its one home — do not restate it
+  here.** This sentence used to name four, which is what §5.1's "see the `--publish`
+  add-list" pointed readers at; `hold-thesis.json`/`alerts.json` joined on 2026-07-18,
   `offers.json` was never listed (corrected 2026-08-09), and `bid-thesis.json` joined 2026-09-03.)
   **Commit gating (corrected 2026-07-19, audit finding 1):** the publish commit fires whenever
   ANYTHING in the commit set is uncommitted vs `HEAD` — the `git add <files>` + `git status

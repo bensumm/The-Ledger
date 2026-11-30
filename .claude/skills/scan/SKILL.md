@@ -1,6 +1,6 @@
 ---
 name: scan
-version: 4.3
+version: 4.4
 description: Screen the GE market for flip opportunities and apply Ben's judgment layer over the rated output. Triggers — "find me flips", "any opportunities", "what should I buy", "screen the market", "anything in <flip-niche>", "scan".
 ---
 
@@ -60,7 +60,7 @@ node pipeline/commands/screen-flip-niches.mjs --digest --mode all [--capital <gp
 | `size per 4h window` | The buy size: units and gp for ONE window, what binds (`limit` / `capital`), `xNw` windows to fill the deploy column, `~N clear` = a price-quality knee (bigger predicts a worse net, not a stuck offer). `limit unknown` and `PLACEHOLDER capital` are printed when true: say so. |
 | `<lane>: N shown · N rejected · N crowded out` | A `⚠ X beats digest row Y (… never fetched)` tail is a real edge that lost its fetch slot: name X on that lane's line and quote it if capital needs a home. |
 | `Δ vs Nm ago` | Change against the last same-scope scan. `no change` on a looped scan: say so and skip the digest. |
-| `coverage:` | Every lane has a slot (`NOT RUN` if it did not run). Source for the per-lane lines in §4. `Dips N added / M watched` is a count: the names are in repo-root `dip-watchlist.json`, watched live by `watch-positions.mjs --dip`. |
+| `coverage:` | Every lane has a slot (`NOT RUN` if it did not run). Source for the per-lane lines in §4. |
 
 **Rows — `read-rows.mjs`, offline, reads the dump the scan just wrote**
 
@@ -331,9 +331,9 @@ Order by what Ben can act on now, not by the script's order.
    leg, size, horizon. Shape:
    `Item (lane) · bid X (rest-day) — tonight's 18:00–23:00 trough · sell Y (rest-day, reached 7/7d) — 23:00–03:00 lift · +net/u · BE Z · 1,200u ≈ 28m a window (limit, 0 bought) · away ~8h`
 3. **One rec line.**
-4. **One line per flip-niche, every pass**: `Dips · Band big-tickets · Churn`, from the
-   `coverage:` and lane lines, even when the answer is "nothing, because X". "No dips" ends the dip
-   line, never the scan. Lanes with nothing actionable sit at the bottom.
+4. **One line per flip-niche, every pass**: `Band big-tickets · Churn`, from the `coverage:` and
+   lane lines, even when the answer is "nothing, because X". Lanes with nothing actionable sit at
+   the bottom.
 5. **Book lines** only where §5 found something.
 
 - **Every price states its basis and its timing target.** _(judgment: Ben 2026-07-05, basis 2026-09-10)_

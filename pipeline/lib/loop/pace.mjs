@@ -7,8 +7,8 @@
  * PLACEHOLDER pricing attention, never P(fill); validation path is AL2's recommend log.
  * A missing/stale offer `placement` reads committed, and a malformed qty stays exposure — the
  * FAST side, staleness can only slow the loop's loosening, never suppress a wake. `startable`
- * (real exposure on the book) is the auto-start predicate — TIER is not: an empty or
- * dip-armed-empty book paces as DRY/GLANCE but must never START a loop (R-AL-7).
+ * (real exposure on the book) is the auto-start predicate — TIER is not: an empty book paces as
+ * DRY but must never START a loop (R-AL-7).
  */
 
 export const PACE_TIERS = ['ACTIVE', 'GLANCE', 'DEEP', 'DRY', 'IDLE'];
@@ -31,7 +31,6 @@ export function pace(input = {}) {
   const alerts = Math.max(0, n(input.alerts)) + offers.filter(o => o.verdict === 'CANCEL-BID').length;
   const fills = n(input.fillsSince);
   const fresh = n(input.newExposure);
-  const dipArmed = !!input.dipArmed;
   const classMin = Number.isFinite(input.classCadenceMin) ? input.classCadenceMin : null;
 
   const bids = offers.filter(o => o.side === 'buy');
@@ -62,7 +61,7 @@ export function pace(input = {}) {
 
   // empty-book debounce toward STOP (only the DRY branch can ripen into IDLE)
   const idleTicks = emptyBook ? n(input.idleTicks) + 1 : 0;
-  if (tier === 'DRY' && !dipArmed && idleTicks >= PACE_IDLE_TICKS) {
+  if (tier === 'DRY' && idleTicks >= PACE_IDLE_TICKS) {
     tier = 'IDLE';
     reasons.push(`empty ${idleTicks} ticks`);
   }
@@ -73,12 +72,6 @@ export function pace(input = {}) {
   if (prev != null && idx(tier) > idx(prev) + 1) {
     tier = PACE_TIERS[idx(prev) + 1];
     reasons.push(`loosening one tier from ${prev}`);
-  }
-
-  // a --dip armed pool never loosens past GLANCE (flush latency), and never stops
-  if (dipArmed && idx(tier) > idx('GLANCE')) {
-    tier = 'GLANCE';
-    reasons.push('dip pool armed');
   }
 
   if (n(input.awaitingRebuy) > 0) reasons.push(`${input.awaitingRebuy} awaitingRebuy (inform-only, does not hold the loop open)`);

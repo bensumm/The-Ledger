@@ -108,9 +108,6 @@
  *              also carry pAsk/pBid/pAskAt/pBidAt/rank — the quantiles read back, not fill rates; ignore them.
  *   amplitude  a REMOVED field (the deleted amplitude lane): historical mode:'amplitude' rows still
  *              carry it, new rows never emit it.
- *   dipLoop?   flush-SIGNAL components { volDay, price, limit, depthPct, bucketVol, quickBuy, optSell,
- *              afterTaxMargin, dipScore, alerted, gatedReason }; alerted=true → headline FLUSH, false →
- *              SIGNAL-ONLY gated out by gatedReason. watch --dip rows only; joins fills.json via itemId+ts.
  *   demandRegime  a REMOVED field: historical rows still carry it, new rows never emit it.
  *
  * ADMISSION-EXCLUSION AGGREGATE ROWS. Each screen pass also appends ONE aggregate line per niche recording the
@@ -473,7 +470,7 @@ export function timedLapShadow(lap) {
 // the prediction is just the item's dominant class from buildVelocityIndex(outcomes.json), which the join
 // recomputes for free. The MEASURED velocityClass (velocity.mjs, off a real round-trip) is a different
 // thing and is still live.
-export function suggestionEntry(row, { itemId, cls, verdict, volSrc, posture, dwell, tripwire, fillWindowHrs, thesis, validators, path, bid, ask, pFill, ttfSec, rank, estBasis, estN, subFloor, admitSkip, dipLoop, grade, asym, estBuy, estSell, estConfidence, volDay, volDayRolling, expGpDay, expGpDayLegacy, winClear, windowExit, reachable, capEff, weakDeploy, cappedBy, timedLap, pathA, via, preRank, prePool, askPlacement, repriced, exemptionBounded, rankPre } = {}) {
+export function suggestionEntry(row, { itemId, cls, verdict, volSrc, posture, dwell, tripwire, fillWindowHrs, thesis, validators, path, bid, ask, pFill, ttfSec, rank, estBasis, estN, subFloor, admitSkip, grade, asym, estBuy, estSell, estConfidence, volDay, volDayRolling, expGpDay, expGpDayLegacy, winClear, windowExit, reachable, capEff, weakDeploy, cappedBy, timedLap, pathA, via, preRank, prePool, askPlacement, repriced, exemptionBounded, rankPre } = {}) {
   const e = {
     itemId,
     quickBuy:  row.quickBuy  ?? null,
@@ -569,12 +566,6 @@ export function suggestionEntry(row, { itemId, cls, verdict, volSrc, posture, dw
   // row with an in-hand 1h series. On watch the shadow est uses declaredExit:null, so the model's
   // intrinsic ask is the scored quantity.
   if (reachable != null)     e.reachable = reachable;
-  // DL2 — a flush SIGNAL (watch-positions.mjs --dip) carries its full component object so the DL2 retro-join
-  // (pipeline/commands/analyze-record.mjs §4) can join it against fills.json and, over enough history,
-  // SURFACE a re-fit candidate to F1 (analyze never mutates a constant). Logged for EVERY genuine flush
-  // signal — liquid (alerted) AND illiquid (signal-only, the standing-bid / DL3 evidence). Pinned by
-  // diploop.test.mjs.
-  if (dipLoop != null)       e.dipLoop = dipLoop;
   // Bar E ask-headroom signal (PLAN Bar-E-signal) — the TRADED in-band top the robust p90 shaved off the
   // quoted ask. Logged whenever present, TRUSTED (surfaced as a note) AND UNTRUSTED (audit only), so
   // analyze.mjs/F1 can join it to realized fills — does the raw top actually get reached? — before tuning

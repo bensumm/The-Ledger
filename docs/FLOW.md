@@ -85,8 +85,7 @@ rank + grade (js/estimators.mjs P(fill)/TTF  ·  js/rating.mjs letter)   ── 
       ├──►  STDOUT table  (Est. buy/sell reconciliation pair by default; --raw = Quick/Optimistic)
       ├──►  screen.json   (written by DEFAULT every run → app Scan tab; --no-publish opts out.
       │                    "publish" = a LOCAL FILE WRITE, never a git commit; also dev-server POST /api/scan)
-      ├──►  suggestions.jsonl  (every surfaced row logged with shadow fields — see Flow E)
-      └──►  dip-watchlist.json (DL4 nominateDip appends flush-suitable items — "B feeds A")
+      └──►  suggestions.jsonl  (every surfaced row logged with shadow fields — see Flow E)
 ```
 
 The flip-niche is a **data spec**, not a code branch: adding a niche registers a
@@ -202,7 +201,6 @@ this table is the flow view, not a second inventory.
 | --- | --- | --- | --- |
 | `latest/all24h/all24h-rolling/guide/mapping.cache.json` | `marketfetch` (pipeline `.cache`-style) | every read surface | A |
 | `screen.json` | `screen-flip-niches.mjs` (writes by DEFAULT; `--no-publish` opts out) / dev-server `/api/scan` | app Scan tab | B |
-| `dip-watchlist.json` | `screen-flip-niches.mjs` DL4 + manual | `watch-positions.mjs --dip` | B→C |
 | `positions.json` · `fills.json` · `offers.json` | `sync-fills.mjs` (ROOT-LOCKED) | app + all node surfaces | D |
 | `hold-thesis.json` | `declare-thesis.mjs` | quote/watch verdict frame | C |
 | `.cache/watch-state.json` | `watch-positions.mjs` (ONLY writer) | quote-items (read-only) | C |

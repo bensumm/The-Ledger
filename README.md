@@ -87,7 +87,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
 - `trigger-alerts.mjs` — Emits market alert events as JSON lines
 - `verify-pick.mjs` — One verdict line per pick: fresh trio at your bid and ask, print age, break-even, buy limit
 - `watch-log.mjs` — Local log-watcher daemon
-- `watch-positions.mjs` — Adaptive live monitor of positions and offers; --dip adds the flush loop
+- `watch-positions.mjs` — Adaptive live monitor of positions and offers
 <!-- /registry:commands -->
 
 ## Files
@@ -133,11 +133,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   offer sizing, `bestWindow`/`median`; moved out of `trends.js` for
   `pipeline/test/trendcore.test.mjs`), `quotecore.js` (DOM-free quote model + canonical
   market-table cells — `computeQuote`/`regimeDrift`/`quoteCells`; shared byte-for-byte
-  with the node analysis scripts; also home to `recentDirection` (DP1), `flushSignal` (DL2 — the
-  reactive liquid-flush firing read, consumed ONLY by `pipeline/commands/watch-positions.mjs --dip`, no app import), and
-  `nominateDip`/`reconcileDipPool`/`pruneDipPool` (DL4 — the scan's flush-SUITABILITY nomination + the
-  quality-ranked, self-pruning pool write; `selectNominations` is the legacy dedup/cap, retained + tested but
-  no longer on the write path — all consumed ONLY by `pipeline/commands/screen-flip-niches.mjs`, no app import);
+  with the node analysis scripts; also home to `recentDirection` (DP1);
   also the ONE type-7 quantile/median home (SF-1):
   `quantileSorted` (pre-sorted input) + `quantileOf`/`median` (sort a copy) — `termstructure.mjs`
   re-exports it as `quantile`, `retrojoin.mjs` aliases `quantileOf`; and home to `grossFromNet`
@@ -738,18 +734,6 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   deliberately, not fixed here.
 - `alerts.json` — tracked named price alerts (`{itemId, direction, price, note?}`) read by
   `pipeline/commands/trigger-alerts.mjs` (N1); ships empty
-- `dip-watchlist.json` — tracked repo-root pool of flush candidates for the `--dip` loop (ships empty
-  `[]`). **DL4 schema:** an array of `{ id, name, source:'auto'|'manual', track:'liquid'|'illiquid',
-  addedTs, lastQualTs, score }` objects (`lastQualTs`/`score` added 2026-07-12 for the quality-ranked
-  hygiene); the legacy plain name/id string-or-number form is still accepted (the reader is polymorphic).
-  PRODUCED by BOTH manual curation AND `pipeline/commands/screen-flip-niches.mjs`'s DL4 nomination pass (`--mode all` re-scores
-  every flush-SUITABLE candidate via `nominateDip` and rewrites the pool via `reconcileDipPool` —
-  SELF-PRUNING, not append-only: top-N by score per track, `DL4_POOL_CAP_LIQUID` 15 / `DL4_POOL_CAP_ILLIQUID`
-  45, aged out after `DL4_POOL_MAX_AGE_DAYS` of not re-qualifying; manual entries exempt). Suitability now
-  gates on a per-unit swing floor (`DL4_MIN_ABS_SWING`) as well as the gp-scale floor, so cheap high-volume
-  churn no longer qualifies. CONSUMED by `pipeline/commands/watch-positions.mjs --dip` — which folds the **LIQUID track ONLY**
-  into its live target set (illiquid is DL3 backlog, not fetched live); the reader is polymorphic. NOT
-  app-imported (watchlist.json is the app's, kept separate).
 - `hold-thesis.json` — tracked repo-root store (TG1, 2026-07-07): AGENT-WRITTEN declared hold plans,
   a flat array of `{id, exitPrice, tripwire, horizon, window, path, enteredUnder, ts}`
   (`path`/`enteredUnder` added additively by P4a — the js/held-item-strategy.mjs entry-path declaration; `window`
@@ -971,7 +955,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   when `all24h.json` was warm, else per-item) so F1 can normalize the two snapshot sources. A row may also
   carry a lean **`askHeadroom`** object (PLAN Bar-E-signal) when the robust p90 shaved a TRADED in-band top
   off the quoted ask — `{gap, gapPct, rawTop, topBucketVol, netLever, trusted}`, logged trusted AND
-  audit-only, joined to fills by `analyze.mjs` §5 (`askHeadroomAudit`) for F1. A `watch` held row may
+  audit-only, joined to fills by `analyze.mjs` §4 (`askHeadroomAudit`) for F1. A `watch` held row may
   carry the lean **`reachable`** pressure band (historical rows also carry the retired `depthExit`). RC-S1/RC-S2
   (PLAN-REACHABILITY-CONSOLIDATION) co-log the competing exit estimators — reach (`estConfidence`) ·
   reachRelief (**`estBuy`/`estSell`/`estConfidence`**) · **`asym`** — for the F1
@@ -1132,7 +1116,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     owns the full spec (thresholds, provenance, fixtures). CLAUDE.md keeps only the table shape + routing.
   - `GLOSSARY.md` (2026-07-14) — the plain-English lookup for the vocabulary: core concepts
     (flip-niche / held-item strategy, reach, diurnal, band, verdicts, cash tiers…) + the codename
-    dictionary (the concept behind each plan-chunk shorthand like `Bar E` / `DL4`). The ONE home for
+    dictionary (the concept behind each plan-chunk shorthand like `Bar E` / `DP1`). The ONE home for
     term definitions — module headers point here rather than re-explain. Its file-refs are guarded by
     `pipeline/ci/lint-arch.mjs`. Built + maintained by the R1/R2/R3 rename pass (the codename dictionary lives here).
   - `LORE.md` (P7) — narrative/history + superseded-approach rationale (the single-file→split
@@ -1173,8 +1157,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   STOP only behind the `PACE_IDLE_TICKS` debounce; every cadence value is a NAMED PLACEHOLDER
   pricing attention cost, never P(fill)), plus `loopPresumedDead` — the R-AL-7 "is the loop
   running" test that auto-start reads. `startable` (real exposure on the book) is the auto-start
-  predicate, never the tier — an empty book paces `DRY` and a dip-armed empty book `GLANCE`, and
-  neither may start a loop. It RECOMMENDS only (R-AL-2: the script recommends, the
+  predicate, never the tier — an empty book paces `DRY` and may not start a loop. It RECOMMENDS only (R-AL-2: the script recommends, the
   agent drives) and imports NOTHING by design; consumer is `run-loop.mjs` (AL2). Fixture-pinned
   `pipeline/test/pace.test.mjs` (the tier ladder, the debounce, the one-tier-per-tick loosening,
   R-AL-4 `awaitingRebuy` never holds the loop open, the dead-boundary ±ε, and the import-free
@@ -1945,11 +1928,8 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     dataset's health (ledger freshness/volume, field-DROP detection — an ALWAYS_FIELD that stopped being
     logged, fills⇆ledger un-attributed-buy coherence, a rebuildability PROXY = inputs parse + positions.json
     fresh vs fills.json, and forward-data recommendations), ORCHESTRATES the existing joins for a compact
-    per-flip-niche RETRO ROLLUP (invokes `retroJoin`/`aggregateOutcomes` — re-implements nothing), a **DL2
-    dip-loop retro §4** (`dipLoopAudit` — joins the widened flush log against the retro rows, segments
-    `alerted` (liquid) from `signal-only` (illiquid → DL3 input) rows, and computes fillable-vs-not
-    separation over the alerted subset; candidate-surfacing → points at F1, never retunes; n≈0 placeholder),
-    a **Bar E ask-headroom retro §5** (`askHeadroomAudit` — pulls the lean `askHeadroom` shave-gap flags,
+    per-flip-niche RETRO ROLLUP (invokes `retroJoin`/`aggregateOutcomes` — re-implements nothing),
+    a **Bar E ask-headroom retro §4** (`askHeadroomAudit` — pulls the lean `askHeadroom` shave-gap flags,
     segments trusted (surfaced) from untrusted (audit-only), joins the trusted subset to the retro
     round-trip. A `rawTopReached` field lived here and was DELETED as circular — `rawTop` exceeds the
     quoted ask by construction and a GE sell executes at the ask you typed, so it scored the tool against
@@ -2066,7 +2046,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     /tn "TheCofferCacheWarm" /f`. An agent SHIPS these; Ben RUNS `install` once — registering an OS scheduled
     task is a human-attended step, not an unattended agent action. Not auto-run by anything)
   - **Shared libraries (`pipeline/lib/*.mjs`, imported only):** `analyze.mjs` (AZ1 — the PURE audit +
-    tuning-candidate core: `auditDataset`/`deriveCandidates`/`fieldPresence`/`dipLoopAudit`/`askHeadroomAudit`
+    tuning-candidate core: `auditDataset`/`deriveCandidates`/`fieldPresence`/`askHeadroomAudit`
     + the NAMED-PLACEHOLDER
     thresholds; no fs/no fetch, the honesty n-gates live here so a skill can't launder a thin signal),
     `fill-placement.mjs` (AC1/AC2 — the PURE calibration core for `analyze-fill-placement.mjs`:
@@ -3089,17 +3069,6 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     `dipposture.test.mjs` (DP1 — `recentDirection` falling/reverting/flat/thin/lone-flier-robustness +
     `dipPostureValidator`: no-dip/held/missing-input degrades, falling→pass, reverting→caution with the
     cross message + crossNet, unprofitable-cross language, the NEVER-reject invariant, and the inform clamp),
-    `diploop.test.mjs` (DL2 — `flushSignal` fires on liquid+deep+falling+profitable-exit; does not fire
-    on thin/shallow/reverting/flat/exit-underwater/unreliable; null on missing inputs; the null-limit
-    `dipScore` fallback + ranking sanity; bucketVol-informs-not-gates; `suggestionEntry` lean-includes
-    `dipLoop`; and `dipLoopAudit` separates fillable from not-taken firings),
-    `dl4nominate.test.mjs` (DL4 — `nominateDip` fires liquid/illiquid tracks on two-sided+wide books,
-    rejects one-sided ghost books + narrow books + missing inputs + **penny items below the `DL4_MIN_GP_FLOW`
-    gp-scale floor OR the `DL4_MIN_ABS_SWING` per-unit swing floor** (cheap high-volume churn now EXCLUDED by
-    the swing floor — 2026-07-12), prefers band amplitude over the 24h range, and score-ranks; the
-    `pruneDipPool`/`reconcileDipPool` hygiene ages by `lastQualTs` + caps each track top-N BY SCORE (manual
-    exempt); `selectNominations` (legacy) dedups by id AND legacy name/number, respects the cap, highest-score
-    wins; plus the polymorphic `--dip` reader token-extraction over a mixed array),
     `termstructure.test.mjs` (P3 — the `js/termstructure.mjs` math + floorValidator acceptance:
     decay-knife buy above the durable floor→reject, genuine dip at/below it→pass, spike-robust IQR, and
     the no-data/thin-floor/held-lot degrade-to-pass contract on both surface ctx shapes),

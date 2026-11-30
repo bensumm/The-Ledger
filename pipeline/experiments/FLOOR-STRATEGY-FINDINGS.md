@@ -62,7 +62,6 @@ Everything this ask needs is already computed. The gap is not data and not math.
 | `valueRanges` / Invest lane (`js/valuescreen.mjs`) | 28d durable, **7d** RC1 recency anchor, 3d-vs-14d knife delta | buy-near-the-multi-week-low, its own gate |
 | `floorCeilingTrack` (`js/windowread.mjs`) | **5d** slope, **13d** floor-break | inform; drives the `@floor` cue |
 | `softBuyRead` | intraday dip cluster over 7 nights | inform-only, never gates |
-| `nominateDip` (DL4) | live vs 24h floor | watch-nomination, not a low read |
 
 `termStructure` returns `pctInRange = (current − low)/(high − low)` over raw daily-mid low/high
 (`js/termstructure.mjs:102`) for **1/3/7/14/28** — four of Ben's five horizons, already computed and

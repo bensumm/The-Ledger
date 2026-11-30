@@ -1,6 +1,6 @@
 # BACKLOG — every open item that has no plan, one line each
 
-Folded from 46 plan files. Full text of any plan: `git show 1cfdda0:plans/<NAME>.md`. `PLAN.md`'s open items were
+Full text of any folded plan: `git show 1cfdda0:plans/<NAME>.md`. `PLAN.md`'s open items were
 folded here too (old text: `git show a3e08de:PLAN.md`). Bug numbers are stable ids. "verified" = the code was read when this was written; "reported" = a reader agent's
 claim, so re-check before building. Finish or delete a line; do not grow it into prose.
 
@@ -47,7 +47,7 @@ claim, so re-check before building. Finish or delete a line; do not grow it into
 ## Ideas (each needs a decision it would change before it becomes a plan)
 
 - AB7 `--fill-rate` on window reads · EF0 fold-versus-raw report (also gates Ring-3 and AC4) · `join-patha-outcomes` (LANE-ADMISSION F) · serve survivor 1h series from the archive (now indexed) · peak/dip window-divergence guard · recovering-item `stalePessimistic` flag · suppress a drilled-and-rejected pick for the session · stale-anchor 24h refusal · DS6 exit-pool share instead of `deploy` · falling-liquid big-ticket appendix · offer-keyed fill curves · relief=0 counterfactual co-log · bid depth against live, shown beside guide (BD2) · first-ask/reprice study · wiki game-context note · per-item price-adjustment button on Trends.
-- DL3: per-item flush profile (p25/p50 price, cadence, floor stability) from the flush log; bid percentile conditioned on the item, F1 calibrates; n-gated · attention axis: gp per decision, since a band/amp trip spends both daily windows and churn one · price-keyed big-ticket fetch reserve (cap, TOP and gear reserve only reshuffle) · tight-band mid-tier edge (Berserker helm, Dragon scimitar, Rune platebody fail the 1.5% MIN_ROI; needs a new edge treatment, never a looser MIN_ROI/CHURN_MIN_VOL, and a `--gate` flag first) · diurnal read on gate-excluded rows · wire probes into watch and score `pipeline/probes/*.log` · set-to-component ownership (pieces to Ancestral set ≈ +1.95m once) · post-update gear-dump event study · multi-week period detector (autocorrelation of daily mids, 18+ days) · N-day HIGH proximity, forward out of sample · buy 3% under mid and exit +0.5% against 1% under and +2%, gp/day · score P(deep bid touched in 24h) by floor slope · counterfactual join for vetoed and cut rows · grade counts ask reach twice (REACH_GRADE_CAP) · annotated chart.
+- Attention axis: gp per decision, since a band/amp trip spends both daily windows and churn one · price-keyed big-ticket fetch reserve (cap, TOP and gear reserve only reshuffle) · tight-band mid-tier edge (Berserker helm, Dragon scimitar, Rune platebody fail the 1.5% MIN_ROI; needs a new edge treatment, never a looser MIN_ROI/CHURN_MIN_VOL, and a `--gate` flag first) · diurnal read on gate-excluded rows · wire probes into watch and score `pipeline/probes/*.log` · set-to-component ownership (pieces to Ancestral set ≈ +1.95m once) · post-update gear-dump event study · multi-week period detector (autocorrelation of daily mids, 18+ days) · N-day HIGH proximity, forward out of sample · buy 3% under mid and exit +0.5% against 1% under and +2%, gp/day · score P(deep bid touched in 24h) by floor slope · counterfactual join for vetoed and cut rows · grade counts ask reach twice (REACH_GRADE_CAP) · annotated chart.
 - Falling-liquid appendix predicate: two-sided liquid, `BIG_TICKET_GP`, dropped ONLY on trend or knife.
 
 ## Dropped (owner veto window)
@@ -87,3 +87,4 @@ Keep `--raw`: a placeholder-model Est. column must never be the only number avai
 - Guide steps since 2026-09-30: direction predictable, price barely moves.
 - Crash entry (one-item dumps): no rule beats no buy.
 - Amplitude lane deleted 2026-11-30: completion-ranked absolute p50/p50 pair with no bail; every forward EV negative (DT1, WEEKLY-CYCLE §3); its question is EPL2's big-ticket multi-day cell.
+- DL2 flush dip-buy deleted 2026-11-30 (`dl-flush-replay.mjs`): under 250k gp/day except every-trigger market-wide. A dip rule needs a notional gp test, asks ≥ BE.

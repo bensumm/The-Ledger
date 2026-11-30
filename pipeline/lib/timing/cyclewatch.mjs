@@ -12,9 +12,9 @@
 //  • INFORM-ONLY, n≈0. The recorded expectation is a PRIOR, not a validated forecast. Every constant
 //    below is a NAMED PLACEHOLDER (no F1 retro yet); every emitted note carries the n≈0 caveat. Nothing
 //    here gates a verdict, moves a price, or grades a row — it emits NOTES a human reads.
-//  • ALERTS-never-places. Like the `--dip`/`flushSignal` reactive alert (js/quotecore.js) and the whole
-//    watch-positions.mjs surface, this NEVER places or cancels a GE offer — not even a band-breach ABORT,
-//    which is a NOTE the operator reads, never an auto-cancel at first landing. You click; it advises.
+//  • ALERTS-never-places. Like the whole watch-positions.mjs surface, this NEVER places or cancels a GE
+//    offer — not even a band-breach ABORT, which is a NOTE the operator reads, never an auto-cancel at
+//    first landing. You click; it advises.
 //
 // ── SYMMETRY (the load-bearing design invariant, PLAN "corrected mechanism") ──────────────────────
 // The multi-week drift is consumed as a NUMBER, never a direction LABEL: it is already baked into the

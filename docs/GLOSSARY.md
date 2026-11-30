@@ -2,7 +2,7 @@
 
 The plain-English lookup for The Coffer's vocabulary. Two parts: the **core concepts** (the words the
 system reasons in — read this to understand a table, a verdict, or a module header) and the
-**codename dictionary** (the plan-chunk shorthand like `Bar E` / `DL4` that appears in comments —
+**codename dictionary** (the plan-chunk shorthand like `Bar E` / `DP1` that appears in comments —
 here's the concept each one stands for).
 
 This is the ONE home for term definitions. A module header may *use* a term; it points here for the
@@ -86,8 +86,6 @@ These are different things at different levels — kept as two words on purpose.
   as of 2026-08-10; see the `marketfetch.mjs` `loadAll24hRolling` header, the ONE home, and
   `a3e08de:PLAN.md` (VOL24) for the history).
 - **pressure** — the realized buy/sell flow imbalance (a flow proxy, not an order book).
-- **flush** — a liquid book actively *dumping* (live instasell well below the 24h floor, still
-  falling); the **dip loop** fires a reactive bid-into-the-fall alert.
 - **thin / gp-flow** — a big-ticket item that fails the unit-volume floor but clears on gp turnover
   (`mid × vol`); admitted flagged `thin`, grade-capped.
 
@@ -174,13 +172,6 @@ lead with the concept, keep the codename as a parenthetical cross-ref to the cha
 | VN-2 | declared-thesis frame |
 | VN-3 | parked-at-break-even |
 | LM1 | buy-limit window |
-
-### Dip loop
-| Codename | Concept |
-| --- | --- |
-| DL2 | flush alert |
-| DL3 | standing-bid backlog |
-| DL4 | dip-pool auto-nomination |
 
 ### Local desk / mobile / infra
 | Codename | Concept |
