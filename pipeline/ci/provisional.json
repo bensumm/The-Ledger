@@ -60,14 +60,6 @@
     ]
   },
   {
-    "id": "archive-series-adapter",
-    "decideBy": "2027-01-31",
-    "passTest": "AF5 consumes it on a live surface; otherwise delete",
-    "files": [
-      "pipeline/lib/market/archive-series.mjs"
-    ]
-  },
-  {
     "id": "fill-surface",
     "decideBy": "2027-01-31",
     "passTest": "AB7 ships a consumer; otherwise delete with build-fill-surface.mjs",

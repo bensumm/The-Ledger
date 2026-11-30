@@ -324,6 +324,12 @@ export function open(dbPath = DEFAULT_DB, { readonly = false } = {}) {
       } catch { return null; }
     },
 
+    oldestBucket(grain = '1h') {
+      try {
+        return db.prepare('SELECT MIN(ts) AS ts FROM buckets WHERE grain = ?').get(String(grain)).ts ?? null;
+      } catch { return null; }
+    },
+
     close() { try { db.close(); } catch {} },
   };
   return handle;

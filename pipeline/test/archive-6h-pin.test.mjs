@@ -10,8 +10,8 @@
  *   - THE PIN IS THE POINT, and it is a STANDING contract, not a migration-day detail. `phase()` is
  *     DEPTH-DEPENDENT (baseMid = median of points OLDER than the lookback, js/quotecore.js:252;
  *     peakMid = max over ALL points, :255-256), and the live `/timeseries?timestep=6h` endpoint caps at
- *     365 points ≈ 91d. The archive holds ~70d TODAY but accrues forever — past ~2026-08-28 it is
- *     DEEPER than live, and an unpinned read would silently drift phase verdicts from then on. The
+ *     365 points ≈ 91d. The archive accrues forever and has been DEEPER than live since ~2026-08-28,
+ *     so an unpinned read would silently drift phase verdicts. The
  *     depth-flip test below builds exactly that future and shows the flip (spike→base) an unpinned read
  *     produces and the pin prevents. A 165-item study measured 4/165 such flips full-series vs 0/165
  *     same-span — but see the DEPTH FLOOR note below: the 0/165 same-span figure was later FALSIFIED as

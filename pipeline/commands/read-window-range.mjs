@@ -2,6 +2,7 @@
 // @does Time-of-day range read: reach of a bid/ask in an hour window, exit pricing, hourly grid
 // @ask "is X a falling knife?", "stepping down by the hour?", "does the ask clear midday?" => "<item>" --hourly --days 3 [--ask gp]
 // @ask "does this ask clear?", "price my exit" => "<item>" --ask <gp> --window peak
+// @ask "historically, how has X done?", "X Sunday vs Monday" => "<item>" --trajectory --lookback 120
 // @read hourly: read the raw per-day columns (the drift slope was a non-signal, deleted)
 /**
  * read-window-range.mjs — historical time-of-day RANGE read (lows AND highs) for price placement; the
@@ -51,6 +52,8 @@ import { windowStats, trajectoryRead, floorCeilingTrack, formatFloorCeiling, fmt
 import { maxBuyForExit, breakEven, QUICK_FRESH_MIN, phase } from '../../js/quotecore.js';   // #9 (PLAN-WINDOW-CLEAR B3): --exit back-solves the max profitable buy from an intended exit ask; QUICK_FRESH_MIN gates the stale-live pace guard; `phase` feeds diurnalForecast's post-shock-shape REFUSAL through driftExitFrom's ctx — see the FORECAST-GUARD note below
 import { netMargin } from '../../js/money-math.js';   // PLAN-ESTIMATOR-HONEST-SELL E3: the HONEST best-case margin at the raw exit (never BE-clamped) for the three-part fold line
 import { open as openArchive } from '../lib/market/archive.mjs';   // AC4a: read-only 5m-grain reach where the Tier-1 archive has coverage (degrades to 1h-only when it doesn't)
+import { history1h, deepRange } from '../lib/market/archive-series.mjs';   // --lookback: the deep DESCRIPTIVE per-day table (PLAN-ARCHIVE-HISTORY HD1)
+import { WEEKDAY_LABELS } from '../../js/windowread.mjs';
 import { driftExitFrom } from '../../js/forecast.mjs';   // PLAN-OSCILLATION-CYCLE Chunk 5: the drift-adjusted exit LEVEL folded into the floor/ceiling note (off the in-hand profile+days — no fetch)
 import { estimatePair, estConfLean, askReachFactor, REACH_RELIEF_MIN_VOL } from '../lib/signal/estimators.mjs';   // PLAN-ESTIMATOR-POSTURE AC8: the SHARED reconciliation estimator — the reach-FOLD moved out of the discovery price INTO this validation flow as a DATA POINT (zero new fetch, byte-parity with the screen's fold); RB-3: askReachFactor on its DEFAULT (full-window) basis, so the fold line can print the pre-change number beside the new one instead of swapping it silently
 import { FLIP_NICHES } from '../../js/flip-niches.mjs';   // AC8: the per-niche spec the fold is computed against (--niche, default band)
@@ -71,7 +74,7 @@ for (let i = 0; i < argv.length; i++) {
   if (a.startsWith('--')) { const v = argv[i + 1]; if (v !== undefined && !v.startsWith('--')) i++; continue; }
   positionals.push(a);
 }
-if (!positionals.length) { console.error('usage: node pipeline/commands/read-window-range.mjs "<item or id>" [...more] [--nights 14] [--window 0-8|peak|dip] [--bid <gp>] [--ask <gp>] [--exit <ask> [--margin <gp>]] [--pressure] [--profile] [--trajectory] [--hourly [--days 3]] [--niche band|churn|scalp] [--json] [--out <path>]'); process.exit(1); }
+if (!positionals.length) { console.error('usage: node pipeline/commands/read-window-range.mjs "<item or id>" [...more] [--nights 14] [--window 0-8|peak|dip] [--bid <gp>] [--ask <gp>] [--exit <ask> [--margin <gp>]] [--pressure] [--profile] [--trajectory [--lookback N]] [--hourly [--days 3]] [--niche band|churn|scalp] [--json] [--out <path>]'); process.exit(1); }
 
 // DELIBERATELY ITS OWN LITERAL, *not* WINDOW_RELIABLE_NIGHTS. NIGHTS feeds ~15 call sites here —
 // windowStats ×4, hourProfile ×2, and the quantile/reach/placement/trajectory
@@ -111,7 +114,12 @@ const PRESSURE = A.pressure !== undefined && A.pressure !== false;
 // R1 (PLAN-SIGNAL-RECENCY) — --trajectory: the recency-weighted forward trajectory read (full-day per-day
 // low/high table + floor/ceiling slope classification + a forward-projected next-day low/high band). Its own
 // block, requestable ALONE (the read-trajectory.mjs preset re-execs with just this flag). A bare flag.
-const TRAJ = A.trajectory !== undefined && A.trajectory !== false;
+// --lookback N (HD1): deepen ONLY the printed --trajectory rows and a labelled deep-range line from the archive.
+// Every computed number (fc, projection, drift exit, guards, reach) stays on the live series.
+const LOOKBACK = A.lookback !== undefined ? parseInt(A.lookback, 10) : null;
+if (A.lookback !== undefined && !(LOOKBACK >= 15)) { console.error('error: --lookback needs ≥15 days (the live feed already covers ~15; use --nights below that)'); process.exit(1); }
+const TRAJ = (A.trajectory !== undefined && A.trajectory !== false) || LOOKBACK != null;
+const GUIDE_ERA_START = '2026-09-30';   // GE guides went 3-hourly with a ±20% step; the deep table marks the boundary
 // --hourly [--days N] (PLAN-DIURNAL-HOURLY): the raw per-LOCAL-hour LOW/MID/HIGH diagnostic — the
 // hour-by-hour detail the dip/peak SUMMARY distills away (it exposed a churn item whose break-even sat
 // above its typical hourly high, and another that had secretly broken out +7% in a day). A bare flag;
@@ -342,13 +350,31 @@ for (const want of positionals) {
     const tstats = windowStats(series, { nights: NIGHTS, wStart: 0, wEnd: 0 });   // full-day buckets (match quote-items' trajectory basis)
     const tdays = tstats && Array.isArray(tstats.days) ? tstats.days : [];
     result.mode = result.mode || 'trajectory';
-    log(`\n## ${r.name} — trajectory, last ${tdays.length} day(s) (full-day window low/high, 1h series)`);
+    const deep = LOOKBACK != null ? history1h(archive, r.id, series, { days: LOOKBACK + 1 }) : null;
+    const deepStats = deep ? windowStats(deep.series, { nights: LOOKBACK, wStart: 0, wEnd: 0 }) : null;
+    const rows = deepStats && Array.isArray(deepStats.days) && deepStats.days.length ? deepStats.days : tdays;
+    log(`\n## ${r.name} — trajectory, last ${rows.length} day(s) (full-day window low/high, 1h series)`);
+    if (deep) {
+      const b = deep.basis;
+      const dk = ts => { if (ts == null) return '—'; const d = new Date(ts * 1000); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+      log(b.archiveFrom == null
+        ? `  1h basis: live only (from ${dk(b.liveFrom)}) — the archive held nothing older for this item`
+        : `  1h basis: archive from ${dk(b.archiveFrom)}, live from ${dk(b.liveFrom)} · archive gaps ${b.gapHours}h`);
+    }
     if (!tdays.length) {
       log('  too thin to read a trajectory — need traded daily history.');
       result.trajectory = null;
     } else {
       log(`  day          low          high`);
-      for (const [key, n] of tdays) log(`  ${key}   ${fmt(n.low)}   ${fmt(n.hi)}`);
+      if (deep) {
+        let eraMarked = false;
+        for (const [key, n] of rows) {
+          if (!eraMarked && key >= GUIDE_ERA_START && rows[0][0] < GUIDE_ERA_START) { log(`  ── ${GUIDE_ERA_START}: guide-price era change ──`); eraMarked = true; }
+          log(`  ${key} ${WEEKDAY_LABELS[new Date(key + 'T00:00:00').getDay()]}   ${fmt(n.low)}   ${fmt(n.hi)}`);
+        }
+      } else {
+        for (const [key, n] of tdays) log(`  ${key}   ${fmt(n.low)}   ${fmt(n.hi)}`);
+      }
       const nowT = new Date();
       const todayKeyT = `${nowT.getFullYear()}-${pad2(nowT.getMonth() + 1)}-${pad2(nowT.getDate())}`;
       const liveRef = latest ? (latest.low ?? latest.high ?? null) : null;
@@ -370,9 +396,15 @@ for (const want of positionals) {
         const conf = (pf && pf.confidence === 'ok' && pc && pc.confidence === 'ok') ? 'ok' : 'low';
         log(`  projected next-day: low ~${fmt(pf ? pf.value : null)} · high ~${fmt(pc ? pc.value : null)}  (confidence: ${conf})`);
       }
+      if (deep && rows !== tdays) {
+        const dr = deepRange(rows, latest ? (latest.low ?? latest.high ?? null) : null);
+        if (dr) log(`  deep range (${rows.length}d, description only): floor ${fmt(dr.floor)} (${dr.floorDay}) · ceiling ${fmt(dr.ceiling)} (${dr.ceilingDay})${dr.pos == null ? '' : ` · live at ${Math.round(dr.pos * 100)}% of it`}`);
+        log(`  (the read and projection above use the live ${tdays.length} day(s), not the deep rows)`);
+      }
       log(`  (heuristic, n≈0 — inform-only, never gates; F1-pending)`);
       result.trajectory = {
-        days: tdays.map(([key, n]) => ({ key, low: n.low, hi: n.hi })),
+        days: rows.map(([key, n]) => ({ key, low: n.low, hi: n.hi })),
+        lookback: deep ? { days: LOOKBACK, basis: deep.basis } : undefined,
         classification: fc ? fc.classification : null,
         oscillating: fc ? !!fc.oscillating : null,   // R6: the ranging-bounce qualifier (fc.oscillating)
         floor: fc ? { dir: fc.floor.dir, slope: fc.floor.slope, projected: pf ? pf.value : null } : null,

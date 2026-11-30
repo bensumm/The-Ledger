@@ -48,7 +48,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
 - `add-manual-fill.mjs` — Injects a trade the logger missed, a personal-use withdraw, a banked basis or a revive
 - `analyze-fill-placement.mjs` — Where fills landed in the day's distribution (reach-calibration study)
 - `analyze-record.mjs` — Track-record audit, per-flip-niche retro and n-gated candidates (the /analyze engine)
-- `backfill-archive.mjs` — Repairs missing archive buckets (--dry-run first)
+- `backfill-archive.mjs` — Repairs missing archive buckets; --dry-run (first) also prints the archive's depth
 - `backup-data.mjs` — Private off-repo backup of the trading record; runs itself when due
 - `build-fill-surface.mjs` — Builds the offline fill-surface cache from the archive
 - `declare-owned.mjs` — Maintains the owned-item registry (seed, classify, list)
@@ -1363,8 +1363,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     the marker an unpromoted-source run is indistinguishable from a live one in the F1 record forever
     (any F1/retro consumer must EXCLUDE flagged rows until AF6 promotes). Prints the archive/live split,
     the `shallow` count (series too short for `regimeDrift`, served live instead — see
-    `REGIME_MIN_6H_BUCKETS`), the achieved bucket depth (the pin is a CEILING not a floor: while the archive
-    is shallower than live — 285/365 buckets on 2026-08-07 — `phase()` is NOT live-equivalent), and the
+    `REGIME_MIN_6H_BUCKETS`), the achieved bucket depth (the pin is a CEILING, not a floor), and the
     CORRECTED evidence line (same-span regime flips are real; see `archive-series.mjs`). The banner prints
     on EVERY exit path that renders an archive-sourced regime, including `--mode reverse`, which returns
     before `main()`'s header. Unpromoted — AF6 owns promotion),
@@ -1498,7 +1497,9 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     = the recency-weighted FORWARD read: the full-day per-day low/high table + the shared floor/ceiling
     slope-asymmetry classification + a **forward-projected next-day low/high band** (`js/windowread.mjs`
     `projectTrajectory`, the ONE trend primitive `floorCeilingTrack` is now a two-call wrapper over) —
-    its own block, requestable alone, inform-only n≈0, rides `--json` as `result.trajectory`). `--hourly
+    its own block, requestable alone, inform-only n≈0, rides `--json` as `result.trajectory`). `--lookback N`
+    (HD1, implies `--trajectory`) deepens ONLY the printed day rows + a `deep range` line from the archive;
+    computed numbers stay live (`test/lookback-guard.test.mjs`). `--hourly
     [--days N]` (PLAN-DIURNAL-HOURLY) = the RAW per-LOCAL-hour LOW/MID/HIGH grid: a 7d-avg (median L/M/H)
     block + the last N dates (default 3, most-recent-first) broken out individually, off the pure
     `pipeline/lib/market/hourly-lmh.mjs` `hourlyLMH(series1h,{days})` helper — the hour-by-hour detail the dip/peak
@@ -1940,8 +1941,8 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     DOCTRINE (the already-shipped ⚠⚠ promoted, R-HF-6), not on this number.** Caveats that travel
     with any quote: predictor AND outcome live on smoothed archive 1h highs (a live 5m dump leads
     by up to an hour — day-level early warning, never a tick stop); the baseline is a replay
-    approximation with its divergences named in the header; one era, the 5m archive's ~30-day
-    window; quote M(r)/r\*, never a raw rate. Pure core `breakdownAt`/`pairedCost`/`bootstrapM`/
+    approximation with its divergences named in the header; one era, measured when the 5m archive
+    held ~30 days; quote M(r)/r\*, never a raw rate. Pure core `breakdownAt`/`pairedCost`/`bootstrapM`/
     `beats`/`scoreItem` fixture-pinned in `pipeline/test/fade-outcomes.test.mjs` (incl. the
     Diamond-bolts 12h shape end-to-end). `--json`, `--items N`, `--cost-ratio r`,
     `--item <name|id>`; the 4h outcome horizon is part of the LOCKED spec, deliberately not a flag),
@@ -2060,7 +2061,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     `lib/market/fill-surface.mjs:itemFeaturesFromSeries`; features are strictly BEFORE the reference
     instant and the outcome window strictly after. `--grain 1h|5m`, `--windows`, `--vol-days`,
     `--mid-hours`, `--min-coverage`, `--limit`, `--boot`, `--out`, `--dry-run`. ⚠ **Build at `1h`, not
-    `5m`, despite 1h's measured bias** (2026-08-08): the 5m archive is only 30d deep and a 5m build yields
+    `5m`, despite 1h's measured bias** (2026-08-08): the 5m archive was then only 30d deep and a 5m build yields
     **n=10** per `>=10m` cell against **576** at 1h — it trades a ~9pp calibration bias for an unusable
     sample. The bias is carried as a REPORTED correction instead (`grainBiasPp`), never applied.
     READ-ONLY against the archive, writes only its own artifact, never in a commit/sync path — NO live
@@ -2231,7 +2232,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     cold archive, never throws. `newestBucket(grain='1h')` (PLAN-DAEMON-SUBSYSTEM Chunk 1a) is the
     READ-ONLY index-covered `SELECT MAX(ts) WHERE grain=?` — newest stored ts (unix s) for a grain, or
     `null` on a cold/empty archive (never throws); the cache-warm guard's "how cold is the /1h archive"
-    freshness probe. Backs `loadDaily`
+    freshness probe; `oldestBucket` is its MIN twin. Backs `loadDaily`
     (with a one-time `daily_seed` import of the pre-D0 `.cache/daily` mids). Surgically suppresses the
     one `node:sqlite` ExperimentalWarning via a `process.emitWarning` filter installed before a
     `createRequire` load — no global `--no-warnings` flag on any script. CLI: `node
@@ -2250,15 +2251,15 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     byte-identical" a property rather than a promise). The pin exists because `phase()` is DEPTH-dependent
     (`baseMid`/`peakMid` both move with history length: 4/165 verdicts flip full-series vs 0/165 same-span)
     and the archive accrues forever, so past ~2026-08-28 an unpinned read would drift silently. It is a
-    CEILING, not a floor — it cannot add depth the archive lacks, so until the archive passes 91.25d
-    `phase()` is not live-equivalent (Snape grass reads `spike` live / `decay` archive) and `onSource`
-    carries the achieved bucket count so callers say so. ⚠ The pin fixes the DEPTH artifact ONLY — the
+    CEILING, not a floor — it cannot add depth the archive lacks; `onSource`
+    carries the achieved bucket count. ⚠ The pin fixes the DEPTH artifact ONLY — the
     once-claimed "same-span ⇒ no flips, none is data quality" was FALSIFIED 2026-08-08 (2/60 same-span
     six-way flips and 1/60 GATE flips in the 00:00–02:00 local window, from ±1gp rounding tipping a discrete
     threshold; the Red d'hide chaps case OPENS the falling exclusion on an item live excludes). The reader
     also enforces a DEPTH FLOOR (`REGIME_MIN_6H_BUCKETS`): an archive slice too short for `regimeDrift` is
     served LIVE and reported as `shallow`, because a short series yields `{ok:false}` → label `unknown` →
     the falling exclusion silently un-gates. Consumer: `screen-flip-niches.mjs --archive-regime` (AF5b).
+    `history1h`/`deepRange` (HD1): deep DESCRIPTIVE 1h for `--lookback`; never a guard input.
     Pinned by `pipeline/test/archive-series.test.mjs` + `pipeline/test/archive-6h-pin.test.mjs`),
     **`forward-reach.mjs`** (RE-EXPORT SHIM only — the primitives MOVED to `js/forward-reach.mjs` at
     PLAN-REACH-SURFACE chunk 0 and are documented in the `js/` inventory above; this path survives so
@@ -3246,7 +3247,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     reproduced** — a 250d unpinned read flips `phase()` `spike`→`base` (both depth-dependent inputs,
     `baseMid` 1000→3000 and `peakMid` 1200→3000) where the pinned read does not, while `regimeDrift`'s
     classification/driftPct are IDENTICAL across the same depth change; the pin is a CEILING not a floor
-    (a short archive stays short and moves `baseMid` — why AF6 must wait for 91.25d of archive); the five
+    (a short archive stays short and moves `baseMid`); the five
     wire keys only, with `sourceBuckets`/`ts` provably absent; `sixHourReader`'s no-handle path
     returning the live call's OWN object from one same-id call — the default-off byte-identity guard —
     plus its empty-archive and throwing-handle live fallbacks and the achieved-depth `onSource` hook; and

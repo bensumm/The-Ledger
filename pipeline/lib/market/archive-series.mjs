@@ -6,8 +6,8 @@
  * WHY THIS EXISTS. The scan spends API to DECIDE: it fetches ~93 of ~147 gated band candidates purely
  * to run the Stage-2 gates on them, and that budget is the only reason the fetch reserves
  * (THIN/GEAR/MID_TIER/…) and their crowding-out exist at all. But the Stage-2 gates are 14-day HISTORY
- * reads, and `pipeline/.market-archive.sqlite` already holds ~4,489 items × ~70 days at 1h and ~4,438 ×
- * ~30 days at 5m, refreshed for free by the zero-git `cache-warm` daemon off the BULK endpoints. The
+ * reads, and `pipeline/.market-archive.sqlite` already holds months of whole-market 1h and 5m history (its real depth:
+ * `backfill-archive.mjs --dry-run --days all`), refreshed for free by the zero-git `cache-warm` daemon off the BULK endpoints. The
  * marginal API cost of gating one more candidate from here is zero.
  *
  * THE TRAP THIS MODULE EXISTS TO CLOSE. `archive.seriesFor()` returns rows keyed `ts`; every consumer
@@ -32,9 +32,6 @@ export const STORED_GRAINS = new Set(['1h', '5m']);
    itself, so a caller can never accidentally run schema DDL against the live multi-GB DB.
    Returns [] for an unstored grain or an unknown item — callers MUST treat [] as "no archive data,
    fall back to a live fetch", never as "no trades". */
-// @provisional-api: AF4's archive read adapter; first consumer is AF5 (route trajectory/floor through
-// it, shadow-logged) per PLAN-ARCHIVE-FIRST-FUNNEL. Built ahead of its caller deliberately so the
-// ts→timestamp contract is fixture-pinned BEFORE anything depends on it.
 export function archiveSeries(handle, id, grain, { days = null, from = null, to = null, now = null } = {}) {
   if (!handle || !STORED_GRAINS.has(String(grain))) return [];
   const nowS = now != null ? now : Math.floor(Date.now() / 1000);
@@ -49,6 +46,34 @@ export function archiveSeries(handle, id, grain, { days = null, from = null, to 
     highPriceVolume: r.highPriceVolume,
     lowPriceVolume: r.lowPriceVolume,
   }));
+}
+
+/* history1h → { series, basis }: archive rows before the live span, live rows inside it (live fills the
+   archive's holes and tail lag). DESCRIPTION ONLY — never a guard or estimator input (`phase()` and reach are
+   depth-dependent). basis.gapHours = market-wide archive buckets missing before live, which nothing can fill. */
+export function history1h(handle, id, live, { days, now = null } = {}) {
+  const liveRows = (live || []).filter(p => p && p.timestamp != null).slice().sort((a, b) => a.timestamp - b.timestamp);
+  const liveFrom = liveRows.length ? liveRows[0].timestamp : null;
+  const nowS = now != null ? now : Math.floor(Date.now() / 1000);
+  const lo = nowS - days * 86400;
+  const older = handle ? archiveSeries(handle, id, '1h', { from: lo, to: liveFrom != null ? liveFrom - 1 : nowS, now: nowS }) : [];
+  if (!older.length) return { series: liveRows, basis: { archiveFrom: null, liveFrom, gapHours: 0 } };
+  let gapHours = 0;
+  const end = liveFrom != null ? liveFrom : nowS;
+  for (let t = Math.ceil(older[0].timestamp / 3600) * 3600; t < end; t += 3600) if (!handle.hasBucket('1h', t)) gapHours++;
+  return { series: older.concat(liveRows), basis: { archiveFrom: older[0].timestamp, liveFrom, gapHours } };
+}
+
+/* deepRange(windowStats days, liveRef) → floor/ceiling with their days + live's 0..1 position; null if nothing printed. */
+export function deepRange(days, liveRef = null) {
+  let floor = null, floorDay = null, ceiling = null, ceilingDay = null;
+  for (const [key, n] of days || []) {
+    if (n && n.low != null && (floor == null || n.low < floor)) { floor = n.low; floorDay = key; }
+    if (n && n.hi != null && (ceiling == null || n.hi > ceiling)) { ceiling = n.hi; ceilingDay = key; }
+  }
+  if (floor == null || ceiling == null) return null;
+  const pos = (liveRef != null && ceiling > floor) ? (liveRef - floor) / (ceiling - floor) : null;
+  return { floor, floorDay, ceiling, ceilingDay, pos };
 }
 
 /* aggregate1hTo6h(rows) → the same shape, re-bucketed to aligned 6h windows.
@@ -152,23 +177,12 @@ export function aggregate1hTo6h(rows) {
    of `FC_FLAT_FRAC × price` has a coin-flip regime label from ANY source, and the falling-exclusion gate
    hangs off it (docs/BACKLOG.md bug 18 — wants a deadband, not a bare threshold).
 
-   And it gets WORSE with time, not better. Today the archive (~71d) is SHALLOWER than live (91d);
-   past ~2026-08-28 it will be DEEPER, and an unpinned archive read would silently drift phase verdicts
-   as the archive accrues forever. So the pin lives HERE, applied once at the source — not at each call
-   site, where the next consumer would forget it. `regimeDrift` itself is immune
-   (`windowStats(nights:20)`, quotecore.js:182 — it keeps the last 20 local days whatever you feed it),
-   but it reads the SAME series `phase()` does, so pinning once covers both.
-
-   ⚠ THE PIN IS A CEILING, NOT A FLOOR — and that matters TODAY (measured 2026-08-07, AF5b build).
-   It can trim a too-deep archive down to live's window; it cannot conjure depth the archive does not
-   have. While the archive is SHALLOWER than live (285 of 365 buckets, 71.0d vs 91.0d as of build day)
-   the two series are still not same-span, so `phase()` is NOT live-equivalent — verified on the very
-   item §8 named: Snape grass reads `spike` on live 91d and `decay` on the pinned 71d archive (identical
-   regime label `falling/cooling` on both), and Raw halibut reads `base` live / `spike` archive. §8's
-   reassuring "0/165 same-span" was obtained by trimming the DEEPER source; a production read has no
-   live series to trim against, so it cannot reproduce that condition until the archive itself passes
-   365×6h ≈ 91.25 days (projected ~2026-08-28). AF6 must not promote the 6h read for phase() before
-   then — `sixHourReader` reports the achieved bucket count per read so a caller can say so out loud.
+   The archive accrues forever and is deeper than live, so an unpinned archive read would drift phase
+   verdicts. So the pin lives HERE, applied once at the source — not at each call site, where the next
+   consumer would forget it. `regimeDrift` itself is immune (`windowStats(nights:20)`, quotecore.js:182),
+   but it reads the SAME series `phase()` does, so pinning once covers both. The pin is a CEILING, not a
+   floor: it trims a deeper archive to live's window and cannot add depth; `sixHourReader` reports the
+   achieved bucket count per read.
 
    `sourceBuckets` IS STRIPPED HERE. aggregate1hTo6h attaches a descriptive per-window count that the
    live wire shape does not have. Anything that serialises a 6h point (a suggestions.jsonl row, a

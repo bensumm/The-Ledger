@@ -14,7 +14,7 @@
  * forward-projected next-day low/high band (the projectTrajectory primitive's new forward read).
  *
  * All flags are forwarded verbatim to read-window-range.mjs (so --nights / --json / --out work):
- *   node pipeline/commands/read-trajectory.mjs "<item or id>" [...more] [--nights 14] [--json]
+ *   node pipeline/commands/read-trajectory.mjs "<item or id>" [...more] [--nights 14] [--lookback N] [--json]
  */
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +24,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const target = path.join(here, 'read-window-range.mjs');
 const args = process.argv.slice(2);
 if (!args.length || args.every(a => a.startsWith('--'))) {
-  console.error('usage: node pipeline/commands/read-trajectory.mjs "<item or id>" [...more] [--nights 14] [--json]');
+  console.error('usage: node pipeline/commands/read-trajectory.mjs "<item or id>" [...more] [--nights 14] [--lookback N] [--json]');
   process.exit(1);
 }
 // --trajectory is appended AFTER the forwarded args (not prepended): read-window-range's positional

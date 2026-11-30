@@ -8,6 +8,27 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## pipeline 2026-11-30 — PLAN-ARCHIVE-HISTORY HD0 + HD1: the history reads can see the archive (no APP_VERSION bump)
+
+Ben asked why "historically, is Monday midnight a good time to buy X" was answered from the live ~15-day feed (2
+Sunday→Monday pairs) while the archive held 26. Two causes: no command read archive depth for a history question,
+and nothing printed the archive's real depth, so stale prose ("~70 days") got quoted.
+
+**HD0.** `backfill-archive.mjs --dry-run` prints each grain's span (`oldestBucket`, new in `archive.mjs`), opens the
+DB read-only, and accepts `--days all`. The stale depth prose in `archive-series.mjs`, `fill-surface.mjs`, the
+6h-pin test and README is now dated past tense.
+
+**HD1.** `read-window-range.mjs --lookback N` (so also `read-trajectory.mjs`) prints the per-day table N days deep,
+weekday-labelled with the 2026-09-30 guide era marked, plus a `deep range` line (floor/ceiling and where live sits).
+It deepens description ONLY: the classification, projection, drift exit, `phase()` guard and reach keep the live
+14 days. An adversarial review measured why: `phase()` on 180 days of history flips 82 of the top 300 items, 75 of
+them to `base`, which would switch off the post-shock forecast refusal. `pipeline/test/lookback-guard.test.mjs`
+fails if any guard or estimator call receives the deep series. Measured once (not a test): the default path's
+stdout and `--json` are byte-identical to before (fetch cache, two items), and with `--lookback` every field except
+the deep rows is identical. `--lookback` needs ≥15 days; the table shows that many complete days. New seam `history1h` + `deepRange` in `archive-series.mjs`, whose provisional entry is removed
+(its pass test, a live consumer, was already met). A new `@ask` routes "historically / vs its history / Sundays vs
+Mondays" to it. Weekday-shift reads were NOT built: PLAN-WEEKLY-CYCLE's WK2 found no per-item weekly cycle.
+
 ## pipeline 1.9.1 — 2026-11-24 — PLAN-LEAN LN2 bug fixes (no APP_VERSION bump)
 
 - Held-lot "typical exit" rungs (`quote-items.mjs`, `formatExitRungs` in `emit.mjs`) mark each rung under break-even and end with `BE <price>`. Never floored.

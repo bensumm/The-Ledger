@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @does Repairs missing archive buckets (--dry-run first)
+// @does Repairs missing archive buckets; --dry-run (first) also prints the archive's depth
 /* backfill-archive.mjs — the DELIBERATE hole-repair job for the Tier-1 SQLite market archive.
  *
  * WHY THIS EXISTS (audit 2026-07-27). Every ROUTINE path that writes /1h buckets is capped:
@@ -45,7 +45,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const t = argv[i];
     if (t === '--dry-run') a.dryRun = true;
-    else if (t === '--days') a.days = Number(argv[++i]);
+    else if (t === '--days') { const v = argv[++i]; a.days = v === 'all' ? 'all' : Number(v); }
     else if (t === '--grain') a.grain = String(argv[++i]);
     else if (t === '--limit') a.limit = Number(argv[++i]);
     else if (t === '--pace') a.pace = Number(argv[++i]);
@@ -82,21 +82,36 @@ export function holeRuns(missing, step) {
 
 const iso = ts => new Date(ts * 1000).toISOString().replace('.000Z', 'Z');
 
+export function spanLine(grain, oldest, newest, stored) {
+  if (oldest == null || newest == null) return `span /${grain}: empty — nothing archived on this grain`;
+  const days = (newest - oldest) / 86400;
+  return `span /${grain}: ${iso(oldest)} → ${iso(newest)} (${days.toFixed(1)}d) · ${stored} bucket(s) stored`;
+}
+
 async function main() {
   const a = parseArgs(process.argv.slice(2));
   if (a.help) {
-    console.log('usage: backfill-archive.mjs [--days N] [--grain 1h|5m] [--dry-run] [--limit N] [--pace ms]');
+    console.log('usage: backfill-archive.mjs [--days N|all] [--grain 1h|5m] [--dry-run] [--limit N] [--pace ms]');
     return 0;
   }
   const step = GRAIN_STEP[a.grain];
   if (!step) { console.error(`unknown --grain '${a.grain}' (want 1h or 5m)`); return 1; }
-  if (!Number.isFinite(a.days) || a.days <= 0) { console.error('--days must be a positive number'); return 1; }
+  if (a.days !== 'all' && (!Number.isFinite(a.days) || a.days <= 0)) { console.error('--days must be a positive number or "all"'); return 1; }
 
-  const windows = windowsFor(a.grain, a.days, Date.now());
-  const db = openArchive();
+  let db;
+  try { db = openArchive(undefined, { readonly: a.dryRun }); }
+  catch (e) { console.error(`cannot open the archive${a.dryRun ? ' read-only' : ''}: ${e?.message || e}`); return 1; }
   let filled = 0, empty = 0, failed = 0, skipped = 0;
 
   try {
+    const oldest = db.oldestBucket(a.grain), newest = db.newestBucket(a.grain);
+    const all = a.days === 'all';
+    if (all) {
+      if (oldest == null) { console.log(spanLine(a.grain, null, null, 0)); return 0; }
+      a.days = Math.ceil((Date.now() / 1000 - oldest) / 86400);
+    }
+    const windows = windowsFor(a.grain, a.days, Date.now()).filter(w => !all || w >= oldest);
+    console.log(spanLine(a.grain, oldest, newest, db.bucketCount(a.grain)));
     const missing = windows.filter(w => !db.hasBucket(a.grain, w));
     const runs = holeRuns(missing, step);
 
@@ -111,7 +126,7 @@ async function main() {
     }
 
     if (a.dryRun) {
-      console.log(`\n--dry-run: fetched nothing. Repair with: node pipeline/commands/backfill-archive.mjs --days ${a.days}${a.grain === '1h' ? '' : ` --grain ${a.grain}`}`);
+      console.log(`\n--dry-run: fetched nothing. Repair with: node pipeline/commands/backfill-archive.mjs --days ${all ? 'all' : a.days}${a.grain === '1h' ? '' : ` --grain ${a.grain}`}`);
       return 0;
     }
 

@@ -21,7 +21,7 @@
 process.env.TZ = 'UTC';   // pin BEFORE any Date use; every `now` below is injected explicitly too
 
 import assert from 'node:assert/strict';
-import { windowsFor, holeRuns } from '../commands/backfill-archive.mjs';
+import { windowsFor, holeRuns, spanLine } from '../commands/backfill-archive.mjs';
 
 let n = 0;
 function ok(name, fn) { fn(); n++; console.log('  ✓ ' + name); }
@@ -82,6 +82,12 @@ ok('holeRuns: an isolated bucket is a run of 1; an empty input is no runs', () =
   const base = Math.floor(Date.UTC(2026, 0, 15, 0, 0, 0) / 1000);
   assert.deepEqual(holeRuns([base], HOUR).map(r => r.n), [1]);
   assert.deepEqual(holeRuns([], HOUR), []);
+});
+
+ok('spanLine: states the real depth in days, and says so plainly on a cold grain', () => {
+  const o = Math.floor(Date.UTC(2026, 4, 29, 3, 0, 0) / 1000), nw = o + 10 * 86400 + 12 * HOUR;
+  assert.equal(spanLine('1h', o, nw, 252), 'span /1h: 2026-05-29T03:00:00Z → 2026-06-08T15:00:00Z (10.5d) · 252 bucket(s) stored');
+  assert.match(spanLine('5m', null, null, 0), /empty/);
 });
 
 console.log(`All ${n} checks passed.`);

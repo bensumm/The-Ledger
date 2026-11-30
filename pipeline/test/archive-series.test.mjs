@@ -24,7 +24,7 @@
  *     buckets ARE exact). Error tracks AGE — the /timeseries 15.2d horizon — not coverage.
  */
 import assert from 'node:assert/strict';
-import { archiveSeries, aggregate1hTo6h, STORED_GRAINS } from '../lib/market/archive-series.mjs';
+import { archiveSeries, aggregate1hTo6h, STORED_GRAINS, history1h, deepRange } from '../lib/market/archive-series.mjs';
 
 let pass = 0;
 const ok = (name, fn) => { fn(); pass++; console.log('  ✓ ' + name); };
@@ -110,6 +110,44 @@ ok('empty / malformed input degrades to [] rather than throwing', () => {
   assert.deepEqual(aggregate1hTo6h([]), []);
   assert.deepEqual(aggregate1hTo6h(null), []);
   assert.deepEqual(aggregate1hTo6h([null, { timestamp: null }]), []);
+});
+
+// --- history1h / deepRange (PLAN-ARCHIVE-HISTORY HD1) ---
+const H = 3600, T0 = 1790000000 - (1790000000 % H);
+const arow = (ts, lo) => ({ ts, avgHighPrice: lo + 10, avgLowPrice: lo, highPriceVolume: 5, lowPriceVolume: 5 });
+const lrow = (ts, lo) => ({ timestamp: ts, avgHighPrice: lo + 10, avgLowPrice: lo, highPriceVolume: 5, lowPriceVolume: 5 });
+// archive: hours 0..9 stored except hour 3 (market-wide hole) and hour 8 (inside live's span)
+const stored = new Set([0, 1, 2, 4, 5, 6, 7, 9].map(h => T0 + h * H));
+const fakeHandle = {
+  seriesFor: (id, grain, { from, to }) => [...stored].sort((a, b) => a - b).filter(t => t >= from && t <= to).map(t => arow(t, 100)),
+  hasBucket: (grain, t) => stored.has(t),
+};
+const live = [lrow(T0 + 6 * H, 200), lrow(T0 + 7 * H, 200), lrow(T0 + 8 * H, 200), lrow(T0 + 9 * H, 200)];
+
+ok('history1h: archive before live, live rows untouched inside its span (fills the archive hole at hour 8)', () => {
+  const liveCopy = JSON.parse(JSON.stringify(live));
+  const { series, basis } = history1h(fakeHandle, 1, live, { days: 1, now: T0 + 10 * H });
+  assert.deepEqual(series.map(r => (r.timestamp - T0) / H), [0, 1, 2, 4, 5, 6, 7, 8, 9]);
+  assert.ok(series.slice(-4).every(r => r.avgLowPrice === 200), 'the live span is the live rows');
+  assert.ok(series.slice(0, 5).every(r => r.avgLowPrice === 100), 'older hours come from the archive');
+  assert.deepEqual(basis, { archiveFrom: T0, liveFrom: T0 + 6 * H, gapHours: 1 }, 'only hour 3 is unfillable');
+  assert.deepEqual(live, liveCopy, 'never mutates the live series');
+});
+
+ok('history1h: no handle, or nothing older in the archive, returns the live series alone', () => {
+  const a = history1h(null, 1, live, { days: 1, now: T0 + 10 * H });
+  assert.deepEqual(a.series, live);
+  assert.equal(a.basis.archiveFrom, null);
+  const b = history1h(fakeHandle, 1, live, { days: 0.1, now: T0 + 10 * H });   // window starts inside live's span
+  assert.deepEqual(b.series, live);
+});
+
+ok('deepRange: floor/ceiling with their days and where live sits; null when nothing printed', () => {
+  const days = [['2026-08-01', { low: 300, hi: 340 }], ['2026-08-02', { low: 280, hi: 390 }], ['2026-08-03', { low: null, hi: 350 }]];
+  assert.deepEqual(deepRange(days, 335), { floor: 280, floorDay: '2026-08-02', ceiling: 390, ceilingDay: '2026-08-02', pos: 0.5 });
+  assert.equal(deepRange(days).pos, null, 'no live price → no position');
+  assert.equal(deepRange([['2026-08-01', { low: null, hi: null }]], 1), null);
+  assert.equal(deepRange([]), null);
 });
 
 console.log(`  ${pass} assertion group(s) passed`);

@@ -256,6 +256,19 @@ ok('newestBucket degrades to null on a cold archive (never throws)', () => {
   h.close();
 });
 
+ok('oldestBucket returns the min ts per grain, null when cold', () => {
+  const h = open(':memory:');
+  const D1 = 1750291200;
+  assert.equal(h.oldestBucket('1h'), null, 'cold archive → null');
+  h.append('1h', D1 + 3600, { 560: { avgHighPrice: 100, avgLowPrice: 90, highPriceVolume: 5, lowPriceVolume: 4 } });
+  h.append('1h', D1, { 560: { avgHighPrice: 100, avgLowPrice: 90, highPriceVolume: 5, lowPriceVolume: 4 } });
+  h.append('5m', D1 - 7200, { 560: { avgHighPrice: 1, avgLowPrice: 1, highPriceVolume: 1, lowPriceVolume: 1 } });
+  assert.equal(h.oldestBucket('1h'), D1, 'oldest /1h, not the earlier /5m one');
+  assert.equal(h.oldestBucket('5m'), D1 - 7200);
+  assert.equal(h.oldestBucket(), D1, "defaults to grain '1h'");
+  h.close();
+});
+
 ok('the tests never target the real archive DB', () => {
   // structural guard: DEFAULT_DB is a real on-disk path outside .cache/, and this suite must not use it.
   assert.ok(/\.market-archive\.sqlite$/.test(DEFAULT_DB));

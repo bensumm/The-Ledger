@@ -299,7 +299,7 @@ export function askAtFillRate(item, { targetP, horizon = 3, surface = null, surf
       // pairs, n=330 over ~115 items: +0.5% 77.3→82.7, +1% 65.5→73.9, +2% 46.4→55.8 (McNemar p<0.001),
       // +3% 33.9→39.7, +8% 7.6→7.6). Pooled across all tiers the gap is only 0.7–2.0pp, which is why it
       // hid; the "converges to zero at +8%" story is true POOLED and false CONDITIONALLY — on `>=10m` the
-      // gap PEAKS at +2%, the working range. Rebuilding at 5m is NOT the fix: the 5m archive is 30d deep
+      // gap PEAKS at +2%, the working range. Rebuilding at 5m is NOT the fix: the 5m archive was 30d deep then
       // and yields n=10 per `>=10m` cell against 576 at 1h, trading a 9pp bias for an unusable sample.
       // So the bias is SHOWN, never silently applied — a decision-mover ships as a visible comparison,
       // not a swap (Ben, gate-on-error-cost-not-n). The consumer decides whether to lean on it.
