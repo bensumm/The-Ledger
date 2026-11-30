@@ -131,7 +131,8 @@
  *   · timedLap.peakReality / dipReality / bidBasis — absent before 2026-08-12. The reality flag was rendered but
  *     never written until then, so the guard is unmeasurable on older rows: absent ≠ clean.
  *   · asym — pAskAt/pBidAt exist only on 2026-08-12..pipeline 1.9.0 rows (guarded/unguarded indistinguishable elsewhere). The WHOLE object is absent on
- *     admitSkip rows before 2026-08-21 (first 44 unthreaded) and on ANY churn skip row (symmetric ⇒ none computed): split on mode AND date.
+ *     admitSkip rows before 2026-08-21 (first 44 unthreaded), on ANY churn skip row (symmetric ⇒ none computed) and on every
+ *     admitSkip:'falling' row (dropped before pricing): split on mode, date AND admitSkip.
  *   · grade — absent on all rows before 2026-07-12.
  */
 import fs from 'node:fs';

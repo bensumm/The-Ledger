@@ -1016,7 +1016,7 @@ response an agent needs). Current per-script behavior (facts, not doctrine):
   rendered a shown sell netting −6/u and still graded S+, because grade follows rank and nothing re-read
   the displayed pair. The second gate NAMES what it dropped in a `skipped: …` footer rather than dropping
   silently: it runs on n≈0, so a wrong drop has to be visible to be safe, and each dropped row is still
-  written to `suggestions.jsonl` carrying an `admitSkip` marker (falling drops too): an uncensored sample.
+  written to `suggestions.jsonl` carrying an `admitSkip` marker (falling drops: `'falling'`, no asym).
   A dropped row also carries the `asym` shadow (PP0) — the disagreement this sample exists to settle is
   reach-fold-vs-asym, and until that field was threaded the dropped rows could not answer it. Absent on a
   churn skip row by design (symmetric fill shape ⇒ no asym pair) and on every row logged before it shipped;

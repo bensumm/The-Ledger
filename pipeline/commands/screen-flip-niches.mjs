@@ -1129,7 +1129,7 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null }, q
     if (sv.rescued) disc.rescued++;
     if (!sv.keep) {
       disc[sv.discardReason]++; dropWhy(mode, s.id, sv.discardReason);
-      if (sv.discardReason === 'falling') fallingRows.push({ id: s.id, row });
+      if (sv.discardReason === 'falling' && POSTURE !== 'overnight') fallingRows.push({ id: s.id, row });
       continue;
     }
     const rescued = sv.rescued;

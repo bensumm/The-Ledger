@@ -60,6 +60,10 @@
  *   "Loses materially" = stratum n ≥ 30 picks on ≥ 10 days with EV-per-pick CI upper bound < 0. A
  *   materially-losing stratum keeps its gate in any recommendation (narrower rule), whatever the
  *   headline verdict.
+ * ── AMENDMENT (2026-11-30, written BEFORE any admitSkip:'falling' row was scored) ──
+ *   From 0.76.6 the scan logs falling-excluded band/churn rows (admitSkip 'falling'; active posture only),
+ *   so post-era B+ is real board rows. The pre era is frozen and INCONCLUSIVE, so the re-run decides on the
+ *   POST-2026-09-30 era alone, with the same statistic, margins, knife strata and UNDERPOWERED floor.
  * Everything else (tiers, fill/completion rates, gp/day at buy limits, label agreement, label flip
  * rate, arm P) is DESCRIPTIVE. gp/day uses qty = min(limit, 5% of the prior-24h min-side volume) —
  * an INFERRED sizing, not a measured one.
