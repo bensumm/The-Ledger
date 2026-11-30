@@ -55,7 +55,7 @@ test('A1 the admitMinNet drop THREADS asymEr onto the retained row', () => {
 
 test('A2 the admitSkip ledger entry logs the asym shadow, via the SHARED reshaper', () => {
   // MUTANT: delete `asym: asymShadow(r.asymEr)` from the .concat(skippedRows.map(…)) entry — red.
-  const skipBlock = SCREEN.match(/admitSkip: 'below-shown-net',[\s\S]{0,400}?\}\)\)\)\);/);
+  const skipBlock = SCREEN.match(/admitSkip: 'below-shown-net',[\s\S]{0,400}?\}\)\)\)/);
   assert.ok(skipBlock, 'sanity: the admitSkip ledger entry is still recognisable in source');
   assert.match(skipBlock[0], /asym: asymShadow\(r\.asymEr\)/,
     'the dropped row must log the same asym shadow a surfaced row logs');
@@ -117,4 +117,14 @@ test('B the skipped row and a surfaced row reshape IDENTICALLY off the same asym
   const skipped = suggestionEntry(skipRow, { itemId: 27652, cls: 'liquid', verdict: null, grade: null,
     admitSkip: 'below-shown-net', asym: asymShadow(asymEr) });
   assert.deepEqual(skipped.asym, surfaced.asym);
+});
+
+test('F1 a falling-excluded row is logged as admitSkip falling at its quote pair, never surfaced', () => {
+  // MUTANT: drop the push or the concat — red. (provisional falling-skip-log)
+  assert.match(SCREEN, /if \(sv\.discardReason === 'falling'\) fallingRows\.push\(\{ id: s\.id, row \}\);/);
+  assert.match(SCREEN, /\.concat\(fallingRows\.map\(r => suggestionEntry\(r\.row, \{[\s\S]{0,200}?verdict: null, grade: null, posture: POSTURE, admitSkip: 'falling',/);
+  const e = suggestionEntry({ quickBuy: 98, optBuy: 95, quickSell: 105, optSell: 110, regimeLabel: 'falling' },
+    { itemId: 1, verdict: null, grade: null, admitSkip: 'falling' });
+  assert.equal(e.admitSkip, 'falling'); assert.equal(e.verdict, null);
+  assert.deepEqual([e.optBuy, e.optSell, e.regime], [95, 110, 'falling']);
 });

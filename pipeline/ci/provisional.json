@@ -114,5 +114,13 @@
     "files": [
       "pipeline/lib/render/digest-extras.mjs"
     ]
+  },
+  {
+    "id": "falling-skip-log",
+    "decideBy": "2027-01-25",
+    "passTest": "re-run falling-exclusion-study.mjs's pre-registered rule on the logged admitSkip:'falling' rows once the post-2026-09-30 era holds >=20 days and >=100 of them; CONFIRMED -> propose admitting fallers (inform first), otherwise delete this logging",
+    "files": [
+      "pipeline/commands/screen-flip-niches.mjs"
+    ]
   }
 ]

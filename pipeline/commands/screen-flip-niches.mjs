@@ -1097,6 +1097,7 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null }, q
   const dist = {};
   const disc = { falling: 0, notRising: 0, breakdown: 0, posture: 0, rescued: 0, reject: 0, caution: 0, negNet: 0, subBeNet: 0, notFalling: 0, partition: 0 };  // post-fetch discard reasons (--stats)
   const skippedNames = [];
+  const fallingRows = [];   // falling-excluded rows, logged as admitSkip 'falling' (provisional falling-skip-log)
   const skippedRows = [];   // the same drops, kept for the ledger — see the admitSkip marker at logSuggestions  // rows dropped by spec.admitMinNet — NAMED in the --full footer + `drops` summary (FD7), never a silent drop
   const rejected = [];   // reject names for the dump only (drops.rejected, capped at 100 in dropAccounting)
   const rejReasons = {};   // P2: reject reason → count, for the `rejected: N (top reasons)` footer (--full) + `drops` (FD7)
@@ -1126,7 +1127,11 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null }, q
     // rescue (even if a later gate drops the row), and discardReason maps 1:1 onto the disc counters.
     const sv = surviveMode(mode, row, ph, { phaseRescue: PHASE_RESCUE, posture: POSTURE, thin: s.thin, series5m: series5m && series5m.get(s.id), held: HELD_IDS.has(s.id) });
     if (sv.rescued) disc.rescued++;
-    if (!sv.keep) { disc[sv.discardReason]++; dropWhy(mode, s.id, sv.discardReason); continue; }
+    if (!sv.keep) {
+      disc[sv.discardReason]++; dropWhy(mode, s.id, sv.discardReason);
+      if (sv.discardReason === 'falling') fallingRows.push({ id: s.id, row });
+      continue;
+    }
     const rescued = sv.rescued;
     const name = map.byId[s.id]?.name || ('#' + s.id);
     if (sv.heldFallingOverride) informNotes.push({ id: s.id, text: `⚠ ${name}: shown despite falling (${mode} normally excludes fallers) — you HOLD this item; price-to-clear, not a buy signal` });
@@ -1707,6 +1712,12 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null }, q
       verdict: null, grade: null, posture: POSTURE, admitSkip: 'below-shown-net',
       asym: asymShadow(r.asymEr),
       estBuy: r.est ? r.est.estBuy : null, estSell: r.est ? r.est.estSell : null, estConfidence: estConfLean(r.est),
+    })))
+    // The falling exclusion's would-have-dropped rows, logged at their quote pair so falling-exclusion-study.mjs
+    // can score them (it was INCONCLUSIVE for want of exactly these rows). Never surfaced.
+    .concat(fallingRows.map(r => suggestionEntry(r.row, {
+      itemId: r.id, cls: liqClass(r.row), volDay: r.row.volDay, volSrc: VOL_SRC_LABEL,
+      verdict: null, grade: null, posture: POSTURE, admitSkip: 'falling',
     }))));
       // PLAN-REMOVE-DEPTH-PRESSURE-READS chunk 2: the DC3 `demandRegime` shadow field was REMOVED with demandRegime.
 

@@ -8,6 +8,16 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 0.76.6 — 2026-11-30 — log falling-excluded rows; drop the reverse gate's false rationale
+
+`falling-exclusion-study.mjs` was INCONCLUSIVE because the rows it needed, band/churn rows dropped by the
+falling exclusion, were never logged with their prices. They now are, at their quote pair, as
+`admitSkip:'falling'` (never surfaced; provisional `falling-skip-log`). No behaviour change: `readSuggestionLines`
+skips them unless asked (`includeFallingSkips`), so `/analyze` and the joins read the same ledger as before. The reverse-flip
+gate's "rising continues, so the rebuy comes higher" comment is removed: `reverse-gate-study.mjs` measured rising
+items reverting most. The gate itself is unchanged pending its decide-by. APP_VERSION bump for the comment in a
+served module.
+
 ## 0.76.5 — 2026-11-30 — the DL2/DL4 dip/flush loop is deleted (scan skill 4.4)
 
 Ben approved deleting the reactive flush dip-buy loop after a pre-registered experiment and an adversarial

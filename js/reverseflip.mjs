@@ -68,7 +68,7 @@ export function invertedRegimeGate(trajectory) {
     ? trajectory
     : (trajectory && typeof trajectory.shape === 'string' ? trajectory.shape : null);
   switch (shape) {
-    // sell now, rebuy at a HIGHER floor tomorrow → loses by construction.
+    // Its "the rise continues" premise measured false (reverse-gate-study.mjs); kept pending the decide-by.
     case 'rising':   return { decision: 'reject', shape, reason: 'regime-rising' };
     // top of range; the "buy back higher" risk on the rebuy leg → reject the surfacing.
     case 'elevated': return { decision: 'reject', shape, reason: 'regime-elevated' };

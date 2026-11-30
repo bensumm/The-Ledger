@@ -361,6 +361,17 @@ ok('unparseable / ts-less lines are KEPT in the active file, never dropped', () 
   assert.ok(!active.includes(row(MAY, 1)), 'the dated prior-month row rotated out');
 });
 
+ok('falling-excluded rows are read only on request; every other row is untouched', () => {
+  const rows = [JSON.stringify({ ts: 1, itemId: 1, verdict: 'A' }),
+    JSON.stringify({ ts: 2, itemId: 2, verdict: null, admitSkip: 'falling' }),
+    JSON.stringify({ ts: 3, itemId: 3, verdict: null, admitSkip: 'below-shown-net' })];
+  const t = tmpFixture(rows);
+  try {
+    assert.deepEqual(readSuggestionLines({ ledger: t.ledger, archiveDir: t.archiveDir }), [rows[0], rows[2]]);
+    assert.deepEqual(readSuggestionLines({ ledger: t.ledger, archiveDir: t.archiveDir, includeFallingSkips: true }), rows);
+  } finally { fs.rmSync(t.dir, { recursive: true, force: true }); }
+});
+
 ok('currentMonthKey is UTC YYYY-MM', () => {
   assert.equal(currentMonthKey(NOW), '2026-07');
   assert.equal(currentMonthKey(Date.parse('2026-01-01T00:00:00Z')), '2026-01');
