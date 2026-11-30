@@ -3,7 +3,7 @@
 // @ask "run the EPL2 placement test", "does a deeper bid beat the band bid?" => [--json path]
 // @read pre-registered: read the verdict lines
 /* join-entry-placement.mjs — EPL2, read-only over the 1h archive, on the EPL2a harness (placement.mjs).
- * FROZEN-AT: <to be filled with the commit sha>. A real-archive run refuses until this holds a sha; the output says
+ * FROZEN-AT: 6996d1ab905a. A real-archive run refuses until this holds a sha; the output says
  *   whether this file still matches that commit.
  * PRE-REGISTERED RULE (copied from plans/PLAN-ENTRY-PLACEMENT.md, EPL2):
  *   Setups: origins at 13:00 local (fixed UTC−8 days) on a 72h grid; items with ≥20k/d low-side volume in the 14
