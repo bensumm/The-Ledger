@@ -1,6 +1,8 @@
 # PLAN-ENTRY-PLACEMENT — should a pick's bid sit lower in the daily-low range?
 
-Status: **DRAFT v2 (2026-11-25): Ben dropped the placement warning; EPL1 is information only.** Nothing built. Chunk prefix `EPL`.
+Status: **v3 (2026-11-30): EPL2 is the priority and is now one shared placement harness (EPL2a) with lane cells
+(EPL2 entry, EPL2b exit, EPL2c reverse-flip mirror); the spec was adversarially reviewed before any build.** EPL1 is
+information only (Ben 2026-11-25). Nothing built. Chunk prefix `EPL`.
 
 **Decision it changes:** which bid `/scan` quotes, and whether a pick with a high bid is pitched at all.
 **If the answer is "no effect":** EPL1's printed placement is deleted (it is provisional), EPL3 never opens, and one line
@@ -70,7 +72,7 @@ Open. Proposed defaults, flagged for veto:
 2. **No cutoff.** p50 and p75 were measured (above) and neither is supported. *Ruled by Ben 2026-11-25.*
 3. **The EC3 dip note is copied to the PASS line only when it reads "≥ the whole net".** *Default: yes.*
 4. **No default bid change until EPL2 clears its bar.** *Default: yes.*
-5. **Plan slot.** This makes five open plans, the ceiling. *Default: accept; PLAN-LEAN closes next.*
+5. **Plan slot.** Three plans are open (ceiling five).
 
 ## Staged chunks
 
@@ -104,51 +106,94 @@ live at 805. From a 01:00 start a drop that large came within 8h on 4 of 178 nig
 - Same `provisional.json` entry as EPL1. EPL2 also reports the drop-from-live share beside each bid depth,
   so the two checks can be told apart.
 
-### EPL2 — the registered test
+### EPL2a — one placement harness (mechanical extraction; Ben 2026-11-30: EPL2 is the priority)
 
-A read-only `pipeline/commands/join-entry-placement.mjs` over the 1h archive. Written before it is run:
+Every lane asks one question: where to rest an order relative to the item's own recent distribution, and what the
+round trip nets after tax with a bail. Today's dip, falling, reverse and amplitude studies each built a replay, and
+`pipeline/lib/market/crash-entry.mjs` already holds a pure fill/exit/bail core (`simulateFill` with volume,
+`exitCertainClear` never below BE, `exitLadder`, bail low/high, censoring, `pairedRows`).
 
-- **Primary:** paired per-setup net of a p25 bid minus a live-price bid, on items whose live print sits above the
-  median of the prior 14 daily lows. Exit: the first 1h high at the 25th percentile of the prior 14 daily highs
-  within 48h of the touch; else the last instasell in that window. After tax.
-- **Win:** day-cluster bootstrap interval excludes zero AND the sign agrees at 24h and 96h exits AND in both
-  halves of the span. Anything else prints "no detectable edge".
-- **Secondary (Holm):** p10, p50, p90, below every prior low; the bottom-quarter cohort; the item class split; volume ≥3k/d versus ≥20k/d;
-  decision hours 01, 07, 13, 19 local.
-- **Below-guide caution (secondary, Ben approved 2026-11-25; in the Holm family):** items over 1m trading more than 1%
-  under the guide, versus the same items within 1%: market-adjusted 24h return, non-overlapping origins, day-cluster
-  interval, from 2026-09-30 with and without 10-17 to 10-31. Scratch, unreviewed: about -0.35% outside that span, with
-  or without a guide update. Guide history is Weird Gloop's per-item 90-day series (save it before the span rolls off).
-  Win: the interval excludes zero in both halves; then a WARN is proposed, never a gate. Null: one BACKLOG line.
-- **Big-ticket multi-day cell (secondary, Holm; Ben 2026-11-30, replaces the deleted amplitude lane):** items ≥1m with
-  a low volume floor (their own stratum, outside the ≥3k/d panel); bid at p50 of the prior 14 daily lows, ask at p50 of
-  the prior 14 daily highs, 96h and 7d exits, bail at the last instasell. This is amplitude's question with a bail;
-  its own walk-forward measured completion only (−2.4%/entry ungated with a bail, scratch, unreviewed).
-- **Honest panel:** universe fixed by volume in the *first* 14 days of each 30-day block, not the last 14 days.
-  Unfilled setups count as zero. Non-overlapping 72h origins for the interval, all origins for sensitivity.
-- **Null branch, stated now:** no detectable edge → EPL3 does not open, EPL1's placement line is deleted, BACKLOG gets one line.
-- **Verification:** fixtures for fill, no-fill, reach, bail and tax; one hand-checked item-day.
-- A separate adversarial reviewer runs on the result before any number is quoted.
+- Extract that core into `pipeline/lib/market/placement.mjs` (pipeline only, so no APP_VERSION) over the
+  `js/forward-reach.mjs` primitives: `scoreRoundTrip(series, t, { legs, fill, bail, clampBE, nowSec })` →
+  `{ status: nofill|exit|bail|censored, fillTs, fillPx, exitTs, exitPx, net, netFrac }`, and `scorePaired` sharing
+  exit and bail settings so two arms cannot desync. Levels arrive pre-resolved from data before `t` (asserted).
+  Reverse is `legs[0].side = 'sell'`.
+- `join-crash-entry.mjs` moves onto it with stdout byte-identical. Every EPL cell and any later lane study calls it.
+- Fixtures: strict vs `≤` fill at equality; zero-volume print never fills; no-fill; censored at archive end; second
+  leg only after the fill; a junk last bucket that the robust bail ignores; tax at TAXCAP and under 50 gp; BE clamp
+  exclude and raise; reverse with a robust forced rebuy; one hand-checked item-day.
 
-### EPL2b — the exit side, relative and conditional (Ben 2026-11-30: folded in, starts after EPL2 lands)
+### EPL2 — the registered test (adversarially reviewed as a spec 2026-11-30; frozen before the first run)
+
+A read-only `pipeline/commands/join-entry-placement.mjs` on the EPL2a harness over the 1h archive.
+
+- **Script and `--selftest` are committed and reviewed before the first real-data run;** the header carries that sha.
+  Anything added after is labelled POST-HOC and decides nothing.
+- **Setups:** origins at 13:00 local (fixed UTC−8 days) on a 72h grid; items with ≥20k/d low-side volume in the 14
+  days BEFORE each 30-day block; origins the production `regimeLabel` reads falling are excluded (the scan never
+  quotes them).
+- **Arms:** control bid = the band proxy, the min avgLow of the last two readable 1h buckets (what the screen quotes);
+  deep bid = p25 of the prior 14 daily lows. A setup is admitted only if the shared ask ≥ `breakEven(control bid)`;
+  the excluded share is printed. Bids rest 24h. Fill = a later bucket with avgLow < bid strictly and lowPriceVolume ≥ 1.
+- **Exit:** the shared ask (p25 of the prior 14 daily highs) reached strictly, with highPriceVolume ≥ 1, within 24h of
+  the fill (Ben's holds: median ~2h, p90 ~23h); else bail at the median avgLow of the window's final 24h. 48h and 96h
+  are sign checks. Printed per arm: fill, win and bail rates, mean win, mean bail, and mid drift on bail vs win.
+- **Statistic:** mean net % of the arm's own bid per setup, after tax, unfilled = 0, no clip; paired deep − control.
+  95% intervals, 4,000 draws, seed fixed in the header; decide on the wider of the day-cluster and item-cluster.
+- **Win:** the paired interval excludes zero in both eras (pre/post 2026-09-30) and the sign agrees at 48h and 96h.
+  **UNDERPOWERED:** fewer than 20 origin days post-era → no claim, EPL1 stays to its decide-by, one re-run.
+  Otherwise "no detectable edge" → EPL3 does not open, EPL1's placement line is deleted, one BACKLOG line.
+- **Secondary (Holm over two):** p50 depth; the bottom-quarter cohort. EPL3 uses p25 only, never a secondary's depth.
+  Descriptive only: p10/p90, decision hours, class and volume splits, a deep bid under today's low on a fading
+  cushion (the `fadingBidAboveTodaysLow` conflict EPL3 must resolve), and EV per slot-hour (an unfilled deep bid
+  ties up a slot).
+- **Below-guide caution (its own registration; Ben approved 2026-11-25):** items over 1m trading >1% under the
+  guide vs within 1%, market-adjusted 24h return, non-overlapping origins, from 2026-09-30, the variant without
+  10-17..10-31 decides. Win (interval excludes zero in both halves) → a WARN is proposed, never a gate; null → one
+  BACKLOG line. **Data deadline:** save Weird Gloop's per-item 90-day guide series for the universe to
+  `pipeline/.cache/` by 2026-12-20; the 09-30 start rolls off around 12-29.
+- **Big-ticket multi-day (its own registration; replaces the deleted amplitude lane's question):** items ≥1m;
+  origins every 5 days at 13:00; bid at p50 of the prior 14 daily lows, resting 24h; ask at p50 of the prior 14
+  daily highs, admitted only if ≥ BE(bid); exit within 96h, robust bail. Win: EV per setup > 0 with the interval
+  excluding zero in both eras → a plan to reopen a big-ticket lane; null → the amplitude BACKLOG line stands.
+
+### EPL2b — the exit side, relative and conditional (Ben 2026-11-30; runs whatever EPL2 finds)
 
 Anchor: **Masori body 52,700,001→54,805,601** (2026-11-30). `verify-pick` said NOT NOW because the ask printed on 2 of
-13 peak-window days. The 14-day window started at a trough of a ~45–59m oscillation that has run since 10-22. Over
-that whole regime, by daily lows and highs, the bid level printed on 34 days and the ask followed within 3 days on
-17. Both the k/14 count and an absolute "bid touched → ask within H" count measure the window's phase, not the exit.
+13 peak-window days. The 14-day window started at a trough of a ~45–59m oscillation that has run since 10-22. Both
+the k/14 count and an absolute "bid touched → ask within H" count measure the window's phase, not the exit.
 
-- Runs whatever EPL2's result is; same script, its own registered rule.
-- **Pairs scored:** the logged band and churn picks in `suggestions.jsonl` (their bid, ask and timestamp), not EPL2's
-  live-above-median panel, so the exit is not selected by a bid condition. Big-ticket (≥10m) is its own stratum.
-- **Two predictors per pick, both from data before its timestamp:** (a) today's check, the ask's k/14 peak-window reach;
-  (b) the relative read: the pick's bid and ask as % offsets from the trailing 7-day median mid, replayed from every
-  prior origin in the item's archive (≥30 days back): P(touch) × E[net | touch], ask within H else bail at the last
-  instasell at H, after tax, unfilled = 0. Primary H = 72h; secondary 24h and 7d (Holm).
-- **Outcome:** the pick's own realised forward net, scored the same way from its timestamp.
-- **Win:** Spearman(b, outcome) − Spearman(a, outcome) > 0 with a day-cluster bootstrap interval excluding zero, in
-  the post-2026-09-30 half AND the earlier half. Secondary: conditioned on live's position in the 45-day range.
+- **Pairs:** the logged band and churn picks that FILLED (strict, volume ≥ 1, within 24h), not EPL2's panel;
+  big-ticket (≥10m) is its own stratum; `admitSkip` rows excluded.
+- **Two predictors, both from data before the pick:** (a) the ask's k/14 peak-window reach; (b) E[net | fill] from
+  the pick's bid and ask as % offsets from the trailing 7-day median mid, replayed over prior origins at the pick's
+  local hour ±1h where origin + 24h + H ≤ the pick's time, needing ≥30 days of prior archive. H = 72h primary.
+- **Outcome:** the pick's realised forward net from its fill, same exit and bail rules.
+- **Win:** Spearman(b) − Spearman(a) > 0, interval excluding zero (wider of day- and item-cluster), in both eras.
+  **UNDERPOWERED:** fewer than 20 pick-days in an era (post-era had 10 on 2026-11-30) → wait and re-run.
+  Win → EPL3b. Null → the exit check stays a WARN, one BACKLOG line.
 - Known sensitivity: EPL2's own exit (p25 of 14 daily highs) is an absolute count of the kind this chunk tests.
-- Win → EPL3b. Null → the exit check stays a WARN, one BACKLOG line.
+
+### EPL2c — the reverse-flip mirror (Ben 2026-11-30; replaces a separate reverse study)
+
+Ben: the never-rebought keep sells beating holding (2026-11-30) were "sheer luck": big-ticket gear slid broadly
+from July. So the cell scores timing relative to the class, not the market.
+
+- **Arms, paired by origin:** CUR = the lane's own rule (sell at the 2h band top, rebuy at the band floor, the 3%
+  swing floor), reconstructed as in `reverse-gate-study.mjs`; REL = sell when the median of the last 3 readable
+  hourly mids ≥ 1.05 × the trailing 7-day median mid (reference frozen at origin), list at that level, filled by a
+  later avgHigh > S with volume ≥ 1 within 24h; rebuy bid 7% under the reference, within 14 days, else a forced
+  rebuy at the median hourly mid of the final 24h. One primary cell; other k, j, H descriptive only.
+- **Outcome:** r = (S − tax(S) − P_rebuy) / S, which already is the cycle against holding. r_adj = r + R_basket,
+  where R_basket is the leave-one-out equal-weight return of the ≥1m low-limit gear basket's daily median mid from
+  the sell fill to the rebuy (a broad slide then earns nothing). r_adj decides; r is shown beside it.
+- **Universe:** ≥1m low-limit gear, `owned-items.json` keeps as a stratum; Ben's 10 real keep sells as a descriptive
+  different-source check.
+- **Win:** REL − CUR on r_adj > 0, interval (wider of day-cluster and 14-day moving-block) excluding zero in both
+  eras. UNDERPOWERED (fewer than 8 independent 14-day blocks in an era) counts as null for the lane.
+  Win → it sets the reverse lane's rule and rebuy depth (7%, never the best depth found after the fact).
+  Null → the lane is deleted at its decide-by. The gate is retired only if REL on gate-rejected shapes ≥ REL on
+  passed shapes in both eras. The `reverse-flip-gates` provisional pass test is amended to this in the same commit.
 
 ### EPL3b — replace the exit check (only if EPL2b wins)
 
@@ -182,4 +227,4 @@ scratch numbers above were tried two ways and are a reason to register a test, n
 ## Verification of the whole
 
 EPL1 changes no PASS or FAIL. EPL2 produces one verdict line or the null. Ben decides EPL3 from that line. EPL2b likewise
-produces its own line; Ben decides EPL3b from it.
+produces its own line; Ben decides EPL3b from it. EPL2c decides the reverse lane at its decide-by.
