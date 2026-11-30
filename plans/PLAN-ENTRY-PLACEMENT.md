@@ -2,8 +2,8 @@
 
 Status: **v3 (2026-11-30): EPL2 is the priority and is now one shared placement harness (EPL2a) with lane cells
 (EPL2 entry, EPL2b exit, EPL2c reverse-flip mirror); the spec was adversarially reviewed before any build.** EPL1 is
-information only (Ben 2026-11-25). EPL2a and EPL2 are built and await review and the freeze (no real-data run
-yet); nothing else is built. Chunk prefix `EPL`.
+information only (Ben 2026-11-25). EPL2 is frozen (first run from 2026-12-02); EPL2c is built and awaits the freeze; EPL2b
+waits on pick-days. Chunk prefix `EPL`.
 
 **Decision it changes:** which bid `/scan` quotes, and whether a pick with a high bid is pitched at all.
 **If the answer is "no effect":** EPL1's printed placement is deleted (it is provisional), EPL3 never opens, and one line
@@ -197,6 +197,10 @@ from July. So the cell scores timing relative to the class, not the market.
   Win → it sets the reverse lane's rule and rebuy depth (7%, never the best depth found after the fact).
   Null → the lane is deleted at its decide-by. The gate is retired only if REL on gate-rejected shapes ≥ REL on
   passed shapes in both eras. The `reverse-flip-gates` provisional pass test is amended to this in the same commit.
+- **Amended pre-data (2026-11-30):** CUR needs the 5m archive (from 07-09), so the pre era spans 5 blocks at most;
+  the 8-block count applies to the post era only (both intervals still exclude zero). A win also needs REL's own
+  r_adj above zero (beats holding). No post-era number is shown while underpowered (powered from an archive end of 2027-02-03).
+  Built as `pipeline/commands/join-reverse-placement.mjs`.
 
 ### EPL3b — replace the exit check (only if EPL2b wins)
 

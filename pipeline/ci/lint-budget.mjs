@@ -5,7 +5,7 @@
  *   node pipeline/ci/lint-budget.mjs --bless   lower ceilings to current size (never raises one)
  *
  * (1) Every doc in `docs` has a byte ceiling: adding a line means removing one.
- * (2) `plans` caps the number of files in plans/.
+ * (2) `plans` caps the number of files in plans/; --bless never lowers it below PLAN_TARGET (CLAUDE.md 13d).
  * (3) Every file carrying a provisional-api marker, and every listed inform-only feature, needs a
  *     `provisional.json` entry with a decideBy date and a passTest. Past the date CI fails until it is
  *     promoted or deleted; entries inside 14 days are listed as due soon.
@@ -18,6 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..', '..');
 const BUDGET = path.join(HERE, 'doc-budget.json');
+const PLAN_TARGET = 5;
 const PROVISIONAL = path.join(HERE, 'provisional.json');
 const MAX_HORIZON_DAYS = 120;
 const MARKER = '@provisional-' + 'api';
@@ -68,7 +69,7 @@ function main() {
       const n = sizeOf(f);
       if (n == null) delete budget.docs[f]; else budget.docs[f] = Math.min(budget.docs[f], n);
     }
-    budget.plans = Math.min(budget.plans, planCount);
+    budget.plans = Math.min(budget.plans, Math.max(planCount, PLAN_TARGET));
     fs.writeFileSync(BUDGET, JSON.stringify(budget, null, 2) + '\n');
     console.log('doc budget lowered to current sizes');
     return;

@@ -8,6 +8,25 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## pipeline 2026-11-30 — PLAN-ENTRY-PLACEMENT EPL2c: the reverse-flip test built (no APP_VERSION bump)
+
+`pipeline/commands/join-reverse-placement.mjs` implements EPL2c on the EPL2a harness. At each origin it pairs the
+reverse lane's own rule (CUR, rebuilt from the production quote, shape and gates over the 5m archive, as
+`reverse-gate-study.mjs` did) against a relative rule (REL: sell when the median of the last 3 hourly mids is at least
+1.05 × the 7-day median mid, rebuy 7% under that median). Each cycle is scored as its return against holding plus
+the leave-one-out return of the ≥1m gear basket, so a broad slide earns nothing. `--selftest` runs a synthetic
+market with hand-computed expectations, and `main()` was exercised on a synthetic `--db` archive. It has not run on
+the real archive. Its FROZEN-AT check, `pipeline/lib/signal/frozen.mjs`, also names any imported module that
+changed since the frozen commit.
+
+Pre-data amendments (flagged to Ben). CUR needs the 5m archive, so the pre-09-30 era spans 5 independent 14-day
+blocks at most, and the plan's "8 blocks in both eras" would have deleted the lane by construction: the count now
+applies to the post era only, and both intervals must still exclude zero. A win also needs REL to beat holding, not
+just CUR. No post-era number is printed while the post era is underpowered. The process runs at a fixed UTC−8 clock,
+so CUR's production day cuts fall on the study's days on any machine. The real archive is refused unless the script and its
+dependencies match the frozen commit (`--post-hoc` overrides and says so). The `reverse-flip-gates` provisional pass
+test is amended to this verdict, as the plan specified.
+
 ## pipeline 2026-11-30 — PLAN-ENTRY-PLACEMENT EPL2a + EPL2: one placement harness, and the registered entry test built (no APP_VERSION bump)
 
 EPL2a. The fill/exit/bail core that `crash-entry.mjs` held privately is now `pipeline/lib/market/placement.mjs`.

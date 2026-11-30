@@ -36,7 +36,7 @@
   {
     "id": "reverse-flip-gates",
     "decideBy": "2027-02-28",
-    "passTest": "at least 5 completed reverse-flip round trips recorded; otherwise delete the mode",
+    "passTest": "EPL2c (join-reverse-placement.mjs) WINS: REL − CUR on r_adj with both era intervals above zero, the post era spanning at least 8 14-day blocks, and REL's own post-era r_adj interval above zero; otherwise delete the mode",
     "files": [
       "js/reverseflip.mjs",
       "pipeline/lib/capital/ownedledger.mjs"

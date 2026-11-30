@@ -1,8 +1,8 @@
 {
   "plans": 5,
   "docs": {
-    "CLAUDE.md": 18473,
-    "README.md": 365075,
+    "CLAUDE.md": 18452,
+    "README.md": 365053,
     "PLAN.md": 6082,
     "pipeline/MONITORING.md": 64542,
     "pipeline/FILLS-PIPELINE.md": 74696,
@@ -10,7 +10,7 @@
     "docs/FLOW.md": 15502,
     "docs/GLOSSARY.md": 13014,
     "docs/LORE.md": 11935,
-    "docs/MARKET-ANALYSIS.md": 102071,
+    "docs/MARKET-ANALYSIS.md": 102067,
     "docs/PLANNING.md": 6651,
     "docs/SIGNAL-AUDIT.md": 44910,
     "docs/SKILL-TRIAGE.md": 18589,
@@ -23,6 +23,6 @@
     ".claude/skills/scan/SKILL.md": 29017,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
-    "docs/BACKLOG.md": 12932
+    "docs/BACKLOG.md": 12925
   }
 }

@@ -1,6 +1,6 @@
 # The Coffer / The-Ledger — instructions for Claude Code
 
-This repo is worked in repeated sessions. Check `git log` and this file before assuming something is new.
+Worked in repeated sessions: check `git log` and this file before assuming novelty.
 
 **Live app: https://bensumm.github.io/The-Ledger/** (auto-deploys on push to `main`).
 
@@ -67,8 +67,8 @@ import `js/quotecore.js`, so their numbers match the app's.
 1. **A skill first.** `/scan`, `/positions`, `/overnight`, `/morning`, `/book`, `/schedule`, `/analyze` and `/cleanup`
    list their trigger phrases in their descriptions; a matching ask runs the skill, never its bare script.
 2. **Otherwise this table**, generated from the `@ask` lines in `pipeline/commands/` by `build-registry.mjs --write`
-   (edit the tag, never the table). What a command measures and its limits: its header and README entry. Read a
-   caveat shown here before quoting the number.
+   (edit the tag, never the table). A command's limits: its header and README entry. Read a caveat here before
+   quoting the number.
 
 <!-- registry:asks -->
 | Ask | `node pipeline/commands/…` |
@@ -86,6 +86,7 @@ import `js/quotecore.js`, so their numbers match the app's.
 | "rebuild outcomes", "fill-time distributions" | `join-outcomes.mjs [--report]` — several minutes, networked |
 | "which reach basis is right?", "is the sell-unreliable tag any good?" | `join-reach-basis.mjs [--horizon H] [--item "<item>"]` — settled for neither basis; quote the cost-regime map and r*, never the accuracy number |
 | "which exit estimator is best?", "is pressure any good?", "score the reachability head-to-head" | `join-reach-outcomes.mjs --horizon H [--item "<item>"]` — describes, never ranks: use the MATCHED tables, name the horizon, retire nothing on it |
+| "run the EPL2c test" | `join-reverse-placement.mjs [--json path]` — powered from 2027-02 |
 | "how's X?", "quote X", "what's X doing?", "check X and Y" | `quote-items.mjs "<item>" [...]` |
 | "show my open lots", "last closed flips", "what did I do with X?", "lots of X" | `read-book.mjs --lots [N] [--item "<item or id>"]` — offline after the local sync: lots only, no live fetch; times are local |
 | "can I buy more X?", "how much limit left?", "when does it reset?" | `read-buy-limits.mjs ["<item>" ...]` |
@@ -118,13 +119,13 @@ leak.
    browser, or Playwright) before calling it done. Prefer exact-string-match patches
    that fail loudly.
 3. Give Ben a prose explanation of what changed and why, not just a diff.
-4. Be honest about statistical limits in calibration and analytics work. Never oversell a small sample.
+4. Be honest about statistical limits; never oversell a small sample.
 5. Bump `APP_VERSION` (`js/state.js`) on every shipped change to the deployed app. A skills-only change bumps
    the SKILL.md `version:` instead, never `APP_VERSION`. A pipeline-only stdout tweak may ship without a bump;
    say so in the commit message.
-6. **Landing on `main`.** A ruleset requires PR + `checks` and forbids force-push and deletion; repository
-   admin bypasses it. PR creation is token-blocked (the fix, `gh auth refresh -s repo`, is Ben-only) and there
-   is no merge queue. So today a change lands by **attended direct push under the admin bypass**:
+6. **Landing on `main`.** A ruleset requires PR + `checks` and forbids force-push and deletion; admin
+   bypasses it. PR creation is token-blocked (fix: `gh auth refresh -s repo`, Ben-only); no merge queue. So a
+   change lands by **attended direct push under the admin bypass**:
    `git fetch && git rebase origin/main && git push`. Never force-push. Describe the change to Ben before
    landing it. The one publisher, `sync-fills.mjs --publish`, pushes an explicit add-list
    (`pipeline/FILLS-PIPELINE.md` §13.3); no unattended writer exists. Current state
