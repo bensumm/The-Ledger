@@ -120,11 +120,42 @@ A read-only `pipeline/commands/join-entry-placement.mjs` over the 1h archive. Wr
   interval, from 2026-09-30 with and without 10-17 to 10-31. Scratch, unreviewed: about -0.35% outside that span, with
   or without a guide update. Guide history is Weird Gloop's per-item 90-day series (save it before the span rolls off).
   Win: the interval excludes zero in both halves; then a WARN is proposed, never a gate. Null: one BACKLOG line.
+- **Big-ticket multi-day cell (secondary, Holm; Ben 2026-11-30, replaces the deleted amplitude lane):** items ≥1m with
+  a low volume floor (their own stratum, outside the ≥3k/d panel); bid at p50 of the prior 14 daily lows, ask at p50 of
+  the prior 14 daily highs, 96h and 7d exits, bail at the last instasell. This is amplitude's question with a bail;
+  its own walk-forward measured completion only (−2.4%/entry ungated with a bail, scratch, unreviewed).
 - **Honest panel:** universe fixed by volume in the *first* 14 days of each 30-day block, not the last 14 days.
   Unfilled setups count as zero. Non-overlapping 72h origins for the interval, all origins for sensitivity.
 - **Null branch, stated now:** no detectable edge → EPL3 does not open, EPL1's placement line is deleted, BACKLOG gets one line.
 - **Verification:** fixtures for fill, no-fill, reach, bail and tax; one hand-checked item-day.
 - A separate adversarial reviewer runs on the result before any number is quoted.
+
+### EPL2b — the exit side, relative and conditional (Ben 2026-11-30: folded in, starts after EPL2 lands)
+
+Anchor: **Masori body 52,700,001→54,805,601** (2026-11-30). `verify-pick` said NOT NOW because the ask printed on 2 of
+13 peak-window days. The 14-day window started at a trough of a ~45–59m oscillation that has run since 10-22. Over
+that whole regime, by daily lows and highs, the bid level printed on 34 days and the ask followed within 3 days on
+17. Both the k/14 count and an absolute "bid touched → ask within H" count measure the window's phase, not the exit.
+
+- Runs whatever EPL2's result is; same script, its own registered rule.
+- **Pairs scored:** the logged band and churn picks in `suggestions.jsonl` (their bid, ask and timestamp), not EPL2's
+  live-above-median panel, so the exit is not selected by a bid condition. Big-ticket (≥10m) is its own stratum.
+- **Two predictors per pick, both from data before its timestamp:** (a) today's check, the ask's k/14 peak-window reach;
+  (b) the relative read: the pick's bid and ask as % offsets from the trailing 7-day median mid, replayed from every
+  prior origin in the item's archive (≥30 days back): P(touch) × E[net | touch], ask within H else bail at the last
+  instasell at H, after tax, unfilled = 0. Primary H = 72h; secondary 24h and 7d (Holm).
+- **Outcome:** the pick's own realised forward net, scored the same way from its timestamp.
+- **Win:** Spearman(b, outcome) − Spearman(a, outcome) > 0 with a day-cluster bootstrap interval excluding zero, in
+  the post-2026-09-30 half AND the earlier half. Secondary: conditioned on live's position in the 45-day range.
+- Known sensitivity: EPL2's own exit (p25 of 14 daily highs) is an absolute count of the kind this chunk tests.
+- Win → EPL3b. Null → the exit check stays a WARN, one BACKLOG line.
+
+### EPL3b — replace the exit check (only if EPL2b wins)
+
+- `askRarelyReached` (a WARN since 2026-11-30) is replaced by the relative read, shown beside the old count first.
+  Opens on EPL2b's win alone, independent of EPL2 and EPL3.
+- **Verification:** fixtures for an oscillating series (the k/14 count misreads it, the relative read does not) and a
+  trending series; the Masori pair hand-checked.
 
 ### EPL3 — change the quoted bid (only if EPL2 wins)
 
@@ -150,4 +181,5 @@ scratch numbers above were tried two ways and are a reason to register a test, n
 
 ## Verification of the whole
 
-EPL1 changes no PASS or FAIL. EPL2 produces one verdict line or the null. Ben decides EPL3 from that line.
+EPL1 changes no PASS or FAIL. EPL2 produces one verdict line or the null. Ben decides EPL3 from that line. EPL2b likewise
+produces its own line; Ben decides EPL3b from it.

@@ -44,10 +44,22 @@ export function staleLivePrint(f) {
       : f.live[age] > QUICK_FRESH_MIN ? { fail: `stale live print: ${name} ${Math.ceil(f.live[age])}m old` } : {}));
 }
 
+// No live price at all is unpriceable (gates); an OLD print is only a warning (staleLivePrint).
+export function noLivePrint(f) {
+  const miss = [['instasell', 'low', 'lowAgeMin'], ['instabuy', 'high', 'highAgeMin']]
+    .filter(([, px, age]) => !fin(f.live?.[px]) || !fin(f.live?.[age])).map(([name]) => `no live ${name} print`);
+  return miss.length ? { unknown: miss.join(', ') } : {};
+}
+
+// An old print blanks the pace, so the UNKNOWN names it (the stale print itself is only a WARN).
+const printAge = (f, side) => {
+  const [name, age] = side === 'ask' ? ['instabuy', f.live?.highAgeMin] : ['instasell', f.live?.lowAgeMin];
+  return fin(age) && age > QUICK_FRESH_MIN ? ` (${name} print ${Math.ceil(age)}m old)` : '';
+};
 function trigger(f, side, label, windows = WINDOWS) {
   return worst(windows.map(([k, where]) => {
     const rm = f[k]?.[side]?.rm, t = reachMarginTrigger(rm);
-    if (t == null) return { unknown: `${side} ${where}: no live pace to test the ⚠⚠ trigger` };
+    if (t == null) return { unknown: `${side} ${where}: no live pace to test the ⚠⚠ trigger${printAge(f, side)}` };
     return t ? { fail: `⚠⚠ ${label} ${where}: cushion now ${signed(rm.cushionNow)}${rm.trend === 'fading' ? ' FADING' : ''}, live ${fmt(rm.pace.liveNow)} vs hour median ${fmt(rm.pace.medianAtHour)}` } : {};
   }));
 }
@@ -77,6 +89,15 @@ export function askRarelyReached(f) {
   const a = f.peak?.ask;
   if (f.peak?.rarelyPrints === true) return { fail: `ask reached only ${reach(a)} peak-window days (${reach(f.day?.ask)} any hour)` };
   return f.peak?.rarelyPrints === false ? {} : { unknown: 'exit reach not scored in-window' };
+}
+
+// The hard tier under the askRarelyReached warning: an ask that printed on at most ASK_BLOCK_MAX_DAYS days at ANY
+// hour is a mirage on any book (Piscatoris teleport 2026-11-30, 1/14). Placeholder; EPL2b decides the real exit test.
+export const ASK_BLOCK_MAX_DAYS = 1, ASK_BLOCK_MIN_N = 10;
+export function askNeverReached(f) {
+  const a = f.day?.ask;
+  if (!a || !fin(a.hit) || !(a.n >= ASK_BLOCK_MIN_N)) return { unknown: 'all-day ask reach not scored' };
+  return a.hit <= ASK_BLOCK_MAX_DAYS ? { fail: `ask reached on only ${a.hit}/${a.n} days at any hour` } : {};
 }
 
 export function noMarginAfterTax(f) {
@@ -125,9 +146,10 @@ export function nicheUnfolded(f) { return f.niche && !TRIO_NICHES.includes(f.nic
 
 export function bondFee(f) { return f.bond ? { unknown: 'bond retrade fee not modelled here' } : {}; }
 
-// WARN never changes the status: a skill caution, not one of the owner's FAIL conditions.
-export const WARN_RULES = new Set([bidPullingAway, askAbovePeakLevel, staleReach, bidNotTouched, noListedLimit, nicheUnfolded]);
-export const RULES = [staleLivePrint, sellEarlyTrigger, bidPullingAway, foldUnderBreakEven, fadingBidAboveTodaysLow, askRarelyReached,
+// WARN never changes the status: a skill caution, not one of the owner's FAIL conditions. staleLivePrint and
+// askRarelyReached rest on placeholder thresholds (QUICK_FRESH_MIN, EXIT_REACH_MIN), so they warn (Ben 2026-11-30).
+export const WARN_RULES = new Set([bidPullingAway, askAbovePeakLevel, staleReach, bidNotTouched, noListedLimit, nicheUnfolded, staleLivePrint, askRarelyReached]);
+export const RULES = [noLivePrint, staleLivePrint, sellEarlyTrigger, bidPullingAway, foldUnderBreakEven, fadingBidAboveTodaysLow, askNeverReached, askRarelyReached,
   noMarginAfterTax, bidAboveMaxBuy, askAbovePeakLevel, staleReach, bidNotTouched, buyLimitSpent, noListedLimit, peakWindowMissing, bondFee, nicheUnfolded];
 
 export function judge(f) {

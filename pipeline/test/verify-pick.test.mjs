@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { parsePick, judge, formatLine, formatWhy, fieldsFrom, RULES, staleLivePrint, sellEarlyTrigger, bidPullingAway, foldUnderBreakEven,
+import { parsePick, judge, formatLine, formatWhy, fieldsFrom, RULES, noLivePrint, askNeverReached, staleLivePrint, sellEarlyTrigger, bidPullingAway, foldUnderBreakEven,
   fadingBidAboveTodaysLow, askRarelyReached, noMarginAfterTax, bidAboveMaxBuy, askAbovePeakLevel, staleReach, bidNotTouched, buyLimitSpent, peakWindowMissing, bondFee, noListedLimit, trioArgs, nicheUnfolded, WARN_RULES, dumpRefusal, scanCandidates, scanReport, mapLimit } from '../commands/verify-pick.mjs';
 import { breakEven, maxBuyForExit, QUICK_FRESH_MIN } from '../../js/quotecore.js';
 import { netMargin } from '../../js/money-math.js';
@@ -32,7 +32,7 @@ ok('the clean fixture passes every rule', () => { assert.deepEqual(judge(base())
 ok('a skill caution warns and never changes the status', () => {
   const f = base({ peak: peak({ gap: 5, level: 1095 }) }), j = judge(f);
   assert.equal(j.status, 'PASS'); assert.equal(j.warns.length, 1); assert.match(formatLine(f, j), /warn: ask 5 above/);
-  assert.deepEqual([...WARN_RULES].map(r => r.name).sort(), ['askAbovePeakLevel', 'bidNotTouched', 'bidPullingAway', 'nicheUnfolded', 'noListedLimit', 'staleReach']);
+  assert.deepEqual([...WARN_RULES].map(r => r.name).sort(), ['askAbovePeakLevel', 'askRarelyReached', 'bidNotTouched', 'bidPullingAway', 'nicheUnfolded', 'noListedLimit', 'staleLivePrint', 'staleReach']);
   assert.equal(judge(base({ day: day({ bid: leg({ recency: null }) }) })).status, 'PASS');
 });
 ok('a bid out of reach at the peak is not a warning: only the all-day bid counts', () => { assert.deepEqual(bidPullingAway(base({ peak: peak({ bid: leg({ rm: bad }) }) })), {}); });
@@ -59,6 +59,7 @@ const cases = [
   [fadingBidAboveTodaysLow, 'fading bid under today’s low (all-day)', { day: day({ bid: leg({ rm: rm({ trend: 'fading' }) }) }) }, /today's low 1,010 is above the bid 1,000/, { day: day({ bid: leg({ rm: rm({ trend: 'fading' }) }), todayLow: null }) }],
   [fadingBidAboveTodaysLow, 'fading bid under today’s low (peak)', { peak: peak({ bid: leg({ rm: rm({ trend: 'fading' }) }) }) }, /FADING/, { day: day({ bid: leg({ rm: rm({ trend: null }) }) }) }],
   [askRarelyReached, 'ask reached on too few peak-window days', { peak: peak({ rarelyPrints: true, ask: leg({ hit: 6, n: 14 }) }) }, /ask reached only 6\/14 peak-window days \(12\/14 any hour\)/, { peak: peak({ rarelyPrints: undefined }) }],
+  [askNeverReached, 'ask printed on 1 of 14 days at any hour', { day: day({ ask: leg({ hit: 1, n: 14 }) }) }, /ask reached on only 1\/14 days at any hour/, { day: day({ ask: leg({ n: 9 }) }) }],
   [noMarginAfterTax, 'no net after tax', { net: 0 }, /no margin after tax/, { net: null }],
   [noMarginAfterTax, 'ask under break-even', { ask: 1020, net: -1 }, /ask 1,020 vs BE 1,021/, { be: null }],
   [bidAboveMaxBuy, 'bid above the back-solved buy', { maxBuy: 999 }, /bid 1,000 above max profitable buy 999/, { maxBuy: undefined }],
@@ -84,9 +85,24 @@ for (const [rule, name, f, re, u] of cases) {
   ok(`${rule.name}: silent on the clean fixture (${name})`, () => assert.deepEqual(rule(base()), {}));
 }
 ok('every rule in RULES has a flipping case or the window case', () => {
-  const tested = new Set([...cases.map(c => c[0]), peakWindowMissing, bondFee, noListedLimit, nicheUnfolded]);
+  const tested = new Set([...cases.map(c => c[0]), peakWindowMissing, bondFee, noListedLimit, nicheUnfolded, noLivePrint]);
   for (const r of RULES) assert.ok(tested.has(r), r.name);
   assert.equal(tested.size, RULES.length);
+});
+ok('noLivePrint: a missing live price is UNKNOWN; an old one only warns (placeholder bar)', () => {
+  assert.match(noLivePrint(base({ live: null })).unknown, /no live instasell print, no live instabuy print/);
+  assert.equal(judge(base({ live: { ...base().live, highAgeMin: null } })).status, 'UNKNOWN');
+  assert.deepEqual(noLivePrint(base()), {});
+  const j = judge(base({ live: { ...base().live, lowAgeMin: 40 } }));
+  assert.equal(j.status, 'PASS'); assert.match(j.warns.join(), /stale live print: instasell 40m old/);
+  const stale = { live: { ...base().live, highAgeMin: 48 } }, noPace = { pace: { stale: true, ageMin: 48 } };
+  const u = judge(base({ ...stale, peak: peak({ ask: leg({ rm: rm(noPace) }) }), day: day({ ask: leg({ rm: rm(noPace) }) }) }));
+  assert.equal(u.status, 'UNKNOWN', 'an old instabuy blanks the sell-early pace: still UNKNOWN');
+  assert.match(u.unknowns.join(), /no live pace to test the ⚠⚠ trigger \(instabuy print 48m old\)/);
+  const k = judge(base({ peak: peak({ rarelyPrints: true, ask: leg({ hit: 2, n: 13 }) }) }));
+  assert.equal(k.status, 'PASS'); assert.match(k.warns.join(), /ask reached only 2\/13/);
+  assert.deepEqual(askNeverReached(base({ day: day({ ask: leg({ hit: 2, n: 14 }) }) })), {}, 'two days is the warning tier, not the block');
+  assert.equal(judge(base({ day: day({ ask: leg({ hit: 1, n: 14 }) }) })).status, 'FAIL', 'one day at any hour blocks (Piscatoris)');
 });
 ok('peakWindowMissing: a fallback window is UNKNOWN, never a pass', () => {
   assert.match(peakWindowMissing(base({ peak: peak({ resolved: false }) })).unknown, /peak window/);

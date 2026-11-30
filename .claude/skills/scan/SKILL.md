@@ -1,6 +1,6 @@
 ---
 name: scan
-version: 4.1
+version: 4.2
 description: Screen the GE market for flip opportunities and apply Ben's judgment layer over the rated output. Triggers — "find me flips", "any opportunities", "what should I buy", "screen the market", "anything in <flip-niche>", "scan".
 ---
 
@@ -190,8 +190,8 @@ prints and their age, max profitable buy, the peak window and its level, the fol
 track, and each rule's result.
 
 - **Only a PASS at the quoted pair is pitched.** _(judgment: Ben 2026-09-21; the rules are `RULES` in `pipeline/commands/verify-pick.mjs`)_
-  A PASS is not a fill guarantee. Paste its line as printed. Re-recommending on a later pass means
-  re-running it; a dump row or an earlier run is not validation (495 chinchompas bought off a stale row).
+  A PASS is not a fill guarantee. Paste its line as printed. Re-recommending later or before he places
+  (prices are point-in-time) means re-running it; a dump row or an earlier run is not validation (495 chinchompas bought off a stale row).
 - **"Nothing clears today" only after `--scan`.** _(judgment: Ben 2026-09-21)_ Never from the digest
   rows alone, and never lower the bar to produce a pick.
 - **Read the floor/ceiling track before pitching a PASS.** _(judgment: read call; the line is `formatFloorCeiling` in `js/windowread.mjs`)_
@@ -200,10 +200,9 @@ track, and each rule's result.
 - **NOT NOW.** _(judgment: what to do next)_ Drop the row silently. You may re-price ONCE from the
   failure's own numbers (bid above max profitable buy → bid at or under it) and re-verify at the new
   exact prices. Never soften it into a caveat. It means the pair, not the
-  item. An ask rarely reached in-window fails on any book.
-- **UNKNOWN is never pitched.** _(judgment: what to do next)_ `--why` names the missing read. A stale
-  live print is "unverified, re-check later": re-quoting does not refresh a print. Say "unverified"
-  on its lane line.
+  item.
+- **UNKNOWN is never pitched.** _(judgment: what to do next)_ `--why` names the missing read (an old print
+  included); say "unverified, re-check later" on its lane line.
 - **Warnings do not change the status; each changes the pitch.** _(judgment: one line each; they are `WARN_RULES` in `pipeline/commands/verify-pick.mjs`)_
   - `market pulling away from the bid`: the bid is unlikely to fill today. A deep REST-DAY PASS
     carrying it is a patient bid, not a plan; never claim the fill.
@@ -214,6 +213,8 @@ track, and each rule's result.
   - `bid touched on 0/N recent days and live … above it`: a deep resting bid. Fine as optionality,
     never the plan.
   - `no buy limit listed (not unlimited)`: size conservatively off volume and say the limit is unknown.
+  - `stale live print`, `ask reached only k/N`: placeholders. State the age; never pitch before checking
+    the ask vs `read-trajectory.mjs "<item>" --lookback 45` highs (Masori, 11-30).
 - **Depth softens a low BID count, nothing else.** _(judgment: read call; the deep-book clause is `avgBoundRead` in `js/windowread.mjs`)_
   On a deep book a bare low touch count or recent split on the bid is not a reject (ruby dragon bolts
   skipped off `touched 0/14` on a 349k/d book). On a thin book stay near the centre. An ask at the
@@ -224,7 +225,7 @@ track, and each rule's result.
 - **A deeper look is the same tool, not a script of your own.** _(judgment: tool `pipeline/commands/read-window-range.mjs`)_
   `--window peak|dip` literals, never hand-typed hours (`0-23` is all-day, and all-day reach once
   hid a peak window reading 0/3). `--hourly --days 3` answers "is it stepping down by the hour".
-  `--window 0-23 --nights 21` is the multi-week trajectory for a spike, a `basing` tag or a
+  `read-trajectory.mjs "<item>" --lookback 45` is the multi-week trajectory for a spike, a `basing` tag or a
   big-ticket entry.
 
 ### C. Size and capital
@@ -349,8 +350,6 @@ Order by what Ben can act on now, not by the script's order.
   chatter. If Ben asks about an item you passed on, answer then.
 - **Shape.** _(judgment: Ben's display)_ Numbers in a tight table or one line per item; no prose in
   table cells; never two items on one line; every item line carries `list @ X (BE Y)`.
-- **Prices are point-in-time.** _(judgment: Ben 2026-07-06)_ Say so; re-quote before he places if a
-  pass or several minutes have gone by.
 
 ## 5. Position-context pass
 

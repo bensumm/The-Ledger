@@ -8,6 +8,17 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## pipeline 2026-11-30 — verify-pick: two placeholder gates become warnings (no APP_VERSION bump; scan skill 4.2)
+
+Masori body 52,700,001→54,805,601 was NOT NOW on two rules that rest on placeholder thresholds: `askRarelyReached`
+(`EXIT_REACH_MIN = 0.5`, n≈0, an absolute 14-day count that read a trough-start window of a 45–59m oscillation as a
+climb) and `staleLivePrint` (`QUICK_FRESH_MIN = 15`m for every item, however thinly it trades). Ben
+ruled both WARN. A missing live print still gates, as the new `noLivePrint` (UNKNOWN); an old print still leaves the
+pace triggers unevaluable, so Masori now reads UNKNOWN rather than NOT NOW, and the UNKNOWN names the print's age. The exit check is two-tier: the
+new `askNeverReached` still blocks an ask that printed on at most 1 day at any hour over ≥10 days (Piscatoris
+teleport, 1/14), and `askRarelyReached` warns above that. The real exit test is
+PLAN-ENTRY-PLACEMENT EPL2b (relative, conditional on the entry, scored forward with a bail cost).
+
 ## pipeline 2026-11-30 — PLAN-ARCHIVE-HISTORY HD0 + HD1: the history reads can see the archive (no APP_VERSION bump)
 
 Ben asked why "historically, is Monday midnight a good time to buy X" was answered from the live ~15-day feed (2
