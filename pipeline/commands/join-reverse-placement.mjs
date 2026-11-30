@@ -3,7 +3,7 @@
 // @ask "run the EPL2c test" => [--json path]
 // @read powered from 2027-02
 /* join-reverse-placement.mjs — EPL2c, read-only over the 1h + 5m archive, on the EPL2a harness (placement.mjs).
- * FROZEN-AT: <to be filled>. A real-archive run refuses until this holds a sha; the output says whether this file
+ * FROZEN-AT: d2fd6f9bb52b. A real-archive run refuses until this holds a sha; the output says whether this file
  *   and its dependencies (DEPS below) still match that commit.
  * PRE-REGISTERED RULE (copied from plans/PLAN-ENTRY-PLACEMENT.md, EPL2c):
  *   Arms, paired by origin: CUR = the lane's own rule (sell at the 2h band top, rebuy at the band floor, the 3%
