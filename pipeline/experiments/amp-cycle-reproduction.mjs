@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /**
+ * Reproducer: needs `git checkout 09cbdbc` (amplitude deleted 2026-11-30).
  * amp-cycle-reproduction.mjs — the standing regression check on DT1b's core correctness property.
  *
  * WHAT IT ANSWERS. Two ways of measuring the amplitude lane's round-trip rate disagreed by ~4×, and it
@@ -16,8 +17,7 @@
  * same items. The defect is CIRCULARITY: median-of-the-scored-days levels are cleared by ~50% of those
  * days by definition, and a multi-day horizon compounds that to ~94%.
  *
- * WHY IT STAYS. `js/amplitudescreen.mjs` and `js/estimators/families.mjs` both cite this harness as the
- * validation source for ranking on the walk-forward. It runs THREE columns — the rejected in-sample
+ * It runs THREE columns — the rejected in-sample
  * figure, an independent reimplementation of the study, and the SHIPPED `ampWalkForward` itself — so it
  * catches both a break in the shared helpers (col 1 converging on col 3) and a regression inside the
  * production function (col 3 diverging from col 2). That is the regression this file exists to catch.
@@ -122,5 +122,4 @@ console.log('NOTE both columns read 90d here; a live scan reads a wider window a
 console.log('its `judged` counts differ from these. Compare RATES, not sample sizes, against the board.');
 console.log('  col 1 converging on col 3  ⇒ the pre-origin fit has broken somewhere shared (amplitudeRanges/windowStats).');
 console.log('  col 3 diverging from col 2 ⇒ a regression INSIDE ampWalkForward itself.');
-console.log('The unit-level guard on the same property is the downtrend fixture in pipeline/test/amplitudescreen.test.mjs.');
 h.close?.();

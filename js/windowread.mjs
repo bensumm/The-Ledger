@@ -520,7 +520,7 @@ export function floorCeilingTrack(days, { todayKey = null, forming: formingOpt =
 
   // R6 (PLAN-SIGNAL-RECENCY): the ONE signal fc's slope-DIRECTION classifier structurally cannot express —
   // oscillation DENSITY. fc's `ranging` lumps a DEAD range together with an item actively BOUNCING between a
-  // known floor and ceiling (the amplitude-hold setup this codebase cares about). Preserve trajectoryRead's
+  // known floor and ceiling (a range-hold setup). Preserve trajectoryRead's
   // flip-fraction test here, so retiring its printed shape (R6) doesn't silently lose it: count daily-MID
   // direction changes over the completed days; a flip fraction ≥ FC_OSC_FRAC on a `ranging` item flags
   // `oscillating`. INFORM-only (n≈0, never gates) — formatFloorCeiling renders it as a `ranging` qualifier.
@@ -676,39 +676,8 @@ export function askReachDecayNote(decay, { ask = null, fmt = String } = {}) {
   return `ask-reach decay: ask ${fmt(ask)} reached ${pct} of each day's hours (sliding under)`;
 }
 
-// --- day-of-week seasonality (A3, PLAN-AMPLITUDE-SCAN §2.4 — GENUINELY NEW) ---------------------
-// A hold that crosses a day boundary (the `--hold-days 1.5` experiment; the DEFAULT amplitude hold is 4d since DT1), so
-// the leg-2 sell lands on a DIFFERENT weekday — and weekday rhythm (the UK weekly cycle, weekend→weekday
-// transitions) can matter. §1's honesty correction: NO day-of-week tooling existed anywhere in the repo
-// (hourProfile is hour-of-day only) — this is the net-new weekday sibling. It buckets the per-day daily
-// range by LOCAL weekday over ~3–4 weeks of the 1h archive and reports the per-weekday MEDIAN amplitude %
-// with the n PER CELL — the archive rarely holds 28 days, so state the real n every print (rule 4).
-// PURE over an already-fetched 1h series (reuses windowStats — the same full-day per-day hi/lo buckets).
+// Local weekday labels, indexed by Date#getDay() (read-window-range.mjs's --lookback table).
 export const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-export const WEEKDAY_MIN_DAYS = 7;   // fewer scored days than this ⇒ null (can't bucket a week across weekdays)
-
-export function weekdayProfile(series, { nights = 28, now = new Date() } = {}) {
-  const stats = windowStats(series, { nights, wStart: 0, wEnd: 0, now });
-  if (!stats || !Array.isArray(stats.days) || stats.days.length < WEEKDAY_MIN_DAYS) return null;
-  const byDow = new Map();   // dow(0–6) → [ampPct, …]
-  for (const [key, n] of stats.days) {
-    if (n.low == null || n.hi == null || n.low <= 0) continue;
-    const d = new Date(key + 'T00:00:00');            // key is local 'YYYY-MM-DD' (windowStats dayKey)
-    const dow = d.getDay();
-    if (Number.isNaN(dow)) continue;
-    const amp = (n.hi - n.low) / n.low;               // RAW daily amplitude % (tax-agnostic — the caller frames it)
-    if (!byDow.has(dow)) byDow.set(dow, []);
-    byDow.get(dow).push(amp);
-  }
-  const cells = [];
-  for (const [dow, amps] of byDow) {
-    const s = amps.slice().sort((a, b) => a - b);
-    cells.push({ dow, label: WEEKDAY_LABELS[dow], ampPct: s[Math.floor(s.length / 2)], n: s.length });
-  }
-  if (cells.length < 2) return null;
-  cells.sort((a, b) => b.ampPct - a.ampPct);          // widest amplitude first
-  return { cells, best: cells[0], worst: cells[cells.length - 1], nDays: stats.days.length };
-}
 
 // --- ask-side "typical exit" read (PLAN-POSITIONS-WINDOW-READ) ---------------------------------
 // The ONE assembly of the ask-side window-clear read that read-window-range.mjs's `--ask <level>`
@@ -1855,7 +1824,7 @@ export function fitWindowMismatchNote({ fitNights, gateNights = WINDOW_RELIABLE_
 // window-scoped windowStats slices, projectTrajectory, netMargin, hourConcentration) — zero forked
 // math, zero new fetch (every caller already has the 1h series in hand). See PLAN-DIURNAL-TIMING §2 for
 // why this calls recencySplit directly against hourProfile's chosen dip/peak LEVELS rather than
-// re-deriving a second, independently-quantiled trough/peak via amplitudeRanges (a two-homes number bug).
+// re-deriving a second, independently-quantiled trough/peak level (a two-homes number bug).
 //
 // net/roi   = the TIMED lap: netMargin(dip level, peak level) — buy the diurnal trough, sell the
 //             diurnal peak, ~1 cycle/day.
@@ -1906,8 +1875,8 @@ export function diurnalTimedLap(series, {
   const { instantNet, instantRoi } = instantMargin(series, { nights: fitNights, now });
 
   // §2: score the CHOSEN dip/peak levels against their OWN window-scoped windowStats slice via
-  // recencySplit — the same primitive amplitudeRanges is built from, NOT the amplitude wrapper itself
-  // (which would derive a second, independently-quantiled trough/peak level — a two-homes bug).
+  // recencySplit directly (a wrapper that derived its own quantiled trough/peak level would be a
+  // second home for the number — a two-homes bug).
   const dipStats = windowStats(series, { wStart: profile.dip.startH, wEnd: profile.dip.endH, nights: fitNights, now });
   const bidReach = dipStats ? recencySplit(dipStats.days, 'bid', dr.bid, recentN) : null;
   const peakStats = windowStats(series, { wStart: profile.peak.startH, wEnd: profile.peak.endH, nights: fitNights, now });

@@ -231,28 +231,6 @@ export function pickFetchPool(mode, cand, dailySeries, opts = {}) {
     const excluded = sorted.slice(top).filter(c => !reservedIds.has(c.id)).map(c => ({ ...c, reason: 'value-top-n' }));
     return { survivors, excluded };
   }
-  // A2 (PLAN-AMPLITUDE-SCAN) — the amplitude niche keeps its own Stage-1 gate + hard top-N by the
-  // daily-amplitude PROXY (mirrors value's own-gate branch); the throughput/thin/exploration lanes below
-  // don't apply (amplitude candidates carry no expGpDay — they're ranked by ampProxy, not gp/day velocity).
-  // F-B (PLAN-OSCILLATION-CYCLE post-landing follow-up) — a WATCHLIST RESERVE mirrors gatecandidates.mjs's
-  // rankAndSlice (this is the DEFAULT admission path — ADMISSION==='unified' — so the fix has to live
-  // here too, not just in the legacy rankAndSlice): any `watched` candidate (gateAmplitudeCandidates
-  // already let it through the proxy floor) that falls outside the top-N still gets a guaranteed fetch
-  // slot, so a watchlisted big-ticket (fang/blowpipe/dragon boots) actually reaches the Stage-2
-  // amplitudeGate instead of being silently crowded out by AMP_TOP_DEFAULT every scan.
-  const isAmplitude = cand.length && cand[0].ampProxy !== undefined;
-  if (isAmplitude) {
-    const sorted = cand.slice().sort((a, b) => (b.ampProxy - a.ampProxy) || (a.id - b.id));
-    // EF-0a — same pre-fetch-position stamp as the value branch, on amplitude's own ordering key
-    // (ampProxy desc). Inform-only.
-    sorted.forEach((c, i) => { c.preRank = i + 1; c.prePool = sorted.length; });
-    const topN = sorted.slice(0, top);
-    const topIds = new Set(topN.map(c => c.id));
-    const watchReserveRows = cand.filter(c => c.watched && !topIds.has(c.id));   // UNBOUNDED here; the band stack's is bounded (WATCH_RESERVE_DEFAULT) — see that constant
-    const survivors = [...watchReserveRows, ...topN];
-    const survivorIds = new Set(survivors.map(c => c.id));
-    return { survivors, excluded: cand.filter(c => !survivorIds.has(c.id)).map(c => ({ ...c, reason: 'amplitude-top-n' })) };
-  }
 
   for (const c of cand) c.proxyDrift = proxyDrift(dailySeries[c.id]);
   const boostOf = c => trackIndex ? trackBoost(trackIndex.get(c.id)) : 1;
@@ -359,8 +337,7 @@ export function pickFetchPool(mode, cand, dailySeries, opts = {}) {
   const ranked = [...held, ...thinAdmitted, ...exploredThin, ...risers, ...velocityAdmitted, ...exploredVelocity, ...gearReserved, ...midTierReserved];
   // WATCH RESERVE (PP-R) — the band stack had no watchlist reserve on EITHER admission path, so a
   // watchlisted item that lost the thin/velocity ranking never reached a niche TABLE (runWatchlist still
-  // quoted and graded it in its own section — the lost thing is the lane, not the price; the amplitude
-  // branch above has had a reserve since F-B). Same bounded, additive, prepend-only shape; the
+  // quoted and graded it in its own section — the lost thing is the lane, not the price). Same bounded, additive, prepend-only shape; the
   // selection itself is gatecandidates.mjs's `watchReserved`, shared so this path and the legacy
   // rankAndSlice cannot drift apart (the double-maintenance the value reserve already warns about).
   const watchAdmitted = watchReserved(cand, ranked, watchReserve);
@@ -383,7 +360,7 @@ export function pickFetchPool(mode, cand, dailySeries, opts = {}) {
 }
 
 // --- PLAN-FETCH-POOL-SCALING chunk 4: the cross-niche fetch-budget ceiling -------------------------
-// `--mode all` UNIONS survivors across band/churn/amplitude before fetching (dedup on shared ids, but
+// `--mode all` UNIONS survivors across band/churn before fetching (dedup on shared ids, but
 // NOT a shared budget today). Once chunks 2-3 let each niche independently capital-scale toward its own
 // MAX, the deduped union can grow past what any single niche's MAX implies — so this clamps the union to
 // TOTAL_FETCH_MAX, keeping the worst-case fetch bill bounded. It is the ONE piece of this plan with no

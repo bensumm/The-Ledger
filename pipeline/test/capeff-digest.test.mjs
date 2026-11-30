@@ -8,7 +8,7 @@
  *    ALSO by how long one lap takes to sell (min(6, 86400/ttf)) → holdDays is the reciprocal. null (no throw)
  *    when roiPct is unavailable; ttf=0 floors, never divides by zero.
  * 2. weakDeploy flags a BIG-TICKET (mid ≥ BIG_TICKET_GP) single-turn pick under WEAK_DEPLOY_ROI_PCT (0.5%)
- *    per TURN. Fires for ALL non-churn families ALIKE (band/amplitude/…) — churn is the ONLY exempt lane
+ *    per TURN. Fires for ALL non-churn families ALIKE (band/value/…) — churn is the ONLY exempt lane
  *    (its recycling is rewarded in capEff's ranking, not by exempting the flag). Sub-big-ticket never flags.
  * 3. digestVerdict is the ONE new computed field — a deterministic triage WORD, first-match-wins over the
  *    §3.2 rule table; ORDER matters (a row matching rule 1 AND rule 3 reports rule 1).
@@ -28,7 +28,7 @@ const approx = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;
 
 const BAND = FLIP_NICHES.band;        // estimator 'intraday' (non-churn, single-turn)
 const CHURN = FLIP_NICHES.churn;      // estimator 'churn'
-const AMP = FLIP_NICHES.amplitude;    // estimator 'amplitude' (non-churn, single-turn)
+const VALUE = FLIP_NICHES.value;      // estimator 'value' (non-churn, single-turn)
 
 // er with roiPct = net/bid*100. bid=1000, net=50 → roiPct 5%.
 const er = (net, bid, ttfSec) => ({ pair: { bid, ask: bid + net }, net, ttf: { value: ttfSec }, rank: 100 });
@@ -91,8 +91,8 @@ ok('sub-10m item at any thin roiPct → FALSE (not big-ticket)', () => {
 ok('churn big-ticket at 0.3%/turn → FALSE (churn is the ONE exempt lane)', () => {
   assert.equal(weakDeploy(CHURN, bigMid, er(3, 1000, 1800)), false);
 });
-ok('amplitude big-ticket at 0.3%/turn → TRUE (amplitude is NOT exempt — resolution 1)', () => {
-  assert.equal(weakDeploy(AMP, bigMid, er(3, 1000, 86400)), true);
+ok('value big-ticket at 0.3%/turn → TRUE (value is NOT exempt — resolution 1)', () => {
+  assert.equal(weakDeploy(VALUE, bigMid, er(3, 1000, 86400)), true);
 });
 ok('threshold is BIG_TICKET_GP, reused not reinvented', () => {
   assert.equal(BIG_TICKET_GP, 10_000_000);
@@ -171,8 +171,8 @@ ok('tie on the rank key breaks by capEff then rank descending', () => {
   const out = buildDigestBlock(pool);
   assert.ok(out.indexOf('Bravo') < out.indexOf('Alpha'), 'higher rank should sort first on a rank-key tie');
 });
-// An item can reach DIGEST_ROWS from two niches: band and amplitude are not partitioned against each
-// other, and a watchlisted item holds a reserved fetch slot in every pool. The duplicate burned two of
+// An item can reach DIGEST_ROWS from two niches (band<->churn partitioning is ROI-only), and a
+// watchlisted item holds a reserved fetch slot in every pool. The duplicate burned two of
 // the eight display slots and the two rows disagreed on capEff/reach/trend.
 ok('collapses duplicate ids, keeping the higher-ranked row', () => {
   const lo = { ...mkRow('Webweaver bow (u)', 0.73, 10), id: 27652 };
@@ -262,7 +262,7 @@ ok('STALE sell-side row: digest reach FLIPS from a false ✓ to the honest ✗ (
 });
 ok('stale guard is SCOPED: a symmetric (reach-exempt) niche still reads — even when stale', () => {
   const r = digestReachAndPlacement({ spec: { fillShape: 'symmetric' }, row: { optSell: 52, quickStale: { sell: true }, quickBuy: 57 }, askReachExtra: REACH_23, his: HIS });
-  assert.equal(r.reachFrac, null);   // churn/amplitude never assert reach, stale or not (no false '✗')
+  assert.equal(r.reachFrac, null);   // churn never asserts reach, stale or not (no false '✗')
 });
 ok('stale guard no-ops when there is no distinct fresher level (degrades to the normal path)', () => {
   const r = digestReachAndPlacement({ spec: ASYM_SPEC, row: { optSell: 52, quickStale: { sell: true }, quickBuy: null }, askReachExtra: REACH_23, his: HIS });
@@ -403,37 +403,6 @@ ok('W3-1: null/true crossable leaves the verdict path unchanged (no false demoti
   assert.equal(digestVerdict({ ...base, crossable: null }), 'fill-now');
   assert.equal(digestVerdict({ ...base, crossable: true }), 'fill-now');
   assert.equal(digestVerdict({ ...base }), 'fill-now');   // absent (default null) → byte-identical to pre-W3-1
-});
-
-// --- 11. W3-2 — drift-margin into the amplitude DIGEST rank (PLAN-OSCILLATION-CYCLE) -------------
-// The command builds ampEr.net = driftShadow.margin (the DIGEST rank basis, via capEff→roiPct), while the
-// per-niche rank(1666)=rankScore off ar.netPerCycle and grade(1667) stay on the naive net — untouched. Same
-// netPerCycle, two drift margins (one healthy, one negative/fading like Aldarium) → the digest capEff/order
-// DIFFERS while the per-niche rank field is byte-identical. That simultaneous pin = real AND inform-only.
-ok('W3-2: driftShadow.margin drives the digest capEff/order while rank(1666) stays byte-identical', () => {
-  const ampBid = 10_000_000, ampAsk = 10_500_000;
-  const niceRank = 12345;   // rankScore off the (unchanged) netPerCycle — SAME for both by construction
-  const ampErOf = margin => ({ pair: { bid: ampBid, ask: ampAsk }, net: margin, ttf: { value: 86400 }, pFill: { value: 0.5 }, rank: niceRank, lapUnits: 1 });
-  const healthy = ampErOf(250_000);    // drift-adjusted margin still clears
-  const fading  = ampErOf(-120_000);   // Aldarium: amplitude collapsed → NEGATIVE margin
-  const capHealthy = capEfficiency(AMP, healthy);
-  const capFading  = capEfficiency(AMP, fading);
-  assert.ok(capHealthy > 0, `healthy margin → positive digest capEff, got ${capHealthy}`);
-  assert.ok(capFading < 0, `negative drift margin → negative digest capEff (sinks), got ${capFading}`);
-  assert.notEqual(capHealthy, capFading);
-  // INFORM-ONLY pin: the per-niche rank(1666) is identical between the two — the substitution touched ONLY the digest
-  assert.equal(healthy.rank, fading.rank, 'rank(1666) must be byte-identical — proof the drift substitution is digest-only');
-  // and in the digest VIEW the negative-margin (fading) amplitude row sinks below the healthy one
-  const rowOf = (name, e) => ({ name, capEff: capEfficiency(AMP, e), deployable: 1, rankKey: capEfficiency(AMP, e) * 1, rank: e.rank, reachFrac: null, phase: null, grade: 'B', bigTicket: true, verdict: 'x' });
-  const out = buildDigestBlock([rowOf('Fading', fading), rowOf('Healthy', healthy)]);
-  assert.ok(out.indexOf('Healthy') < out.indexOf('Fading'), 'the negative-drift-margin amplitude row sinks below the healthy one');
-});
-ok('W3-2: a null drift margin degrades to netPerCycle (a missing projection never punishes a real edge)', () => {
-  // mirrors the command guard: net = (driftShadow && driftShadow.margin != null) ? margin : ar.netPerCycle
-  const netPerCycle = 300_000;
-  const margin = null;
-  const chosenNet = (margin != null) ? margin : netPerCycle;
-  assert.equal(chosenNet, netPerCycle);
 });
 
 console.log(`\n${n} assertions passed.`);

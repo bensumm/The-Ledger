@@ -13,7 +13,7 @@ export function tax(p){ if(!p||p<50) return 0; return Math.min(Math.floor(p*0.02
 // below + breakEven/maxBuyForExit in quotecore.js. BOND_ID is the canonical home — nothing re-exports it.
 // OPT-IN, NOT automatic: netMargin can't see an itemId, so every caller passes `{bond:true, guide}` itself.
 // Bonds ARE in the app catalog (js/market.js `bondMarginOpts`); estimators/pair/reach/validate opt in via
-// `row.bond` (computeQuote sets it), the screen lanes (amplitudescreen/flip-niches) via `{bond, guide}`.
+// `row.bond` (computeQuote sets it), the screen lanes (valuescreen/flip-niches) via `{bond, guide}`.
 // LATENT GAP (2026-08-10): js/ui.js `realised()` does NOT opt in, so a closed bond row would render
 // over-taxed by tax(sell) and short the retrade fee. Harmless today only because the bond is in
 // ignored-items.json and quarantineEvents drops it BEFORE reconstruction (verified: zero positions.json

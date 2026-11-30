@@ -65,12 +65,12 @@ ok('age line flags stale past 30 minutes and a missing stamp', () => {
 });
 ok('markdown tables in lines sections are indexed and notes follow the item', () => {
   const md = { kind: 'screen', reports: [
-    { sections: [{ type: 'lines', lines: ['## AMPLITUDE — 1', '| Item | Live |', '| --- | --- |', '| Coal | 5 |'] }, { type: 'lines', lines: ['  ↳ Coal — base p10', 'unrelated'] }] },
+    { sections: [{ type: 'lines', lines: ['## VALUE — 1', '| Item | Live |', '| --- | --- |', '| Coal | 5 |'] }, { type: 'lines', lines: ['  ↳ Coal — base p10', 'unrelated'] }] },
     { sections: [{ type: 'lines', lines: ['## WATCHLIST — 1', '| Item | Note |', '| --- | --- |', '| Ash | x |'] }] },
     { sections: [{ type: 'notes', items: [{ kind: 'regime', itemId: 7, text: '- Gem: flat' }, '  trajectory', { kind: 'dwell', itemId: 7, text: 'dwell: x' }, { kind: 'regime', itemId: 8, text: '- Rune: up' }, '  rune detail'] }] },
   ] };
-  assert.deepEqual(tablesOf(md).map(t => t.mode), ['amplitude', 'watchlist']);
-  assert.equal(rowLines(tablesOf(md), { items: ['coal'], mode: 'amplitude' }).lines[1], 'Coal | Live=5');
+  assert.deepEqual(tablesOf(md).map(t => t.mode), ['value', 'watchlist']);
+  assert.equal(rowLines(tablesOf(md), { items: ['coal'], mode: 'value' }).lines[1], 'Coal | Live=5');
   assert.deepEqual(noteLines(md, { items: ['coal'] }), ['note: ↳ Coal — base p10']);
   assert.deepEqual(noteLines(md, { items: ['gem'] }).length, 3);
   assert.deepEqual(noteLines(md, { items: ['rune'] }), ['note: - Rune: up', 'note: rune detail']);

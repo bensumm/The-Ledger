@@ -39,13 +39,9 @@ import { median } from '../render/cli.mjs';
 // a `gate:'value'` spec here instead of the shared band/spread liquidity+edge stack.
 import { termStructure } from '../../../js/termstructure.mjs';
 import { valueRanges, valueScore, valueGate, valueTier, VALUE_MIN_PRICE } from '../../../js/valuescreen.mjs';
-// A2 (PLAN-AMPLITUDE-SCAN) — the amplitude niche's Stage-1 pre-fetch proxy + its price window.
-// gateCandidates routes a `gate:'amplitude'` spec to gateAmplitudeCandidates (below), mirroring the
-// `gate:'value'` seam. Stage 2 (the exact amplitudeGate off windowStats) runs post-fetch in renderAmplitudeMode.
-import { amplitudeProxy, AMP_MIN_PRICE, AMP_MAX_PRICE, AMP_STAGE1_MIN_PCT } from '../../../js/amplitudescreen.mjs';
 // RF2 (PLAN-REVERSE-FLIP) — the reverse-flip niche's INVERTED regime gate + rebuy-leg-weighted liquidity
 // check (js/reverseflip.mjs, pure). gateCandidates routes a `gate:'reverse'` spec to
-// gateReverseFlipCandidates (below), mirroring the `gate:'value'`/`gate:'amplitude'` seams — but its pool is
+// gateReverseFlipCandidates (below), mirroring the `gate:'value'` seam — but its pool is
 // the caller-assembled OWNED-item set (owned-items.json keep ∪ hold-thesis reverseFlip:true), NOT the v24
 // fetch universe, so it takes that pool + a per-id context map off `ctx` rather than iterating v24.
 import { reverseFlipGate } from '../../../js/reverseflip.mjs';
@@ -105,9 +101,8 @@ export const THIN_RESERVE_DEFAULT = 6;
 // absorbed `rising` niche mechanism (see rankAndSlice). Small + bounded (a named PLACEHOLDER, rule 4).
 export const RISING_RESERVE_DEFAULT = 6;
 // WATCH_RESERVE_DEFAULT (PP-R) — fetch-pool slots reserved for repo-root watchlist.json items on the
-// BAND stack (band/churn/scalp — every `gate:'band'` spec). The amplitude gate has had a watch reserve
-// since F-B; the band path had NONE, so a watchlisted-but-not-held item ranking below the
-// expGpDay×softFactor cutoff never reached a NICHE TABLE.
+// BAND stack (band/churn/scalp — every `gate:'band'` spec). Without it a watchlisted-but-not-held item
+// ranking below the expGpDay×softFactor cutoff never reached a NICHE TABLE.
 //
 // ⚠ SCOPE — what was lost was the niche row, NOT the item. runWatchlist quotes, grades and publishes
 // every watchlist id on every scan (pre-fetching any the niche pools missed), so the item was always
@@ -116,7 +111,7 @@ export const RISING_RESERVE_DEFAULT = 6;
 // per-niche screen.json row. Do not restate this as "the item was never priced" — that is false and the
 // watchlist section disproves it.
 //
-// BOUNDED, unlike amplitude's — the bound caps a prepend whose only structural limit is the watchlist's
+// BOUNDED — the bound caps a prepend whose only structural limit is the watchlist's
 // own length (60 today), which is what makes an unbounded copy unwise on a lane that also carries the
 // thin/rising/gear/mid-tier reserves. The cost is never those 60: the reserve can only re-admit
 // candidates ALREADY past Stage 1. Measured on ONE basis — the 88 band passes logged in
@@ -129,9 +124,7 @@ export const RISING_RESERVE_DEFAULT = 6;
 // Headroom is cheap because the marginal cost is not a whole fetch. Every reserve-admitted row is by
 // definition a watchlist item runWatchlist would have quoted anyway (5m + 6h); admitting it to the
 // niche pool moves those two calls earlier and adds only the survivor-only /1h leg — one request per
-// admitted id — plus, under --mode all, 0-2 additional UNIQUE ids, since amplitude's own watch reserve
-// is usually fetching the same ones (measured over three live snapshots: deduped survivor union
-// 174 -> 175, 162 -> 162, 175 -> 177).
+// admitted id.
 //
 // Sized for full coverage rather than a tighter bound for one reason: FPS's own measurement found the
 // pre-fetch ranker is NOT predictive of what an item scores once fetched. Ranking watchlist items
@@ -144,8 +137,7 @@ export const TOP_DEFAULT = 40;
 // P5 — the value niche's HARD top-N (§F flood control: the gated pool WILL be large; never dump it).
 export const VALUE_TOP_DEFAULT = 25;
 // PLAN-FETCH-POOL-SCALING chunk 1 (finding #7) — the VALUE niche's fetch-pool RESERVE. Value had NO
-// reserve mechanism at all (band/churn get THIN_RESERVE/RISING_RESERVE, amplitude gets the watchlist
-// reserve); a big-ticket with a strong cycle but low limitVol is buried by the composite valueScore
+// reserve mechanism at all (band/churn get THIN_RESERVE/RISING_RESERVE); a big-ticket with a strong cycle but low limitVol is buried by the composite valueScore
 // (which folds in the deployable-capital/liquidity weighting that penalizes exactly that profile) and
 // never fetched. This carves out a small bounded slice for the excluded remainder, ranked by RAW
 // cycle-amplitude-% (valueRanges.afterTaxAmpPct — a DIFFERENT key than the primary valueScore cut,
@@ -154,17 +146,9 @@ export const VALUE_TOP_DEFAULT = 25;
 // reserve rows still clear the post-fetch valueGate knife guard, so no independent floor is needed here
 // (mirrors THIN_RESERVE's no-floor rank). PLACEHOLDER n≈0 (rule 4).
 export const VALUE_RESERVE_DEFAULT = 6;
-// A2 — the amplitude niche's HARD top-N (same flood-control shape as value; the Stage-1 proxy pool can be
-// large, so rank by ampProxy and take a bounded shortlist to fetch the per-item 1h series for). PLACEHOLDER.
-// F-D: 40 rather than 25, to surface the big-ticket oscillator class a top-25 cut hides (a read-only
-// top-60 run surfaced Virtus set/robe, Oathplate, Tormented synapse). Costs ~+15 fetches/scan;
-// they verify sub-1% off the median-peak basis, so this is VISIBILITY, not new edge — the margin gate + the
-// verify trio still govern. The F-B watchlist RESERVE is the complementary targeted path (a named straggler
-// below this cut still gets a slot); this is the general net-widen.
-export const AMP_TOP_DEFAULT = 40;
 
 // --- PLAN-FETCH-POOL-SCALING chunks 2-3: sub-linear, capped capital-scaling of the fetch pool -------
-// The fixed pool sizes above (40/6/25/6/40) are capital-BLIND: on a big-bankroll night more positions
+// The fixed pool sizes above (40/6/25/6) are capital-BLIND: on a big-bankroll night more positions
 // could plausibly be opened, so a real winner ranked outside the fixed slice never gets fetched — yet
 // the fetch cost must NOT scale 1:1 with a 10-100x bankroll. scaleSlots widens a base slot count as
 // deployable capital grows past a reference level, sub-linearly (sqrt) and hard-capped. It is a strict
@@ -180,7 +164,6 @@ export const TOP_MAX = 90;            // PLACEHOLDER — matches the manual `--t
 export const THIN_RESERVE_MAX = 15;   // PLACEHOLDER — widens more conservatively than TOP (this lane guards the velocity lane from big-ticket crowding)
 export const VALUE_TOP_MAX = 60;      // PLACEHOLDER
 export const VALUE_RESERVE_MAX = 15;  // PLACEHOLDER
-export const AMP_TOP_MAX = 90;        // PLACEHOLDER
 // scaleSlots(base, { capital, capRef, scale, max }) -> integer slot count. capital == null / ≤ capRef
 // returns `base` EXACTLY (the byte-identical no-op). Above capRef it adds base·scale·sqrt(excess/capRef)
 // slots, rounded, then clamped to `max`. Pure, never throws.
@@ -219,7 +202,7 @@ export const SUBFLOOR_GRADE_CAP = 'C';
 // existing caller (overnight, watchlist, fixtures) is byte-for-byte unchanged.
 // PHYSICAL vs ACTIONABLE refill windows — the rationale, the ⚠ floor-recalibration warning, and the
 // ruling's still-unmodelled half live in ONE home: `js/desk-cadence.mjs`. Duplicating them here and in
-// valuescreen/amplitudescreen is exactly what let the copies drift apart under the 6→2 haircut (one
+// valuescreen is exactly what let the copies drift apart under the 6→2 haircut (one
 // moved, the others stayed at 6 while still claiming to "mirror expUnits").
 // Imported (NOT `export … from`, which would re-export without binding them locally — `expUnits`'s
 // default parameter below needs the local binding) and re-exported, so every existing importer of
@@ -270,8 +253,7 @@ export const softFactor = drift => drift == null ? 0.7 : drift <= -8 ? 0.1 : dri
 // used to close over is now a named field of the `t` thresholds object (default DEFAULT_THRESHOLDS),
 // so fixtures can drive the whole stack (two-sided-liquidity OR gp-flow, price window, rising-pool
 // floor, per-mode edge, MIN_GPD attention floor) without CLI/network state. `expUnits` and `tax` are pure.
-// A6 (PLAN-AMPLITUDE-SCAN §6.2 — the one real dedup) — the shared candidate-loop boilerplate all three
-// gate stacks (band, value, amplitude) repeat: iterate v24, the two-sided-liquidity gate (hpv>0 && lpv>0,
+// A6 — the shared candidate-loop boilerplate both gate stacks (band, value) repeat: iterate v24, the two-sided-liquidity gate (hpv>0 && lpv>0,
 // NON-NEGOTIABLE), the mid price window, and the thin/gp-flow classification. `fn` receives the survivor
 // context ({ id, d, hpv, lpv, limitVol, avgHigh, avgLow, mid, thin }) and returns a candidate object or
 // null (a per-gate `continue`); non-null results are collected. BYTE-IDENTITY: this is a MECHANICAL
@@ -302,7 +284,6 @@ export function gateCandidates(mode, ctx, t = DEFAULT_THRESHOLDS, heldIds = new 
   const spec = FLIP_NICHES[mode];
   if (!spec) throw new Error('gateCandidates: unknown strategy mode "' + mode + '"');
   if (spec.gate === 'value') return gateValueCandidates(ctx, t);                         // P5 — the term-structure value gate
-  if (spec.gate === 'amplitude') return gateAmplitudeCandidates(ctx, t, watchedIds);     // A2 — the daily-amplitude Stage-1 proxy gate (F-B: watchedIds bypass the proxy floor)
   if (spec.gate === 'reverse') return gateReverseFlipCandidates(ctx.reversePool || [], ctx.reverseCtxById || {}, t);   // RF2 — the OWNED-item reverse-flip gate (pool + per-id ctx come off `ctx`, not v24)
   const { map, bands, guide } = ctx;
   // The per-mode step-3 edge callback — IDENTICAL for both gates; only the ADMISSION iterator differs.
@@ -348,9 +329,8 @@ export function gateCandidates(mode, ctx, t = DEFAULT_THRESHOLDS, heldIds = new 
     // keep out — a plausible-looking result, not a crash. The structural gate already computes the same
     // hpv+lpv (structural-admission.mjs:125), so both admission paths agree on this field.
     // `watched` — on the candidate for the SAME reason `held` is: the watch reserve in rankAndSlice /
-    // pickFetchPool reads it, and clampUnionFetch treats a watched row as protected. It was set only by
-    // gateAmplitudeCandidates, so on this (band/churn/scalp) path every candidate read `undefined` and the
-    // reserve had nothing to select — the reserve and this field ship together or neither works.
+    // pickFetchPool reads it, and clampUnionFetch treats a watched row as protected — the reserve and this
+    // field ship together or neither works.
     const watched = watchedIds.has(id);
     return { id, limitVol, volDay: hpv + lpv, mid, limit, expGpDay, expGpDayLegacy, activeWin, thin, held, watched };
   };
@@ -388,39 +368,6 @@ function gateValueCandidates(ctx, t = DEFAULT_THRESHOLDS) {
     if (!g.pass) return null;
     const limit = map.byId[id]?.limit ?? null;
     return { id, limitVol, mid, limit, thin, valueScore: valueScore(vr, { limitVol, limit, capGp: t.VALUE_CAP_GP ?? null }), valueRanges: vr, tier: valueTier(vr) };
-  });
-}
-
-/* A2 (PLAN-AMPLITUDE-SCAN §2.1) — the AMPLITUDE niche's Stage-1 pre-fetch gate. Keeps the shared
-   two-sided liquidity gate + the thin/gp-flow classification (via eachLiquidCandidate), but uses
-   amplitude's OWN price window (min AMP_MIN_PRICE, no upper cap — the default 45m clips Masori≈42m) and
-   REPLACES the MIN_GPD gp/day throughput floor with the cheap ATTENUATED daily-amplitude PROXY off the bulk
-   6h-spaced archive (js/amplitudescreen.mjs amplitudeProxy). The proxy's ONLY job is picking the fetch
-   pool — the EXACT gate (amplitudeGate off the per-item 1h windowStats) runs post-fetch in
-   renderAmplitudeMode (the two-stage split, exactly like value's proxy→confirm). `ctx.daily` is the bulk
-   archive already loaded at gate time (no per-item fetch). Each survivor carries `ampProxy` so
-   rankAndSlice can hard top-N by it. A cold/short archive slice → null proxy → not a candidate (the
-   honest degrade — never a fake amplitude).
-
-   F-B (PLAN-OSCILLATION-CYCLE): `watchedIds` (repo-root
-   watchlist.json, the SAME set the S3 always-scanned watchlist pass already reads) BYPASSES the
-   AMP_STAGE1_MIN_PCT proxy floor — a watchlisted big-ticket whose proxy reads below the floor (or is
-   null on a cold archive slice) still becomes a candidate, carrying `watched:true` so rankAndSlice can
-   guarantee it a fetch slot below (see there for why this is a RESERVE, not a floor relax). It still
-   has to clear the shared two-sided-liquidity + price-window gate above (non-negotiable) — this only
-   waives the proxy-floor CUT, not the base liquidity/price gate. A watched item that clears here is NOT
-   automatically admitted to the amplitude table: it still has to pass the real Stage-2 amplitudeGate
-   (trend/knife/margin-below-floor) in renderAmplitudeMode exactly like any other survivor — reaching the
-   gate is the fix, not a free pass through it. */
-function gateAmplitudeCandidates(ctx, t = DEFAULT_THRESHOLDS, watchedIds = new Set()) {
-  const { map, daily } = ctx;
-  const floorVol = t.FLOOR;   // amplitude's big tickets mostly enter via the gp-flow THIN path (§2.1)
-  return eachLiquidCandidate(ctx, { minPrice: Math.max(t.MIN_PRICE, AMP_MIN_PRICE), maxPrice: AMP_MAX_PRICE, floorVol, gpFloor: t.GP_FLOOR }, ({ id, limitVol, mid, thin }) => {
-    const ampProxy = amplitudeProxy(daily && daily[id]);     // Stage-1 attenuated proxy off the 6h archive
-    const watched = watchedIds.has(id);
-    if (!watched && (ampProxy == null || ampProxy < AMP_STAGE1_MIN_PCT)) return null;
-    const limit = map.byId[id]?.limit ?? null;
-    return { id, limitVol, mid, limit, thin, ampProxy, watched };
   });
 }
 
@@ -468,8 +415,8 @@ export function gateReverseFlipCandidates(pool, ctxById = {}, t = DEFAULT_THRESH
    MIN_GPD/GP_FLOOR pair this ladder relaxes — and it's provisional/off-by-default (n≈0). */
 export function subFloorFallback(mode, ctx, t = DEFAULT_THRESHOLDS, heldIds = new Set(), watchedIds = new Set()) {
   const spec = FLIP_NICHES[mode];
-  // Only the shared band gate stack has the MIN_GPD/GP_FLOOR ladder this relaxes. value + amplitude own
-  // their own floors (term-structure / daily-amplitude gate) and are provisional/off-app — out of scope.
+  // Only the shared band gate stack has the MIN_GPD/GP_FLOOR ladder this relaxes. value owns its own
+  // floors (the term-structure gate) and is provisional/off-app — out of scope.
   if (!spec || spec.gate !== 'band') return null;
   const ladder = [
     { key: 'min-gpd',
@@ -519,26 +466,6 @@ export function rankAndSlice(mode, cand, dailySeries, { thinReserve = THIN_RESER
       .map(c => ({ ...c, via: 'reserve' }));
     return [...reserve, ...topN];
   }
-  // A2 — the amplitude niche: rank the whole Stage-1 pool by the attenuated daily-amplitude PROXY and take
-  // a HARD top-N to fetch (the exact Stage-2 gate confirms per survivor in renderAmplitudeMode).
-  // F-B — a WATCHLIST RESERVE, mirroring the held-reserve shape above: any `watched` candidate that fell
-  // outside the top-N by proxy still gets a guaranteed fetch slot, PREPENDED (not reshuffling the ranked
-  // top-N itself). This is deliberately a reserve, not a bigger AMP_TOP_DEFAULT — raising the top-N would
-  // cost one more live per-item fetch for EVERY candidate in the widened band on EVERY scan, forever, to
-  // fix a handful of named items; a reserve costs fetches ONLY for the items actually on the watchlist.
-  // ⚠ UNBOUNDED, and its original "watchlist.json is a small set, never a flood risk" justification no
-  // longer holds unexamined: the file now carries 60 entries and a live pool measured 17 watched
-  // candidates through the Stage-1 gate, 10 of them outside the top-N — a +25% fetch bill on this niche,
-  // and structurally it could prepend more rows than AMP_TOP_DEFAULT reserves into. Not currently harmful
-  // (every extra fetch is a named item), so it is left AS IS deliberately rather than folded into the
-  // band stack's bounded WATCH_RESERVE_DEFAULT — which today would be a no-op here (10 ≤ its bound).
-  if (FLIP_NICHES[mode] && FLIP_NICHES[mode].gate === 'amplitude') {
-    const sorted = cand.slice().sort((a, b) => (b.ampProxy - a.ampProxy) || (a.id - b.id));
-    const topN = sorted.slice(0, top);
-    const topIds = new Set(topN.map(c => c.id));
-    const watchReserveRows = cand.filter(c => c.watched && !topIds.has(c.id));
-    return [...watchReserveRows, ...topN];
-  }
   for (const c of cand) c.proxyDrift = proxyDrift(dailySeries[c.id]);
   // Thin gp-flow qualifiers are held OUT of the main ranking and given a bounded RESERVE instead.
   // Two reasons: (1) their intraday band is priced off a thinly-traded 2h window, so bandNet is noisy
@@ -572,8 +499,7 @@ export function rankAndSlice(mode, cand, dailySeries, { thinReserve = THIN_RESER
   return [...watchReserved(cand, pool, watchReserve), ...pool];
 }
 
-// WATCH RESERVE (PP-R) — the band stack's counterpart to the amplitude gate's watchlist reserve, and the
-// same shape as every other reserve in this file: rank the remainder by its own key, take a BOUNDED slice,
+// WATCH RESERVE (PP-R) — the same shape as every other reserve in this file: rank the remainder by its own key, take a BOUNDED slice,
 // PREPEND it, never reshuffle the ranked pool. It runs on the ALREADY-SLICED pool so it is strictly
 // additive — a watchlisted candidate that ranked in is a no-op, and one that fell outside gets a
 // guaranteed NICHE-LANE slot instead of being visible only in the always-on watchlist section (which

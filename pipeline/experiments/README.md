@@ -231,10 +231,10 @@ output: cols 2 and 3 AGREEING is healthy (independent implementations of one des
 col 3 ⇒ the pre-origin fit broke in the shared `amplitudeRanges`/`windowStats` helpers; col 3 diverging
 from col 2 ⇒ a regression inside `ampWalkForward`.
 
-Reads the archive READ-ONLY and `js/` production code; writes nothing. Re-run:
-`node pipeline/experiments/amp-cycle-reproduction.mjs`. SELF-CONTAINED as of 2026-08-09 — it loads
+Reads the archive READ-ONLY and `js/` production code; writes nothing. The amplitude lane was deleted
+2026-11-30, so re-run it from `git checkout 09cbdbc`: `node pipeline/experiments/amp-cycle-reproduction.mjs`. SELF-CONTAINED as of 2026-08-09 — it loads
 `pipeline/lib/market/archive.mjs` + `archive-series.mjs` directly and runs on a clean checkout (it briefly
-depended on a session-scratch `hp-lib.mjs`, which is why two production headers cite it).
+depended on a session-scratch `hp-lib.mjs`).
 
 ## The 2026-09-08 WK1 weekday-split study
 
@@ -356,10 +356,8 @@ depended on a session-scratch `hp-lib.mjs`, which is why two production headers 
   needs the local archive + a populated `mapping.cache.json`, so it does NOT run on a clean
   checkout. Freely deletable; nothing imports it.
 
-To retire these experiments: delete `pipeline/experiments/` — with ONE exception. `amp-cycle-reproduction.mjs`
-IS referenced: `js/amplitudescreen.mjs` and `js/estimators/families.mjs` both name it as the validation
-source for ranking on the walk-forward, so deleting it orphans two production headers. Everything else in
-here is genuinely free-standing.
+To retire these experiments: delete `pipeline/experiments/`. Everything here is free-standing; the
+amplitude reproducers (`amp-cycle-reproduction.mjs`, `wk1-weekday-split-study.mjs`) need `git checkout 09cbdbc`.
 
 ## weekday-phase-confound-study.mjs
 

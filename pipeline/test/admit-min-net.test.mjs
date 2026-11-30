@@ -34,15 +34,13 @@ test('a positive displayed net is kept, including a single gp', () => {
   assert.equal(belowAdmitNet(FLIP_NICHES.churn, 30), false);
 });
 
-test('value, amplitude and reverse opt OUT — they render on their own branches', () => {
-  // MUTANT: default the floor to 0 when null — red. renderValueMode / renderAmplitudeMode / the reverse
+test('value and reverse opt OUT — they render on their own branches', () => {
+  // MUTANT: default the floor to 0 when null — red. renderValueMode / the reverse
   // early-return each bypass renderMode, so a floor here would be dormant metadata claiming a protection
   // that never runs — the failure this case exists to prevent, which `value` shipped with for one pass.
   assert.equal(FLIP_NICHES.value.admitMinNet, null);
-  assert.equal(FLIP_NICHES.amplitude.admitMinNet, null);
   assert.equal(FLIP_NICHES.reverse.admitMinNet, null);
   assert.equal(belowAdmitNet(FLIP_NICHES.value, -6), false);
-  assert.equal(belowAdmitNet(FLIP_NICHES.amplitude, -6), false);
   assert.equal(belowAdmitNet(FLIP_NICHES.reverse, -6), false);
 });
 

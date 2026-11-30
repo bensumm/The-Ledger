@@ -68,7 +68,7 @@
  *              band-stack watchlist reserve, the ONE also emitted under `--admission legacy`). ABSENT = ranked-in/held.
  *   preRank? / prePool?  1-based position in the niche's pre-fetch ordering and that pool's size ("would have
  *              ranked 12th of 178"), stamped by admission.mjs pickFetchPool. ⚠ The ORDERING SCORE differs per
- *              niche (band/churn: expGpDay × softFactor × trackBoost; value: valueScore; amplitude: ampProxy),
+ *              niche (band/churn: expGpDay × softFactor × trackBoost; value: valueScore),
  *              so preRank is NOT comparable across niches — pooling them is a misread. Depends on that pass's
  *              market snapshot, so it is NOT reconstructable later.
  *   askPlacement?  the quoted ask's placement percentile (0–1) in the 14-day daily-HIGH distribution
@@ -106,9 +106,8 @@
  *   asym?      asymmetric-fill estimate { bid, ask, n } — the guarded deep-bid → high-reach-ask pair off
  *              asymPair; scored forward by join-asym-outcomes.mjs. HISTORICAL rows (before pipeline 1.9.0)
  *              also carry pAsk/pBid/pAskAt/pBidAt/rank — the quantiles read back, not fill rates; ignore them.
- *   amplitude?  amplitude-lane block { ampBid, ampAsk, holdDays, bidTouchRecent/Days, askReachRecent/Days, nDays,
- *              medAmpPct, cycle?, walkForward?, dipWindow?, peakWindow?, drift?, askQ?, bidQ? }. Screen amplitude
- *              rows only; see amplitudeShadow for which of the two completion reads is the honest one.
+ *   amplitude  a REMOVED field (the deleted amplitude lane): historical mode:'amplitude' rows still
+ *              carry it, new rows never emit it.
  *   dipLoop?   flush-SIGNAL components { volDay, price, limit, depthPct, bucketVol, quickBuy, optSell,
  *              afterTaxMargin, dipScore, alerted, gatedReason }; alerted=true → headline FLUSH, false →
  *              SIGNAL-ONLY gated out by gatedReason. watch --dip rows only; joins fills.json via itemId+ts.
@@ -141,7 +140,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AMP_ASK_Q, AMP_BID_Q } from '../../../js/amplitudescreen.mjs';   // F-E — the DEFAULT reach-vs-margin quantiles, so amplitudeShadow can lean-log askQ/bidQ only when an experiment run overrode them (one-home, no forked 0.5 literal)
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // HERE is pipeline/lib/render/ (PLAN-LIB-SUBDIRS chunk 1 nested it one deeper), so the repo root is THREE
@@ -327,61 +325,10 @@ export function reachableShadow(rb) {
   const r2 = x => x == null ? null : Math.round(x * 100) / 100;
   return { bid: rb.bid, pressure: r2(rb.pressure), reliability: r2(rb.reliability), bandLow: rb.bandLow, bandHigh: rb.bandHigh };
 }
-// A5 (PLAN-AMPLITUDE-SCAN §4/§A5) — the amplitude lane shadow block: the printed daily trough-bid /
-// peak-ask levels, the both-leg RECENT-3 daily reach (DESCRIPTIVE, not a viability read — at default
-// quantiles that test reduces to a staleness check), the walkForward round-trip, the hold horizon, and the
-// diurnal dip/peak windows. join-amplitude-outcomes.mjs replays each pick against the NEXT holdDays of the
-// 1h archive to measure the would-have-fill rate as an UPPER BOUND (a printed level ≠ your fill). Null when
-// the amplitude read degraded. Takes a js/amplitudescreen.mjs amplitudeRanges result + { holdDays, profile }
-// (an hourProfile, optional — for the dip/peak windows).
-// ⚠ TWO completion reads ride here and only ONE is honest: `cycle` is the IN-SAMPLE ordered completion —
-// CIRCULAR, no longer shown or ranked on, kept only so rows stay continuous — while `walkForward` is the
-// out-of-sample rate that actually drives P(fill) (DT1b). Score against walkForward.
-// PLAN-OSCILLATION-CYCLE Chunk 2 — `drift` is the drift-adjusted margin block (js/amplitudescreen.mjs
-// amplitudeDriftMargin): { driftAdjustedPeak, margin, requiredMargin, ceilingSlope, floorSlope, … }, logged
-// ALONGSIDE the naive ampBid/ampAsk so a review can compare naive netPerCycle against the drift-adjusted
-// margin WITHOUT re-running the projection. INFORM-ONLY: computed, never gated (Chunk 3 gates). YS2
-// lean-field — present only when the exit projection produced a number.
-// PLAN-OSCILLATION-CYCLE F-E — the effective reach-vs-margin quantiles (ar.askQ/ar.bidQ) log as `askQ`/
-// `bidQ` ONLY when an experiment run overrode the default board (≠ AMP_ASK_Q/AMP_BID_Q). LOAD-BEARING:
-// without it a non-default `--amp-ask-q` run is indistinguishable in the ledger from a default one,
-// silently corrupting F-G's "which quantile nets more" retro. A default run stays byte-identical.
-// DT1: the `holdDays` fallback here tracks AMP_HOLD_DAYS_DEFAULT — the caller passes it explicitly, but a
-// stale literal here would be a second, wrong home for the number.
-export function amplitudeShadow(ar, { holdDays = 4, profile = null, drift = null, walkForward = null } = {}) {
-  if (!ar || !ar.hasData || ar.ampBid == null || ar.ampAsk == null) return null;
-  const o = {
-    ampBid: ar.ampBid, ampAsk: ar.ampAsk, holdDays,
-    bidTouchRecent: ar.bidTouch.recentHit, bidTouchDays: ar.bidTouch.recentDays,
-    askReachRecent: ar.askReach.recentHit, askReachDays: ar.askReach.recentDays,
-    nDays: ar.nDays,
-    cycle: ar.cycle ? {
-      entries: ar.cycle.entries, judged: ar.cycle.judged,
-      completed: ar.cycle.completed, pending: ar.cycle.pending,
-      frac: ar.cycle.frac == null ? null : Math.round(ar.cycle.frac * 10000) / 10000,
-    } : null,
-    walkForward: walkForward ? {
-      origins: walkForward.origins, entries: walkForward.entries, judged: walkForward.judged,
-      completed: walkForward.completed, pending: walkForward.pending,
-      frac: walkForward.frac == null ? null : Math.round(walkForward.frac * 10000) / 10000,
-      horizonDays: walkForward.horizonDays,
-    } : null,
-    medAmpPct: ar.medAmpPct == null ? null : Math.round(ar.medAmpPct * 10000) / 10000,
-  };
-  if (profile && profile.dip && profile.peak) {
-    o.dipWindow = [profile.dip.startH, profile.dip.endH];
-    o.peakWindow = [profile.peak.startH, profile.peak.endH];
-  }
-  if (drift) o.drift = drift;
-  if (ar.askQ != null && ar.askQ !== AMP_ASK_Q) o.askQ = ar.askQ;
-  if (ar.bidQ != null && ar.bidQ !== AMP_BID_Q) o.bidQ = ar.bidQ;
-  return o;
-}
-
 // EF-0a — the admission-exclusion aggregate reshaper: pickFetchPool's `excluded` candidates → the lean
 // per-pass `excluded` ledger array (see the header's ADMISSION-EXCLUSION AGGREGATE ROWS block). Per
 // item: id + the SC1 exclusion reason, plus (lean) the pre-fetch position stamp and the rounded
-// expGpDay ordering input where the candidate carried them (value/amplitude candidates have no
+// expGpDay ordering input where the candidate carried them (value candidates have no
 // expGpDay — the field is simply absent there). Null when there is nothing excluded (legacy
 // admission, or every candidate fetched) → the caller logs no line at all.
 export function excludedShadow(excluded) {
@@ -526,7 +473,7 @@ export function timedLapShadow(lap) {
 // the prediction is just the item's dominant class from buildVelocityIndex(outcomes.json), which the join
 // recomputes for free. The MEASURED velocityClass (velocity.mjs, off a real round-trip) is a different
 // thing and is still live.
-export function suggestionEntry(row, { itemId, cls, verdict, volSrc, posture, dwell, tripwire, fillWindowHrs, thesis, validators, path, bid, ask, pFill, ttfSec, rank, estBasis, estN, subFloor, admitSkip, dipLoop, grade, asym, estBuy, estSell, estConfidence, volDay, volDayRolling, expGpDay, expGpDayLegacy, winClear, windowExit, reachable, amplitude, capEff, weakDeploy, cappedBy, timedLap, pathA, via, preRank, prePool, askPlacement, repriced, exemptionBounded, rankPre } = {}) {
+export function suggestionEntry(row, { itemId, cls, verdict, volSrc, posture, dwell, tripwire, fillWindowHrs, thesis, validators, path, bid, ask, pFill, ttfSec, rank, estBasis, estN, subFloor, admitSkip, dipLoop, grade, asym, estBuy, estSell, estConfidence, volDay, volDayRolling, expGpDay, expGpDayLegacy, winClear, windowExit, reachable, capEff, weakDeploy, cappedBy, timedLap, pathA, via, preRank, prePool, askPlacement, repriced, exemptionBounded, rankPre } = {}) {
   const e = {
     itemId,
     quickBuy:  row.quickBuy  ?? null,
@@ -628,10 +575,6 @@ export function suggestionEntry(row, { itemId, cls, verdict, volSrc, posture, dw
   // signal — liquid (alerted) AND illiquid (signal-only, the standing-bid / DL3 evidence). Pinned by
   // diploop.test.mjs.
   if (dipLoop != null)       e.dipLoop = dipLoop;
-  // A5 (PLAN-AMPLITUDE-SCAN) — the amplitude lane shadow block (shape + the F-E askQ/bidQ rule at
-  // amplitudeShadow above). Screen amplitude rows only; join-amplitude-outcomes.mjs replays it against the
-  // 1h archive to measure the would-have-fill UPPER BOUND.
-  if (amplitude != null)     e.amplitude = amplitude;
   // Bar E ask-headroom signal (PLAN Bar-E-signal) — the TRADED in-band top the robust p90 shaved off the
   // quoted ask. Logged whenever present, TRUSTED (surfaced as a note) AND UNTRUSTED (audit only), so
   // analyze.mjs/F1 can join it to realized fills — does the raw top actually get reached? — before tuning

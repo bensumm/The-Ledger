@@ -22,7 +22,7 @@ const mdCells = l => l.trim().replace(/^\||\|$/g, '').split(/\s\|\s/).map(c => c
 const isMdRow = l => /^\s*\|/.test(String(l));
 const isSep = l => /^\s*\|[\s|:-]+\|\s*$/.test(String(l));
 
-/* Markdown tables inside `lines` sections (amplitude, watchlist, digest) → [{headers, rows}]. */
+/* Markdown tables inside `lines` sections (value, watchlist, digest) → [{headers, rows}]. */
 function mdTables(lines) {
   const out = [];
   for (let i = 0; i < lines.length; i++) {

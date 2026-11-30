@@ -1,9 +1,7 @@
 /**
  * watch-reserve.test.mjs — the BAND stack's watchlist fetch-pool reserve (PP-R).
  *
- * WHY THIS EXISTS. `gateAmplitudeCandidates` marked `watched` candidates and `rankAndSlice`/
- * `pickFetchPool` gave them a reserved fetch slot — but ONLY on the amplitude branch, which returns
- * early. The band/churn/scalp path below it had a held reserve, a thin reserve and a rising reserve
+ * WHY THIS EXISTS. The band/churn/scalp path had a held reserve, a thin reserve and a rising reserve
  * and NO watch reserve, and its candidates never carried `watched` at all. A watchlisted item that
  * ranked below the cutoff therefore never reached a NICHE TABLE — `Webweaver bow (u)` (27652) logged
  * `thin-reserve-full` on band while its own watchlist row graded A-. The item itself was still quoted
@@ -67,9 +65,8 @@ test('a watchlisted THIN candidate crowded out of the thin reserve is still admi
 });
 
 test('gateCandidates STAMPS `watched` on band candidates — the reserve has nothing to select otherwise', () => {
-  // MUTANT: leave `watched` off the band edgeFn's returned object (the pre-fix state) — red. The
-  // amplitude gate set it, the band gate did not, so `c.watched` read `undefined` for every
-  // band/churn/scalp candidate and any reserve keyed on it would be a no-op that LOOKS implemented.
+  // MUTANT: leave `watched` off the band edgeFn's returned object (the pre-fix state) — red. Then
+  // `c.watched` reads `undefined` for every band/churn/scalp candidate and any reserve keyed on it would be a no-op that LOOKS implemented.
   const ctx = {
     v24: { 27652: { highPriceVolume: 679, lowPriceVolume: 679, avgHighPrice: 15_365_295, avgLowPrice: 15_081_169 } },
     map: { byId: { 27652: { name: 'Webweaver bow (u)', limit: null } } },
@@ -85,7 +82,7 @@ test('gateCandidates STAMPS `watched` on band candidates — the reserve has not
 });
 
 test('the reserve is BOUNDED — it can never prepend more than its named constant', () => {
-  // MUTANT: copy the amplitude branch's UNBOUNDED reserve — red. An unbounded prepend's only
+  // MUTANT: make the reserve UNBOUNDED — red. An unbounded prepend's only
   // structural limit is the watchlist's own length (60 today) on a lane that already carries four other
   // reserves; the bound is what keeps the worst case a stated number instead of a file's size.
   const many = Array.from({ length: 30 }, (_, i) => cand(3000 + i, 100 - i, { watched: true }));

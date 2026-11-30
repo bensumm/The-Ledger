@@ -243,11 +243,10 @@ export function scanCandidates({ laneRows = [], digestRows = [] }, n = SCAN_BAND
   const band = of('band').sort((a, b) => gp(b) - gp(a)).slice(0, n);
   const seen = new Map();
   for (const r of [...digestRows, ...of('churn'), ...band]) if (!seen.has(r.itemId + ':' + r.mode)) seen.set(r.itemId + ':' + r.mode, r);
-  const isAmp = r => r.mode === 'amplitude', priced = r => r.bid > 0 && r.ask > 0;
-  const rows = [...seen.values()].filter(r => !isAmp(r)), trade = rows.filter(r => !isBond(r.itemId));
+  const priced = r => r.bid > 0 && r.ask > 0;
+  const rows = [...seen.values()], trade = rows.filter(r => !isBond(r.itemId));
   return {
     picks: trade.filter(priced), digest: digestRows.length, bandTotal: of('band').length, bonds: rows.length - trade.length, unpriced: trade.filter(r => !priced(r)).length,
-    amplitude: new Set([...of('amplitude'), ...digestRows.filter(isAmp)].map(r => r.itemId)).size,
   };
 }
 
@@ -283,8 +282,8 @@ async function runScan(n, opts) {
   const refusal = dumpRefusal(payload);
   if (refusal) { console.error(refusal); process.exit(1); }
   const c = scanCandidates(payload, n);
-  const skipped = [`${c.amplitude} amplitude excluded`, c.bonds && `${c.bonds} bond skipped`, c.unpriced && `${c.unpriced} unpriced skipped`].filter(Boolean).join(', ');
-  console.log(`scan dump ${ageMin(payload.generatedAt)}m old: checking ${c.picks.length} (${c.digest} digest + churn + top ${Math.min(n, c.bandTotal)} of ${c.bandTotal} band), ${skipped}`);
+  const skipped = [c.bonds && `${c.bonds} bond skipped`, c.unpriced && `${c.unpriced} unpriced skipped`].filter(Boolean).join(', ');
+  console.log(`scan dump ${ageMin(payload.generatedAt)}m old: checking ${c.picks.length} (${c.digest} digest + churn + top ${Math.min(n, c.bandTotal)} of ${c.bandTotal} band)${skipped ? ', ' + skipped : ''}`);
   const [map, bulk] = await Promise.all([loadMapping().catch(() => null), jget(API + '/latest').then(j => j.data, () => null)]);
   const ctx = { map, buys: readBuys(), latest: bulk ? async id => bulk[id] ?? null : fetchLatest };
   const results = await mapLimit(c.picks, SCAN_CONCURRENCY, async row => {

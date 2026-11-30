@@ -258,7 +258,7 @@ export function classifyTrajectory(series, { lookbacks = {}, floor = null, ceili
 
 // --- DT6 (PLAN-DIURNAL-TIMING §6, 2026-07-23): the "base position" note -------------------------
 // A LIGHT multi-week inform note for the niches that do NOT already render a term-structure read
-// (band/churn/amplitude — the value niche already shows its own durable-floor proximity + phase tag
+// (band/churn — the value niche already shows its own durable-floor proximity + phase tag
 // via valueRanges()/phase() at its own call site in screen-flip-niches.mjs's renderValueMode, so it
 // is deliberately NOT wired to this function). This is NOT a second term-structure computation: it
 // is a pure read of the SAME `termStructure(...)` result the caller already computed (screen-flip-
@@ -278,7 +278,7 @@ export function classifyTrajectory(series, { lookbacks = {}, floor = null, ceili
 //
 // ARCHIVE DEPTH: the returned `days` is the LOOKBACK HORIZON actually used (14) — real, and within the
 // ACTUAL archive every caller has on disk today (screen-flip-niches.mjs's DAILY_DAYS = 17 for band/
-// churn/amplitude's shared loadDaily call; 28 only when the value niche runs standalone) — NEVER an
+// churn's shared loadDaily call; 28 only when the value niche runs standalone) — NEVER an
 // aspirational 90d (that full-drill depth stays a MANUAL look, out of scope per the plan).
 //
 // LABEL: a 3-way coarsening of `ts.trajectory.shape` (knife/oscillating/based/rising/elevated/flat/

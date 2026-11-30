@@ -2,8 +2,7 @@
  * watchlist-permission.test.mjs — the standing pin on watchlist.json's PERMISSION set (SEP16a).
  *
  * WHY THIS EXISTS. Membership in watchlist.json is not decoration: it grants gate exemption
- * (`gateCandidates`' watchedIds), the bounded band-stack fetch reserve (`WATCH_RESERVE_DEFAULT`),
- * the unbounded amplitude reserve, the amplitude Stage-1 proxy-floor bypass, `subFloorFallback`,
+ * (`gateCandidates`' watchedIds), the bounded band-stack fetch reserve (`WATCH_RESERVE_DEFAULT`), `subFloorFallback`,
  * the sub-break-even render-filter exemption, the `NOISE_OFFER_GP` incidental-lot exemption in
  * quote-items AND watch-positions, and two big-ticket force-includes (quote-items' windowExit read
  * and watch-positions' WC1 window-clear rung). Every one of those turns off SILENTLY, with CI green,

@@ -1,6 +1,6 @@
 ---
 name: scan
-version: 4.2
+version: 4.3
 description: Screen the GE market for flip opportunities and apply Ben's judgment layer over the rated output. Triggers — "find me flips", "any opportunities", "what should I buy", "screen the market", "anything in <flip-niche>", "scan".
 ---
 
@@ -29,14 +29,14 @@ filter, per-window sizing, crowded-out detection, the change line against the la
 ## 1. Run the script — never hand-fetch
 
 ```
-node pipeline/commands/screen-flip-niches.mjs --digest --mode all [--capital <gp> --slots N] [--posture overnight] [--max-price <gp>] [--min-gpd <gp>] [--hold-days 7]
+node pipeline/commands/screen-flip-niches.mjs --digest --mode all [--capital <gp> --slots N] [--posture overnight] [--max-price <gp>] [--min-gpd <gp>]
 ```
 
 - Run it bare from the repo root with a long timeout. **No `| head`, no `| tail`, no `cd … &&`**:
   the output is short and the size, lane and coverage lines print last. If you must keep it, redirect
   to a scratch file and Read the file.
-- A general ask runs `--mode all` (band + churn + amplitude). A named lane runs `--mode
-  band|churn|amplitude|scalp|value` (`invest` = value). Scalp and value run only when named.
+- A general ask runs `--mode all` (band + churn). A named lane runs `--mode
+  band|churn|scalp|value` (`invest` = value). Scalp and value run only when named.
 - "Anything in herbs?" has no flag: scan, then `read-rows.mjs screen --item "<word>"`.
 - `--capital` is a session budget Ben states; without it the pool is the derived deployable figure.
   `--max-price` only narrows; big tickets need no flag. `--posture overnight` comes from `/overnight`.
@@ -55,7 +55,7 @@ node pipeline/commands/screen-flip-niches.mjs --digest --mode all [--capital <gp
 | `reach` | Recent ask-reach fraction and its basis (`r3`, `14d`, `sg`). `—` = not scored for this lane, not zero. |
 | `phase` | Sell-cycle clock. `post-peak` = the peak closed today: smaller entry, labelled hold-to-next-peak (blowpipe 8/8 bought into a closing peak, 5 stranded ~16h). |
 | `soft-buy` | Buy-side clock. `@floor` / `+X%` = where live sits against the dip floor, **not an instruction to delay**: a resting bid goes in at the floor level now; dip hours are for an attended take. `▲ favorable` is a prompt. Any `▽ caution` on an `@floor` row means it is not a discount until you have read why (floor breaking = knife; exit side fading = floor of a fading day). |
-| `verdict` | A triage word (`fill-now`, `mirage top`, `weak deploy`, `starter / hold-to-next-peak`, `spread closed now`, `low-conviction`), never an order and never a verification. Ignore `fill-now` on an amplitude row. |
+| `verdict` | A triage word (`fill-now`, `mirage top`, `weak deploy`, `starter / hold-to-next-peak`, `spread closed now`, `low-conviction`), never an order and never a verification. |
 | `per-item notes` | `↕` ask-reach decay, `◇` dislocation. Relay an item's notes with its row. A `◇` measured-yield line stands even on a falling-labelled item. `◇ elevated` is a caution, never a credit. |
 | `size per 4h window` | The buy size: units and gp for ONE window, what binds (`limit` / `capital`), `xNw` windows to fill the deploy column, `~N clear` = a price-quality knee (bigger predicts a worse net, not a stuck offer). `limit unknown` and `PLACEHOLDER capital` are printed when true: say so. |
 | `<lane>: N shown · N rejected · N crowded out` | A `⚠ X beats digest row Y (… never fetched)` tail is a real edge that lost its fetch slot: name X on that lane's line and quote it if capital needs a home. |
@@ -66,7 +66,7 @@ node pipeline/commands/screen-flip-niches.mjs --digest --mode all [--capital <gp
 
 ```
 node pipeline/commands/read-rows.mjs screen --digest [--item "<name>"]     # numeric: bid, ask, netEach, be, limit, units, gp, windows, bound, clear, prev
-node pipeline/commands/read-rows.mjs screen --item "<name>" [--mode band]   # its row in any lane (amplitude and watchlist too) and its note lines
+node pipeline/commands/read-rows.mjs screen --item "<name>" [--mode band]   # its row in any lane (value and watchlist too) and its note lines
 node pipeline/commands/read-rows.mjs screen --drops [--item "<name>"]       # rejects by reason, winners-filtered, crowded out; with --item, why that item is gone
 node pipeline/commands/read-rows.mjs screen --list                          # lanes and exact column names
 ```
@@ -97,12 +97,6 @@ node pipeline/commands/read-rows.mjs screen --list                          # la
 
 **Lanes that need a caveat every time** (their own header and footer lines carry the measurements)
 
-- **Amplitude is inform-only, never a pick.** _(judgment: lane handling; lane lines in `screen-flip-niches.mjs`)_
-  A multi-day lane: name its top row on the Amplitude line with its `round-trip X/Y = Z%` figure,
-  relayed as "the ask reprinted after entry X of Y times", an upper bound. `—` = unmeasured, not 0%.
-  State the unit reality (a few units a day, no fast exit). It sizes against the whole pool,
-  `--slots` ignored; `--hold-days 7` is the weekly-oscillator run. Leave `--amp-ask-q/--amp-bid-q`
-  alone. Anchor: Saturated heart A- on the prior, D on a measured 0 of 37.
 - **Scalp is desk-only.** _(judgment: desk-presence call)_ A deliberate intraday flip on a faller with
   a hard intraday stop; an unsold lap is a cut. Never leave a scalp bid unattended.
 - **Value is provisional.** _(judgment: do not trade off it blind)_ State the multi-week hold at entry.
@@ -337,8 +331,8 @@ Order by what Ben can act on now, not by the script's order.
    leg, size, horizon. Shape:
    `Item (lane) · bid X (rest-day) — tonight's 18:00–23:00 trough · sell Y (rest-day, reached 7/7d) — 23:00–03:00 lift · +net/u · BE Z · 1,200u ≈ 28m a window (limit, 0 bought) · away ~8h`
 3. **One rec line.**
-4. **One line per flip-niche, every pass**: `Dips · Band big-tickets · Churn · Amplitude`, from the
-   `coverage:` and lane lines (Amplitude: its top row and round-trip figure), even when the answer is "nothing, because X". "No dips" ends the dip
+4. **One line per flip-niche, every pass**: `Dips · Band big-tickets · Churn`, from the
+   `coverage:` and lane lines, even when the answer is "nothing, because X". "No dips" ends the dip
    line, never the scan. Lanes with nothing actionable sit at the bottom.
 5. **Book lines** only where §5 found something.
 

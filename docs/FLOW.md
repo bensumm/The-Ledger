@@ -91,8 +91,7 @@ rank + grade (js/estimators.mjs P(fill)/TTF  ·  js/rating.mjs letter)   ── 
 
 The flip-niche is a **data spec**, not a code branch: adding a niche registers a
 `{key,pool,edge,rank,confirm,falling,gate,validators,defaultPath}` object. The `--mode` flag
-selects which specs run (`all` = band+churn+**amplitude** — THE SWAP, 2026-07-19: amplitude took
-value's slot, and value is now explicit-only via `--mode value`/`--mode invest`). Doctrine home: `js/flip-niches.mjs` header
+selects which specs run (`all` = band+churn; value is explicit-only via `--mode value`/`--mode invest`). Doctrine home: `js/flip-niches.mjs` header
 + the `/scan` skill.
 
 ---

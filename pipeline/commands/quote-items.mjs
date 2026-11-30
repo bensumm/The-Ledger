@@ -601,8 +601,7 @@ async function runItems() {
       // + daily windowStats series (ast.days) this file already computes for its trajectory/diurnal notes
       // (ZERO new fetch). The shell computes driftExitFrom off these; absent them → forward fields null (degrade).
       // This file quotes every row against FLIP_NICHES.band (line below), so the forward horizon is band's
-      // own driftInform.holdDays (~2h), NOT the shell's 1.5d OSC_HOLD_HORIZON_DAYS default (which is NOT
-      // the amplitude hold — that is 4d per DT1) — matching the screen's F-C niche-conditioning so
+      // own driftInform.holdDays (~2h), NOT the shell's 1.5d OSC_HOLD_HORIZON_DAYS default — matching the screen's F-C niche-conditioning so
       // "list at X (~Nd hold)" isn't a mis-scaled 1.5d.
       // `phase` rides the bundle because pair.mjs is a PURE module with no series of its own; reading
       // `row.phase` instead would be nonexistent ⇒ undefined ⇒ forecast's post-shock-shape refusal

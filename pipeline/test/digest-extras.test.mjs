@@ -23,8 +23,8 @@ test('laneRows: numeric, sized by the digest helper, null where unknown', () => 
   const [l] = buildLaneRows([R], { sizeOf: r => sizeDigestRow(r, { capital: 1e9, bought: 70 }) });
   assert.deepEqual(l, { itemId: 1, name: 'X', mode: 'band', grade: 'A', bid: 1000, ask: 1100, netEach: 78, be: 1021, limit: 100, volDay: 1e6, units: 30, gpPerWindow: 2340 });
   assert.equal(buildLaneRows([R], { sizeOf: () => ({ units: 0 }) })[0].gpPerWindow, 0);
-  const [n] = buildLaneRows([{ id: 2, name: 'Y', nicheKey: 'amplitude' }]);
-  assert.equal(n.mode, 'amplitude');
+  const [n] = buildLaneRows([{ id: 2, name: 'Y', nicheKey: 'churn' }]);
+  assert.equal(n.mode, 'churn');
   for (const k of ['grade', 'bid', 'ask', 'netEach', 'be', 'limit', 'volDay', 'units', 'gpPerWindow']) assert.equal(n[k], null, k);
 });
 
@@ -128,6 +128,6 @@ test('niche line: an empty niche says why', () => {
   assert.match(nicheLine({ mode: 'band', gated: 9, fetched: 3, shown: 0, subFloor: 'sub-floor fallback (liquidity)' }), /nothing: sub-floor fallback \(liquidity\)$/);
 });
 test('coverage line: a lane that did not run says so', () => {
-  assert.equal(coverageLine([{ label: 'Dips', n: 4, note: 'added / 15 watched' }, { label: 'Band big-tickets', n: 0 }, { label: 'Churn', n: 6, top: 'Rune' }, { label: 'Amplitude', n: null }]),
-    'coverage: Dips 4 added / 15 watched · Band big-tickets 0 · Churn 6 (top Rune) · Amplitude NOT RUN');
+  assert.equal(coverageLine([{ label: 'Dips', n: 4, note: 'added / 15 watched' }, { label: 'Band big-tickets', n: 0 }, { label: 'Churn', n: 6, top: 'Rune' }, { label: 'Watchlist', n: null }]),
+    'coverage: Dips 4 added / 15 watched · Band big-tickets 0 · Churn 6 (top Rune) · Watchlist NOT RUN');
 });

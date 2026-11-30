@@ -18,7 +18,7 @@ export function buildDigestRows(rows, { sizeOf = () => NO_SIZE, prevOf = () => n
   }));
 }
 
-/* The dump's `laneRows`: every printed band/churn row plus amplitude (mode marks it). gpPerWindow = netEach × units. */
+/* The dump's `laneRows`: every printed band/churn row (mode marks it). gpPerWindow = netEach × units. */
 export function buildLaneRows(rows, { sizeOf = () => NO_SIZE } = {}) {
   return rows.map(r => {
     const netEach = num(r.netEach), units = num(sizeOf(r).units);

@@ -420,7 +420,7 @@ node pipeline/commands/watch-positions.mjs --cycle          # add the cycle-expe
 ```
 
 - **The prior** = Chunk 1's `driftAdjustedTrough`/`driftAdjustedPeak` (`js/forecast.mjs`
-  `driftExitFrom` — the SAME composition the amplitude lane uses, REUSED not forked), recorded per
+  `driftExitFrom` — the SAME composition every thesis uses, REUSED not forked), recorded per
   item at the first observation of a cycle into the gitignored repo-root sibling **`cycle-watch.json`**
   (keyed by item id; persisted via the SHARED `loadState`/`saveState` from `lib/watchstate.mjs`, the
   pure logic in `lib/cyclewatch.mjs`). The map is rebuilt fresh each pass (a vanished item drops out)

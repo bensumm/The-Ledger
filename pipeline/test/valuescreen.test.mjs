@@ -20,6 +20,8 @@ import {
   VALUE_MIN_CYCLE_PCT, VALUE_KNIFE_PCT, VALUE_BUYNOW_PROX, VALUE_MAX_BELOW_LOW_PCT,
   VALUE_DEPLOY_MULT_MIN, VALUE_DEPLOY_MULT_MAX,
 } from '../../js/valuescreen.mjs';
+import { VALUE_WINDOWS_PER_DAY } from '../../js/valuescreen.mjs';
+import { ACTIONABLE_WINDOWS_PER_DAY } from '../../js/desk-cadence.mjs';
 
 let pass = 0;
 const ok = (name, fn) => { fn(); pass++; console.log('  ✓ ' + name); };
@@ -47,6 +49,13 @@ const SHIFT = [
 ];
 
 console.log('valuescreen.mjs acceptance:');
+
+ok('value shares the ONE windows/day home — no private 6 (the 2026-08-08 drift)', () => {
+  // VALUE_WINDOWS_PER_DAY once sat at a bare 6 under a comment claiming to "mirror expUnits" after
+  // expUnits took the 6→2 haircut. Pins the wiring, and the value LOUDLY so a cadence change is deliberate.
+  assert.equal(VALUE_WINDOWS_PER_DAY, ACTIONABLE_WINDOWS_PER_DAY, 'value must not fork its own windows/day');
+  assert.equal(ACTIONABLE_WINDOWS_PER_DAY, 2, 'desk cadence is 2 windows/day (Ben 2026-08-09) — change deliberately');
+});
 
 ok('flat-floor item near the low: PASSES the gate, buy-now tier, amplitude ≥ floor', () => {
   const vr = valueRanges(ts(FLAT), 1000);   // live at the floor

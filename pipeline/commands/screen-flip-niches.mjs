@@ -5,7 +5,7 @@
 /**
  * screen-flip-niches.mjs — opportunity screen. ONE command → a finished, RATED table per niche.
  *
- *   node pipeline/commands/screen-flip-niches.mjs [--mode band|churn|scalp|value|amplitude|reverse|all]
+ *   node pipeline/commands/screen-flip-niches.mjs [--mode band|churn|scalp|value|reverse|all]
  *     [--floor 3500] [--min-roi 1.5] [--min-price 0] [--max-price <capital-derived>] [--top 90]
  *     [--band-hours 2] [--min-traded 6] [--stats] [--publish] [--verbose] [--full] [--archive-regime]
  *     [--thin-reserve 6] [--gear-reserve 4] [--mid-tier-reserve 2] [--mid-tier-offset 0]
@@ -38,11 +38,10 @@
  *   churn          — buy-limit-cycle commodities (volDay ≥ 2000 && limit > 0), tiny ROI accepted (no --min-roi).
  *   scalp          — provisional, explicit --mode only: a deliberate flip on a FALLING wide band.
  *   value          — term-structure buy-hold, own table; provisional n≈0, console-only, --mode value|invest.
- *   amplitude      — the MULTI-DAY-cycle big-ticket lane (PLAN-AMPLITUDE-SCAN), own table; console-only, n≈0.
  *   reverse        — RF2 (PLAN-REVERSE-FLIP), explicit --mode only: HARVEST an OWNED keep — sell into the
  *                    diurnal/multi-day PEAK, rebuy at the DIP (capital-free). Its OWNERSHIP-gated pool makes it a
  *                    SEPARATE branch (runReverseMode), OWN table + INVERTED regime read; console-only.
- *   all            — band + churn + amplitude in sequence, sharing one fetch cache.
+ *   all            — band + churn in sequence, sharing one fetch cache.
  *   --mode dip is DESIGNED-NOT-BUILT (flat regime + mom↓ wick-bids). Out of scope here on purpose.
  *
  * RANKING. The fetch POOL is ordered by realistic expected gp/day (expUnits/day = min(limit×2, 10% × volDay) —
@@ -63,10 +62,10 @@
  * ALL quote/tax/regime math is js/quotecore.js (imported); rating math is rating.mjs. This file only fetches, gates, rates and renders.
  */
 import { breakEven, computeQuote, isOvernightNow, phase, OVERNIGHT_SPAN_H, nominateDip, reconcileDipPool, flushSignal, askHeadroomText, BIG_TICKET_GP } from '../../js/quotecore.js';   // BIG_TICKET_GP (PLAN-CAPITAL-EFFICIENCY-AND-DIGEST): the ONE big-ticket threshold, reused for the weak-deploy flag's per-unit-mid analogue (never reinvented)
-import { tax, isBond } from '../../js/money-math.js';
+import { tax } from '../../js/money-math.js';
 import { loadWatchlistEntries, loadWatchlistIds } from '../lib/config/watchlist.mjs';
 import { fmt, fmtP, fmtHour } from '../../js/money-format.js';
-import { hourProfile, deriveDiurnalRange, diurnalTimedLap, diurnalPhase, windowStats, asymPair, windowClear, windowClearDiverges, reachableBand, placement, weekdayProfile, reachMargin, reachedDays, RECENCY_DIVERGE, RECENT_NIGHTS, askReachDecayNote, softBuyRead, softBuyHoursClause, displayFitNights, phaseFromLap, SOFT_BUY_CUE_TEXT, floorCeilingTrack } from '../../js/windowread.mjs';   // diurnal/timed-lap (DT2), window-clear (PLAN-WINDOW-CLEAR B2), asym pair, reachable band (RC-S2), placement (AC1, PLAN-ESTIMATOR-POSTURE), weekdayProfile (A3, PLAN-AMPLITUDE-SCAN), reachedDays (RF6) — all off the in-hand 1h series, no fetch. askReachDecayNote (DT3, PLAN-HOURLY-3DAY-TREND) is the shared compact note renderer for the top-X digest picks; there is NO per-hour drift-slope renderer (measured a non-signal), and no demandRegime read (PLAN-REMOVE-DEPTH-PRESSURE-READS).
+import { hourProfile, deriveDiurnalRange, diurnalTimedLap, diurnalPhase, windowStats, asymPair, windowClear, windowClearDiverges, reachableBand, placement, reachMargin, reachedDays, RECENCY_DIVERGE, RECENT_NIGHTS, askReachDecayNote, softBuyRead, softBuyHoursClause, displayFitNights, phaseFromLap, SOFT_BUY_CUE_TEXT, floorCeilingTrack } from '../../js/windowread.mjs';   // diurnal/timed-lap (DT2), window-clear (PLAN-WINDOW-CLEAR B2), asym pair, reachable band (RC-S2), placement (AC1, PLAN-ESTIMATOR-POSTURE), reachedDays (RF6) — all off the in-hand 1h series, no fetch. askReachDecayNote (DT3, PLAN-HOURLY-3DAY-TREND) is the shared compact note renderer for the top-X digest picks; there is NO per-hour drift-slope renderer (measured a non-signal), and no demandRegime read (PLAN-REMOVE-DEPTH-PRESSURE-READS).
 import { askReachDecay, fadeEntryRead } from '../lib/market/hourly-lmh.mjs';   // DT3 — ask-reach decay, top-X digest picks ONLY (bounded, not the full candidate universe). No hourlyDrift slope read — see hourly-lmh.mjs's tombstone. HF4 — fadeEntryRead feeds the soft-buy 'fading-day' cue.
 // P6b — per-thesis P(fill)+TTF estimators + the ranking composite that REPLACES the demoted expGpDay
 // (owner ruling: gp/d is out as the ranking metric). estimateRank returns { pair, net, pFill, ttf, rank } off the row +
@@ -77,15 +76,15 @@ import { loadMapping, loadGuide, loadAll24h, loadAll24hRolling, rolling24FromTs1
 import { parseArgs, parseGp, mdTable, stdCells, writeLastReport, RANK_TABLE_HEADERS } from '../lib/render/cli.mjs';   // writeLastReport — AO1 agent-readable dump
 import { resolve, loadPipelineConfig, refusePublishIfNonNeutral, shadowModelsOf } from '../lib/market/compose.mjs';   // PC1 — the flag>config>default precedence resolver + the ONE publish-refusal guard; PC3 — shadowModelsOf pools the default-shadow sell models
 import { open as openArchive } from '../lib/market/archive.mjs';   // AF5b — READONLY handle for --archive-regime's 6h read (open() runs schema DDL unless readonly; never take that path on the live DB)
-import { sixHourReader, archiveSeries, LIVE_TS6H_BUCKETS, REGIME_MIN_6H_BUCKETS } from '../lib/market/archive-series.mjs';   // archiveSeries (DT1b) = the ts→timestamp adapter the amplitude walk-forward reads long 1h history through; AF5b — the ONE 6h seam, its 365-bucket pin (phase() depth stability) and the depth floor below which it serves live.
+import { sixHourReader, archiveSeries, LIVE_TS6H_BUCKETS, REGIME_MIN_6H_BUCKETS } from '../lib/market/archive-series.mjs';   // archiveSeries = the ts→timestamp adapter the digest's dislocation read takes long 1h history through; AF5b — the ONE 6h seam, its 365-bucket pin (phase() depth stability) and the depth floor below which it serves live.
 import { renderReport, renderHtmlTable } from '../lib/render/render.mjs';   // VZ4a (PLAN-VIZ-LAYER) — the ONE render layer: a niche's table + footer notes build a screen-report printed via renderReport. renderHtmlTable = the Stage-2 HTML twin published into screen.json for the app's Scan tab.
 import { formatTimedLap, formatBasePosition, formatAsymFill, asymClassRateNote } from '../lib/render/emit.mjs';   // PLAN-DIURNAL-TIMING DT2 — the ONE shared diurnalTimedLap renderer (also DT3's future quote/watch call site); DT6 — the base-position note renderer; formatAsymFill — the shared ◆ asym fill clause pair (quote emits the same line)
 // P1: the pure candidate-selection + survival doctrine lives in lib/gatecandidates.mjs —
 // gateCandidates/expUnits/proxyDrift/softFactor/rankAndSlice plus renderMode's post-fetch surviveMode.
 // screen-flip-niches.mjs passes its CLI THRESHOLDS / sizing explicitly; fixtures drive them in
 // gatecandidates.test.mjs + survivemode.test.mjs.
-import { gateCandidates, rankAndSlice, surviveMode, expUnits, expUnitsOvernight, VALUE_TOP_DEFAULT, AMP_TOP_DEFAULT, VALUE_RESERVE_DEFAULT, subFloorFallback, subFloorLabel, SUBFLOOR_TOP, SUBFLOOR_GRADE_CAP,
-  scaleSlots, TOP_MAX, THIN_RESERVE_MAX, VALUE_TOP_MAX, VALUE_RESERVE_MAX, AMP_TOP_MAX } from '../lib/signal/gatecandidates.mjs';   // RF2 — reverse routes via gateCandidates('reverse', …) → gateReverseFlipCandidates internally
+import { gateCandidates, rankAndSlice, surviveMode, expUnits, expUnitsOvernight, VALUE_TOP_DEFAULT, VALUE_RESERVE_DEFAULT, subFloorFallback, subFloorLabel, SUBFLOOR_TOP, SUBFLOOR_GRADE_CAP,
+  scaleSlots, TOP_MAX, THIN_RESERVE_MAX, VALUE_TOP_MAX, VALUE_RESERVE_MAX } from '../lib/signal/gatecandidates.mjs';   // RF2 — reverse routes via gateCandidates('reverse', …) → gateReverseFlipCandidates internally
 import { loadOwned, computeOwnedQty } from '../lib/capital/ownedledger.mjs';   // RF2 — the owned-item pool source (classification:'keep') + the pure owned-qty fold
 import { loadReverseFlip, reverseFlipFor } from '../lib/thesis/reverseflipstate.mjs';   // RF2 — the declared reverse-flip cycle store (surfaces in-flight state per item)
 import { loadHoldThesis } from '../lib/thesis/holdthesis.mjs';   // RF2 — the hold-thesis store; reverseFlip:true entries join the reverse-flip pool (Case-A marker)
@@ -95,9 +94,7 @@ import { pathAGpDay, comparePathARows, assignRankInLane } from '../lib/signal/pa
 import { classifyVolLane } from '../lib/signal/structural-admission.mjs';   // PLAN-LANE-ADMISSION Chunk B — the gear/churn volume lane selecting Path-A's captureFrac
 import { valueRanges, valueScore, valueGate, valueTier, deployUnits } from '../../js/valuescreen.mjs';   // P5 — value niche gate/rank/tier; deployUnits = the shared three-way-min deployable position size (PLAN-CAPITAL-EFFICIENCY-AND-DIGEST), reused for the digest's `deploy` SIZING column, never its sort basis.
 import { dislocationRead, formatDislocation } from '../lib/signal/dislocation.mjs';
-import { amplitudeRanges, amplitudeGate, amplitudeDriftMargin, ampWalkForward, AMP_HOLD_DAYS_DEFAULT, AMP_ASK_Q, AMP_BID_Q, AMP_WF_WARMUP_DAYS, AMP_WF_FIT_DAYS, AMP_WF_MIN_JUDGED } from '../../js/amplitudescreen.mjs';   // A2/A3 (PLAN-AMPLITUDE-SCAN) — the multi-day niche's Stage-2 gate + its 4d hold-horizon default (DT1); ampWalkForward (DT1b) = the measured round-trip P(fill) + its AMP_WF_* constants; amplitudeDriftMargin (PLAN-OSCILLATION-CYCLE Chunk 2) = the shadow-logged drift-adjusted margin; AMP_ASK_Q/AMP_BID_Q (F-E) = the default reach-vs-margin quantiles behind --amp-ask-q/--amp-bid-q.
-import { driftExitFrom, oscillationVsKnife, OSC_DETECTOR_NIGHTS } from '../../js/forecast.mjs';   // PLAN-OSCILLATION-CYCLE — driftExitFrom = the ONE slope-sourcing + drift-adjusted-exit composition, off in-hand hourProfile + windowStats().days, NO fetch; oscillationVsKnife tempers the knife guard (a drift-riding oscillator is not a false knife); OSC_DETECTOR_NIGHTS (F-H) = the detector's OWN longer window, decoupled from the gate's AMP_NIGHTS.
-import { amplitudeShadow } from '../lib/render/suggestlog.mjs';   // A5 — the amplitude lane shadow block on suggestions.jsonl
+import { driftExitFrom } from '../../js/forecast.mjs';   // PLAN-OSCILLATION-CYCLE — driftExitFrom = the ONE slope-sourcing + drift-adjusted-exit composition, off in-hand hourProfile + windowStats().days, NO fetch
 // P4c: the niches are DECLARATIVE strategy specs. screen-flip-niches.mjs derives its mode-name lists from
 // the registry (the names live in ONE place — flip-niches.mjs) and reads each spec's inferred default
 // entry path for the suggestions ledger + the per-row path annotation.
@@ -135,16 +132,15 @@ const A = parseArgs(process.argv.slice(2));
 // so a future config file can set the same default without editing each script.
 const CONFIG = loadPipelineConfig();
 const MODES = MODE_KEYS;         // P4c: valid explicit --mode values, from the strategy registry (band/churn/scalp/value — spread+rising deleted, Steps 3+4)
-// --mode all runs the inAll specs — band/churn/AMPLITUDE (THE SWAP, PLAN-AMPLITUDE-SCAN §3: amplitude holds value's slot; value/invest + scalp are explicit-only).
+// --mode all runs the inAll specs — band/churn; value/invest, scalp and reverse are explicit-only.
 // PC3 pickup: the niche SET for `--mode all` is config-overridable via pipeline-config.json "modes":[…]
 // — an ARRAY, distinct from the scalar `mode` selection above. Resolved through the SAME precedence
 // resolver (no CLI flag — `--mode all` is the trigger — so config-or-default only); unknown entries are
 // filtered against the registry and an empty/absent list falls through to ALL_MODE_KEYS byte-identically.
 const CFG_MODES = Array.isArray(CONFIG.modes) ? CONFIG.modes.map(m => String(m).toLowerCase()).filter(m => MODE_KEYS.includes(m)) : null;
 const ALL_MODES = resolve('modes', { flag: undefined, config: (CFG_MODES && CFG_MODES.length) ? CFG_MODES : undefined, fallback: ALL_MODE_KEYS }).active;
-// A4 (THE SWAP, PLAN-AMPLITUDE-SCAN §3) — `invest` is the DISPLAY alias for the `value` KEY (value is
-// relabelled Invest; the ledger key stays `value` so the suggestions ledger/goldens don't fork). Map the
-// alias to the key here so `--mode invest` runs the value niche.
+// `invest` is the DISPLAY alias for the `value` KEY (the ledger key stays `value` so the suggestions
+// ledger/goldens don't fork). Map the alias to the key here so `--mode invest` runs the value niche.
 const MODE_ALIASES = { invest: 'value' };
 const rawMode = resolve('mode', { flag: A.mode != null && A.mode !== true ? String(A.mode).toLowerCase() : undefined, config: CONFIG.mode, fallback: 'band' }).active;
 const MODE = MODE_ALIASES[rawMode] || rawMode;
@@ -164,7 +160,7 @@ const MAX_PRICE_EXPLICIT = A['max-price'] != null;
 // 1,605ms → 2,024ms (+419ms) for BAND 32 → 67 and CHURN 5 → 13. Widening is STRICTLY ADDITIVE — every
 // top-40 row survives at 90 — and touches no gate, price, grade or rank, only what is CONSIDERED.
 // 90 == TOP_MAX, so the `--scale-pool` curve is now a no-op on this pool at any capital; it still
-// governs THIN_RESERVE/VALUE/AMP. Lower it explicitly (`--top 40`) for a faster throwaway console read.
+// governs THIN_RESERVE/VALUE. Lower it explicitly (`--top 40`) for a faster throwaway console read.
 const TOP = A.top != null ? +A.top : 90;
 const TOP_EXPLICIT = A.top != null;   // PLAN-FETCH-POOL-SCALING: an explicit --top always wins — never capital-scaled
 const BAND_HOURS = A['band-hours'] != null ? +A['band-hours'] : 2;
@@ -186,7 +182,7 @@ const STATS = !!A.stats;
 // classifies COMMITTED → deployablePool == availableCash, the conservative floor); main() RE-DERIVES it
 // with a marketRef built from the bulk /latest it fetches (zero extra fetch) so deep bids count. The value
 // niche always reads the re-derived figure. NOTE (PLAN-CAPITAL-THROUGHPUT): the band/churn
-// THROUGHPUT_CAP_GP also reads VALUE_CAPITAL — after the re-derive when value runs, else this eager
+// THROUGHPUT_CAP_GP also reads VALUE_CAPITAL — after the re-derive when value or `--mode all` runs, else this eager
 // CONSERVATIVE (no-marketRef) figure. That's intentional — a smaller pool binds the throughput cap a touch
 // harder = more conservative demotion — so the eager value IS surfaced, contrary to what it once was.
 const VALUE_CAPITAL_EXPLICIT = A.capital != null;
@@ -200,40 +196,12 @@ let VALUE_CAP_GP = VALUE_CAPITAL / VALUE_SLOTS;
 // MAX_PRICE — DERIVED FROM CAPITAL, never a literal. A fixed 45m cap sits at 45% of the codebase's 100m
 // reference bankroll, so it silently hides every big ticket regardless of how much cash is actually free.
 //
-// The rule: you can be shown anything you can afford ONE unit of. That is the same affordability
-// test the amplitude lane already uses (an item you can't afford ≥1 unit of is DROPPED as
-// `unaffordable`) — reused, not reinvented. Deliberately the FULL deployable pool, not ÷slots: this is
+// The rule: you can be shown anything you can afford ONE unit of. Deliberately the FULL deployable pool, not ÷slots: this is
 // a DISCOVERY cap answering "could I buy this at all", while position sizing stays the sizing layer's
 // job. A pool of 0/unknown falls back to the 100m placeholder so a missing cash anchor degrades to a
 // working discovery screen rather than an empty board. `--max-price` still overrides for a filtered read.
 let MAX_PRICE = MAX_PRICE_EXPLICIT ? parseGp(A['max-price'])
   : (VALUE_CAPITAL > 0 ? VALUE_CAPITAL : 100_000_000);
-// A3 (PLAN-AMPLITUDE-SCAN §2.4): the amplitude hold horizon — DEFAULT 4 DAYS since DT1 re-horizoned the
-// lane (the original 1-day "sell the peak same local day" premise was MEASURED and refuted: 4.8% completion
-// within 24h given entry, median ~69h). `--hold-days 1.5` survives as the day-crossing experiment. Feeds the
-// amplitude family's ttf, the deployable-units accumulation leg, and the §A5 shadow-replay horizon. A
-// flag, not a fork. PLACEHOLDER (n≈0).
-const AMP_HOLD_DAYS = A['hold-days'] != null ? Math.max(1, +A['hold-days']) : AMP_HOLD_DAYS_DEFAULT;
-// F-E (PLAN-OSCILLATION-CYCLE): the amplitude reach-vs-margin DIAL — the daily high/low quantiles the
-// peak-ask / trough-bid quote from. Default = the module's KEPT board (AMP_ASK_Q/AMP_BID_Q = 0.5/0.5, the
-// median peak/trough — Ben's explicit call, NOT changed by F-E). ⚠ DIRECTION: the quantile counts from the
-// HIGH side, so it reads as "reached on this fraction of days" — a HIGHER --amp-ask-q means a MORE-reachable,
-// LOWER ask, and a LOWER --amp-ask-q (e.g. 0.25) is the better-but-less-reachable sell. Verify with
-// quantHigh([200,210,220,230,240], q): 0.25→230, 0.5→220, 0.75→210. (This comment asserted the opposite
-// until it was run; the /scan skill had it right. A later retro (F-G) compares which quantile nets more.)
-// Absent flag ⇒
-// defaults ⇒ byte-identical to pre-F-E. clamp01 so a fat-fingered arg can't ask for a nonsense quantile.
-const AMP_ASK_Q_EFF = A['amp-ask-q'] != null ? Math.min(1, Math.max(0, +A['amp-ask-q'])) : AMP_ASK_Q;
-const AMP_BID_Q_EFF = A['amp-bid-q'] != null ? Math.min(1, Math.max(0, +A['amp-bid-q'])) : AMP_BID_Q;
-// AMP sizing (PLAN-AMPLITUDE-SCAN). Amplitude is a big-ticket CONCENTRATION
-// lane — the owner would put his whole bankroll into a single ~345m item — NOT a diversify-across-slots
-// lane like value. So it does NOT use value's per-position (÷slots) cap: it sizes against TOTAL REALIZABLE
-// capital (the "if all lots sold" yardstick = free cash + liquidation value of holds = the LOOSER
-// liquidCapital, NOT value's tighter deployablePool), used UNDIVIDED. --slots is IGNORED for amplitude.
-// Explicit --capital <gp> overrides as the whole pool. Re-derived in main() with the derived cash record
-// (liquidCapital is marketRef-independent, but DERIVED_CASH is reassigned there, so re-read it).
-let AMP_CAPITAL = VALUE_CAPITAL_EXPLICIT ? parseGp(A.capital)
-  : (VALUE_CAPITAL_DERIVED ? DERIVED_CASH.liquidCapital : 100_000_000);
 // --- S1 screening economics (gp-flow gate + 250k attention floor) ------------------------------
 // GP_FLOOR: the alternative liquidity path. The two-sided gate (hpv>0 && lpv>0 — the ghost-spread
 // lesson) is NON-NEGOTIABLE and untouched; but the UNIT floor (--floor, 50/d when this was written,
@@ -287,7 +255,7 @@ const MID_TIER_OFFSET  = A['mid-tier-offset']  != null ? +A['mid-tier-offset']  
 // PLAN-FETCH-POOL-SCALING chunks 2-4 — the fetch-pool capital-scaling MASTER SWITCH (default OFF, opt-in
 // per Open Decision 1). OFF ⇒ every pool uses today's fixed default/explicit size and TOTAL_FETCH_MAX
 // never clamps — byte-identical to pre-change, regardless of cash anchor. ON ⇒ each pool's DEFAULT size
-// (never an explicit CLI override) capital-scales off VALUE_CAPITAL/AMP_CAPITAL via scaleSlots, and the
+// (never an explicit CLI override) capital-scales off VALUE_CAPITAL via scaleSlots, and the
 // cross-niche union is clamped to TOTAL_FETCH_MAX. Chunk 1's VALUE_RESERVE is default-ON independent of
 // this flag (it only ADDS value-niche slots; value is not in --mode all).
 const SCALE_POOL = A['scale-pool'] === true;
@@ -345,7 +313,7 @@ const FULL = A.full === true;
 const DIET = !FULL;
 const REPORTS = [];   // per-niche screen-report objects for this pass (renderMode niches only)
 function emitReport(report, printReport) { REPORTS.push(report); console.log(renderReport(printReport || report)); }   // REPORTS = the full report; console.log (a no-op unless --verbose) gets the winners view
-// AMPLITUDE / INVEST / WATCHLIST / WATCH CLOSELY / Dip pool render as raw console.log streams rather
+// VALUE / WATCHLIST / WATCH CLOSELY / Dip pool render as raw console.log streams rather
 // than report objects; capturing the stream puts them in the dump. Each prints its own `##` header, so
 // the captured lines are self-describing and no title is injected. Handles an async fn: restoring the
 // sink synchronously around an `await` would hand it back mid-flight and drop every later line.
@@ -442,7 +410,7 @@ PUBLISH = refusePublishIfNonNeutral({
 const VOL_SOURCE = resolve('volSource', { flag: A['vol-source'] != null && A['vol-source'] !== true ? String(A['vol-source']).toLowerCase() : undefined, config: CONFIG.volSource, fallback: 'rolling' }).active;
 if (!['legacy', 'rolling'].includes(VOL_SOURCE)) { console.error(`! unknown --vol-source "${A['vol-source']}". Use rolling (default) or legacy.`); process.exit(1); }
 // The `volSrc` provenance label for EVERY suggestion row this script writes — ONE home. Derive it from
-// VOL_SOURCE; do NOT hardcode at the emit sites (all four — band, value, amplitude, watchlist — were
+// VOL_SOURCE; do NOT hardcode at the emit sites (band, value, watchlist — all were
 // once hardcoded 'bulk' while running rolling, mislabelling ~1,940 of 2,000 rows). suggestlog.mjs's
 // classAndSource() separately tags 'bulk' and is CORRECT — it reads raw all24h.json.
 const VOL_SRC_LABEL = VOL_SOURCE === 'rolling' ? 'rolling' : 'bulk';
@@ -465,7 +433,7 @@ const ASYM_NIGHTS = 14;
 // AF6 promotes the source.
 const SCREEN_PARAMS = { floor: FLOOR, gpFloor: GP_FLOOR, minRoi: MIN_ROI, minNetGp: MIN_NET_GP, minGpd: MIN_GPD, minPrice: MIN_PRICE, maxPrice: MAX_PRICE, top: TOP, bandHours: BAND_HOURS, minActive: MIN_TRADED, posture: POSTURE, volSource: VOL_SOURCE, ...(ARCHIVE_REGIME ? { archiveRegime: true } : {}) };
 
-const RUN_MODES = MODE === 'all' ? ALL_MODES : [MODE];   // `all` = band/churn/amplitude (THE SWAP); value/invest + scalp explicit-only
+const RUN_MODES = MODE === 'all' ? ALL_MODES : [MODE];   // `all` = band/churn; value/invest, scalp, reverse explicit-only
 const NEED_BANDS = true;   // every remaining niche prices its edge off the 2h band (spread, the one 24h-avg niche, is deleted)
 const IS_VALUE = RUN_MODES.includes('value');                    // P5 — the value niche needs the 28d term structure
 const N_WIN = Math.max(1, Math.ceil(BAND_HOURS * 3600 / 300));   // 5m windows in the band (confidence denom)
@@ -651,7 +619,7 @@ import { buildDigestRows, buildLaneRows, sizeDigestRow, sizeLine, digestDiffLine
 import { MIRAGE_REACH_FRAC, digestReachAndPlacement } from '../lib/signal/digest.mjs';
 
 // roiPct(er): after-tax per-TURN ROI% off the rank estimate — er.net (per-unit tax-net) ÷ er.pair.bid.
-// ONE formula for every price basis (band/churn/amplitude/…), null-guarded; never reads a per-basis row field.
+// ONE formula for every price basis (band/churn/value/…), null-guarded; never reads a per-basis row field.
 function roiPct(er) {
   return (er && er.net != null && er.pair && er.pair.bid > 0) ? er.net / er.pair.bid * 100 : null;
 }
@@ -696,7 +664,7 @@ export function capEfficiency(spec, er, { lapsCap = null } = {}) {
 const isBigTicket = row => !!(row && row.mid != null && row.mid >= BIG_TICKET_GP);
 // weakDeploy(spec, row, er): a BIG-TICKET single-turn (non-churn) pick whose per-TURN margin barely clears the
 // risk of parking that much capital in ONE item — flags at roiPct < WEAK_DEPLOY_ROI_PCT. Fires for ALL
-// non-churn families ALIKE (band/scalp/value/amplitude) — churn is the ONLY exempt lane (its recycling is
+// non-churn families ALIKE (band/scalp/value) — churn is the ONLY exempt lane (its recycling is
 // rewarded in capEff's RANKING via holdDays, not by exempting the per-turn FLAG). Keyed on roiPct (per-turn),
 // deliberately NOT capEff (per-day). INFORM-only: a lean suggestions field + a digest token, never a gate.
 export function weakDeploy(spec, row, er) {
@@ -840,7 +808,7 @@ function collectDigestRow({ id, name, shown = null, expGpDay = null, spec, row, 
   const crossable = liveCrossable(row);   // W3-1: is the live spread profitably crossable now? true/false/null(unknown)
   DIGEST_ROWS.push({
     id,                                    // HT3 (PLAN-HOURLY-3DAY-TREND) — the top-X hourly-drift enrichment keys off this
-    nicheKey: spec ? spec.key : null,      // HT3 — which strategy this pick belongs to (band/churn/scalp/value/amplitude); drives the strategy-aware relabel
+    nicheKey: spec ? spec.key : null,      // HT3 — which strategy this pick belongs to (band/churn/scalp/value); drives the strategy-aware relabel
     askLevel: row ? (row.optSell ?? null) : null,   // HT3 — the ask-reachability-decay reference level (zero extra fetch)
     name,
     bid: pair.bid ?? null, ask: pair.ask ?? null, netEach: pair.net ?? null,
@@ -947,9 +915,8 @@ export function selectDigestRows(pool = DIGEST_ROWS) {
   // being ranked is the opportunity's quality, which does not change with the size of the wallet.
   // capEff and deploy both REMAIN as displayed columns; only the sort basis changed.
   const key = r => (r.crossable === false ? -Infinity : (r.rank != null ? r.rank : -Infinity));
-  // Collapse duplicate ids, keeping the higher-ranked row. One item CAN be collected twice: band and
-  // amplitude are not partitioned against each other (only band<->churn is, via partitionChurn), and a
-  // watchlisted item holds a reserved fetch slot in EVERY niche pool — so an item surviving both renders
+  // Collapse duplicate ids, keeping the higher-ranked row. One item CAN be collected twice: band<->churn
+  // partitioning (partitionChurn) is ROI-only and runs only under --mode all, and a watchlisted item holds a reserved fetch slot in EVERY niche pool — so an item surviving both renders
   // is pushed from both sites. Two rows for one item burn two of DIGEST_TOP's slots, evict a real
   // candidate, and disagree (different capEff/reach/trend) with no column naming which niche produced
   // which. Order-preserving, so ties break exactly as before. This also makes the identity-based
@@ -1336,7 +1303,7 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null }, q
     // states the drift-adjusted after-tax margin. driftInformNote returns null (no note) when the spec has no
     // driftInform or the projection degraded. F-C: pass THIS spec's own driftInform.holdDays
     // (band/churn/scalp → DRIFT_INTRADAY_HOLD_DAYS, the ~2h Bar-E hold); without it the generic
-    // oscillation-forecast 1.5-DAY horizon applies (NOT the amplitude hold, 4d) and wildly overstates the
+    // oscillation-forecast 1.5-DAY horizon applies and wildly overstates the
     // residual-horizon drift shift on an hours-long flip. undefined ⇒ driftExitFrom's own generic fallback
     // (unaffected for any future spec that doesn't set it).
     // `ph` (the phase() read at the top of this same loop body) — NOT `row.phase`, which does not exist:
@@ -2109,7 +2076,7 @@ function renderValueMode({ cand, survivors }, qcache, map, series6h, series1h, g
     const vStats = vt1h ? windowStats(vt1h, { nights: 14, wStart: 0, wEnd: 0 }) : null;
     const vProf = vt1h ? hourProfile(vt1h, { nights: DIURNAL_NIGHTS }) : null;
     // F-C: value's own driftInform.holdDays (DRIFT_VALUE_HOLD_DAYS=14, multi-week). Without it the
-    // 1.5-day OSC_HOLD_HORIZON_DAYS shell default applies (NOT the amplitude hold, which is 4d),
+    // 1.5-day OSC_HOLD_HORIZON_DAYS shell default applies,
     // wildly UNDERSTATING the drift a multi-week hold actually rides.
     const vDae = (vProf && vStats && vStats.days) ? driftExitFrom(vProf, vStats.days, {
       liveLo: row.quickBuy, liveHi: row.quickSell, phase: ph && ph.phase, mom: row.mom, reliable: row.reliable,
@@ -2199,9 +2166,9 @@ function renderValueMode({ cand, survivors }, qcache, map, series6h, series1h, g
   if (!shown) console.log('_none_');
   for (const n of valueInformNotes) console.log(`ℹ timing/trajectory — ${n}`);
   // §F admitted-vs-shown footer — never dump the full pool; say how many the gate admitted.
-  // PLAN-FETCH-POOL-SCALING chunk 1 — count the amplitude-reserved rows (via:'reserve') so the footer is
-  // honest that some fetched rows entered via the value RESERVE (highest cycle-amplitude of the excluded
-  // remainder), not the top-N valueScore cut (mirrors amplitude's `+ N watchlist-reserved`).
+  // PLAN-FETCH-POOL-SCALING chunk 1 — count the reserve rows (via:'reserve') so the footer is honest that
+  // some fetched rows entered via the value RESERVE (highest cycle-amplitude of the excluded remainder),
+  // not the top-N valueScore cut.
   const valueReserved = survivors.filter(s => s.via === 'reserve').length;
   console.log(`\nadmitted ${cand.length} (gate) · fetched ${survivors.length} (top ${VALUE_TOP_DEFAULT} by valueScore${valueReserved ? ` + ${valueReserved} amp-reserved` : ''}) · shown ${shown}${droppedKnife ? ` · dropped ${droppedKnife} post-fetch decay-knife` : ''}${droppedArtifact ? ` · dropped ${droppedArtifact} artifact-low (live below the durable floor)` : ''}${demotedTrajKnife.length ? ` · demoted ${demotedTrajKnife.length} trajectory-knife to WATCH: ${demotedTrajKnife.join(', ')}` : ''}`);
   console.log('');
@@ -2209,48 +2176,10 @@ function renderValueMode({ cand, survivors }, qcache, map, series6h, series1h, g
   return [...buyNow, ...watch].map(r => ({ id: r.id, cells: r.cells }));
 }
 
-// --- A2 (PLAN-AMPLITUDE-SCAN): the AMPLITUDE niche's own MULTI-DAY-cycle table (re-horizoned 1d → 4d at DT1) -----------------------
-// A dedicated console-only table (like the value niche): the amplitude lane does NOT use the fast-flip
-// grade/verdict stack the same way — it prints the DAILY trough→peak swing, the both-leg daily reach
-// (DESCRIPTIVE only — at default quantiles it reduces to a staleness check, see AMP_MIN_FULL_FRAC), the
-// MEASURED round-trip rate (DT1b — this is the make-or-break read, §4), the hold horizon, net-per-cycle, and the deployable
-// units, ranked by the EXISTING rank spine (net × P(fill) ÷ TTF via the 'amplitude' estimator family —
-// NOT a bespoke composite). Every row is flagged PROVISIONAL (n≈0). Picks accrue via the O1 suggestions
-// ledger (mode 'amplitude') with the §A5 shadow both-leg-replay block. OFF the app (excluded from
-// screen.json); surfaces under deploy/accumulate, never as act-now rows (patient multi-DAY plays).
-const AMP_HEADERS = ['Item', 'Guide', 'Live', 'Daily swing (trough→peak)', 'Both-leg reach + ROUND-TRIP (measured) + phase', 'Net/cycle (after-tax)', 'Hold horizon', 'Deploy units', 'Grade'];
-const AMP_NIGHTS = 14;   // the per-item daily windowStats lookback (full-day wStart:0,wEnd:0)
-
-// PLAN-OSCILLATION-CYCLE F-F — the trough-vs-decay DISPLAY annotation for the amplitude reach cell.
-// WHY: the "both-leg reach" cell reads recent-3 daily hits, but a 3-day window is SHORTER than the ~7–8d
-// oscillation cycle — so a trough-phase oscillator reads a low recent reach (e.g. ask 0/3) at exactly the
-// entry you want, over-implying "sell-unreliable". Full-vs-recent divergence ALONE can't tell a trough-phase
-// oscillator (will recover) from a genuine decay (won't) — BOTH show full-high/recent-low. The real
-// discriminator is slope + amplitude, which the lane ALREADY computes. This is a DISPLAY note, not a
-// reach-window change: it touches nothing upstream of the gate.
-// The 3-signal classifier (all already in local scope at the gate stage — NO new compute/fetch):
-//   osc         = oscillationVsKnife(stats.days)  → osc.oscillating
-//   dae         = driftExitFrom(...)              → dae.floorSlope (signed gp/day)
-//   driftShadow = amplitudeDriftMargin(dae, ...)  → driftShadow.margin (signed after-tax margin)
-// CRITICAL (F-F wording constraint, verified live): the knife bucket must NOT say "decay" or ANY
-// floor-direction word. A RISING floor with COLLAPSED amplitude (the Aldarium mirage: rising+hollow →
-// {oscillating:false, knife:true}) ALSO lands here — "decay" would be a false direction-label on a rising
-// item, exactly the direction-labeling the whole program retired (js/forecast.mjs: "direction is only ever
-// an intermediate of the arithmetic"). Keep it generic + direction-agnostic. n≈0 — this doesn't create a
-// new claim, it stops an existing display from over-implying "sell-unreliable".
-export function reachPhaseNote(osc, dae, driftShadow) {
-  if (!(osc && osc.oscillating)) return 'no real cycle to harvest';   // knife — direction-AGNOSTIC (no floor word)
-  const floorSlope = dae ? dae.floorSlope : null;
-  if (!Number.isFinite(floorSlope)) return 'oscillating — floor slope unavailable';
-  if (floorSlope >= 0) return 'trough phase — floor holding, oscillation intact';
-  const clears = !!(driftShadow && driftShadow.margin != null && driftShadow.margin > 0);
-  return `oscillating into a falling floor — drift margin ${clears ? 'still clears' : 'does not clear'}`;
-}
-// DT1b — the walk-forward archive seam. The in-hand `series1h` is a LIVE /timeseries fetch (365×1h ≈ 15
-// days); the walk-forward needs ~35+ days to yield any scoreable origin after its warmup, so it reads the
-// local archive instead (~73-day era, 227/228 items ≥5m covered). READONLY IS NON-NEGOTIABLE — a plain
-// open() runs schema DDL against the multi-GB live DB. Opened LAZILY and once: a band-only scan never
-// touches it. A missing/locked archive degrades every row to the prior with a counted reason, never a throw.
+// The archive seam for the digest's dislocation read. The in-hand `series1h` is a LIVE /timeseries fetch
+// (≈15 days); the dislocation class needs longer history, so it reads the local archive. READONLY IS
+// NON-NEGOTIABLE — a plain open() runs schema DDL against the multi-GB live DB. Opened LAZILY and once.
+// A missing/locked archive degrades to no dislocation note, never a throw.
 let WF_ARCHIVE_H = null, WF_ARCHIVE_TRIED = false;
 function wfArchive() {
   if (WF_ARCHIVE_TRIED) return WF_ARCHIVE_H;
@@ -2258,210 +2187,6 @@ function wfArchive() {
   try { WF_ARCHIVE_H = openArchive(undefined, { readonly: true }); }
   catch { WF_ARCHIVE_H = null; }
   return WF_ARCHIVE_H;
-}
-// Days of 1h history to pull per candidate. Comfortably over warmup + fit so the origin count is bounded
-// by the archive era, not by this number; the read costs ~20ms/item and the whole board ~0.3s.
-const WF_ARCHIVE_DAYS = AMP_WF_WARMUP_DAYS + AMP_WF_FIT_DAYS + 60;
-
-// `series6h` is threaded in for ONE reason: the driftExitFrom ctx below needs a REAL `phase`. Never pass
-// `row.phase` — computeQuote does not return that field, so the ctx would carry `undefined`, forecast's
-// post-shock-shape refusal would be fail-open, and amplitudeGate's driftMargin would be computed off a
-// projection the doctrine says must be REFUSED on a spike/decay shape. This is the one such site where
-// the guard feeds a real GATE rather than an inform-only note.
-function renderAmplitudeMode({ cand, survivors }, qcache, map, series6h, series1h, guide, daily) {
-  const rows = [], sugg = [];
-  const informNotes = [];
-  // DT1b: why each row fell back to the 0.5 prior instead of a measured rate — surfaced in the footer so
-  // "no measured P(fill)" is never silently indistinguishable from "measured and it's fine".
-  const wfFallback = { noArchive: 0, thinHistory: 0, thinSample: 0, measured: 0 };
-  const baseLines = [];   // DT6 — the multi-week base-position note (amplitude gets no term-structure read otherwise)
-  const dropped = { noHistory: 0, ampFloor: 0, bidReach: 0, askReach: 0, trend: 0, knife: 0, marginFloor: 0, unaffordable: 0 };
-  const DROP_KEY = { 'no-history': 'noHistory', 'amp-below-floor': 'ampFloor', 'bid-unreachable': 'bidReach', 'ask-unreachable': 'askReach', 'trend': 'trend', 'knife': 'knife', 'margin-below-floor': 'marginFloor' };
-  for (const s of survivors) {
-    const row = qcache.get(s.id);
-    if (!row) continue;
-    const name = map.byId[s.id]?.name || ('#' + s.id);
-    const live = row.quickBuy ?? row.mid ?? s.mid;
-    const ts1h = series1h && series1h.get(s.id);
-    // Stage 2 (§2.1): the EXACT daily amplitude off ONE full-day windowStats call over the in-hand 1h series.
-    const stats = ts1h ? windowStats(ts1h, { nights: AMP_NIGHTS, wStart: 0, wEnd: 0 }) : null;
-    const bondOpt = { bond: isBond(s.id), guide: (guide && guide[s.id] != null) ? guide[s.id] : null };
-    const ar = amplitudeRanges(stats, live, { holdDays: AMP_HOLD_DAYS, askQ: AMP_ASK_Q_EFF, bidQ: AMP_BID_Q_EFF, ...bondOpt });
-    if (!ar.hasData) { dropped.noHistory++; dropWhy('amplitude', s.id, 'no history'); continue; }
-    // trend / knife guard: hourProfile's trendDominates (the "amplitude is drift" test) + the warm 1h
-    // trajectory shape ('knife' = monotone decline). Oscillation around a flat level is the thesis.
-    const prof = hourProfile(ts1h, { nights: DIURNAL_NIGHTS });
-    const traj = trajectoryFrom1h(ts1h);
-    const trendDominates = !!(prof && prof.trendDominates);
-    const knife = !!(traj && traj.shape === 'knife');
-    // PLAN-OSCILLATION-CYCLE Chunk 3B — the drift-aware oscillation-vs-knife detector. It TEMPERS the raw
-    // `knife` above: a drift-riding oscillator (fang/blowpipe) is not a false knife and must reach the
-    // margin gate, not die as `knife`.
-    // F-H: the detector reads a SEPARATE, LONGER trailing window (`OSC_DETECTOR_NIGHTS`, >
-    // AMP_NIGHTS) — NOT the gate's `stats` — so it gets the ≥1.5 cycles / ≥3 legs of history it needs to
-    // fire OSCILLATING WITHOUT widening the gate's own daily-range/reach/recency reads (which stay on the
-    // AMP_NIGHTS `stats`). Same in-hand `ts1h`, NO new fetch — just a longer lookback into the SAME series
-    // (endpoint-capped ~15d — an honest sample-size fix, see OSC_DETECTOR_NIGHTS in js/forecast.mjs).
-    const oscStats = windowStats(ts1h, { nights: OSC_DETECTOR_NIGHTS, wStart: 0, wEnd: 0 });
-    const osc = oscillationVsKnife(oscStats.days);
-    // PLAN-OSCILLATION-CYCLE Chunk 3A — compute the drift-adjusted margin ONCE, HERE at the gate stage
-    // (moved up from the render/shadow-log point below), so the SAME value feeds BOTH the margin-below-floor
-    // gate AND the Chunk-2 shadow-log (one compute, reused — never computed twice). Slopes + diurnal
-    // projection come from data ALREADY in hand — `stats.days` (daily windowStats) → floorCeilingTrack's
-    // ceiling/floor slope, `prof` (the hourProfile) → diurnalForecast — via the shared driftExitFrom
-    // pattern (NO new fetch). Direction-agnostic by construction (driftExitFrom passes the slope as a
-    // signed number; amplitudeDriftMargin's arithmetic has NO branch on its sign).
-    const phAmp = phase(series6h && series6h.get(s.id));   // real phase — `row.phase` is undefined (see the fn header)
-    const dae = driftExitFrom(prof, stats.days, {
-      liveLo: row.quickBuy, liveHi: row.quickSell, phase: phAmp?.phase ?? null, mom: row.mom, reliable: row.reliable,
-    }, { holdHorizonDays: AMP_HOLD_DAYS });
-    const driftShadow = amplitudeDriftMargin(dae, { entry: ar.ampBid, ...bondOpt });
-    const g = amplitudeGate(ar, { trendDominates, knife, oscillating: !!(osc && osc.oscillating), driftMargin: driftShadow });
-    if (!g.pass) { dropped[DROP_KEY[g.reason] ?? 'ampFloor']++; dropWhy('amplitude', s.id, g.reason); continue; }
-    // rank via the EXISTING spine: the 'amplitude' estimator family (pFill = the measured walk-forward
-    // round-trip rate (DT1b), ttf =
-    // hold horizon, lapUnits = deployable min) → rankScore(net×P÷TTF). capGp = TOTAL REALIZABLE capital
-    // (liquidCapital), UNDIVIDED — amplitude is a concentration lane, NOT ÷slots like value.
-    const capGp = AMP_CAPITAL;
-    const lapUnits = ESTIMATORS.amplitude.lapUnits({ capGp, ampBid: ar.ampBid, limitVol: s.limitVol, limit: s.limit, holdDays: AMP_HOLD_DAYS });
-    // The ONLY sizing gate that matters: can you afford ≥1 unit if all lots were liquid?
-    // lapUnits floors to 0 when capGp < the trough-bid → the pick is genuinely UNAFFORDABLE at this capital.
-    // DROP it (don't show a phantom ~1u); these thin big-tickets legitimately need a bigger pool.
-    if (!(lapUnits >= 1)) { dropped.unaffordable++; dropWhy('amplitude', s.id, 'unaffordable'); continue; }
-    // DT1b: the MEASURED round-trip rate, fitted strictly pre-origin at THIS row's effective quantiles
-    // (--amp-ask-q/--amp-bid-q move the levels, so the measurement has to follow them) and at the hold
-    // horizon actually being quoted. Falls back to the prior on a thin/absent read — see pFillAmplitude.
-    const wfH = wfArchive();
-    const wfSeries = wfH ? archiveSeries(wfH, s.id, '1h', { days: WF_ARCHIVE_DAYS }) : null;
-    const wf = (wfSeries && wfSeries.length)
-      ? ampWalkForward(wfSeries, { horizonDays: AMP_HOLD_DAYS, askQ: AMP_ASK_Q_EFF, bidQ: AMP_BID_Q_EFF })
-      : null;
-    if (!wfH) wfFallback.noArchive++;
-    else if (!wf) wfFallback.thinHistory++;
-    else if ((wf.judged ?? 0) < AMP_WF_MIN_JUDGED) wfFallback.thinSample++;
-    else wfFallback.measured++;
-    const pFill = ESTIMATORS.amplitude.pFill({ amplitudeRanges: ar, walkForward: wf });
-    const ttf = ESTIMATORS.amplitude.ttf({ holdDays: AMP_HOLD_DAYS });
-    const rank = rankScore({ net: ar.netPerCycle * lapUnits, pFill: pFill.value, ttfSec: ttf.value });
-    const r = rateItem({ row, rank, thin: s.thin, pFillN: pFill.n, ttfN: ttf.n });   // thin-class by construction → THIN_GRADE_CAP applies (§2.1); G6: (thin) confidence marker off the walk-forward judged-entry sample
-    const grade = r.grade;
-    const ampPct = (ar.ampPct != null) ? (ar.ampPct * 100) : null;
-    // F-F: surface the FULL-window reach alongside recent-3 (recencySplit already returns fullHit/fullN —
-    // format change only), then annotate the trough-vs-decay phase so a low recent reach on a trough-phase
-    // oscillator no longer over-implies "sell-unreliable". `osc`/`dae`/`driftShadow` are already in scope.
-    const rf = t => `${t.recentHit}/${t.recentDays || AMP_HOLD_DAYS}·${t.fullHit}/${t.fullN}`;
-    // DT1b: the reach cell carries the WALK-FORWARD round-trip rate — the measured "given the bid filled,
-    // was the ask reached ≤Nd?". It is NOT the in-sample `cycleCompletion` figure, which is saturated by
-    // construction (~94% at H=4; a live board read 18/19) and near-uninformative when high; printing both
-    // would put ~95% next to ~6% for the same item and invite reading the flattering one.
-    // `cycleCompletion` survives in the module and the shadow log, deliberately unshown. `—` when the archive can't support a read: an honest absence,
-    // never a 0. Sample n rides the cell so a thin read is visible without opening the footer.
-    const wfCell = (wf && wf.frac != null && (wf.judged ?? 0) >= AMP_WF_MIN_JUDGED)
-      ? `round-trip ${wf.completed}/${wf.judged} = ${(wf.frac * 100).toFixed(0)}% ≤${AMP_HOLD_DAYS}d`
-      : `round-trip — (${wf ? `only ${wf.judged} judged, < ${AMP_WF_MIN_JUDGED}` : 'no archive history'})`;
-    const reachCell = `${rf(ar.bidTouch)} · ${rf(ar.askReach)} · ${wfCell} — ${reachPhaseNote(osc, dae, driftShadow)}`;
-    // G6: the amplitude grade cell, with the `(thin)` confidence marker appended when the round-trip call
-    // rests on a thin sample (pFill.n < CONF_THIN_N_FLOOR). MARK-only — grade is untouched. DT1b: pFill.n
-    // is now the walk-forward `judged` count (entries whose full horizon elapsed), not a day count — a
-    // measured row typically carries 30–48, so the marker now means something instead of firing on every row.
-    const ampGradeCell = s.thin ? { t: grade, title: `thin: ~${s.limitVol}/day two-sided — big-ticket concentrated position, no fast exit if the thesis breaks; expect slow day-long fills` } : { t: grade };
-    if (r.thinConfidence) { ampGradeCell.t = ampGradeCell.t + ' (thin)'; ampGradeCell.title = (ampGradeCell.title ? ampGradeCell.title + '; ' : '') + `thin confidence: the round-trip call rests on only ${pFill.n} measured entr${pFill.n === 1 ? 'y' : 'ies'} (< ${CONF_THIN_N_FLOOR})`; }
-    const cells = [
-      { t: name }, { t: guide && guide[s.id] != null ? fmtP(guide[s.id]) : '—' }, { t: fmtP(live) },
-      { t: `${fmtP(ar.ampBid)} → ${fmtP(ar.ampAsk)}` },
-      { t: reachCell, c: 'mini' },
-      { t: `+${fmtP(Math.round(ar.netPerCycle))}${ampPct != null ? ` (${ampPct.toFixed(1)}%)` : ''}`, c: 'gain' },
-      { t: `~${AMP_HOLD_DAYS}d hold`, c: 'mini' },
-      { t: `${lapUnits}u`, c: 'mini' },
-      ampGradeCell,
-    ];
-    // DT6 (PLAN-DIURNAL-TIMING §6): the multi-week base-position note — amplitude's own gate reads
-    // ONLY the recent full-day window (windowStats/AMP_NIGHTS), never the loadDaily multi-week
-    // archive, so it has no term-structure read at all until now. One computation (`termStructure`)
-    // feeds both floorValidator elsewhere (band/churn) and this inform read — zero new fetch, `daily`
-    // is the SAME bulk archive already loaded once in main() before any niche renders.
-    { const bp = basePosition(termStructure(daily && daily[s.id])); const text = formatBasePosition(bp); if (text) baseLines.push(`${name} — ${text}`); }
-    rows.push({ id: s.id, cells, score: rank });
-    // PLAN-CAPITAL-EFFICIENCY-AND-DIGEST (Workstream C): feed the amplitude pick into the decision digest.
-    // amplitude is the big-ticket CONCENTRATION lane, so its weak-deploy flag (§1.1 resolution 1 — NO
-    // recycling carve-out) is exactly where a thin per-turn margin on a huge single-turn hold matters. Build
-    // an estimateRank-shaped `er` from the amplitude family's own pair/net/ttf/pFill/rank so capEfficiency +
-    // digestVerdict read it uniformly. reach column '—' (fillShape 'symmetric' → reach-exempt, §3.4).
-    // W3-2 (PLAN-OSCILLATION-CYCLE): substitute the DRIFT-ADJUSTED margin for the naive netPerCycle in the
-    // DIGEST rank basis ONLY (`ampEr.net` → capEff via roiPct), so a fading mirage (Aldarium: amplitude
-    // collapses → driftShadow.margin goes NEGATIVE → negative capEff → sinks in the digest naturally). This is
-    // DIGEST-ONLY and built AFTER rank(1666)/grade(1667)/cells(1675) — all of which keep ar.netPerCycle
-    // untouched. driftShadow.margin can be negative; roiPct/capEfficiency null-guard and sort a negative low.
-    // Degrade to ar.netPerCycle when no drift margin is available (null read) so a missing projection never
-    // punishes a real amplitude edge.
-    const ampEr = { pair: { bid: ar.ampBid, ask: ar.ampAsk }, net: (driftShadow && driftShadow.margin != null) ? driftShadow.margin : ar.netPerCycle, ttf, pFill, rank, lapUnits };
-    // softBuyFc off the in-hand amplitude windowStats days + forming (EC2) → digestSoftBuy's @floor cue.
-    const softBuyFc = (stats && stats.days) ? floorCeilingTrack(stats.days, { forming: stats.forming }) : null;
-    collectLaneRow({ id: s.id, name, nicheKey: 'amplitude', grade, row, pair: { bid: ar.ampBid, ask: ar.ampAsk, net: ar.netPerCycle, be: breakEven(ar.ampBid, bondOpt) } });
-    collectDigestRow({ id: s.id, name, spec: FLIP_NICHES.amplitude, shown: { bid: ar.ampBid, ask: ar.ampAsk, net: ar.netPerCycle, be: breakEven(ar.ampBid, bondOpt) }, row, er: ampEr, grade, reachFrac: null, askPlacement: null, prof, ts1h: ts1h || null, lap: null, fc: softBuyFc, subFloor: null });
-    // A3: the day-crossing day-of-week seasonality read (fires whenever holdDays > 1 — i.e. always at
-    // the 4-day default since DT1; it originated with the 1.5-day experiment) (net-new — no day-of-week tooling existed).
-    // Only surfaced when the hold crosses a day boundary (holdDays > 1) so leg-2 lands on a different weekday.
-    if (AMP_HOLD_DAYS > 1) {
-      const wp = weekdayProfile(ts1h, { nights: 28 });
-      if (wp && wp.best && wp.worst) informNotes.push(`${name}: weekday amplitude — widest ${wp.best.label} (~${(wp.best.ampPct * 100).toFixed(1)}%, n=${wp.best.n}), thinnest ${wp.worst.label} (~${(wp.worst.ampPct * 100).toFixed(1)}%, n=${wp.worst.n}) — a lean, not a law`);
-    }
-    // PLAN-OSCILLATION-CYCLE Chunk 2 shadow-log (now GATED by Chunk 3): `driftShadow` was computed ONCE at
-    // the gate stage above and is REUSED here (no double-compute). As of Chunk 3 the same margin also DROVE
-    // the margin-below-floor gate, so any survivor still standing here already cleared it — the shadow block
-    // records the winning row's drift-adjusted margin alongside the naive ampBid/ampAsk.
-    // §A5 — log the pick with the amplitude lane shadow block (the printed levels + both-leg recent reach
-    // + dip/peak windows + holdDays), so the shadow both-leg replay joiner can measure the would-have-fill
-    // rate as an UPPER BOUND, and the retro-join attributes realized round trips.
-    sugg.push(suggestionEntry(row, {
-      itemId: s.id, cls: liqClass(row), volDay: row.volDay, volSrc: VOL_SRC_LABEL, verdict: 'AMP-CYCLE', grade, cappedBy: r.cappedBy, posture: POSTURE, path: 'scalp',   // R7: amplitude only applies rateItem's THIN cap → r.cappedBy
-      bid: ar.ampBid, ask: ar.ampAsk, pFill: round2(pFill.value), ttfSec: ttf.value, rank: Math.round(rank),
-      // DT1b: estN must track the estimator NAMED in estBasis — pFill.n is the walk-forward `judged`
-      // count (30–50 on a measured row, 0 on a prior fallback), NOT ar.nDays (the ~14-day windowStats
-      // sample). Logging the latter beside a `walkforward` basis mis-states the sample to any retro join.
-      // ar.nDays is not lost: `amplitude.nDays` in the shadow block below still carries it.
-      estBasis: `${pFill.basis}/${ttf.basis}`, estN: pFill.n,
-      amplitude: amplitudeShadow(ar, { holdDays: AMP_HOLD_DAYS, profile: prof, drift: driftShadow, walkForward: wf }),
-      volDayRolling: rollShadow(series1h, s.id),
-      // EF-0a: the ampProxy pre-fetch position stamp. Amplitude's watchlist reserve carries no `via`
-      // tag today (the `watched` flag is its marker), so `via` is naturally absent on every amplitude row.
-      via: s.via, preRank: s.preRank, prePool: s.prePool,
-    }));
-  }
-  rows.sort((a, b) => b.score - a.score);
-  logSuggestions('screen', { mode: 'amplitude', params: SCREEN_PARAMS }, sugg);
-
-  const shown = rows.length;
-  console.log(`## AMPLITUDE — ${shown} multi-day-cycle candidate(s) (PROVISIONAL, n≈0 — the 24h-swing premise was REFUTED 2026-08-09; re-horizoned)`);
-  logDiet([   // the doctrine preamble always rides the dump; stdout gets ONE pointer line unless --full
-    'Playbook: buy the TROUGH, sell the PEAK, hold ~a few days, cycle. The edge is a big-ticket that oscillates a few % over a MULTI-DAY period — the swing the band screen\'s 2h grain + net×P÷TTF rank is structurally blind to. PATIENT: these are multi-DAY plays that surface under deploy/accumulate, NEVER as act-now rows.',
-    `(daily amplitude off the per-item 1h windowStats full-day range; ranked by net × P(fill) ÷ hold-horizon at the amplitude estimator family — P(fill) is the MEASURED walk-forward round-trip rate per item (DT1b), shown as \`round-trip X/Y\` in the reach cell; the other thresholds remain PLACEHOLDERS, n≈0)`,
-    `(RE-HORIZONED 1d → ${AMP_HOLD_DAYS}d, 2026-08-09: over 92 items / 4,881 item-days the 1-day cycle premise measured 4.8% completion within 24h GIVEN entry — ≤48h 11.4%, ≤96h 22.6%, ≤7d 34.6%, median ~69h, EV per entered cycle −813k. The old pFill2leg two-leg PRODUCT assumed leg independence, measured FALSE (entry is adverse selection), and is DELETED. Its first replacement — an ordered DAY-grain completion rate — was built, measured, and rejected the same day: its levels were fitted IN-SAMPLE (median low/high of the very days it scored), which saturates to ~94% by construction. DT1b replaced it with the study's own design — levels fitted STRICTLY PRE-ORIGIN, entry→completion scored at HOUR grain — which re-runs and reproduces the study's published figures exactly. That number now drives P(fill) directly.)`,
-    `(\`round-trip X/Y = Z% ≤${AMP_HOLD_DAYS}d\` in the reach cell IS that measurement: of Y past entries where the trough bid actually filled and a full horizon elapsed, the peak ask was reached on X. It is an UPPER BOUND — 1h aggregates, no queue position, no partials, no competition — and rests on ONE 73-day archive era. \`—\` means too little history to measure, never 0%.)`,
-    `(CONCENTRATION lane — sized against ${fmtP(AMP_CAPITAL)} TOTAL REALIZABLE capital (liquidCapital, "if all lots sold"), used UNDIVIDED; --slots is IGNORED · hold horizon ${AMP_HOLD_DAYS}d — NOTE deploy units scale with the horizon, so the re-horizon raised them ~${AMP_HOLD_DAYS}×; size against the round-trip column, not the units)`,
-    (AMP_ASK_Q_EFF !== AMP_ASK_Q || AMP_BID_Q_EFF !== AMP_BID_Q) ? `(EXPERIMENT — reach-vs-margin dial: peak-ask quantile ${AMP_ASK_Q_EFF} (default ${AMP_ASK_Q}), trough-bid quantile ${AMP_BID_Q_EFF} (default ${AMP_BID_Q}) — a higher ask quantile = a better-but-less-reachable sell; logged to suggestions.jsonl so F-G can compare which quantile nets more)` : null,
-  ].filter(Boolean), `(amplitude doctrine + Base position: pipeline/.cache/last-report/screen.json (--full to print))`);
-  if (shown) console.log('\n' + mdTable(AMP_HEADERS, rows.map(r => r.cells)));
-  else console.log('_none_');
-  for (const n of informNotes) console.log(`ℹ weekday seasonality — ${n}`);
-  // DT6 — base-position note (§7-style softened contract: printed only when there's a real, non-thin,
-  // non-'unknown'-shape read; a cold/new big-ticket item prints nothing here, never a fake percentile).
-  if (baseLines.length) {
-    logDiet([`\nBase position (multi-week — where live sits in the ${BASEPOS_LOOKBACK_DAYS}d daily-mid range; MANUAL 90d drill for a big-ticket hold, not this):`,
-      ...baseLines.map(l => `  ↳ ${l}`)], null);
-  }
-  // F-B: report the watchlist reserve honestly (0 when nothing on watchlist.json needed it — byte-identical wording otherwise).
-  const watchReservedCount = survivors.filter(s => s.watched).length;   // not `watchReserved` — that name is now an exported fn in gatecandidates.mjs
-  console.log(`\nadmitted ${cand.length} (Stage-1 proxy) · fetched ${survivors.length} (top ${AMP_TOP_DEFAULT} by amplitude proxy${watchReservedCount ? ` + ${watchReservedCount} watchlist-reserved` : ''}) · shown ${shown} · dropped Stage-2: no-history ${dropped.noHistory}, amp-below-floor ${dropped.ampFloor}, bid-unreachable ${dropped.bidReach}, ask-unreachable ${dropped.askReach}, trend ${dropped.trend}, knife ${dropped.knife}, margin-below-floor ${dropped.marginFloor}, unaffordable ${dropped.unaffordable} (can't afford ≥1 unit at ${fmtP(AMP_CAPITAL)})`);
-  logDiet(['⚠ thin — NO fast exit: these big-tickets are thin BY CONSTRUCTION (that\'s why the band screen misses them), so a large concentrated position can\'t be unwound quickly if the thesis breaks. INFORM, not a gate — size to your risk tolerance.'],
-    '⚠ thin — NO fast exit: a large concentrated position in these big-tickets cannot be unwound quickly if the thesis breaks. INFORM, not a gate — size to your risk tolerance.');
-  // DT1b: say WHY a row has no measured rate. "No number" and "a number we're not showing" must not look
-  // the same, and a silent fallback to the 0.5 prior would read as a confident coin-flip.
-  console.log(`ℹ round-trip P(fill): ${wfFallback.measured} row(s) measured walk-forward off the local 1h archive · fell back to the 0.5 prior: ${wfFallback.thinSample} thin-sample (< ${AMP_WF_MIN_JUDGED} judged entries), ${wfFallback.thinHistory} too-little-history, ${wfFallback.noArchive} no-archive. A prior-basis row's grade rests on ZERO round-trip observations.`);
-  logDiet(['⚠ make-or-break (§4): the gate measures the levels PRINTED; whether both legs actually FILL is now MEASURED per item (DT1b — walk-forward, levels fitted strictly pre-origin, scored at hour grain) and it drives P(fill) directly. It is an UPPER BOUND: 1h avgLow/avgHigh aggregates, no queue position, no partial fills, no competition at the same level — and one 73-day archive era. The `margin-below-floor` drift-adjusted-margin gate (PLAN-OSCILLATION-CYCLE Chunk 3) is still an n≈0 PLACEHOLDER threshold riding the diurnal/drift projection. Realized fills remain the only ground truth (join-amplitude-outcomes.mjs + the retro-join).'],
-    '⚠ make-or-break (§4): the gate measures the levels PRINTED. The round-trip column is an UPPER BOUND (1h aggregates, no queue position, no partials, no competition, one archive era) and the margin gate is an n≈0 PLACEHOLDER — realized fills are the only ground truth.');
-  console.log('');
-  return rows.map(r => ({ id: r.id, cells: r.cells }));
 }
 
 // --- S3: watchlist always scanned -------------------------------------------------------------
@@ -2513,10 +2238,9 @@ let BUYS_BY_ITEM = new Map();
 // renderMode (a separate function) can read what main() loaded. Empty set ⇒ no override ⇒ byte-identical.
 let HELD_IDS = new Set();
 let TRACK_INDEX = null;   // admission.mjs track-record boost index (built from positions.json closed lots)
-// F-B (PLAN-OSCILLATION-CYCLE post-landing follow-up) — the SAME repo-root watchlist.json ids the S3
-// always-scanned watchlist pass reads (loadWatchlistEntries below), read ONCE here too so gateAmplitudeCandidates
-// can reserve a fetch slot for a watchlisted big-ticket even when it ranks below AMP_TOP_DEFAULT by the
-// Stage-1 amplitude proxy. Empty set (absent/unreadable watchlist.json) ⇒ no reserve ⇒ byte-identical.
+// The SAME repo-root watchlist.json ids the S3 always-scanned watchlist pass reads (loadWatchlistEntries
+// below), read ONCE here too so the band stack's watch reserve (PP-R) can give a watchlisted item a fetch
+// slot. Empty set (absent/unreadable watchlist.json) ⇒ no reserve ⇒ byte-identical.
 let WATCHLIST_IDS = new Set();
 function loadBuysByItem() {
   try { return buysByItem(JSON.parse(readFileSync(join(REPO_ROOT, 'fills.json'), 'utf8')).events || []); }
@@ -2578,7 +2302,7 @@ function runDipNominations(v24, bands, map, qcache, series5m) {
 }
 
 // --- RF2 (PLAN-REVERSE-FLIP): the `--mode reverse` OWNED-item harvest table -----------------------
-// A dedicated, ownership-gated console surface (like value/amplitude have their own tables). It reads the
+// A dedicated, ownership-gated console surface (like value has its own table). It reads the
 // RF0 pool — owned-items.json classification:'keep' ∪ hold-thesis.json reverseFlip:true (Ruling §8: the keep
 // set IS the pool, no opt-in flag) — fetches each id DIRECTLY (the population is small + ownership-pre-
 // selected, so no two-stage proxy-ordered fetch pool), builds each candidate's market context, and routes it
@@ -2759,7 +2483,7 @@ async function main() {
 
   // RF2 (PLAN-REVERSE-FLIP) — `--mode reverse` is a SEPARATE, ownership-gated console surface. Its pool
   // (owned-items.json keep ∪ hold-thesis reverseFlip:true) never overlaps the standard fetch universe by
-  // construction, so it short-circuits the whole band/churn/amplitude/value pipeline below (gateCandidates
+  // construction, so it short-circuits the whole band/churn/value pipeline below (gateCandidates
   // over v24, the fetch-pool ranker, renderMode, the digest, the pathA emit, --publish/screen.json) — the
   // zero-ripple guarantee the replay goldens pin. Runs AFTER the local sync (fresh fills → owned-qty fold),
   // BEFORE the daemon warm/heavy setup none of which reverse needs. All output via `realLog` so it prints on
@@ -2808,10 +2532,10 @@ async function main() {
   // marketRef built from the bulk /latest already in hand (ZERO extra fetch): each resting bid classifies
   // DEEP (reclaimable → counts toward deployable) vs COMMITTED (near-live, expected to fill → excluded)
   // using its item's live instasell (latest[id].low). A resting-bid item absent from /latest → no ref →
-  // COMMITTED (conservative). Only re-derives when value runs on a DERIVED (non-explicit) capital.
-  // A2 — amplitude reuses the same derived deployable pool for its lapUnits bankroll cap, so re-derive
-  // the market-ref-refined figure when EITHER the value OR the amplitude gate runs.
-  if (!VALUE_CAPITAL_EXPLICIT && VALUE_CAPITAL_DERIVED && RUN_MODES.some(m => FLIP_NICHES[m].gate === 'value' || FLIP_NICHES[m].gate === 'amplitude')) {
+  // COMMITTED (conservative). Re-derives on a DERIVED (non-explicit) capital when value runs, and under
+  // `--mode all`, which read the refined pool while the deleted amplitude lane ran in it (that lane's
+  // gate triggered it); keeping it holds band/churn's THROUGHPUT_CAP_GP and MAX_PRICE where they were.
+  if (!VALUE_CAPITAL_EXPLICIT && VALUE_CAPITAL_DERIVED && (MODE === 'all' || RUN_MODES.some(m => FLIP_NICHES[m].gate === 'value'))) {
     const bidMarketRef = {};
     for (const o of readOffersSnapshot(join(REPO_ROOT, 'offers.json'))) {
       if (!o || o.side !== 'buy' || ((o.qty || 0) - (o.filled || 0)) <= 0) continue;
@@ -2822,7 +2546,6 @@ async function main() {
     VALUE_CAPITAL = DERIVED_CASH.deployablePool;
     VALUE_CAP_GP = VALUE_CAPITAL / VALUE_SLOTS;
     THRESHOLDS.VALUE_CAP_GP = VALUE_CAP_GP;   // gateCandidates/valueScore read the cap from THRESHOLDS
-    AMP_CAPITAL = DERIVED_CASH.liquidCapital; // amplitude sizes against the LOOSER total-realizable pool, undivided
   }
   // PLAN-CAPITAL-THROUGHPUT: sync the band/churn capital cap to the current deployable
   // pool (the market-ref-refined VALUE_CAPITAL if value ran above; else the conservative pre-derive pool,
@@ -2856,20 +2579,17 @@ async function main() {
   const gated = {};
   // The EFFECTIVE per-niche pool size actually used, recorded so the run header can report what really
   // ran. The header used to print the module-level `TOP` unconditionally, which silently lied under
-  // --scale-pool (and for the value/amplitude niches, which never read TOP at all) — you could not tell
+  // --scale-pool (and for the value niche, which never reads TOP at all) — you could not tell
   // from the output what pool produced the board. Found while measuring the --scale-pool decision.
   const effTop = {};
   for (const m of RUN_MODES) {
     const cand = gateCandidates(m, ctx, THRESHOLDS, HELD_IDS, WATCHLIST_IDS);
     // PLAN-FETCH-POOL-SCALING chunks 2-3 — the per-niche fetch-pool size. Base = today's fixed default;
     // under --scale-pool a DEFAULT (non-explicit) size capital-scales sub-linearly (scaleSlots) off the
-    // relevant capital tier (value/band/churn read VALUE_CAPITAL = deployablePool; amplitude reads the
-    // looser AMP_CAPITAL = liquidCapital), clamped to that pool's MAX. An explicit --top/--thin-reserve
+    // relevant capital tier (value/band/churn read VALUE_CAPITAL = deployablePool), clamped to that pool's MAX. An explicit --top/--thin-reserve
     // always wins (never scaled). SCALE_POOL off ⇒ every branch is the fixed base ⇒ byte-identical.
     const top = FLIP_NICHES[m].gate === 'value'
       ? (SCALE_POOL ? scaleSlots(VALUE_TOP_DEFAULT, { capital: VALUE_CAPITAL, max: VALUE_TOP_MAX }) : VALUE_TOP_DEFAULT)
-      : FLIP_NICHES[m].gate === 'amplitude'
-      ? (SCALE_POOL ? scaleSlots(AMP_TOP_DEFAULT, { capital: AMP_CAPITAL, max: AMP_TOP_MAX }) : AMP_TOP_DEFAULT)
       : (SCALE_POOL && !TOP_EXPLICIT ? scaleSlots(TOP, { capital: VALUE_CAPITAL, max: TOP_MAX }) : TOP);
     effTop[m] = top;
     const thinReserveN = (SCALE_POOL && !THIN_RESERVE_EXPLICIT) ? scaleSlots(THIN_RESERVE, { capital: VALUE_CAPITAL, max: THIN_RESERVE_MAX }) : THIN_RESERVE;
@@ -2971,12 +2691,10 @@ async function main() {
   try { dailyRanges = loadDailyRangeBulk(14, { ids: [...ids] }).ranges || {}; }
   catch (err) { console.error('(path-A: daily-range load failed — ' + ((err && err.message) || err) + ')'); }
   const niches = {};
-  // value/amplitude go through captureReport: they print raw and build no report object, so without it
+  // value goes through captureReport: they print raw and build no report object, so without it
   // their rows exist in no output channel under the quiet default.
   for (const m of RUN_MODES) niches[m] = FLIP_NICHES[m].gate === 'value'
     ? captureReport(() => renderValueMode(gated[m], qcache, map, series6h, series1h, guide, daily))   // P5 — the value niche's own term-structure table
-    : FLIP_NICHES[m].gate === 'amplitude'
-    ? captureReport(() => renderAmplitudeMode(gated[m], qcache, map, series6h, series1h, guide, daily))   // A2 — the amplitude niche's own daily-cycle table; DT6 — `daily` threaded in for the base-position note; series6h — phase() for the drift ctx (was fail-open on `row.phase`)
     : renderMode(m, gated[m], qcache, map, series5m, series6h, series1h, v24, daily, { partition: m === 'churn' && partitionChurn, dailyRanges });
   // PLAN-CAPITAL-EFFICIENCY-AND-DIGEST (Workstream C): print the ONE cross-niche decision digest, collected
   // during the niche renders above (the watchClosely precedent). --digest-gated + printed via `realLog` so it
@@ -3047,7 +2765,7 @@ async function main() {
     };
     return [...RUN_MODES.map(m => nicheLine(stat(m))), coverageLine([
       { label: 'Dips', n: dips ? dips.added : null, note: dips ? `added / ${dips.watched} watched` : null },
-      lane('Band big-tickets', 'band', r => r.bigTicket), lane('Churn', 'churn'), lane('Amplitude', 'amplitude'),
+      lane('Band big-tickets', 'band', r => r.bigTicket), lane('Churn', 'churn'),
       { label: 'Watchlist', n: watchlist ? watchlist.rows.length : 0 },
     ])];
   };
@@ -3069,7 +2787,7 @@ async function main() {
     // 4 — no app tab yet), so it is EXCLUDED from screen.json (which carries a single HEADERS set). An
     // app VALUE surface is a later, APP_VERSION-bumping step.
     const pubNiches = {};
-    // value + amplitude are console-only (their own column sets; no app tab yet) → excluded from
+    // value is console-only (its own column set; no app tab yet) → excluded from
     // screen.json (which carries a single HEADERS set). An app surface is a later, APP_VERSION-bumping step.
     for (const m of RUN_MODES) if (FLIP_NICHES[m].gate === 'band') pubNiches[m] = niches[m];
     // Stage-2 HTML: a PRE-RENDERED html string per niche (+ watchlist), the pipeline-side
@@ -3108,7 +2826,7 @@ async function main() {
   // unless --verbose surface the ONE summary line + path in place of the suppressed markdown.
   const rel = writeLastReport('screen', REPORTS, { ...(digestRows ? { digestRows } : {}), laneRows: buildLaneRows(LANE_ROWS, { sizeOf }) });
   if (digestRows) writeDigestPrev(digestPrevPath(), digestScope(), digestRows, { partial });
-  if (!VERBOSE) realLog(`# screen (quiet default; --verbose for the table) — mode ${MODE}: ${RUN_MODES.map(m => `${m} ${Array.isArray(niches[m]) ? niches[m].length : 0}`).join(', ')} → ${rel} (value/amplitude stay out of screen.json — the app — but ride the dump)`);
+  if (!VERBOSE) realLog(`# screen (quiet default; --verbose for the table) — mode ${MODE}: ${RUN_MODES.map(m => `${m} ${Array.isArray(niches[m]) ? niches[m].length : 0}`).join(', ')} → ${rel} (value stays out of screen.json — the app — but rides the dump)`);
 }
 
 // Run only when invoked directly (`node pipeline/commands/screen-flip-niches.mjs …`); importing the module (e.g. the

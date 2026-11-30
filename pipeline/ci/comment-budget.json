@@ -1,10 +1,5 @@
 {
   "files": {
-    "js/amplitudescreen.mjs": {
-      "dated": 11,
-      "block": 58,
-      "comments": 326
-    },
     "js/backup.js": {
       "dated": 0,
       "block": 40,
@@ -349,11 +344,6 @@
       "dated": 1,
       "block": 40,
       "comments": 59
-    },
-    "pipeline/commands/join-amplitude-outcomes.mjs": {
-      "dated": 0,
-      "block": 40,
-      "comments": 42
     },
     "pipeline/commands/join-asym-outcomes.mjs": {
       "dated": 2,

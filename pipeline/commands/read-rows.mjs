@@ -2,7 +2,7 @@
 // @does Prints rows from the last saved screen/quote/watch report, no fetch
 // @ask "is X in the last scan?", "what grade was X?", "why isn't X in the scan?", "what got crowded out?" => [screen|quote|watch] --item "<item>" [--mode M] [--drops] [--digest] [--list] [--notes]
 // @read reads the saved report only, never the market: check the printed age and re-run the read when it says STALE
-/* read-rows.mjs — usage: read-rows.mjs [report=screen] [--item <substr>]... [--mode band|amplitude|watchlist] [--cols a,b] [--limit N] [--drops] [--digest] [--list] [--notes]
+/* read-rows.mjs — usage: read-rows.mjs [report=screen] [--item <substr>]... [--mode band|churn|value|watchlist] [--cols a,b] [--limit N] [--drops] [--digest] [--list] [--notes]
  * Reads pipeline/.cache/last-report/<report>.json (writeLastReport's dump). --dir overrides the folder (tests). Exit 1 on no match. */
 import fs from 'node:fs';
 import path from 'node:path';

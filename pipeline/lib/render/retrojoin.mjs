@@ -38,12 +38,11 @@ import { tax, grossFromNet, quantileOf } from '../../../js/quotecore.js';   // q
 export const HORIZON_INTRADAY_SEC = 12 * 3600;        // scalp / band / spread / churn — intraday flip family
 export const HORIZON_MULTIDAY_SEC = 7 * 24 * 3600;    // rising / value — patient multi-day accumulation
 export const HORIZON_DEFAULT_SEC  = 24 * 3600;        // mode-less rows (quote / --positions) — one day
-// Suggestion → BUY fill latency, NOT the hold: the round trip is joined by lot, so this does not track
-// AMP_HOLD_DAYS_DEFAULT (claims are identical from 1 to 30 days). PLACEHOLDER.
-export const HORIZON_AMPLITUDE_SEC = 2 * 24 * 3600;
+// spread / rising / amplitude are deleted niches; their keys stay so historical rows keep the claim window
+// they were logged under (amplitude: 2d, suggestion → BUY fill latency, not the hold).
 export const HORIZON_BY_MODE = Object.freeze({
   scalp: HORIZON_INTRADAY_SEC, band: HORIZON_INTRADAY_SEC, spread: HORIZON_INTRADAY_SEC, churn: HORIZON_INTRADAY_SEC,
-  rising: HORIZON_MULTIDAY_SEC, value: HORIZON_MULTIDAY_SEC, amplitude: HORIZON_AMPLITUDE_SEC,
+  rising: HORIZON_MULTIDAY_SEC, value: HORIZON_MULTIDAY_SEC, amplitude: 2 * 24 * 3600,
 });
 export function horizonFor(mode, byMode = HORIZON_BY_MODE) {
   return (mode != null && byMode[mode] != null) ? byMode[mode] : HORIZON_DEFAULT_SEC;
@@ -104,9 +103,7 @@ const q75 = a => quantileOf(a, 0.75);
  * the qty-weighted realized GROSS sell price, so sell-side joins like the Bar E raw-top-reach
  * question are no longer buy-keyed-only) where one exists,
  * and suggestedNetPerUnit for the realized-vs-suggested comparison. mode/path are carried through
- * for attribution (path absent on rows that predate P4c → grouped under mode only), and `amplitude`
- * carries the logged amplitude-shadow block through for F-G's shadow-vs-realized readout (null off
- * every non-amplitude row + all pre-F-G history). */
+ * for attribution (path absent on rows that predate P4c → grouped under mode only). */
 export function retroJoin(suggestions, fillsEvents, { horizonByMode = HORIZON_BY_MODE, ownPicks = [] } = {}) {
   const isOwn = o => ownPicks.some(p => p.itemId === o.itemId && o.tsFirstFill >= p.from && o.tsFirstFill <= p.to);
   const events = Array.isArray(fillsEvents) ? fillsEvents : [];
@@ -155,13 +152,8 @@ export function retroJoin(suggestions, fillsEvents, { horizonByMode = HORIZON_BY
     const path = (s && s.path != null) ? s.path : null;
     const claimed = (claims.get(idx) || []).slice().sort((a, b) => a.tsFirstFill - b.tsFirstFill);
     const refBuy = s ? refBuyOf(s) : null;
-    // F-G (PLAN-OSCILLATION-CYCLE): carry the logged amplitude SHADOW block (suggestlog.amplitudeShadow —
-    // ampBid/ampAsk/holdDays/drift{margin,…}) onto the retro row, mirroring the path/refBuy suggestion-native
-    // passthrough above. Additive + pure: a suggestion with no amplitude block (every non-amplitude niche + all
-    // pre-F-G history) degrades to null. analyze-record's amplitude shadow-vs-realized readout lines this up
-    // against the realized fill; no new joiner — aggregateOutcomes already groups the amplitude niche.
     const base = { itemId: s ? s.itemId ?? null : null, ts: s ? s.ts ?? null : null, script: s ? s.script ?? null : null,
-      mode, path, refBuy, amplitude: s ? (s.amplitude ?? null) : null, suggestedNetPerUnit: s ? suggestedNetPerUnit(s) : null };
+      mode, path, refBuy, suggestedNetPerUnit: s ? suggestedNetPerUnit(s) : null };
     if (!claimed.length) {
       return { ...base, outcome: 'not-taken', latencySec: null, fillEach: null, priceKnown: refBuy != null,
         partial: false, realisedNet: null, realisedPerUnit: null, sellEach: null, holdSec: null };

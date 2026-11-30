@@ -263,15 +263,10 @@ export function whenSellable(fc, targetAsk) {
 
 // hold-horizon-to-slope multiplier — the number of DAYS of ceiling/floor drift applied to the diurnal
 // projection BEYOND the next peak/trough eta. n≈0 PLACEHOLDER (the fang cycle is ~6–8d; a same-cycle
-// daily flip holds ~1–1.5d). NOT validated; F1 owns it. ⚠ This is NOT the amplitude hold — see below.
+// daily flip holds ~1–1.5d). NOT validated; F1 owns it. Changing it re-scales every driftAdjustedExit
+// for every caller that relies on the default.
 //
-// ⚠ DO NOT "RECONCILE" THIS TO 4 (2026-08-09). It reads like the amplitude hold and is NOT one: the
-// amplitude hold is `AMP_HOLD_DAYS_DEFAULT` = 4 since DT1 re-horizoned the lane, and `renderAmplitudeMode`
-// passes its real `AMP_HOLD_DAYS` EXPLICITLY — amplitude never consumes this constant. Changing 1.5 → 4
-// to "match amplitude" would silently re-scale every driftAdjustedExit for every OTHER caller.
-//
-// F-C (PLAN-OSCILLATION-CYCLE post-landing follow-up, 2026-07-22): `renderAmplitudeMode` passes its real
-// `AMP_HOLD_DAYS` explicitly and never relies on this default. Every OTHER `driftExitFrom` caller that KNOWS its thesis's real hold now passes its own
+// F-C (PLAN-OSCILLATION-CYCLE post-landing follow-up, 2026-07-22): every `driftExitFrom` caller that KNOWS its thesis's real hold passes its own
 // `holdHorizonDays` too (band/churn/scalp → `DRIFT_INTRADAY_HOLD_DAYS`, value → `DRIFT_VALUE_HOLD_DAYS`,
 // both in js/flip-niches.mjs, wired at their `driftInform.holdDays` registry field). This INCLUDES the
 // two per-item estimator surfaces (PLAN-ESTIMATOR-HONEST-SELL follow-up, 2026-07-22): `quote-items.mjs`
@@ -290,26 +285,10 @@ export function whenSellable(fc, targetAsk) {
 // silently mis-scaled: a reader always sees which horizon produced each number. The
 // `watch-positions.mjs --cycle` loop (PLAN-OSCILLATION-CYCLE Chunk 4) is DELIBERATELY left on this
 // default too — it is specifically the multi-week oscillator cycle-watch feature, not a generic
-// per-position note, so a MULTI-DAY-shaped horizon is the CORRECT one there, not a gap. (It is ~1.5d
-// because that is this constant's value, NOT because it tracks the amplitude lane's 4d hold.)
+// per-position note, so a MULTI-DAY-shaped horizon is the CORRECT one there, not a gap.
 export const OSC_HOLD_HORIZON_DAYS = 1.5;
 // oscillation-vs-knife detector thresholds (n≈0 PLACEHOLDERS, pending F1):
 export const OSC_MIN_DAYS = 5;            // fewer completed daily mids than this ⇒ null (can't read a cycle)
-// PLAN-OSCILLATION-CYCLE F-H (2026-07-22) — the DETECTOR's OWN trailing lookback, DECOUPLED from the
-// amplitude GATE's AMP_NIGHTS (=14) window. WHY: `oscillationVsKnife` needs ≥1.5 cycles / ≥3 real legs
-// of history to fire OSCILLATING; at a ~6–8d cycle that is ~9–12 trailing days, so a 14-night window
-// sits right at the transition edge and can read a false KNIFE on a real oscillator on its shorter
-// slices (the F-A walk-forward finding: KNIFE on ≤~9–10 trailing days, OSC once enough accumulate).
-// Feeding the detector a SEPARATE, LONGER trailing window buys it that history WITHOUT widening the
-// gate's daily-range/reach/recency reads (AMP_NIGHTS + RECENT_NIGHTS stay a deliberately separate,
-// working SIGNAL-RECENCY concern — do NOT conflate the two by bumping AMP_NIGHTS).
-// HONESTY CEILING (rule 4): the wiki `/timeseries?timestep=1h` endpoint returns only ~16 calendar days
-// in practice, so on the in-hand 1h series this value EFFECTIVELY CAPS near ~15 completed days no matter
-// how high it is set — `windowStats` simply returns all available days when `nights` exceeds the series
-// depth. This is a SAMPLE-SIZE fix bounded by the endpoint, NOT a calibration. (Sourcing a deeper series
-// from pipeline/lib/archive.mjs would be a larger optional follow-up — only worth it if the in-hand
-// series genuinely cannot reach this depth; NOT built here.) Must be > AMP_NIGHTS to actually decouple.
-export const OSC_DETECTOR_NIGHTS = 21;    // detector's own trailing window (> AMP_NIGHTS=14; endpoint-capped ~15d)
 // PLAN-OSCILLATION-CYCLE F-A (2026-07-22) — the detector was REDESIGNED; the old OSC_FLIP_FRAC
 // first-difference metric is RETIRED (see the header comment above oscillationVsKnife for the full
 // finding). Replacement thresholds:
@@ -367,13 +346,12 @@ export function driftAdjustedExit(fc, { ceilingSlope = null, floorSlope = null, 
 /**
  * driftExitFrom(profile, days, ctx, opts) — the ONE slope-sourcing + drift-adjusted-exit COMPOSITION.
  * PLAN-OSCILLATION-CYCLE Chunk 2 established this caller pattern; Chunk 6 (per-thesis integration) REUSES
- * it rather than forking the three steps (one-home discipline — the amplitude lane is the FIRST caller).
+ * it rather than forking the three steps (one-home discipline).
  * Steps, all off data ALREADY in the caller's hand (NO fetch): (1) source the CEILING-track and FLOOR-track
  * slopes from floorCeilingTrack(days) — the caller's own daily windowStats().days series (EC2: deliberately NO `forming` — slopes are completed-days-only; the contradiction is a cue concept);
  * (2) build the diurnalForecast wrapper from the in-hand hourProfile; (3) call driftAdjustedExit with those
  * slopes. PURE and TAX-FREE: forecast.mjs deliberately never imports the quote engine, so the after-tax
- * MARGIN (afterTax(peak) − entry − requiredMargin) stays the caller's concern (js/amplitudescreen.mjs
- * amplitudeDriftMargin for the amplitude lane). Direction-agnostic: the slope reaches driftAdjustedExit as a
+ * MARGIN (afterTax(peak) − entry − requiredMargin) stays the caller's concern. Direction-agnostic: the slope reaches driftAdjustedExit as a
  * signed NUMBER — there is no branch on its sign here or downstream.
  * @param {object|null} profile   an hourProfile(series) result (→ diurnalForecast). null ⇒ degrade → null.
  * @param {Array|null} days       a windowStats().days series [[key,{low,hi}],…] (→ floorCeilingTrack slopes).
@@ -443,14 +421,9 @@ export function driftExitFrom(profile, days, ctx = {}, { holdHorizonDays } = {})
  * pass and 66–68% on re-measurement; the generator was never recorded, so treat 14d as ~2/3 and the
  * ≥30d saturation as the load-bearing part.)_
  *
- * WHY IT IS SURVIVABLE TODAY: the shipped caller is bounded by the wiki `/timeseries?timestep=1h`
- * endpoint at ~15–16 calendar days (F-H below caps `OSC_DETECTOR_NIGHTS=21` against a series that
- * never gets that deep), so it fires ~63% and the knife reject still does real work (3–4% of rows).
- * THE TRAP: F-H's own note calls "a deeper `archive.mjs` series" a noted-not-built follow-up, and
- * `renderAmplitudeMode` already has that archive open in the same function. Feeding it one is a
- * one-line change that takes this to ~100% OSC and SILENTLY DELETES the Chunk-3B knife temper's
- * discriminating power — no error, no test failure, the gate just stops rejecting. **If you widen this
- * window, you MUST first normalise the criterion (legs per unit time, or a period-regularity /
+ * NO PRODUCTION CALLER since the amplitude lane (its only one) was deleted; the experiment
+ * `range-persistence-study.mjs` still uses it. **Before wiring it to any window, normalise the criterion
+ * (legs per unit time, or a period-regularity /
  * repeated-level-traversal test).** This is also why the multi-week-oscillator scoping pass (`a3e08de:PLAN.md`
  * MWO row) measured 22 of 23 unrelated big-tickets as OSCILLATING: the detector was never
  * selective. Full study: `pipeline/experiments/RANGE-PERSISTENCE-FINDINGS.md` (incidental to it).
@@ -460,8 +433,7 @@ export function driftExitFrom(profile, days, ctx = {}, { holdHorizonDays } = {})
  *                        ampNoiseMult = OSC_AMP_NOISE_MULT, minLegs = OSC_MIN_LEGS }
  * @returns {null | { oscillating, knife, slope, nDays, legs, amplitude, noiseFloor }}
  *   `knife` = !oscillating — the boolean intended to TEMPER the EXISTING knife guard so it stops
- *   over-rejecting a down-drift oscillator as a false knife. Wired into NO gate directly (inform-only
- *   at Chunk 1; the amplitude gate's Chunk-3B temper reads `.oscillating`). null when fewer than
+ *   over-rejecting a down-drift oscillator as a false knife. Wired into NO gate. null when fewer than
  *   minDays usable daily mids (degrade, never a fake read). `legs` = count of REAL legs found;
  *   `amplitude` = the largest real leg's peak-to-trough gp swing; `noiseFloor` = the day-to-day
  *   residual-step median used to qualify a leg as real (all diagnostic, for callers/tests).

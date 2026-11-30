@@ -94,14 +94,13 @@ change, mapped in README "Map of the repo". Reconstruction detail: `FILLS-PIPELI
   `exclude`/`accept`/`knife-guard`) — band/churn still exclude, but scalp accepts a falling wide
   band deliberately and value knife-guards. Memory `falling-exclusion-amended`. Any doc saying
   "falling items are silently excluded" without the per-spec qualifier is stale.
-- **Niche roster: NY2/NY3 off-by-default → `spread`/`rising` DELETED (Ben 2026-07-09, Steps 3+4).**
-  NY2/NY3 ruled `spread` "stays off-by-default" and `rising` "kept in `--mode all`". Both specs were
-  then deleted outright: spread's 24h-average edge is structurally narrower than the intraday band and
-  surfaced ≈0 clean flips once the render net>0 gate landed; `rising` ⊆ `band` (a riser clears band's
-  gates too). Rising's one real mechanism — proxy-first fetch-pool ordering so risers aren't buried
-  below flats — was absorbed into `rankAndSlice`'s small rising reserve (`RISING_RESERVE_DEFAULT`). The
-  live roster is band/churn/scalp/value (`js/flip-niches.mjs`); doclint denylists spread/rising as live
-  niches. Git history is the spec reference.
+- **Niche roster: `spread`/`rising` DELETED (Ben 2026-07-09); `amplitude` DELETED (Ben 2026-11-30).**
+  spread's 24h-average edge is narrower than the intraday band and surfaced ≈0 clean flips once the net>0
+  gate landed; `rising` ⊆ `band`, and its proxy-first fetch ordering lives on as `rankAndSlice`'s rising
+  reserve. `amplitude` (median daily low → median daily high, ~4d hold, no bail; in `--mode all` from
+  2026-07-19) never made money: DT1 measured 4.8% completion within 24h of entry and −813k EV
+  per entered cycle; PLAN-WEEKLY-CYCLE §3 found its p50/p50 pair the worst cell (−1.8%); no closed lot ran the
+  cycle. The question moved to PLAN-ENTRY-PLACEMENT EPL2. Live roster: band/churn/scalp/value/reverse; git history is the spec reference.
 - **Value-niche rank: %-amplitude → abs-gp → deployable-capital (all same day, Ben 2026-07-09).**
   `valueScore`'s amplitude term is a scale-free PERCENTAGE, so cheap high-volatility teleport tabs
   (cycling 30–100%) swept the hard top-N fetch cut while the genuinely viable mid-amp DEPLOYABLE sub-1m

@@ -57,7 +57,6 @@
  */
 import { netMargin, clamp } from '../money-math.js';
 import { askReachFactor } from './reach.mjs';   // PC2: the two-leg ask-reach discount (moved to reach.mjs); estimateRank calls it at runtime
-import { amplitudeDeployUnits, AMP_HOLD_DAYS_DEFAULT, AMP_WF_MIN_JUDGED } from '../amplitudescreen.mjs';   // A2 (PLAN-AMPLITUDE-SCAN): the amplitude family's lapUnits min(); DT1b: the walk-forward sample floor below which pFillAmplitude falls back to the prior (ONE home — it lives with the function that produces `judged`)
 
 const clamp01 = x => clamp(x, 0, 1);   // reuse the imported clamp — was a duplicate reimplementation
 const num = x => (typeof x === 'number' && Number.isFinite(x)) ? x : null;
@@ -109,14 +108,7 @@ export const DEADBID_PFILL_FLOOR = 0.10;
    tight laps). When the quoted ask sits ABOVE the daily-high distribution (placement > MIRAGE_PLACEMENT)
    that premise fails — the ask is not "near the tight top", it is the top's tail — so the exemption is
    BOUNDED: it holds only while placement ≤ the bound (or no placement read exists — an absent read never
-   punishes, the standard degrade). Returns false for any non-symmetric spec (they were never exempt).
-   ⚠ AMPLITUDE CAVEAT: the amplitude family is also fillShape 'symmetric', but its pFill ALREADY folds
-   the exit leg (basis 'walkforward' — the measured round trip ends AT the ask being reached), so applying
-   askReachFactor on top would DOUBLE-discount. NOTE the premise is genuinely weaker in the 'prior'
-   fallback case, where pFill contains no exit leg at all; that is tolerated because the prior is already
-   a deliberately wide, uninformative 0.5 and discounting it further would fake precision. The
-   amplitude surface builds its own rank and passes NO askPlacement/askReach into estimateRank — keep it
-   that way (the bound only ever fires when the caller passes a placement read). */
+   punishes, the standard degrade). Returns false for any non-symmetric spec (they were never exempt). */
 export function symmetricExemptionHolds(spec, askPlacement) {
   if (!spec || spec.fillShape !== 'symmetric') return false;
   const p = num(askPlacement);
@@ -156,73 +148,6 @@ export function pFillValue(ctx = {}) {
     return estR(clamp01(vr.proximity), num(vr.coverageDays) ?? 0, 'floor-proximity');
   }
   return estR(PFILL_PRIOR, 0, 'prior');
-}
-
-// amplitude family — P(fill) is the WALK-FORWARD measured round-trip rate: given the trough bid
-// actually filled, did the peak ask get reached inside the hold horizon? Computed by
-// js/amplitudescreen.mjs `ampWalkForward` over the 1h archive and handed in via ctx.walkForward.
-// Basis 'walkforward', n = `judged` (entries whose full horizon elapsed inside the data).
-// Falls back to the bare prior when there is no read or the sample is under AMP_WF_MIN_JUDGED.
-//
-// THIS IS THE THIRD ESTIMATOR IN THIS SLOT. The two before it were both wrong, in instructive and
-// DIFFERENT ways, and the whole point of this header is that neither failure gets reintroduced:
-//
-// 1. `pFill2leg` (deleted DT1) — a PRODUCT OF MARGINALS, bid-touch × ask-reach, standing in for a
-//    joint. Independence is measured FALSE: trough-touch entry is adverse selection (unconditional
-//    ask-reach ≤48h 43.1% vs 11.4% conditional on entry), so rows it predicted at ≥0.25 realized ~5%.
-//    Reconciles with PLAN-BOTH-LEG-ENTRY's "approximately calibrated" reading (mean 0.102 vs realized
-//    0.116): that measured the UNORDERED hold-≤1d joint — both legs printing in the window. This slot
-//    needs the ORDERED, entry-conditional round trip, which the product badly overstates.
-// 2. `cycleCompletion` (built and rejected the same day, DT1) — ordered, but CIRCULAR. `ampBid`/
-//    `ampAsk` were the median low/high OF THE VERY DAYS then scored, so ~50% of those days cleared the
-//    ask BY DEFINITION and a 4-day horizon compounded that to ≈1−0.5⁴ ≈ 94%. The live board confirmed
-//    it exactly: 18 of 19 judged entries "completed", including Saturated heart at 5/5 — an item whose
-//    real out-of-sample rate is 0 of 41 within 96h. A tautology, not a measurement. (An initial
-//    diagnosis blamed sub-day grain; that was WRONG — grain contributes, circularity dominates.)
-//
-// WHY THIS ONE IS DIFFERENT: `ampWalkForward` fits the levels STRICTLY BEFORE each origin day and
-// scores entry→completion at hour grain — the design of the DT1 study, which re-runs and reproduces
-// its published figures exactly (Saturated heart 0.0% @96h n=41; Masori chaps 12.9% @24h n=31;
-// harness pipeline/experiments/amp-cycle-reproduction.mjs). It discriminates strongly across live rows
-// (0% / 24% / 42% / 48% @96h — the pre-build validation run on 4 items) where the in-sample figure read
-// ~100% on all of them. Do not "simplify"
-// it back onto the in-hand windowStats days — the pre-origin fit IS the correctness property.
-//
-// Unchanged from the original design: this REPLACES the Proposal-A ask-reach discount rather than
-// stacking on it (the amplitude spec's fillShape is 'symmetric', so estimateRank's askReach discount
-// is skipped, as for churn/value) — and that exemption is only sound BECAUSE this number already
-// contains the ask leg. It was briefly unsound while this returned a bare prior; DT1b restores it.
-//
-// NEVER call it calibrated. It is a FILL PROXY on 1h aggregates — no queue, no partials, no
-// competition — so it is an UPPER BOUND on a real round trip; see ampWalkForward's honesty limits.
-export function pFillAmplitude(ctx = {}) {
-  const wf = (ctx && ctx.walkForward) || null;
-  if (wf && num(wf.frac) != null && (wf.judged ?? 0) >= AMP_WF_MIN_JUDGED) {
-    return estR(clamp01(wf.frac), wf.judged, 'walkforward');
-  }
-  return estR(PFILL_PRIOR, 0, 'prior');
-}
-
-// amplitude family TTF = the hold-horizon prior in seconds (holdDays × 86400). holdDays is a spec/CLI
-// parameter (default 4 since DT1's re-horizon, 2026-08-09 — the 1-day cycle premise measured 4.8%
-// completion ≤24h given entry, median completion ~69h ≈ 3d, so a 4d prior is directionally right where
-// 1d was not). PLACEHOLDER until the retro-join measures realized cycle time (§A5). Reads ctx.holdDays;
-// defaults to AMP_HOLD_DAYS_DEFAULT.
-export function ttfAmplitude(ctx = {}) {
-  const hd = num(ctx && ctx.holdDays) ?? AMP_HOLD_DAYS_DEFAULT;
-  return estR(Math.round(hd * 86400), 0, 'hold-horizon-prior');
-}
-
-// amplitude family lapUnits = the deployable-units min() (§2.2) — bankroll ÷ trough-bid, vol-share ×
-// limiting-side volume × hold, buy-limit accumulation × hold. Delegates to amplitudeDeployUnits (the ONE
-// home in js/amplitudescreen.mjs) so the rank is realizable after-tax gp/cycle of PARKED capital, per
-// unit net staying the displayed honest margin — the same hook churn's lapUnits exercises.
-export function amplitudeLapUnits(ctx = {}) {
-  const c = ctx || {};
-  return amplitudeDeployUnits({
-    capGp: num(c.capGp), buyLow: num(c.ampBid),
-    limitVol: num(c.limitVol), limit: num(c.limit), holdDays: num(c.holdDays) ?? AMP_HOLD_DAYS_DEFAULT,
-  });
 }
 
 // rising family — entry is near current so P(fill) is high when the uptrend is confirmed and not
@@ -304,10 +229,6 @@ export const ESTIMATORS = Object.freeze({
   value:     { pFill: pFillValue,     ttf: ttfValue },
   rising:    { pFill: pFillRising,    ttf: ttfRising },
   churn:     { pFill: pFillIntraday,  ttf: ttfIntraday,  lapUnits: churnLapUnits },
-  // amplitude family (DT1b): measured WALK-FORWARD round-trip pFill (NOT the rejected circular
-  // cycle-completion rate — see pFillAmplitude's header), hold-horizon ttf,
-  // deployable-units lapUnits. Rank/grade/suggestions machinery carries amplitude unchanged.
-  amplitude: { pFill: pFillAmplitude, ttf: ttfAmplitude, lapUnits: amplitudeLapUnits },
 });
 // @test-only: estimator-family list; flip-niches.mjs VALID_ESTIMATORS mirrors it and flip-niches.test.mjs cross-checks the two so a family-name drift bites.
 export const ESTIMATOR_FAMILIES = Object.freeze(Object.keys(ESTIMATORS));
@@ -328,8 +249,7 @@ export function quotedPair(spec, row = {}) {
   const basis = spec && spec.priceBasis;
   if (basis === 'quick') return { bid: row.quickBuy ?? null, ask: row.quickSell ?? null, basis: 'quick' };
   if (basis === 'term')  return { bid: null, ask: null, basis: 'term' };
-  // A2 — amplitude posts daily-quantile trough/peak levels the surface computes itself (renderAmplitudeMode),
-  // like 'term'; a null pair here means estimateRank isn't the amplitude rank path (the surface is).
+  // 'daily' (reverse) — its own branch computes the sell-ref/rebuy pair, like 'term'.
   if (basis === 'daily') return { bid: null, ask: null, basis: 'daily' };
   return { bid: row.optBuy ?? null, ask: row.optSell ?? null, basis: 'opt' };   // 'opt' default — 2h band edges
 }
@@ -387,7 +307,7 @@ export function estimateRank(spec, row = {}, extra = {}) {
   // placement read — symmetricExemptionHolds). An above-the-distribution churn ask (the Sapphire-bolts
   // mirage: ask at p100 reaching 1/14d yet ranked #1 at P~0.93) takes the standard askReachFactor
   // discount; a tight in-distribution lap (the Ancient-essence class AC5/AC6 fixed) keeps the exemption
-  // byte-identically. Callers that pass no askPlacement (quote/watch/app Finder/amplitude) are unchanged.
+  // byte-identically. Callers that pass no askPlacement (quote/watch/app Finder) are unchanged.
   const pFillRaw = est.pFill(ctx);
   const symmetric = !!(spec && spec.fillShape === 'symmetric');
   const exemptionBounded = symmetric && !symmetricExemptionHolds(spec, extra.askPlacement);

@@ -1,6 +1,6 @@
 /**
  * reverseflip.mjs — PURE gate + edge math for the `--mode reverse` HARVEST-AN-OWNED-ITEM niche
- * (PLAN-REVERSE-FLIP chunk RF1). Mirrors js/valuescreen.mjs / js/amplitudescreen.mjs's shape exactly:
+ * (PLAN-REVERSE-FLIP chunk RF1). Mirrors js/valuescreen.mjs's shape exactly:
  * DOM-free, fetch-free, fs-free ESM, importable from BOTH node (screen-flip-niches.mjs /
  * gatecandidates.mjs, wired in RF2) AND — later — the app. The caller hands in an already-computed
  * `classifyTrajectory` shape (js/termstructure.mjs) + the sell/rebuy reference prices + per-leg

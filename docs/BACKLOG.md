@@ -9,7 +9,6 @@ claim, so re-check before building. Finish or delete a line; do not grow it into
 10. reported — `collapseOffers` merges two offers when a terminal row is lost and the slot relists: wrong unit cost. Read FILLS-PIPELINE §5.1. M
 11. reported — `js/watch.js` shows UNDERWATER without the thesis silencing the console applies (AP3). M
 12. reported — capital is multiplied in three times (`THROUGHPUT_CAP_GP`, Path-A gp/d, digest `rankKey`, now only a tie-break); Path-A reads 0/d on a fully deployed book, and capEff is unbounded for dust items. Decide which ONE layer owns capital. M
-13. verified — amplitude "Both-leg reach" is pinned by its own 0.5 quantiles (`amplitudescreen.mjs` `AMP_BID_Q`/`AMP_ASK_Q`), and its `bid-`/`ask-unreachable` rejects are really stale-optimistic drops. M
 14. verified — `quote-items --positions` logs no estimator fields (ledger only). S
 15. reported — mobile-cancel phantom deflates deployable capital; `add-manual-fill` has no cancel mode. M
 16. reported — `validate.mjs` `windowHours` above 24 wraps (latent); `valuescreen.mjs` missing `knifeDelta` passes the gate (latent, 0 of 4,041 items); `market.js` labels a falling short series reversion; `eventId` omits price and qty; `askFromSnapshot`/`bidFromSnapshot` take the first match only; value lane ignores bonds; `restartBlindSuspects` uses read order; a Webweaver bow (u) row once printed twice on one board, undiagnosed. S each
@@ -18,7 +17,7 @@ claim, so re-check before building. Finish or delete a line; do not grow it into
 19. verified — `--mode reverse` header names rejected items without `r.gate.reasons`. S
 22. reported — `retrojoin.mjs` `rtByBuyTs` keys on buy time alone: two items opened the same second share a round trip. S
 20. reported — `logblind.mjs` misses the false-EMPTY restart snapshot (fresh log, every slot EMPTY, FIFO holds), so NOT LISTED prints for listed offers. Display only. M
-21. verified — `bondFee(null)` is fee-free while `amplitudescreen.mjs` refuses a bond with no guide; one refusal home in money-math. S
+21. verified — `bondFee(null)` is fee-free (a bond with no guide prices with no retrade fee); one refusal home in money-math. S
 
 ## Decisions waiting on the owner
 
@@ -87,3 +86,4 @@ Keep `--raw`: a placeholder-model Est. column must never be the only number avai
 - Digest reach filter (DS4): a 0/3 recent-reach ask still printed within 24h more often than not; a tilt, never a gate.
 - Guide steps since 2026-09-30: direction predictable, price barely moves.
 - Crash entry (one-item dumps): no rule beats no buy.
+- Amplitude lane deleted 2026-11-30: completion-ranked absolute p50/p50 pair with no bail; every forward EV negative (DT1, WEEKLY-CYCLE §3); its question is EPL2's big-ticket multi-day cell.

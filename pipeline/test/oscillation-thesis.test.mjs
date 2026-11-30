@@ -4,14 +4,14 @@
  * drift-adjusted-exit INFORM note (band/churn/scalp/value). The drift number is wired into each thesis's
  * per-spec `driftInform` framing + the shared `driftInformNote` formatter — INFORM EVERYWHERE, NO gate.
  * These pins guard the DIRECTION-AGNOSTIC arithmetic + the inform-only contract, NOT any gate (Chunk 6
- * gates on nothing — Chunk 3's amplitude margin is the program's only gate).
+ * gates on nothing).
  *
  * PURE over synthetic fixtures — no live data, no fetch/fs (rule 4). Run:
  *   node pipeline/test/oscillation-thesis.test.mjs   (exits non-zero on any failure)
  *
  * BUSINESS REQUIREMENTS pinned here (diff a change against these):
  *   - band/churn/scalp/value each declare a `driftInform` label and surface a drift-adjusted-exit note via
- *     the ONE `driftInformNote` helper; a spec WITHOUT driftInform (amplitude — its own margin gate) → null.
+ *     the ONE `driftInformNote` helper; a spec WITHOUT driftInform (reverse — its own branch) → null.
  *   - the note is INFORM-ONLY: it exposes NO gate/reject/status field — it CANNOT change admission (it is a
  *     pure descriptor a render path pushes to a note array), and it carries an n≈0 inform label (rule 4).
  *   - the ALDARIUM regression pin: a RISING floor + a FADING ceiling prices the drift-adjusted top LOWER
@@ -65,10 +65,10 @@ ok('each of band/churn/scalp/value declares a driftInform label and surfaces a d
   }
 });
 
-ok('a spec WITHOUT driftInform (amplitude — its own margin gate) yields NO note (opt-in only)', () => {
+ok('a spec WITHOUT driftInform (reverse — its own branch) yields NO note (opt-in only)', () => {
   const dae = driftAdjustedExit(cleanFc(), { ceilingSlope: -40 });
-  assert.equal(FLIP_NICHES.amplitude.driftInform, undefined, 'amplitude does not opt into the per-thesis note');
-  assert.equal(driftInformNote(FLIP_NICHES.amplitude, dae, { entry: 950 }), null, 'no driftInform ⇒ null note');
+  assert.equal(FLIP_NICHES.reverse.driftInform, undefined, 'reverse does not opt into the per-thesis note');
+  assert.equal(driftInformNote(FLIP_NICHES.reverse, dae, { entry: 950 }), null, 'no driftInform ⇒ null note');
 });
 
 // ── 2. INFORM-ONLY: the note is a pure descriptor with NO gate/reject/status field ────────────────
@@ -152,13 +152,13 @@ ok('F-C: passing each spec\'s real holdHorizonDays scales the residual-horizon d
   const ctx = { liveLo: 1000, liveHi: 1010, now: new Date(2026, 0, 10, 12), phase: 'base', reliable: true };
   const days = daysFrom([100, 98, 96, 94, 92, 90, 88, 86], [140, 138, 136, 134, 132, 130, 128, 126]);   // steady decline both sides
   const intraday = driftExitFrom(prof, days, ctx, { holdHorizonDays: DRIFT_INTRADAY_HOLD_DAYS });
-  const amplitudeDefault = driftExitFrom(prof, days, ctx, { holdHorizonDays: OSC_HOLD_HORIZON_DAYS });
+  const genericDefault = driftExitFrom(prof, days, ctx, { holdHorizonDays: OSC_HOLD_HORIZON_DAYS });
   const valueLong = driftExitFrom(prof, days, ctx, { holdHorizonDays: DRIFT_VALUE_HOLD_DAYS });
-  assert.ok(intraday && amplitudeDefault && valueLong, 'all three project cleanly off the same in-hand series');
+  assert.ok(intraday && genericDefault && valueLong, 'all three project cleanly off the same in-hand series');
   const shift = dae => dae.naivePeak - dae.driftAdjustedPeak;   // positive = shifted down (a declining ceiling here)
-  assert.ok(shift(intraday) >= 0 && shift(amplitudeDefault) >= 0 && shift(valueLong) >= 0, 'a declining ceiling shifts every horizon the SAME direction');
-  assert.ok(shift(intraday) < shift(amplitudeDefault), 'the intraday (shorter) horizon shifts LESS than the old 1.5d blanket default');
-  assert.ok(shift(amplitudeDefault) < shift(valueLong), 'the multi-week (longer) value horizon shifts MORE than the 1.5d default');
+  assert.ok(shift(intraday) >= 0 && shift(genericDefault) >= 0 && shift(valueLong) >= 0, 'a declining ceiling shifts every horizon the SAME direction');
+  assert.ok(shift(intraday) < shift(genericDefault), 'the intraday (shorter) horizon shifts LESS than the old 1.5d blanket default');
+  assert.ok(shift(genericDefault) < shift(valueLong), 'the multi-week (longer) value horizon shifts MORE than the 1.5d default');
   assert.equal(intraday.holdHorizonDays, DRIFT_INTRADAY_HOLD_DAYS);
   assert.equal(valueLong.holdHorizonDays, DRIFT_VALUE_HOLD_DAYS);
 });

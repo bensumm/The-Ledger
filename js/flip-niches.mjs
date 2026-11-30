@@ -74,8 +74,7 @@ export const DRIFT_NEAR_HIGH_FRAC = 0.02;
 // F-C (PLAN-OSCILLATION-CYCLE post-landing follow-up, 2026-07-22) — per-thesis HOLD HORIZONS for the
 // drift-adjusted-exit note (`driftExitFrom`'s `holdHorizonDays`, js/forecast.mjs). Chunk 6 originally
 // left every driftInform call site on the bare default (OSC_HOLD_HORIZON_DAYS=1.5d — the OSCILLATION-FORECAST
-// horizon, NOT the amplitude hold, which is AMP_HOLD_DAYS_DEFAULT=4 since DT1; do NOT "reconcile" 1.5 → 4,
-// it re-scales every driftAdjustedExit for every other caller) — mis-scaled for band/churn/scalp (real hold: hours, not 1.5 days — the
+// horizon; do NOT change it, it re-scales every driftAdjustedExit for every other caller) — mis-scaled for band/churn/scalp (real hold: hours, not 1.5 days — the
 // residual-horizon shift ends up OVERSTATED) and for value (real hold: multi-week — 1.5d wildly
 // UNDERSTATES the drift the position will actually ride). Both are NAMED PLACEHOLDERS (n≈0), anchored
 // to an EXISTING constant elsewhere in the codebase rather than invented fresh:
@@ -109,18 +108,7 @@ function valueEdge({ avgHigh, avgLow, bond = false, guide = null }, t) {
   return { modeNet, modeRoi, activeWin: null };
 }
 
-// amplitude (A2, PLAN-AMPLITUDE-SCAN): same conformance-only deterministic edge shape as valueEdge — the
-// amplitude NICHE does NOT select on this. Its two-stage selection is the daily-amplitude proxy (Stage 1,
-// pre-fetch) + amplitudeGate off windowStats (Stage 2, post-fetch) in js/amplitudescreen.mjs, routed by
-// `gate: 'amplitude'` (gatecandidates.mjs → gateAmplitudeCandidates; renderAmplitudeMode confirms). Kept
-// only so the registry contract (every spec has a callable edge) holds uniformly. Never gates.
-function amplitudeEdge({ avgHigh, avgLow, bond = false, guide = null }, t) {
-  const modeNet = netOf(avgLow, avgHigh, bond, guide);
-  const modeRoi = (avgLow && modeNet != null) ? modeNet / avgLow * 100 : 0;
-  return { modeNet, modeRoi, activeWin: null };
-}
-
-// reverse (RF2, PLAN-REVERSE-FLIP): same conformance-only deterministic edge shape as value/amplitudeEdge
+// reverse (RF2, PLAN-REVERSE-FLIP): same conformance-only deterministic edge shape as valueEdge
 // — the reverse NICHE does NOT select on this. Its selection is the INVERTED regime gate + rebuy-leg-weighted
 // liquidity check in js/reverseflip.mjs `reverseFlipGate`, routed by `gate: 'reverse'` (gatecandidates.mjs →
 // gateReverseFlipCandidates over the OWNED-item pool; runReverseMode in screen-flip-niches.mjs confirms). The
@@ -314,18 +302,7 @@ export const FLIP_NICHE_LIST = Object.freeze([
     defaultPath: PATH_KEYS.SCALP, estimator: 'intraday', priceBasis: 'opt', fillShape: 'asym',
   },
   {
-    // THE SWAP (A4, PLAN-AMPLITUDE-SCAN §3, Ben 2026-07-19): value's inAll flips to FALSE — amplitude
-    // takes value's slot in the `--mode all` default (cost-neutral: they share the same two-stage
-    // fetch-then-confirm structure). value stays FULLY runnable via explicit `--mode value` / `--mode
-    // invest` (nothing removed; the `value` KEY + retro history + replay goldens are untouched — reverting
-    // is one word). Its display LABEL is 'Invest' now (§3 — it IS a multi-week capital-commitment bet; the
-    // ledger key stays 'value' so the suggestions ledger/goldens don't fork). Decide value's fate on the
-    // head-to-head per-attention after amplitude has a few weeks of record — the BASELINE to beat is
-    // value's own record at the swap: 15,018 suggestions → 1 fill → +37.9k realized → +3 per-attention,
-    // the weakest per-attention on the board. That is "hasn't earned its keep", NOT proof it is
-    // worthless: the take-rate was ~0% on every lane, so the comparison is between two unmeasured
-    // things. The KNOWN COST of the swap is that value's one unique lane — the truly-illiquid
-    // multi-week bet that amplitude's daily-reach gate will not surface — goes dark for the trial.
+    // value (display label 'Invest'; the ledger key stays 'value') is explicit-only: `--mode value` / `--mode invest`.
     key: 'value', label: 'Invest', inAll: false,
     edge:valueEdge, rank: 'value', confirm: null,
     // value KEEPS reach — as a full-day week+ daily-min TIMING read (windowHours 24 / 14 nights), not an
@@ -372,39 +349,6 @@ export const FLIP_NICHE_LIST = Object.freeze([
     defaultPath: PATH_KEYS.VALUE_HOLD, estimator: 'value', priceBasis: 'term', fillShape: 'symmetric',
   },
   {
-    // amplitude (A2 + THE SWAP, PLAN-AMPLITUDE-SCAN; RE-HORIZONED by DT1 2026-08-09 — the 24h premise
-    // measured 4.8% completion given entry, so the lane is now MULTI-DAY, default hold 4d) — the
-    // discovery lane: buy the TROUGH, sell the PEAK, cycle (the godsword playbook onto a big-ticket that
-    // oscillates ~4% DAILY — the swing the band screen's 2h grain + net×P÷TTF rank is structurally blind
-    // to). inAll:true — it takes value's slot in `--mode all` (THE SWAP). Console-only + inform-first at
-    // launch (excluded from screen.json, no app tab), like value/scalp were — every threshold is a
-    // PLACEHOLDER (n≈0). gate:'amplitude' routes gateCandidates → gateAmplitudeCandidates (Stage-1 proxy)
-    // and renderAmplitudeMode confirms Stage-2 off windowStats; estimator:'amplitude' is the walk-forward
-    // round-trip family (pFill = ampWalkForward, DT1b). falling:'knife-guard' — the trend/knife guard lives in amplitudeGate (Stage 2),
-    // exactly as value's knife guard lives in valueGate (amplitude never reaches surviveMode).
-    key: 'amplitude', label: 'Amplitude', inAll: true,
-    edge:amplitudeEdge, rank: 'amplitude', confirm: null,
-    falling: 'knife-guard', gate: 'amplitude',
-    // Validators are a PLAN (the ledger shape + conformance); renderAmplitudeMode's Stage-2 gate is
-    // self-contained (amplitudeGate + the hourProfile trend / trajectory knife guard), so — like value's
-    // floor/limit — these sit dormant in the console path. reach is a full-day daily TIMING read (24h /
-    // 14 nights, from the spec), all inform in the n≈0 rollout.
-    admitMinNet: null,   // renderAmplitudeMode is its OWN branch — never reaches the render-stage net gate, so a floor here would be dormant
-    validators: [
-      { key: 'floor', mode: 'gate' },
-      { key: 'reach', mode: 'inform', window: { windowHours: 24, nights: 14 } },
-      { key: 'trajectory', mode: 'inform' },
-      { key: 'limit', mode: 'gate' },
-    ],
-    // priceBasis 'daily' — amplitude posts DAILY-quantile levels (trough-bid / peak-ask) the surface
-    // computes itself (like value's 'term'), NOT the row's 2h band edges. fillShape 'symmetric' — the
-    // family pFill is the MEASURED walk-forward round-trip rate, which already ENDS at the ask being
-    // reached, so estimateRank's ask-reach discount is skipped (no double count), exactly as churn/value
-    // are exempt. (The refuted two-leg PRODUCT that used to justify this was deleted at DT1; the
-    // exemption was briefly unsound while pFill was a bare prior, and DT1b restored it.)
-    defaultPath: PATH_KEYS.SCALP, estimator: 'amplitude', priceBasis: 'daily', fillShape: 'symmetric',
-  },
-  {
     // reverse (RF2, PLAN-REVERSE-FLIP) — HARVEST-AN-OWNED-ITEM: sell a keep item into the diurnal/multi-day
     // PEAK, rebuy at the DIP (capital-free — monetizes an owned asset, nothing deployed to enter). inAll:FALSE,
     // explicit `--mode reverse` only (like scalp) — its pool is OWNERSHIP-gated (owned-items.json
@@ -413,12 +357,12 @@ export const FLIP_NICHE_LIST = Object.freeze([
     // js/reverseflip.mjs's INVERTED regime gate + rebuy-leg-weighted liquidity per owned candidate.
     // screen-flip-niches.mjs's runReverseMode is a SEPARATE branch with its OWN table (Item · Live · Regime
     // (inverted read) · Sold-ref/Peak · BE-rebuy · Swing · Gate) — console-only, EXCLUDED from screen.json, like
-    // value/amplitude. PROVISIONAL n≈0 — inform-only, never sizes/enters; Ben places every offer.
+    // value. PROVISIONAL n≈0 — inform-only, never sizes/enters; Ben places every offer.
     //   falling:'accept' — the inverted read WANTS a knife/faller (sell high off a hold you'd otherwise ride
     //     DOWN, rebuy lower); the real regime decision is invertedRegimeGate INSIDE reverseFlipGate, and reverse
     //     never reaches surviveMode (its own branch), so this is a conformant placeholder, not the live gate.
-    //   estimator/priceBasis/fillShape mirror amplitude (a daily peak→dip lap, surface-computed pair, exempt
-    //     from the ask-reach discount) — all dormant here since reverse doesn't rank through the standard spine.
+    //   estimator/priceBasis/fillShape are conformance placeholders (a surface-computed pair, exempt from the
+    //     ask-reach discount) — all dormant here since reverse doesn't rank through the standard spine.
     //   validators:[] — reverseFlipGate does its OWN gating; the standard validator registry doesn't apply.
     //   admitMinNet:null — same reason: reverse renders on its own branch and never reaches the render-stage
     //     net gate, so a floor here would be dormant metadata claiming a protection that never runs.
@@ -427,15 +371,15 @@ export const FLIP_NICHE_LIST = Object.freeze([
     falling: 'accept', gate: 'reverse',
     admitMinNet: null,
     validators: [],
-    defaultPath: PATH_KEYS.VALUE_HOLD, estimator: 'amplitude', priceBasis: 'daily', fillShape: 'symmetric',
+    defaultPath: PATH_KEYS.VALUE_HOLD, estimator: 'value', priceBasis: 'daily', fillShape: 'symmetric',
   },
 ]);
 
 // by-key map + the ordered mode-name lists screen-flip-niches.mjs derives from the registry (so the flip-niche names
 // live in ONE place — the registry — not as a magic-string array in screen-flip-niches.mjs).
 export const FLIP_NICHES = Object.freeze(Object.fromEntries(FLIP_NICHE_LIST.map(s => [s.key, s])));
-export const MODE_KEYS = Object.freeze(FLIP_NICHE_LIST.map(s => s.key));                       // ['band','churn','scalp','value','amplitude','reverse'] (reverse = RF2, explicit-only, ownership-gated)
-export const ALL_MODE_KEYS = Object.freeze(FLIP_NICHE_LIST.filter(s => s.inAll).map(s => s.key)); // band/churn/amplitude in --mode all (THE SWAP, PLAN-AMPLITUDE-SCAN: value.inAll flipped OFF, amplitude.inAll ON; scalp/value stay explicit-only; spread+rising DELETED)
+export const MODE_KEYS = Object.freeze(FLIP_NICHE_LIST.map(s => s.key));                       // ['band','churn','scalp','value','reverse'] (reverse = RF2, explicit-only, ownership-gated)
+export const ALL_MODE_KEYS = Object.freeze(FLIP_NICHE_LIST.filter(s => s.inAll).map(s => s.key)); // band/churn in --mode all; scalp/value/reverse are explicit-only
 
 /* --- PLAN-OSCILLATION-CYCLE Chunk 6 — the per-thesis drift-adjusted-exit INFORM note --------------
    Each surfacing spec that opts in carries a `driftInform` framing label (band/churn/scalp/value). The
@@ -480,14 +424,14 @@ export function driftInformNote(spec, dae, { entry = null, fmt = String, nearFra
    malformed spec to prove the checker BITES, and runs each edge over the replay archetypes for
    no-throw + determinism — so P5 registering scalp/value gets conformance-checked for free. */
 const VALID_PATH_KEYS = new Set(Object.values(PATH_KEYS));
-const VALID_RANKS = new Set(['velocity', 'proxy', 'value', 'amplitude']);   // A2 — amplitude ranks its Stage-1 pool by ampProxy
+const VALID_RANKS = new Set(['velocity', 'proxy', 'value']);
 const VALID_FALLING = new Set(['exclude', 'accept', 'knife-guard']);   // P5 per-spec falling doctrine
-const VALID_GATE = new Set(['band', 'value', 'amplitude', 'reverse']);  // P5 gate-stack selector (+ A2 amplitude; + RF2 reverse — the owned-item reverse-flip gate, routed to gateReverseFlipCandidates)
+const VALID_GATE = new Set(['band', 'value', 'reverse']);  // P5 gate-stack selector (+ RF2 reverse — the owned-item reverse-flip gate, routed to gateReverseFlipCandidates)
 // P6b — the estimator family + price-basis vocabularies. VALID_ESTIMATORS mirrors pipeline/lib/
 // estimators.mjs's ESTIMATOR_FAMILIES (the runtime registry there is the home; this Set exists so a
 // typo'd family name is caught by conformance instead of silently defaulting to intraday in production).
-const VALID_ESTIMATORS = new Set(['intraday', 'value', 'rising', 'churn', 'amplitude']);   // Step 6 — churn per-lap rank; A2 — amplitude family
-const VALID_PRICE_BASIS = new Set(['quick', 'opt', 'term', 'daily']);   // A2 — 'daily' = amplitude's daily-quantile pair (surface-computed, like 'term')
+const VALID_ESTIMATORS = new Set(['intraday', 'value', 'rising', 'churn']);   // Step 6 — churn per-lap rank
+const VALID_PRICE_BASIS = new Set(['quick', 'opt', 'term', 'daily']);   // 'daily' = reverse's surface-computed pair (like 'term')
 // PART II — the fill SHAPE the thesis targets (see the fillShape doc in the header): 'asym' = deep-buy/
 // reliable-sell (band/scalp, the Part-I ask-reach discount applies); 'symmetric' = fill-every-lap /
 // own-pricing (churn/value — EXEMPT from the discount + the reach grade cap).

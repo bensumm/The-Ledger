@@ -10,8 +10,8 @@
  *   - DEEP buy cells: ONLY classes robust under the trailing (non-lookahead) beyond-lane split,
  *     and ONLY their BH-significant registered decision cells. potion-dose and bulk-commodity are
  *     deliberately ABSENT (unresolved — magnitudes held, significance failed the trailing split);
- *     rune is ABSENT (lane-increment items floor). bigticket-lowlimit carries lane:'owned' — the
- *     amplitude lane already prices that trough; its annotation must never read as a second edge.
+ *     rune is ABSENT (lane-increment items floor). bigticket-lowlimit carries lane:'owned' — its
+ *     question belongs to PLAN-ENTRY-PLACEMENT EPL2's big-ticket multi-day cell; the note claims no edge.
  *   - ELEVATED (≥+4%) sell/wait cells: descriptive (NOT BH-registered — the registered cells were
  *     deep×4d only), carried where p≤0.05 two-sided on ≥15 items.
  *   - `lag` (enter NEXT day's mid — the honest actionable magnitude), `vol` (day-t traded gp ≥
@@ -162,7 +162,7 @@ export function formatDislocation(info, { fmt = v => String(Math.round(v)) } = {
     return `elevated ${devTxt} — ${info.cls} class measured ${info.cell.cond.toFixed(1)}% mean 4d net from here${saveTxt} (class-conditional mean, descriptive cell — inform-only, one era)`;
   }
   if (info.lane === 'owned') {
-    return `dislocated ${devTxt} — big-ticket class: the amplitude lane already prices this trough (lane-owned, no double-count; at-volume ${pp(info.cell.vol)}/4d t=${info.cell.volT} is the one class figure that survives the volume condition)`;
+    return `dislocated ${devTxt} — big-ticket class: no edge claimed here, EPL2's big-ticket cell owns the question (at-volume ${pp(info.cell.vol)}/4d t=${info.cell.volT} is the one class figure that survives the volume condition)`;
   }
   // K1: shallow buckets (deep4/deep2) are coin-flips intraday — an early partial-day read holds its
   // bucket at close only ~41–74% of the time (--transitions), so the line says so. deep7 holds 86–91%.

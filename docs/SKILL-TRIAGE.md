@@ -6,8 +6,8 @@
 > - **`reachValidator` is NOT blocked on a ts1h fetch.** Rows below say "screen/quote don't fetch ts1h yet".
 >   They do: `quote-items.mjs:333` passes `{ ts1h: true }`, and the comment right above it says the
 >   validator FIRES. Do not re-open that as an ENCODE candidate — it shipped.
-> - **`--mode all` is band/churn/amplitude**, not band/spread/rising: `spread` and `rising` were DELETED
->   (`js/flip-niches.mjs`), and value was swapped out for amplitude (THE SWAP, 2026-07-19).
+> - **`--mode all` is band/churn**, not band/spread/rising: `spread`, `rising` and `amplitude` were DELETED
+>   (`js/flip-niches.mjs`), and value is explicit-only.
 > - **The counts below are stale, and any number written here goes stale immediately** — the skills are
 >   edited most weeks. Re-derive with `node pipeline/ci/lint-skills.mjs` (it prints the live total across
 >   all 9 skills; this doc covers only the original four) and `ls` the memory dir (55 entries at the time
@@ -54,7 +54,7 @@ revisit at F1, NOT retires — see the notable list at the bottom). All 30 memor
 | Rule-block | Disposition | Change / supersession |
 | --- | --- | --- |
 | `--mode scalp` / `--mode value` provisional niches | KEEP-AS-JUDGMENT | Spec is coded (`js/flip-niches.mjs`); "only chase at the desk" is the judgment. |
-| Niche set (NY2 — ~~band/spread/rising~~ **band/churn/amplitude** in `--mode all`; spread+rising DELETED, value swapped out 2026-07-19) | ENCODE | `js/flip-niches.mjs` `inAll` + `pipeline/commands/screen-flip-niches.mjs`; the ruling itself is a Ben decision recorded in `PLAN.md`. |
+| Niche set (NY2 — ~~band/spread/rising~~ **band/churn** in `--mode all`; spread, rising, amplitude DELETED, value explicit-only) | ENCODE | `js/flip-niches.mjs` `inAll` + `pipeline/commands/screen-flip-niches.mjs`; the ruling itself is a Ben decision recorded in `PLAN.md`. |
 | Sync first (SY1) / run-from-main (SY1.2) | ENCODE | `pipeline/commands/sync-fills.mjs`; the run-location rule is operational, stays as prose. |
 | 250k gp/day attention floor | ENCODE | `pipeline/commands/screen-flip-niches.mjs` `--min-gpd` (default 250_000; was 500_000 until 2026-08-08, paired with the expUnits 6→2 refill haircut). |
 | SUB-FLOOR FALLBACK not qualified picks (P6c) | KEEP-AS-JUDGMENT | Mechanic in `pipeline/lib/signal/gatecandidates.mjs`; the relay-honestly rule is judgment. |

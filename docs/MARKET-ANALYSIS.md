@@ -211,7 +211,7 @@ attention/risk trade-off, NOT a re-ranking of the main block. The reach ✓/✗ 
 guarded (POLISH 3). The `trend` column (R4b, PLAN-SIGNAL-RECENCY) is the ask-side `reachMargin` cushion
 trend beside reach ✓/✗ — `↓ fade` (the cushion over the quoted sell is shrinking: a peak cooling ONTO the
 ask, so read the ✓ with suspicion — the godsword shape), `↑ ext` (headroom growing), `stable`, or `—` (a
-symmetric churn/amplitude flip-niche, a thin day sample, or no in-hand buckets → honest degrade, never a
+symmetric churn flip-niche, a thin day sample, or no in-hand buckets → honest degrade, never a
 fake read). It's the slope-based `reachMargin.trend` (R4), scored at the SAME reference the reach column uses (so
 a stale-guarded row's trend reads at the fresher instasell too) — INFORM-ONLY, it never re-ranks or gates.
 The `soft-buy` column is the BUY-timing complement of `phase` (which reads the peak /
@@ -269,16 +269,10 @@ the cheap-high-% ghost-spread tier (Jade necklace, Ironwood plank — live insta
 the top. **Naming caution:** `liveCrossable`/`crossable` is a DISTINCT concept from the existing "ghost spread"
 term (a ONE-SIDED book, `hpv<=0||lpv<=0`, caught upstream by the two-sided-liquidity gate in
 `gatecandidates.mjs`): a book can be two-sided yet have an uncrossable live spread — `crossable` catches THAT,
-in the digest sort only. **W3-2 — drift-margin into the amplitude digest rank.** The amplitude digest row's
-rank basis (`ampEr.net`, which feeds `capEff` via `roiPct`) is substituted from the naive `ar.netPerCycle` to
-the drift-adjusted `driftShadow.margin` (falling back to `netPerCycle` when the projection is null), so a
-fading mirage (Aldarium: amplitude collapses → negative drift margin → negative `capEff`) sinks in the digest
-naturally. This touches ONLY the digest struct (`ampEr` is built after and consumed only by `collectDigestRow`)
-— the per-niche `rank`/`grade` and the printed amplitude table cells keep `ar.netPerCycle`, untouched. Both
-W3-1 and W3-2 are INFORM/DIGEST-ONLY (n≈0 placeholders), never gating and never touching `screen.json`.
+in the digest sort only. W3-1 is INFORM/DIGEST-ONLY (n≈0 placeholder), never gating and never touching `screen.json`.
 
 **capEff** + the **weak-deploy** flag (a big-ticket single-turn pick under ~0.5%/turn — churn
-exempt, amplitude not) live inline in `screen-flip-niches.mjs` (`capEfficiency`/`weakDeploy`/`digestVerdict`,
+exempt) live inline in `screen-flip-niches.mjs` (`capEfficiency`/`weakDeploy`/`digestVerdict`,
 reusing `BIG_TICKET_GP` from `js/quotecore.js`, `LIMIT_WINDOW_SEC` from `pipeline/lib/capital/limits.mjs` for the 6
 laps/day ceiling, and `placement`/`diurnalPhase` from `js/windowread.mjs` + `GRADE_CUTOFFS`/
 `REACH_GRADE_CAP_FRAC` from `js/rating.mjs`); a lean `capEff`/`weakDeploy` shadow rides `suggestions.jsonl`
@@ -309,81 +303,27 @@ magnitude" bullets.
 ## 3. How a pick is found — the screen pipeline
 
 `screen-flip-niches.mjs` prints one table per **flip-niche** (band / churn / scalp / value(invest) /
-**amplitude** / **reverse** — declarative specs in `js/flip-niches.mjs`; `--mode` selects which run, `all` =
-**band+churn+amplitude** as of THE SWAP, PLAN-AMPLITUDE-SCAN §3 — amplitude took value's `--mode all`
-slot; value is now explicit-only via `--mode value`/`--mode invest`, relabelled **Invest**; `reverse` is
+**reverse** — declarative specs in `js/flip-niches.mjs`; `--mode` selects which run, `all` =
+**band+churn**; value is explicit-only via `--mode value`/`--mode invest`, relabelled **Invest**; `reverse` is
 explicit-only too, an ownership-gated SEPARATE branch — see its lane below). A candidate
 survives: **gate → validate → rank/grade → render** (reverse is the exception — its own gate/table, below).
 
-**The cycle-period frame (PLAN-AMPLITUDE-SCAN §1).** band / **amplitude** / invest are ONE operation —
-buy the low of the N-period cycle, sell the high, capture the amplitude minus tax — at three cycle
-periods (2h / **multi-day, ~4d** / multi-week); the longer the hold, the more the pricing leans on historical
-trajectory. ⚠ Amplitude's slot in that frame read **24h** until DT1 (2026-08-09) MEASURED the 24h premise
-and refuted it — completion within 24h given entry was 4.8%, median ~69h — and re-horizoned the lane to
-a multi-day horizon (`AMP_HOLD_DAYS_DEFAULT` in `js/amplitudescreen.mjs` is the live number,
-`--hold-days` overrides it). The survivors are the multi-DAY oscillator class, not a daily one. churn (a buy-limit-throttled volume×spread lap) and scalp (a falling-regime directional bet)
-sit OFF that axis. The three amplitude-axis lanes share a shape: an amplitude-of-cycle edge, a
-two-sided-liquidity + reach viability test, a trough-entry/peak-exit pricing doctrine, a knife/trend
-guard scaled to the period, and a capital-aware rank — they differ only in WHICH data grain defines the
-cycle (band's 5m band walk / amplitude's per-item 1h daily range / invest's daily-archive term structure).
+**The cycle-period frame.** band and invest are one operation — buy the low of the N-period cycle, sell the
+high, capture the swing minus tax — at two cycle periods (2h / multi-week); churn (a buy-limit-throttled
+volume×spread lap) and scalp (a falling-regime directional bet) sit OFF that axis. The multi-day **amplitude**
+lane between them was DELETED 2026-11-30: every forward measurement of it was negative (history: `docs/LORE.md`;
+its question is PLAN-ENTRY-PLACEMENT EPL2's big-ticket multi-day cell).
 
-**The amplitude lane (`--mode amplitude`, console-only, provisional n≈0).** A big-ticket that oscillates
-~a few % *daily* (Masori-body class) never surfaces in band: band prices the 2h band (so the ~day-long
-swing reads ~0% at the 2h grain) and ranks `net × P(fill) ÷ TTF` (which buries a day-long fill at
-P~0.06 / ttf~26h). Amplitude sees it. **Two-stage gate** (`js/amplitudescreen.mjs`): Stage-1 a cheap
-ATTENUATED daily-range proxy off the bulk 6h archive picks the fetch pool (exactly like `proxyDrift`);
-Stage-2 the exact `amplitudeGate` off ONE full-day `windowStats(series1h)` — the recent-median after-tax
-daily amplitude floor (~2% PLACEHOLDER, on the taxed median-per-day basis, which reads lower than the raw
-hi↔lo range), the both-leg daily reach (the quoted trough-bid TOUCHED and peak-ask REACHED on ≥2 of
-recent-3 days OR ≥ half the full window, `staleOptimistic`-guarded — ⚠ but at the DEFAULT 0.5/0.5 quantiles
-this is NOT a reachability read at all: the level is the median of the very days it is scored against, so
-the full-window disjunct holds by construction and the test reduces to `!staleOptimistic` (measured
-identical on 670/670 legs, 2026-08-09). It bites only BELOW 0.5 (`--amp-bid-q`/`--amp-ask-q` < 0.5 — above 0.5 the level is touched even more often, so it stays inert)),
-and a trend/knife guard (`hourProfile().trendDominates` + the warm 1h trajectory — a trending item's
-"amplitude" is drift). **The margin-below-floor gate (PLAN-OSCILLATION-CYCLE Chunk 3 — THE ONLY GATE
-in that program, sequenced LAST after trend/knife):** reject when the drift-adjusted margin
-`afterTax(driftAdjustedPeak) − entry − AMP_DRIFT_REQ_MARGIN <= 0` (`amplitudeDriftMargin` off
-`driftExitFrom`'s forward diurnal+multi-week-drift peak projection, computed ONCE at the gate stage and
-reused for the Chunk-2 shadow-log). **DIRECTION-AGNOSTIC by construction** — the margin is the SIGNED
-consequence of the drift NUMBER, so a single `<= 0` comparison rejects a down-drift AND an up-drift
-identically (NO `if (slope<0)` branch). This is the mechanism that rejects BOTH a fang down-leg (the
-forward peak fell below entry) AND the Aldarium "rising floor" mirage (the margin rides the fading
-CEILING, never the rising FLOOR — a rising floor is never rewarded). Degrade-OPEN: a degraded projection
-(thin days / refused forecast) is NOT a reject. The **knife guard is TEMPERED** by
-`forecast.oscillationVsKnife` — a raw knife that the detrended-mid detector reads as *oscillating* (a
-drift-riding oscillator, not a monotone collapse) is NOT dropped as a false knife; it falls through to the
-margin gate, which admits it only if its drift-adjusted margin clears the floor (this LOOSENS the knife
-guard, safe because the margin gate has final say). Every threshold is n≈0 PLACEHOLDER — the margin gate is
-the make-or-break gate itself, "do not trade on this yet." F-A (2026-07-22) redesigned `oscillationVsKnife`
-itself — a walk-forward backtest found the original first-difference flip-fraction metric mislabeled
-fang/blowpipe's real shape (smooth multi-day up/down runs) a false knife; the fixed version detrends the
-same way but counts REAL detrended legs (≥`OSC_MIN_LEG_DAYS` long, amplitude clearing the noise floor)
-instead of day-to-day sign flips — `js/forecast.mjs`'s header comment on the function has the full finding.
-F-H (2026-07-22) DECOUPLED the detector's lookback from the gate's: the redesigned detector needs ≥1.5
-cycles / ≥3 legs to fire OSCILLATING, so at the gate's `AMP_NIGHTS=14` daily window a real oscillator that
-has recently entered a prolonged down-leg reads a false KNIFE on that short slice. `renderAmplitudeMode`
-now feeds `oscillationVsKnife` a SEPARATE, LONGER trailing window (`OSC_DETECTOR_NIGHTS=21` >`AMP_NIGHTS`,
-`js/forecast.mjs` — its own `windowStats(...).days` off the SAME in-hand `ts1h`, NO new fetch) while the
-GATE keeps `AMP_NIGHTS` for `amplitudeRanges`/reach AND the `driftExitFrom` slopes — so the detector gets
-more history WITHOUT widening the gate's daily-range/reach/recency read (a deliberate SIGNAL-RECENCY
-separation). HONESTY: the wiki `/timeseries?timestep=1h` endpoint returns only ~16 calendar days, so
-`OSC_DETECTOR_NIGHTS` effectively caps near ~15d on real data — a sample-size fix BOUNDED by the endpoint,
-not a calibration. All still n≈0.
 PP-R extended the watchlist reserve to the BAND stack (band/churn/scalp), which had none — a
 watchlisted-but-unheld item ranking below the fetch cutoff never reached a flip-niche TABLE, and its
 candidates never even carried the `watched` flag the reserve selects on. Scope: the item was still
 quoted, graded and published by the always-on watchlist pass (§S3); what it lost is the lane — the
 churn/band partition, the Path-A sort, the per-flip-niche validator stack, the digest and its
-per-flip-niche `screen.json` row. Unlike amplitude's it is
+per-flip-niche `screen.json` row. It is
 BOUNDED (`WATCH_RESERVE_DEFAULT`), sized off the logged count of watchlist candidates that cleared the
 gate and were still excluded per pass — not off the watchlist's length, which the reserve can never
 reach. Excluded-past-the-bound rows report `watch-reserve-full`. Reaching the fetch pool remains just
 that: the row still faces the falling doctrine and every post-fetch gate.
-F-B (2026-07-22) added a WATCHLIST RESERVE to the Stage-1 fetch-pool cut (`AMP_TOP_DEFAULT=40`,
-`pipeline/lib/signal/gatecandidates.mjs`/`admission.mjs`): a big-ticket on `watchlist.json` now bypasses the
-Stage-1 amplitude-proxy floor and gets a guaranteed fetch slot even if it ranks below the top-40, so it
-actually reaches this margin gate instead of being silently crowded out every scan (it can still be
-dropped by the gate on its real numbers — the fix is REACHING the gate, not a free pass through it).
 PLAN-FETCH-POOL-SCALING (2026-07-24, blindspot-audit #1/#7) generalizes the reserve/sizing story across
 all lanes. Finding #7: the value lane had NO fetch-pool reserve at all — a big-ticket with a strong cycle
 but low `limitVol` is buried by the composite `valueScore` and never fetched. Fix = **`VALUE_RESERVE`**
@@ -391,10 +331,10 @@ but low `limitVol` is buried by the composite `valueScore` and never fetched. Fi
 prepend the highest raw cycle-amplitude-% (`valueRanges.afterTaxAmpPct`, a DIFFERENT key than the composite
 cut) of the excluded remainder, tagged `via:'reserve'`, additive-only (mirrors the thin/rising/watch
 reserves; the footer prints `+ N amp-reserved`). Finding #1: the fixed slot counts (`TOP`/`THIN_RESERVE`/
-`VALUE_TOP_DEFAULT`/`AMP_TOP_DEFAULT`) are capital-blind, so on a big-bankroll night a real winner ranked
+`VALUE_TOP_DEFAULT`) are capital-blind, so on a big-bankroll night a real winner ranked
 outside the slice never gets fetched. Fix (opt-in behind **`--scale-pool`**, default OFF) = `scaleSlots` —
 a sub-linear (sqrt), per-lane hard-capped widening keyed off the SAME `derive-cash-tiers.mjs`
-`deployablePool`/`liquidCapital` already in hand, a strict byte-identical no-op at/below `CAP_REF` (100m)
+`deployablePool` already in hand, a strict byte-identical no-op at/below `CAP_REF` (100m)
 or with an explicit `--top`/`--thin-reserve` override; plus **`TOTAL_FETCH_MAX`** (`clampUnionFetch`) — the
 cross-flip-niche fetch-budget ceiling clamping the deduped `--mode all` survivor union, protecting
 held/watched/reserve rows and reporting every trim (`total-fetch-max`, never silent). All constants are
@@ -451,67 +391,6 @@ costs the same at every bankroll. Making the three reserves capital-conditioned 
 (BACKLOG chores) — until then, read a mid-tier row as "this class was given a look", not as "this
 class is worth capital right now". Two populations remain unreached and are NOT addressed here —
 Berserker helm/Dragon scimitar (pre-fetch liquidity-gated) and Rune platebody (edge-gated). Still n=0.
-F-F (2026-07-22) reworked the **Both-leg reach cell** (since DT1b: "Both-leg reach + ROUND-TRIP (measured) + phase"): it now
-prints the FULL-window hit count alongside recent-3 for BOTH legs (`recentHit/recentDays·fullHit/fullN`,
-straight off `recencySplit`) and appends a **trough-vs-decay phase annotation** (`reachPhaseNote`). WHY:
-a 3-day recent window is shorter than the ~7–8d oscillation cycle, so a trough-phase oscillator reads a
-low recent reach (e.g. ask `0/3`) at exactly the entry you want — over-implying "sell-unreliable". The
-annotation resolves it from three signals already computed at the gate stage:
-`oscillationVsKnife.oscillating` + `driftExitFrom(...).floorSlope` sign + `amplitudeDriftMargin(...).margin`
-sign → *oscillating + floor≥0* = "trough phase — floor holding, oscillation intact" (BUY tell; no slope → "floor slope unavailable");
-*oscillating + floor<0* = "oscillating into a falling floor — drift margin still clears / does not clear"
-(by the margin sign); *knife* = "no real cycle to harvest". **DIRECTION-AGNOSTIC**: the knife bucket
-carries NO floor-direction word ("decay"/"rising"/"falling") — a rising-floor collapsed-amplitude mirage
-(Aldarium) ALSO lands in `knife`, and "decay" there would be a false direction-label. DISPLAY-ONLY —
-touches nothing upstream of the gate. **Ranked by the STANDARD `net × P ÷ TTF`** at the `amplitude` estimator family
-(`js/estimators/families.mjs`: `pFill` = the MEASURED walk-forward round-trip rate (`ampWalkForward`, DT1b — see below; the bare 0.5 prior only below `AMP_WF_MIN_JUDGED` judged entries), `ttf` = the
-`--hold-days` horizon prior (4 by default since DT1; `--hold-days 7` for the weekly-oscillator horizon),
-`lapUnits` = the deployable-units min) — NOT a bespoke composite. Amplitude picks are patient multi-DAY
-plays → they surface under deploy/accumulate, NEVER as act-now rows. Every threshold is a PLACEHOLDER.
-
-**RE-HORIZONED 1d → 4d, and `pFill2leg` REPLACED (PLAN-DIURNAL-TRIAGE DT1, 2026-08-09).** The lane
-shipped on a 24h-cycle premise — buy the daily trough, sell the daily peak, hold ~a day — and that
-premise was measured and refuted. Running the production `amplitudeRanges`/`amplitudeGate` over 92 items
-≥5m and 4,881 item-days: entry fires 56.9% of the time, but **completion within 24h GIVEN entry is 4.8%**
-(≤48h 11.4%, ≤96h 22.6%, ≤7d 34.6%), median completion ~69h ≈ 3 days, and EV per entered cycle **−813k**
-(48h mark-to-mid, untaxed) with a +48h strand mark of −643k across 2,114 strandings. The old `pFill2leg`
-(bid-touch × ask-reach) is a PRODUCT OF MARGINALS whose independence assumption is measured FALSE —
-trough-touch entry is adverse selection (unconditional ask-reach ≤48h 43.1% vs 11.4% conditional on
-entry), so rows predicted ≥0.25 realized ~5%. Its intended replacement, `cycleCompletion` (`js/amplitudescreen.mjs`), counts the ORDERED event directly
-— an entry day whose ask is reached on a STRICTLY LATER day inside the horizon, window-edge entries
-PENDING rather than misses, same-day never counting (day buckets can't prove low-preceded-high) — and was
-**built, measured on the live board, and REJECTED as a rank input the same day.** It is SATURATED BY
-CONSTRUCTION: `ampBid` is the median daily low and `ampAsk` the median daily high, so ~50% of days clear
-the ask and over a 4-day horizon P(some later day clears it) ≈ 1−0.5⁴ ≈ 94%. The board read 18 of 19 —
-including Saturated heart at 5/5, the item the study measured at 0% within 96h. The root cause is CIRCULARITY, not grain (an initial
-diagnosis blaming sub-day grain was wrong): the levels are the medians OF THE DAYS THEN SCORED, so ~50%
-clear the ask by definition. The study fitted levels strictly BEFORE each origin day and scored at hour
-grain, and **re-running that design reproduces its published numbers exactly** — Saturated heart 0.0%
-@96h (n=41), Masori chaps 12.9% @24h (n=31) — so the refutation is confirmed and the study is sound.
-
-**DT1b then rebuilt the estimator on that design** (`ampWalkForward`, `js/amplitudescreen.mjs`): for each
-origin day the trough/peak levels are fitted STRICTLY PRE-ORIGIN over the preceding `AMP_WF_FIT_DAYS`, entry is the
-first hour of that day whose 1h avgLow touches the bid, and completion is any LATER hour within the
-horizon whose avgHigh reaches the ask; unresolved end-of-series entries stay PENDING. It reads the local
-1h archive (the live `/timeseries` fetch is ~15 days — far too short) at ~20ms/item, and **it is what
-`pFillAmplitude` now ranks on**, falling back to the 0.5 prior only below `AMP_WF_MIN_JUDGED` judged
-entries. The board prints it as `round-trip X/Y = Z% ≤4d` in place of the withdrawn `ask-reprints` cell —
-showing both would put ~95% beside ~6% for the same item. The effect on the live board is exactly what
-the study predicted: **Saturated heart fell A- → D on a measured 0 of 37**, while Fury (16/33 = 48%) held
-its grade. The in-sample figure had rated all five rows near 100%. The lane was mis-horizoned, not signal-free: the
-survivors are the repeatable multi-DAY oscillator class (Masori chaps 12.9%/24h but 71%/7d; fang ~6–8d).
-Reconciles with PLAN-BOTH-LEG-ENTRY's "approximately calibrated" finding (mean 0.102 vs realized 0.116):
-that measured the UNORDERED hold-≤1d joint, this measures the ORDERED entry-conditional round trip — both
-true, and the product overstates only the ordered one. *Honesty limits: one ~73-day archive era, one update cycle;
-completion measured on hourly `avgLow`/`avgHigh` aggregates, NOT executed fills, so every rate is an UPPER
-BOUND; item-day clustering ⇒ effective n well below nominal; a MEASURED row carries ~30–50 judged entries
-(below `AMP_WF_MIN_JUDGED` the row falls back to the prior instead) — never calibrated.* Note deploy units scale with the horizon, so the re-horizon raised them ~4×.
-
-Forward measurement stays the shadow replay (`join-amplitude-outcomes.mjs`, an UPPER BOUND) + the
-realized retro-join (`/analyze`); the shadow ledger logs BOTH a `walkForward` block (the out-of-sample rate
-that actually drives P(fill) since DT1b — the one to join on) and the legacy `cycle` block (in-sample and
-circular, kept only for continuity with rows logged between DT1 and DT1b). Console-only (excluded from `screen.json`, no app tab).
-
 **The reverse-flip lane (`--mode reverse`, console-only, provisional n≈0 — RF2, PLAN-REVERSE-FLIP).** A
 HARVEST-AN-OWNED-ITEM flip-niche, the mirror image of every other lane: instead of deploying capital to buy low
 and sell high, it SELLS an item you already own into the diurnal/multi-day PEAK and REBUYS at the DIP —
@@ -521,7 +400,7 @@ reacquire your own item). The STRATEGY has no deadline, but the BOOK does: an UN
 (`hold-thesis.json` `reverseFlip:true`) or REVIVEd. Its pool is OWNERSHIP-gated — `owned-items.json`
 `classification:'keep'` items ∪ `hold-thesis.json` `reverseFlip:true` entries (Ruling §8: the keep set IS
 the pool, no per-item opt-in flag) — so it never overlaps the standard fetch universe, and it runs as a
-SEPARATE branch (`runReverseMode`) that short-circuits the whole band/churn/amplitude/value pipeline
+SEPARATE branch (`runReverseMode`) that short-circuits the whole band/churn/value pipeline
 (provable zero-ripple: the replay goldens are untouched). It fetches each owned id DIRECTLY (the population
 is small + ownership-pre-selected, so no two-stage proxy-ordered fetch pool), then routes each candidate
 through `gateReverseFlipCandidates` → `js/reverseflip.mjs` `reverseFlipGate`. **The regime read is
@@ -557,20 +436,8 @@ verified). Nothing here gates, drops, or moves a quoted number; it only reframes
 helpers live in `js/reverseflip.mjs` (pipeline-only-consumed; RF4 will reuse them on the quote/`/schedule`/
 `/book` surfaces).
 
-**The reach-vs-margin quantile DIAL (`--amp-ask-q` / `--amp-bid-q`, PLAN-OSCILLATION-CYCLE F-E).** The
-peak-ask / trough-bid quote from the daily-high/low quantiles `AMP_ASK_Q` / `AMP_BID_Q` — both `0.5` by
-default (the median peak/trough; Ben's KEPT board). `amplitudeRanges(stats, live, { askQ, bidQ })` exposes
-them as opts and the `--amp-ask-q` / `--amp-bid-q` flags override them for an experiment run. These are
-REACH FRACTIONS, not price percentiles (mind the direction): a LOWER `askQ` = a HIGHER, less-reachable ask
-= more margin per fill but a lower round-trip reach — the reach-vs-margin trade-off the dial exists to let
-a later retro compare. Absent flag ⇒ the default board ⇒ byte-identical to before. A non-default run is
-flagged in the console footer AND lean-logged (`askQ`/`bidQ` in the `amplitudeShadow` block, present ONLY
-when non-default) so an experiment run is distinguishable in `suggestions.jsonl` from a default one — the
-feed the F-G realized-fill retro reads. n≈0, unvalidated: the dial ENABLES the comparison, it does not
-change the default board.
-
 **Per-thesis drift-adjusted-exit notes (PLAN-OSCILLATION-CYCLE Chunk 6 — INFORM everywhere, NO gate).**
-The same drift number the amplitude lane gates on is folded into the OTHER theses as an inform note only.
+The drift-adjusted exit is folded into each thesis as an inform note only.
 Each surfacing spec carries an optional `driftInform:{label}` registry field; the render paths compute the
 drift-adjusted exit ONCE via the SHARED `driftExitFrom` (off data already in hand — the in-hand
 `hourProfile` + `windowStats().days`, NO new fetch, forking nothing) and format it through the one pure
@@ -580,7 +447,7 @@ its sign; a ±same-magnitude drift moves the note by the identical arithmetic). 
 a sibling console note (`ℹ drift-exit` in band/churn/scalp, a timing/trajectory line in invest), never a
 gate/drop/grade/`screen.json` input:
 F-C (2026-07-22): each thesis now feeds `driftExitFrom` its OWN real hold horizon instead of the
-oscillation-forecast blanket 1.5d default (`OSC_HOLD_HORIZON_DAYS` — NOT the amplitude hold, which DT1 re-horizoned to 4d) — band/churn/scalp use `DRIFT_INTRADAY_HOLD_DAYS` (~2h, the
+oscillation-forecast blanket 1.5d default (`OSC_HOLD_HORIZON_DAYS`) — band/churn/scalp use `DRIFT_INTRADAY_HOLD_DAYS` (~2h, the
 screen's own Bar-E band window), value uses `DRIFT_VALUE_HOLD_DAYS` (14d, the same multi-week window
 the value gate's own term structure already reads). This was a real GAP (band/churn/scalp were
 overstating the drift shift on an hours-long flip; value was understating it on a multi-week hold),
@@ -599,7 +466,7 @@ Every threshold is n≈0 PLACEHOLDER. Console-only → no `js/trends.js` consume
 
 **Drift-adjusted exit on EVERY price suggestion (PLAN-OSCILLATION-CYCLE Chunk 5 — INFORM, display-only,
 APP-VISIBLE).** The same drift number is folded into the ONE shared trajectory/floor-ceiling note path so it
-rides beside *every* price suggestion, not just amplitude/big-ticket holds. `formatFloorCeiling`
+rides beside *every* price suggestion, not just big-ticket holds. `formatFloorCeiling`
 (`js/windowread.mjs`) gains an optional `drift` opt — a `driftAdjustedExit()` result the CALLER computes via
 the SHARED `driftExitFrom` off its in-hand `hourProfile` + `windowStats().days` (NO new fetch; windowread
 never imports forecast — the caller passes the pre-computed numbers, respecting the one-way arrow). It renders
@@ -735,12 +602,8 @@ placeholder cutoffs.
   genuinely-high reach makes the applied discount a no-op (factor ≈ 1, numbers unchanged; the swap note is
   suppressed when nothing moved). In-distribution churn rows are byte-identical to the AC5/AC6 behavior;
   read the rank/grade (not the Est. reach token) for an exempt churn row's fill risk.
-- **Value + amplitude compute their own pair** (`fillShape:'symmetric'`, surface-computed, so the
-  ask-reach discount isn't double-applied). Amplitude's `pFill` is the MEASURED walk-forward round-trip
-  rate (`ampWalkForward`, DT1b) — it already CONTAINS the ask leg, which is what keeps the symmetric
-  exemption sound (it was briefly unsound between DT1 and DT1b, while pFill was a bare prior with no
-  exit leg in it at all); amplitude rows are
-  thin-class by construction (big tickets enter via gp-flow) so they carry `THIN_GRADE_CAP` (A-).
+- **Value computes its own pair** (`fillShape:'symmetric'`, surface-computed, so the ask-reach
+  discount isn't double-applied).
 - **Churn ranks the LAP, not the unit:** `net/u × min(limit, feasibleDepth) × P(fill) ÷ TTF` (we max
   the buy limit on commodities, so the exact limit is a fact). In `--mode all`, churn (volume lane) and
   band (per-unit lane) are DISJOINT by margin — churn drops any row clearing `--min-roi`, band shows it.
@@ -869,7 +732,7 @@ split — ammo, herb, bones-ashes, midvalue-lowlimit) quotes the **lag-entry** 4
 next day — the honest actionable magnitude, ~half the same-day figure) beside the **at-volume**
 figure, because the deep edge is VOLUME-FRAGILE (on ≥own-median-volume days most beyond-lane classes
 collapse — executability is the binding constraint, and the line always shows both); **big-ticket**
-deep reads say the amplitude lane already prices that trough (lane-owned, no double-count);
+deep reads claim no edge (lane-owned: the question is PLAN-ENTRY-PLACEMENT EPL2's big-ticket cell);
 **elevated** (≥+4%) is the sell-side/wait mirror — the measured class-conditional mean 4d net is
 negative nearly everywhere, rendered as "waiting ~4d ≈ X gp/u cheaper" (descriptive cells, not
 BH-registered). potion-dose/bulk-commodity deep cells are deliberately ABSENT (magnitudes held,
@@ -1071,7 +934,7 @@ simultaneous independent rungs on one item.
   (scan-smoothed) → "knife" (3-day grid) → "low end of a mean-reverting range, a value level" (the
   multi-week base) — only the third call was right; a fang read similarly went "oscillator at a floor"
   (14d) → "decaying oscillation in a downtrend" (multi-week). `screen-flip-niches.mjs` builds a
-  **Base position** block on every band/churn/amplitude survivor — CACHE-ONLY under `--verbose`, like
+  **Base position** block on every band/churn survivor — CACHE-ONLY under `--verbose`, like
   Diurnal timing above (`--full` prints it): `<item> — base pXX of the 14d
   range · <range-bound|trending↑|trending↓|decaying>`. `pXX` is live's percentile position between the
   raw low/high of the 14-day daily-mid lookback `termStructure()` already computes (`js/termstructure.mjs`
@@ -1082,12 +945,11 @@ simultaneous independent rungs on one item.
   `oscillating` otherwise→range-bound) — done by the new pure `js/termstructure.mjs` `basePosition(ts)`
   helper, rendered by `pipeline/lib/render/emit.mjs` `formatBasePosition`. **Single-source, not a second
   computation**: `termStructure(daily[id])` is computed ONCE per row (the SAME call `renderMode` already
-  makes for `floorValidator`; `renderAmplitudeMode` now makes its own single call too, since amplitude's
-  gate never touched the daily archive before) and handed to `basePosition` as a pure read of the
+  makes for `floorValidator`) and handed to `basePosition` as a pure read of the
   already-derived structure — the value flip-niche is deliberately NOT wired to this (it already renders
   its own durable-floor proximity + phase tag via `valueRanges`/`phase()`, off the same underlying
   `termStructure` call). `days` in the note is the REAL 14-day lookback horizon actually computed off
-  the on-disk daily archive (`DAILY_DAYS` = 17d for band/churn/amplitude's shared `loadDaily` call, 28d
+  the on-disk daily archive (`DAILY_DAYS` = 17d for band/churn's shared `loadDaily` call, 28d
   only when the value flip-niche runs standalone) — never an aspirational 90d; a full 90-day 6h drill stays a
   MANUAL look for a big-ticket hold decision, out of scope here. Degrades to no line (never a fabricated
   percentile) when the archive is too thin (`< BASEPOS_MIN_POINTS` mids in the 14d window) or the shape
@@ -1164,7 +1026,7 @@ response an agent needs). Current per-script behavior (facts, not doctrine):
   sub-BE because only HELD rows also get `surviveMode`'s falling bypass. "Always" is the wrong word for a
   watchlist row on the band stack: its reserve is BOUNDED (`WATCH_RESERVE_DEFAULT`, PP-R), so past the
   bound it is reported `watch-reserve-full` instead — and `null` opts a flip-niche out entirely
-  (value/amplitude/reverse render on their own branches and never reach it). **The first gate has NO such
+  (value/reverse render on their own branches and never reach it). **The first gate has NO such
   exemption**: a held row whose posted pair nets ≤ 0 is still dropped there, which is long-standing
   behaviour and not what the code comment beside it claims. Neither gate touches rank, grade, or
   `screen.json` ordering. `--posture` tunes the stack (§3). `--mode all` also runs the DL4 dip-nomination pass

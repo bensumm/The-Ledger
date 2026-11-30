@@ -146,13 +146,14 @@ ok('parsePick accepts k/m/b, decimals, commas and an id', () => {
 });
 ok('parsePick takes a niche suffix and refuses an unknown one', () => {
   assert.equal(parsePick('Soul rune@371:395@Churn').niche, 'churn');
-  assert.equal(parsePick('Fang@30m:31m@amplitude').niche, 'amplitude');
+  assert.equal(parsePick('Fang@30m:31m@value').niche, 'value');
+  assert.equal(parsePick('Fang@30m:31m@amplitude'), null, 'a deleted niche is refused');
   assert.equal(parsePick('Fang@30m:31m@nope'), null);
 });
 ok('trioArgs passes --niche only where read-window-range has that fold; the rest is a warn', () => {
   assert.deepEqual(trioArgs(566, { bid: 371, ask: 395, niche: 'churn' }).slice(-2), ['--niche', 'churn']);
-  assert.ok(!trioArgs(566, { bid: 371, ask: 395, niche: 'amplitude' }).includes('--niche'));
-  assert.match(nicheUnfolded(base({ niche: 'amplitude' })).fail, /no amplitude fold/);
+  assert.ok(!trioArgs(566, { bid: 371, ask: 395, niche: 'value' }).includes('--niche'));
+  assert.match(nicheUnfolded(base({ niche: 'value' })).fail, /no value fold/);
   assert.deepEqual(nicheUnfolded(base({ niche: 'churn' })), {});
 });
 for (const s of ['', 'Soul rune', 'Soul rune@371', '@371:395', 'Soul rune@x:395', 'Soul rune@371:', 'Soul rune@0:395', 'Soul rune@-5:395', 'Soul rune@371:395:400', 'a@b@1:2'])
@@ -209,10 +210,10 @@ ok('--scan refuses a dump over 30 min old, undated, or without laneRows', () => 
 });
 const L = (itemId, mode, o = {}) => ({ itemId, name: 'i' + itemId, mode, grade: 'B', bid: 100, ask: 110, netEach: 8, units: 10, ...o });
 ok('--scan candidates: digest, all churn, top N band by net × units, one per item+mode', () => {
-  const c = scanCandidates({ digestRows: [L(1, 'band'), L(7, 'amplitude')], laneRows: [L(1, 'band', { units: 1 }), L(2, 'band', { units: 50 }), L(3, 'band', { units: 20 }),
-    L(4, 'churn', { units: 0 }), L(5, 'churn'), L(1, 'churn'), L(7, 'amplitude'), L(8, 'amplitude')] }, 1);
+  const c = scanCandidates({ digestRows: [L(1, 'band')], laneRows: [L(1, 'band', { units: 1 }), L(2, 'band', { units: 50 }), L(3, 'band', { units: 20 }),
+    L(4, 'churn', { units: 0 }), L(5, 'churn'), L(1, 'churn')] }, 1);
   assert.deepEqual(c.picks.map(r => r.itemId + r.mode), ['1band', '4churn', '5churn', '1churn', '2band']);
-  assert.deepEqual([c.amplitude, c.bonds, c.unpriced, c.bandTotal], [2, 0, 0, 3]);
+  assert.deepEqual([c.bonds, c.unpriced, c.bandTotal], [0, 0, 3]);
 });
 ok('--scan counts bonds and unpriced rows instead of checking them; no size keeps table order', () => {
   const c = scanCandidates({ laneRows: [L(13190, 'band'), L(2, 'churn', { ask: null }), L(3, 'band', { bid: 0 })] });

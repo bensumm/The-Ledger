@@ -58,7 +58,6 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
 - `dev-server.mjs` — Local dev server for the app
 - `ensure-server.mjs` — Checks and starts the local live desk
 - `f1-calibrate.mjs` — F1 calibration proposals off outcomes.json; changes nothing
-- `join-amplitude-outcomes.mjs` — Shadow both-leg replay of every amplitude pick (an upper bound)
 - `join-asym-outcomes.mjs` — Forward-scores the patient (asym) pair's two legs
 - `join-crash-entry.mjs` — Replays the crash-entry rules on archived dump events
 - `join-exit-ev.mjs` — Realised-gp backtest of every exit estimator
@@ -407,42 +406,28 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   LEGS, counting a leg as real only past `OSC_MIN_LEG_DAYS` + `OSC_AMP_NOISE_MULT`× the series' own
   day-to-day noise floor; `oscillating` fires at `OSC_MIN_LEGS` (≥2 direction reversals) — fewer legs is a
   monotone linear-fit hump (even a CURVED collapse), never a real cycle. Tells an oscillating-while-drifting
-  shape (fang/blowpipe) from a monotone knife where floorCeilingTrack.oscillating structurally can't. F-H
-  (2026-07-22) added `OSC_DETECTOR_NIGHTS=21` (> the amplitude gate's `AMP_NIGHTS=14`): `renderAmplitudeMode`
-  feeds the detector its OWN longer trailing `windowStats(...).days` window (off the same in-hand series, NO
-  fetch) so it sees the ≥1.5 cycles / ≥3 legs it needs WITHOUT widening the gate's `AMP_NIGHTS` daily-range/
-  reach/recency read — a sample-size fix BOUNDED by the ~16-day `/timeseries?timestep=1h` endpoint, not a
-  calibration. **⚠ That endpoint bound is now load-bearing, not incidental (2026-08-11):** `OSC_MIN_LEGS` is
+  shape (fang/blowpipe) from a monotone knife where floorCeilingTrack.oscillating structurally can't.
+  It has NO production caller since the amplitude lane (its only one) was deleted 2026-11-30; the
+  `range-persistence-study.mjs` experiment still runs it. **⚠ Window length is load-bearing (2026-08-11):** `OSC_MIN_LEGS` is
   an ABSOLUTE leg count with no length normalisation, so the label is a function of WINDOW LENGTH — measured
   59.5% OSC at 14d → 99.9% at 60d on the real archive, and ~66% at 14d → ~100% at 30d on a synthetic DRIFTLESS
   RANDOM WALK containing no cycle at all. Amplitude cannot matter — every threshold is homogeneous of degree 1
   in price, so the criterion is scale-free BY CONSTRUCTION and length is the only free variable (an earlier
   note offered amplitude-invariance as corroborating measurement; it is an algebraic identity, not evidence).
-  The ~15d cap is the only reason the knife temper still discriminates; feeding the detector a
-  deeper `archive.mjs` series (F-H calls this a noted-not-built follow-up, and `renderAmplitudeMode` already
-  has that archive open) would take it to ~100% and silently delete the guard. Normalise the criterion BEFORE
-  widening the window — full note in the function header; measured in `RANGE-PERSISTENCE-FINDINGS.md`.
-  INFORM-ONLY, wired into NO gate in Chunk 1 (gating is Chunk 3); pinned by `pipeline/test/oscillation-cycle.test.mjs`. Chunk 2 adds
+  Normalise the criterion BEFORE wiring it to any window — full note in the function header; measured in
+  `RANGE-PERSISTENCE-FINDINGS.md`. Pinned by `pipeline/test/oscillation-cycle.test.mjs`. Chunk 2 adds
   `driftExitFrom(profile, days, ctx, opts)` — the ONE slope-sourcing + drift-adjusted-exit COMPOSITION (imports
   `floorCeilingTrack` from windowread to pull the ceiling/floor slope off an in-hand `windowStats().days`, NO
-  fetch; builds the diurnalForecast wrapper; calls `driftAdjustedExit`) — the reusable caller pattern the
-  amplitude lane established and Chunk 6 REUSES; PURE/tax-free (the after-tax margin stays the caller's concern).
-  Pinned by `pipeline/test/oscillation-shadow.test.mjs`. Chunk 3 (THE ONLY GATE) turns that margin into
-  `amplitudeGate`'s `margin-below-floor` reject (`amplitudeDriftMargin().margin <= 0`, direction-agnostic,
-  the floor already inside the margin) sequenced after trend/knife, computed ONCE at the gate stage in
-  `renderAmplitudeMode` and reused for the shadow-log, and TEMPERS the knife guard with `oscillationVsKnife`
-  (a drift-riding oscillator is not a false knife → falls through to the margin gate). Pinned by
-  `pipeline/test/oscillation-gate.test.mjs`. Chunk 6 REUSES `driftExitFrom` per-thesis (band/churn/scalp/value
+  fetch; builds the diurnalForecast wrapper; calls `driftAdjustedExit`) — the reusable caller pattern Chunk 6
+  REUSES; PURE/tax-free (the after-tax margin stays the caller's concern). Also pinned by
+  `pipeline/test/oscillation-cycle.test.mjs`. Chunk 6 REUSES `driftExitFrom` per-thesis (band/churn/scalp/value
   drift-adjusted-exit INFORM notes — see `js/flip-niches.mjs`; console-only, no gate). Chunk 5 folds the
   drift-adjusted exit LEVEL into the SHARED `formatFloorCeiling` note path (an optional `drift` opt — the
   caller passes a pre-computed `driftAdjustedExit()` result off its in-hand prof+days, so windowread keeps
   its one-way arrow) so it rides beside EVERY price suggestion (`quote-items.mjs` trajectory note,
   `read-window-range.mjs`, and — APP-VISIBLE — `js/trends.js` `renderForecast`); a projected LEVEL never a
   direction verdict, display-only, degrade-clean; **APP_VERSION-bumped** (reaches `js/trends.js`). Pinned by
-  `pipeline/test/oscillation-render.test.mjs`). F-F adds a trough-vs-decay DISPLAY annotation to the
-  amplitude reach cell (`reachPhaseNote` in `screen-flip-niches.mjs` — recent+full both-leg reach plus a
-  3-signal phase note off `oscillating`/`floorSlope`/`margin`, direction-agnostic in the knife bucket,
-  console-only; pinned by `pipeline/test/oscillation-reachphase.test.mjs`),
+  `pipeline/test/oscillation-render.test.mjs`),
   `validate.mjs` (P2 — the pure VALIDATOR REGISTRY `(ctx)→{status:pass|caution|reject,reason,evidence}`
   run on EVERY surface: `reachValidator` wraps windowread reach + RC1 into caution/reject WITH the
   reach evidence; `floorValidator` (P3, BUY-side) rejects/cautions a buy parked above the durable floor
@@ -471,7 +456,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   (the SAME field `classifyTrajectory` already scores) + a 3-way coarsening of `ts.trajectory.shape`
   (+`ts.recentTrend.dir` to split a falling-drift oscillation as "decaying") onto `range-bound`/
   `trending↑`/`trending↓`/`decaying`, for the `screen-flip-niches.mjs` **Base position** note on band/
-  churn/amplitude survivors (rendered by `pipeline/lib/render/emit.mjs` `formatBasePosition`) — NOT a second
+  churn survivors (rendered by `pipeline/lib/render/emit.mjs` `formatBasePosition`) — NOT a second
   term-structure computation, a second reader of the one `termStructure()` call already in hand; the
   value flip-niche is deliberately not wired to it (already has its own durable-floor render). Consumed by `js/validate.mjs`'s floor+trajectory
   validators + `pipeline/commands/screen-flip-niches.mjs`/`pipeline/commands/quote-items.mjs` + `js/valuescreen.mjs`; here in `js/` so validate.mjs can import it — NOT yet app-imported),
@@ -484,61 +469,20 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   `screen-flip-niches.mjs`/`gatecandidates.mjs`; imports only `tax`. Full spec + all NAMED-PLACEHOLDER thresholds (n≈0)
   live in the module header; resolved rank-metric history in `docs/LORE.md`. NOT app-imported → no
   APP_VERSION. Fixture-pinned `pipeline/test/valuescreen.test.mjs`),
-  `amplitudescreen.mjs` (PLAN-AMPLITUDE-SCAN A1 — the PURE, DOM-free two-stage gate + range math for the
-  `--mode amplitude` MULTI-DAY-cycle flip-niche (**RE-HORIZONED 1d → 4d by DT1 2026-08-09** — the 24h
-  premise measured 4.8% completion given entry over 92 items / 4,881 item-days; the module header carries
-  the full refutation): `amplitudeProxy` (Stage-1 attenuated daily-range proxy off the
-  6h archive → picks the fetch pool) / `amplitudeRanges` (the exact per-day trough/peak + both-leg recent
-  reach off a `windowStats` result) / **`cycleCompletion`** (DT1 — the ordered day-grain round-trip rate
-  built to replace `pFill2leg`: an entry day whose ask is reached on a STRICTLY LATER day inside the
-  horizon; window-edge entries are PENDING not misses; same-day never counts; `frac` null on zero judged
-  entries. **SHADOW-LOG ONLY — measured on the live board and REJECTED as a rank input, then dropped from
-  the table by DT1b**: its levels are the median low/high OF THE VERY DAYS it scores, so a multi-day
-  horizon saturates it (~94% at H=4; the board read 18/19). Kept only for continuity with rows logged
-  between DT1 and DT1b) / **`ampWalkForward`** (DT1b — THE per-item P(fill): for each origin day the
-  trough/peak levels are fitted STRICTLY PRE-ORIGIN over the preceding `AMP_WF_FIT_DAYS`, entry is the
-  first hour of that day whose 1h avgLow touches the bid, completion is any LATER hour within the horizon
-  whose avgHigh reaches the ask; unresolved end-of-series entries are PENDING not misses; null — never 0% —
-  when history is too thin. Reads the local 1h archive via `archiveSeries` (~20ms/item); the live
-  `/timeseries` fetch is far too short. This is the DT1 study's own design and reproduces its published
-  figures exactly; it separates live rows 0%/16%/21%/26%/48% where the in-sample figure read ~100% on all
-  of them. Printed as `round-trip X/Y = Z% ≤4d`; `pFillAmplitude` ranks on it above `AMP_WF_MIN_JUDGED`
-  judged entries and falls back to the 0.5 prior below it) / `amplitudeGate` (after-tax daily-amplitude floor + both-leg reach — ⚠ which at default quantiles reduces to a `staleOptimistic` check, since the level is the median of its own scoring window +
-  trend/knife guard) / `amplitudeDeployUnits` (the deployable-units three-way min the `amplitude`
-  estimator family reads — floored HONESTLY to an integer, 0 when unaffordable: amplitude is a
-  CONCENTRATION lane so `capGp` is TOTAL REALIZABLE `liquidCapital` used UNDIVIDED, NOT value's
-  `deployablePool ÷ slots`; the caller drops a `lapUnits < 1` pick as `unaffordable`) / `amplitudeDriftMargin`
-  (PLAN-OSCILLATION-CYCLE Chunk 2 — the drift-adjusted margin `netOf(entry, driftAdjustedPeak) −
-  requiredMargin` off a `js/forecast.mjs` `driftAdjustedExit` result, through the SAME after-cost path
-  `netPerCycle` uses; direction-agnostic, no sign branch; `AMP_DRIFT_REQ_MARGIN=0` PLACEHOLDER Chunk 3's gate
-  reuses; INFORM-ONLY, shadow-logged only).
-  **BOND OPT-IN (PLAN-BOOK-SELF-HEAL H2, 2026-09-02):** all costing runs through money-math's `netMargin`
-  and the CALLER passes `{ bond, guide }` — the same opt-in `computeQuote` uses, because `netMargin`
-  cannot see an itemId. `screen-flip-niches.mjs` derives it from `isBond(id)` + the loaded guide map and
-  threads it into BOTH `amplitudeRanges` and `amplitudeDriftMargin`. Before this the lane's private
-  `afterTax = p − tax(p)` costed a bond as a taxed ordinary item and skipped the 10%-of-guide retrade fee
-  entirely, so the live board printed Old school bond at **+457.8k/cycle (4.1%) grade A-, 4 units** where
-  the bond model gives **−441,000/unit** — the row now fails `amp-below-floor` instead. A bond with no
-  known guide is REFUSED (null net), never costed fee-free, since fee-free reads MORE profitable than the
-  bug being fixed. Imports `netMargin` + the `windowread.mjs` reach helpers; consumed by
-  `screen-flip-niches.mjs`/`gatecandidates.mjs`/`js/estimators/families.mjs`. All thresholds NAMED
-  PLACEHOLDERS (n≈0); full spec in the module header. NOT app-rendered (console-only lane) but the shared
-  `FLIP_NICHES`/estimators ARE app-imported → the registry addition is app-safe (a null 'daily' pair, never
-  rendered). Fixture-pinned `pipeline/test/amplitudescreen.test.mjs`),
   `desk-cadence.mjs` (2026-08-09 — the ONE home for the "how many GE buy-limit windows a day do we
   actually assume?" constant: `REFILL_WINDOWS_PER_DAY` = 6, the physical 24h÷4h game rule, and
   `ACTIONABLE_WINDOWS_PER_DAY` = 2, the realistic desk cadence Ben set — a PLACEHOLDER, n≈0. A leaf
-  module with ZERO imports, because it must be reachable from both `js/valuescreen.mjs` /
-  `js/amplitudescreen.mjs` AND `pipeline/lib/signal/gatecandidates.mjs`, and gatecandidates imports
-  FROM the two screens — so the constant could not live there without a cycle. Created because the
+  module with ZERO imports, because it must be reachable from both `js/valuescreen.mjs` AND
+  `pipeline/lib/signal/gatecandidates.mjs`, and gatecandidates imports FROM the screen — so the
+  constant could not live there without a cycle. Created because the
   answer previously existed as three independent literals that drifted the moment the 6→2 attention
-  haircut landed (2026-08-08 moved `expUnits`, left value + amplitude sizing at 6 under comments still
-  claiming to "mirror expUnits"). Consumed by `gatecandidates.mjs` (which re-exports both names, so
-  every prior importer is unchanged), `valuescreen.mjs`, `amplitudescreen.mjs`. NOT app-imported.
+  haircut landed (2026-08-08 moved `expUnits`, left value and the since-deleted amplitude lane at 6 under
+  comments still claiming to "mirror expUnits"). Consumed by `gatecandidates.mjs` (which re-exports both
+  names, so every prior importer is unchanged) and `valuescreen.mjs`. NOT app-imported.
   Carries the ⚠ note that moving `ACTIONABLE_WINDOWS_PER_DAY` invalidates `MIN_GPD`s calibration —
   the floor must be re-DERIVED, not rescaled. `expUnitsOvernight` deliberately still passes the
   PHYSICAL 6 (an unattended 8h span needs no re-buying). Wiring + value pinned in
-  `pipeline/test/amplitudescreen.test.mjs`),
+  `pipeline/test/valuescreen.test.mjs`),
   `reverseflip.mjs` (PLAN-REVERSE-FLIP RF1 — the PURE, DOM-free gate/edge math for the `--mode reverse`
   HARVEST-AN-OWNED-ITEM flip-niche, i.e. sell an item you already own into the PEAK and rebuy at the DIP,
   capital-free: `invertedRegimeGate` (re-maps `js/termstructure.mjs` `classifyTrajectory`'s shape with the
@@ -601,17 +545,14 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   dominance/migration (arm-then-confirm + hysteresis) SHIPPED at P4b as `pathPersistence`
   (`pipeline/lib/thesis/watchstate.mjs`) + `pathsStage` (`pipeline/lib/market/item-context.mjs`). NOT yet app-imported →
   no APP_VERSION bump. Fixture-pinned `pipeline/test/held-item-strategy.test.mjs`),
-  `flip-niches.mjs` (P4c/P5/A2/RF2 — the PURE, DOM-free DECLARATIVE STRATEGY REGISTRY: the screen's SIX
-  flip-niches (band/churn + scalp/value + **amplitude** + **reverse**; the `spread` and `rising` specs were DELETED in
-  Steps 3+4) as data-shaped specs `{key,label,inAll,pool:{risingFloor},edge,rank,confirm,falling,gate,
-  validators,defaultPath,estimator,priceBasis,fillShape}`. THE SWAP (PLAN-AMPLITUDE-SCAN §3): `amplitude`
-  is `inAll:true` (in `--mode all`) and `value` is now `inAll:false` (relabelled **Invest**, KEY unchanged,
-  runnable via `--mode value`/`--mode invest`). `gate:'amplitude'` routes to `gateAmplitudeCandidates`;
-  `estimator:'amplitude'` is the walk-forward round-trip family (pFill = `ampWalkForward`, DT1b); `priceBasis:'daily'` = a surface-computed
-  daily-quantile pair. RF2 (PLAN-REVERSE-FLIP, 2026-07-25): the `reverse` spec — `inAll:false` (explicit
+  `flip-niches.mjs` (P4c/P5/RF2 — the PURE, DOM-free DECLARATIVE STRATEGY REGISTRY: the screen's FIVE
+  flip-niches (band/churn + scalp/value + **reverse**; the `spread`, `rising` and `amplitude` specs were DELETED)
+  as data-shaped specs `{key,label,inAll,pool:{risingFloor},edge,rank,confirm,falling,gate,
+  validators,defaultPath,estimator,priceBasis,fillShape}`. `--mode all` = band+churn; `value` is `inAll:false`
+  (relabelled **Invest**, KEY unchanged, runnable via `--mode value`/`--mode invest`). RF2 (PLAN-REVERSE-FLIP, 2026-07-25): the `reverse` spec — `inAll:false` (explicit
   `--mode reverse` only, like scalp), `gate:'reverse'` (routes to `gateReverseFlipCandidates` over the
   OWNED-item pool, NOT the v24 fetch universe), `validators:[]` (reverseFlipGate does its own gating),
-  `falling:'accept'`/`estimator:'amplitude'`/`priceBasis:'daily'`/`defaultPath:'value-hold'` — a HARVEST-AN-
+  `falling:'accept'`/`estimator:'value'`/`priceBasis:'daily'` (a surface-computed pair; dormant)/`defaultPath:'value-hold'` — a HARVEST-AN-
   OWNED-ITEM flip-niche (sell a keep item into the peak, rebuy the dip); `'reverse'` is in `VALID_GATE` so the
   conformance suite passes with it registered.
   **BOND OPT-IN on the edge input (PLAN-BOOK-SELF-HEAL H2, 2026-09-02):** every edge costs through
@@ -632,14 +573,14 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   rising reserve). `defaultPath` = the inferred DEFAULT ENTRY PATH the surfacing implies (band/churn/
   scalp → `scalp`, value → `value-hold` — a Ben-vetoable judgment proposal), written to
   `suggestions.jsonl` (lean `path` field) + shown as the screen's per-row entry-path annotation.
-  PLAN-OSCILLATION-CYCLE Chunk 6 adds an OPTIONAL per-spec `driftInform:{label}` (band/churn/scalp/value; amplitude
-  opts out — it has its own margin gate) + the pure `driftInformNote(spec,dae,{entry,fmt})` helper: the render paths
+  PLAN-OSCILLATION-CYCLE Chunk 6 adds an OPTIONAL per-spec `driftInform:{label}` (band/churn/scalp/value; reverse
+  opts out) + the pure `driftInformNote(spec,dae,{entry,fmt})` helper: the render paths
   compute the drift-adjusted exit ONCE via `driftExitFrom` (off in-hand data, NO fetch) and format it through this ONE
   helper, so the per-thesis wording is REGISTRY DATA, not an `if(mode===)` branch. INFORM-ONLY (a sibling note, never a
   gate/drop/grade/screen.json input), DIRECTION-AGNOSTIC (reads `driftAdjustedPeak`, a signed number, no sign branch);
   pinned by `pipeline/test/oscillation-thesis.test.mjs` (incl. the Aldarium rising-floor/fading-ceiling regression pin).
   F-C (2026-07-22 — the main session's audit of F-A/F-B found `driftExitFrom`'s `holdHorizonDays` silently
-  defaulting to the AMPLITUDE lane's own 1.5d everywhere): `driftInform` gained an optional `holdDays` —
+  defaulting to the generic 1.5d everywhere): `driftInform` gained an optional `holdDays` —
   `DRIFT_INTRADAY_HOLD_DAYS` (~2h, band/churn/scalp, anchored to `screen-flip-niches.mjs`'s `BAND_HOURS`) and
   `DRIFT_VALUE_HOLD_DAYS` (14d, value, anchored to `js/termstructure.mjs`'s `FLOOR_FALLBACK_DAYS`) — read at
   `screen-flip-niches.mjs`'s two Chunk-6 call sites and passed through to `driftExitFrom`'s own
@@ -653,7 +594,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   per-flip-niche floor on the DISPLAYED net — the second render-stage drop in `screen-flip-niches.mjs`, beside
   the older one that reads the thesis's posted pair. The two prices disagree whenever the sell model moves the
   exit, which is how a row ranked on a positive raw margin reached the table showing a negative one. `0` gates,
-  `null` opts out — and `null` is CORRECT for value/amplitude/reverse, which render on their own branches and
+  `null` opts out — and `null` is CORRECT for value/reverse, which render on their own branches and
   never reach the gate, so a floor there would be dormant metadata claiming a protection that never runs (value
   shipped with a dormant `0` for exactly one pass). Held/watchlist rows are exempt at the call site.
   `pipeline/test/admit-min-net.test.mjs` pins the predicate — every case mutation-verified RED against a
@@ -915,9 +856,8 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   round-trip measurements was broken: the in-sample day-grain `cycleCompletion` vs the DT1 study's
   out-of-sample hour-grain design. The study reproduces exactly (Saturated heart 0.0% @96h n=41; Masori
   chaps 12.9% @24h n=31) while the in-sample version reads ~100% on the same items, which is why
-  `ampWalkForward` ships and `pFillAmplitude` ranks on it. UNLIKE the others it is NOT freely deletable:
-  `js/amplitudescreen.mjs` and `js/estimators/families.mjs` both cite it as their validation source, and
-  it is the standing regression check. It runs THREE columns — the rejected in-sample figure, an
+  `ampWalkForward` shipped. **Reproducer only since the amplitude lane was deleted (2026-11-30): it needs
+  `git checkout 09cbdbc`.** It runs THREE columns — the rejected in-sample figure, an
   independent reimplementation of the study, and the SHIPPED `ampWalkForward`. Cols 2 and 3 agreeing is
   the HEALTHY state (they are independent implementations of one design). Col 1 converging on col 3 ⇒ a
   break in the shared helpers; col 3 diverging from col 2 ⇒ a regression inside `ampWalkForward` itself.
@@ -933,8 +873,8 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   as specified (suppressing the window on failure) in favour of modulating confidence. It measures
   within-day HOUR RANKING, not fills — deliberately a different question from the triage's resting-offer
   null, and not an EV claim. Freely deletable; nothing imports it.
-  Plus **`wk1-weekday-split-study.mjs`** (2026-09-08, PLAN-WEEKLY-CYCLE WK1) — is the amplitude
-  lane's own walk-forward entry record weekday-structured? Runs the PRODUCTION `ampWalkForward`
+  Plus **`wk1-weekday-split-study.mjs`** (2026-09-08, PLAN-WEEKLY-CYCLE WK1; reproducer only, needs
+  `git checkout 09cbdbc`) — is the amplitude lane's own walk-forward entry record weekday-structured? Runs the PRODUCTION `ampWalkForward`
   (via its opt-in `collect:true` per-entry detail — not a reimplementation) over 65 items
   (watchlist ∪ the plan's five ∪ the DT1b four) and buckets judged entries by LOCAL entry weekday.
   **The pre-registered NULL branch fired**: completion 27.3–29.5% across all seven weekdays
@@ -1071,7 +1011,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   `fiveReach` is `null` when the 5m archive is thin/absent — never faked (honesty). Distinct from `winClear`
   (that keys the within-window lap-clear on `optSell`; `windowExit` keys the rung's two reach signals +
   placement). Producer: the two positions/watch held-lot surfaces; consumer: F1 accrual / the future WC2 join.
-  A screen flip-niche/amplitude row also carries the lean **`capEff`**/**`weakDeploy`** shadow pair
+  A screen flip-niche row also carries the lean **`capEff`**/**`weakDeploy`** shadow pair
   (PLAN-CAPITAL-EFFICIENCY-AND-DIGEST, 2026-07-21): `capEff` = after-tax ROI%/day of capital tied up
   (`roiPct ÷ holdDays`, a churn lane's `holdDays` reflecting its laps/day), `weakDeploy` = the big-ticket
   single-turn (non-churn) thin-per-turn flag (mid ≥ `BIG_TICKET_GP`, roiPct < ~0.5% PLACEHOLDER). Computed
@@ -1082,12 +1022,11 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   `valuescreen.mjs deployUnits` survives only as a tie-break, because on a fully-deployed book it collapses
   to 0 for every row and the order fell through to scale-free `capEff`. A guaranteed `— big-ticket lane —`
   slice keeps big deploys visible; the sort basis is stated once, in the block's own printed header).
-  Two DIGEST-ONLY denoisers (W3, PLAN-OSCILLATION-CYCLE, 2026-07-22) reshape only the digest sort/verdict:
+  A DIGEST-ONLY denoiser (W3, PLAN-OSCILLATION-CYCLE, 2026-07-22) reshapes only the digest sort/verdict:
   `liveCrossable(row)` FLOORS an uncrossable-live-spread row (`row.quickRoi <= 0`) to the bottom of the
   digest sort (comparator only — displayed `capEff` unchanged, row still renders) + fires the top-priority
   `spread closed now` verdict (DISTINCT from the one-sided-book "ghost spread" caught by the two-sided-liquidity
-  gate); and the amplitude digest rank basis (`ampEr.net`) uses the drift-adjusted `driftShadow.margin` (falls
-  back to `netPerCycle`) so a fading mirage sinks. Neither touches the per-niche `rank`/`grade`.
+  gate). It does not touch the per-niche `rank`/`grade`.
   INFORM-ONLY (n≈0), never a gate/`screen.json` field. Consumer: the future retro-join calibration.
   A screen-flip-niches.mjs survivor row also carries a lean **`timedLap`** object (DT4,
   PLAN-DIURNAL-TIMING, 2026-07-23): the `js/windowread.mjs` `diurnalTimedLap()` result reshaped by
@@ -1331,12 +1270,9 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     under `--verbose`; they ride the dump and one pointer line stands in their place per flip-niche
     (`Diurnal timing · Base position · Entry paths…: pipeline/.cache/last-report/screen.json (--full to
     print)`, ending `· drop accounting` when the pass dropped anything — where the accounting lives,
-    never what it was), with the amplitude branch's own doctrine preamble + Base position folded into its
-    equivalent pointer. What DOES stay on stdout, for surviving rows only, are the compact one-line
+    never what it was). What DOES stay on stdout, for surviving rows only, are the compact one-line
     footers — `⚠ caution`, `ℹ trajectory/reach`, `⤴ ask headroom`, `ℹ window-clear`, `ℹ drift-exit`,
-    `◆ asym fill`, `↻ repriced entry`, `⚠ exemption dropped`, plus amplitude's two honesty banners
-    (`⚠ thin — NO fast exit` and `⚠ make-or-break`, in compact one-line form; the long forms ride the
-    dump): a warning attached to a winner is triage signal, not prose. **`--full` restores the complete
+    `◆ asym fill`, `↻ repriced entry`, `⚠ exemption dropped`: a warning attached to a winner is triage signal, not prose. **`--full` restores the complete
     render** (every rated row, every
     prose family, the drop-accounting footers) and implies `--verbose`. The filter is RENDER-ONLY and the
     cache contract is pinned:
@@ -1639,14 +1575,6 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     the FORWARD-exit co-log (`joinSuggestion`'s `fwdLog` marker = `estConfidence.forwardPeak`), the gate that
     tracks when the forward-vs-reach-fold head-to-head (`aggregateForwardExit`) becomes scorable, the
     evidence Ring-3's promotion of the forward exit into `estimateRank`/`screen.json` is deferred on),
-    `join-amplitude-outcomes.mjs` (PLAN-AMPLITUDE-SCAN A5 — the amplitude lane's SHADOW BOTH-LEG REPLAY,
-    read-only: for every `mode:'amplitude'` pick logged to `suggestions.jsonl` (the `amplitude` shadow
-    block — printed trough-bid/peak-ask + hold horizon), replays against the NEXT `holdDays` of the
-    per-item 1h SQLite archive (`lib/archive.mjs` `seriesFor`) and reports the would-have-fill rate as an
-    UPPER BOUND (a printed level ≠ your fill; daily buckets can't order intra-day). The cheap n-rich
-    falsifier for the §4 make-or-break question; the realized truth is `retrojoin.mjs`→`/analyze`. Pure
-    core `replayAmplitudePick`/`dayBuckets` fixture-pinned `pipeline/test/join-amplitude.test.mjs`; `--json`
-    dumps the per-pick array),
     **`docs/BACKLOG.md`** (open items without a plan + measured do-not-rebuild list),
     **`backup-data.mjs`** (private off-repo copy of the trading record to `COFFER_BACKUP_DIR` or
     `~/The-Ledger-backup`; zero-git; stamps `.cache/last-backup`. Pinned by `process-guards.test.mjs`),
@@ -1667,7 +1595,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     **`pipeline/lib/render/digest-extras.mjs`** — the lines printed UNDER the digest, and the numeric rows
     behind them: `buildDigestRows` (the dump's top-level `digestRows`, one object per printed digest row,
     numbers or null; `bid`/`ask` are the pair the row's printed net uses), `buildLaneRows` (`laneRows`: the same for every
-    printed band/churn/amplitude row, sub-floor excluded; read by `verify-pick.mjs --scan`), the per-4h-window size line
+    printed band/churn row, sub-floor excluded; read by `verify-pick.mjs --scan`), the per-4h-window size line
     (buy limit left or whole-pool capital; clearability shown only; NOT the 2-day `deploy`), the `Δ vs` line, one
     shown/rejected/crowded-out line per flip-niche, and the coverage line. Inform-only: no row, order,
     grade, rank or ledger effect. State: `pipeline/.cache/digest-prev.json` (gitignored) — the last
@@ -2009,21 +1937,15 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     spread, and realized profit per unit of attention — over EVERY suggestion row × `fills.json`
     buy offers. The SUGGESTION-keyed FORWARD counterpart to join-outcomes.mjs's campaign-keyed backward
     join; the ground-truth TTF calibrator for P6 and the input to the band/churn
-    consolidation question (the spread/rising flip-niches were deleted in Steps 3+4). Each retro row also
-    carries the logged `amplitude` shadow block through (F-G — null off every non-amplitude row + pre-F-G
-    history) for the §2b shadow-vs-realized readout. Join logic is the pure `lib/retrojoin.mjs`; `--json` dumps raw rows.
+    consolidation question (the spread/rising/amplitude flip-niches were deleted; their historical rows keep their claim
+    windows). Join logic is the pure `lib/retrojoin.mjs`; `--json` dumps raw rows.
     n on every aggregate, deliberately NO grades/verdicts — the archive is weeks-cold and mostly
     not-taken),
     `analyze.mjs` (PLAN-ANALYZE AZ1 — the ANALYSIS ENGINE: read-only IO+print shell that AUDITS the
     dataset's health (ledger freshness/volume, field-DROP detection — an ALWAYS_FIELD that stopped being
     logged, fills⇆ledger un-attributed-buy coherence, a rebuildability PROXY = inputs parse + positions.json
     fresh vs fills.json, and forward-data recommendations), ORCHESTRATES the existing joins for a compact
-    per-flip-niche RETRO ROLLUP (invokes `retroJoin`/`aggregateOutcomes` — re-implements nothing), an
-    **amplitude shadow-vs-realized readout §2b** (F-G — `amplitudeRetro`: per closed amplitude round-trip,
-    the logged shadow `ampBid→ampAsk ±drift-margin` vs the realized `buy→sell net`, plus the aggregate
-    DISCOUNT = (Σ shadow net − Σ realized net)/Σ shadow net; n-gated by the SAME `MIN_N_CANDIDATE` floor —
-    n=0 today prints an honest "awaiting real fills" line, deploy-small-to-learn/tuition posture, gates
-    NOTHING), a **DL2
+    per-flip-niche RETRO ROLLUP (invokes `retroJoin`/`aggregateOutcomes` — re-implements nothing), a **DL2
     dip-loop retro §4** (`dipLoopAudit` — joins the widened flush log against the retro rows, segments
     `alerted` (liquid) from `signal-only` (illiquid → DL3 input) rows, and computes fillable-vs-not
     separation over the alerted subset; candidate-surfacing → points at F1, never retunes; n≈0 placeholder),
@@ -2420,7 +2342,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     distribution churn ask takes the standard discount and the result carries `exemptionBounded`. EF1 also
     added `pLegs` (the entry/askF split behind the leg-labeled console P) and `repriced` (the dead-bid
     repriced-entry alternative, `DEADBID_PFILL_FLOOR` 0.10 n≈0 — a labeled alternative, never the headline
-    rank). Callers passing no `askPlacement` (quote/watch/app Finder/amplitude) are byte-identical**);
+    rank). Callers passing no `askPlacement` (quote/watch/app Finder) are byte-identical**);
     `asymEstimate(spec,row,asymPair)`
     (PART II PLAN-GRADE-REACH — the asymmetric deep-buy/reliable-sell pair `{bid, ask, net, nDays}` with the
     ordering guards; feeds the inform line + the `asym` ledger shadow field; `--asym`, the asym rank and the
@@ -2447,17 +2369,13 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     `risingPoolFloor` predicate (GC1's threshold-driven form, default `DEFAULT_THRESHOLDS`), the
     fetch-pool ranker `rankAndSlice` + `proxyDrift` + `softFactor` (+ `expUnits`) + the **rising reserve**
     (Steps 3+4 — front-loads the highest-proxy risers, the absorbed `rising` flip-niche mechanism) + the
-    **F-B amplitude watchlist reserve** (2026-07-22 — `gateAmplitudeCandidates`'s `watchedIds` param lets a
-    `watchlist.json` id bypass the `AMP_STAGE1_MIN_PCT` proxy floor, and `rankAndSlice`'s amplitude branch
-    reserves it a guaranteed fetch slot below the `AMP_TOP_DEFAULT` cut, unbounded like the held reserve —
-    the fix for fang/blowpipe/dragon boots never reaching the margin gate via a normal scan) and the
     **PP-R band-stack watchlist reserve** (`WATCH_RESERVE_DEFAULT`, `watchReserved(cand, admitted, limit)` —
     the same guarantee for every `gate:'band'` spec (band/churn/scalp), which had none: `watched` was never
     even stamped on a band candidate, so a watchlisted-but-unheld item ranking below the cutoff never reached
     a FLIP-NICHE TABLE — `runWatchlist` still quoted and graded it in its own always-shown section, so what
     was lost is the lane (partition, Path-A sort, validators, digest, per-flip-niche `screen.json` row), not
     the price.
-    Does NOT cover `subFloorFallback`, which re-gates without `watchedIds` and so produces unmarked candidates. BOUNDED, unlike amplitude's — sized off the logged
+    Does NOT cover `subFloorFallback`, which re-gates without `watchedIds` and so produces unmarked candidates. BOUNDED — sized off the logged
     per-pass count of watchlist candidates that cleared the gate and were still excluded (mean 7.3, max 20
     over the 96 passes at the current `--top 90`; max 24 over the full history including the older top-40
     pool, which is the bound), NOT off the watchlist's 60 entries. Ranked by `expGpDay`, tagged `via:'watch'`,
@@ -2598,7 +2516,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     **DT6** (2026-07-23) adds `formatBasePosition(bp)` — a one-liner over `js/termstructure.mjs`
     `basePosition()`'s already-computed `{pct,days,n,label}`: `"base pXX of the <N>d range · <label>"`,
     or null on a degraded read (never a fabricated percentile). `screen-flip-niches.mjs` calls it for
-    every band/churn/amplitude survivor off the SAME `termStructure()` result already computed for
+    every band/churn survivor off the SAME `termStructure()` result already computed for
     `floorValidator`.
     **`formatDwell({fillNow, restDay, side}, {fmt})` (dwell-aware pricing, 2026-09-10)** —
     the ONE renderer for the core-tier `⇄ dwell` line: FILL-NOW (live edges, per-TIME) vs REST-DAY (the
@@ -2691,7 +2609,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     + `js/reverseflip.mjs` cycle notes; `[]` on an empty/all-holding store). `buildLotsView` renders
     `read-book.mjs --lots [N] [--item]` (open, last N closed/unmatched, awaiting, settled; no fetch). Pinned by `book-model.test.mjs`
     + `reverseflip-surfacing.test.mjs`),
-    `last-report-rows.mjs` (PURE reader over a `last-report/<kind>.json` payload for `read-rows.mjs`: table rows by item/mode/column (incl. the amplitude/watchlist markdown tables), `note:` lines naming an item (`--notes`), `--drops [--item X]` (reject names), `--digest`, age; display cells only, no numbers; pinned by `read-rows.test.mjs`),
+    `last-report-rows.mjs` (PURE reader over a `last-report/<kind>.json` payload for `read-rows.mjs`: table rows by item/mode/column (incl. the value/watchlist markdown tables), `note:` lines naming an item (`--notes`), `--drops [--item X]` (reject names), `--digest`, age; display cells only, no numbers; pinned by `read-rows.test.mjs`),
     `staleexit.mjs` (Proposal C 2026-07-12 — PURE `staleExitRead({ts1h, exitLevel})`: scores a DECLARED
     hold-thesis exit against the recent full-day reach history via `js/windowread.mjs`'s own
     `windowStats`/`recencySplit`/`recentQuant` (min-sample floor imported from `reachValidator` — reuse,
@@ -2928,8 +2846,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     **SECOND RULE, `dead-phase-value` (0.71.8): the v1 guard above was ITSELF fail-open** — it asked only whether
     the WORD `phase` appeared in the argument region, and `phase: row.phase` contains it while evaluating to
     `undefined`, because `computeQuote` returns no `phase` field. Seven call sites shipped that way and the guard
-    reported ✓ on all of them; one (`screen-flip-niches.mjs`'s amplitude lane) fed `amplitudeGate({driftMargin})`,
-    a REAL gate. Rule 2 therefore checks the VALUE: it finds any `phase:` whose value reads `X.phase`
+    reported ✓ on all of them; one (`screen-flip-niches.mjs`'s since-deleted amplitude lane) fed a REAL gate. Rule 2 therefore checks the VALUE: it finds any `phase:` whose value reads `X.phase`
     (including inside a ternary, and inside a ctx built away from the call — BOTH shapes produced a false green in
     the first drafts, the second because a first-match lookup resolved `ctx` to an unrelated decoy object earlier
     in the same file), then duck-types `X` by the other properties the file reads off it against `computeQuote`'s
@@ -3461,13 +3378,13 @@ run `pipeline/test/quotecore.test.mjs` + `pipeline/test/reconstruct.test.mjs`.
 | `js/quotecore.js` | a widely-shared leaf — treat any edit as broad-blast-radius. Includes: `quote-items.mjs`, `screen-flip-niches.mjs`, `watch-positions.mjs`, `monitor-offers.mjs`, `trigger-alerts.mjs`, `lib/cli.mjs`, `lib/reconstruct.mjs`, `lib/retrojoin.mjs` (P6a — `tax` for suggested-net; SF-1 — `quantileOf` for the p25/p75 latency spread), `add-manual-fill.mjs`, `quotecore.test.mjs`, `watchcore.test.mjs` (`offerVerdict`, shared with the app Watch tab), `dipposture.test.mjs` (DP1 — `recentDirection`); plus the js/ side-imports `js/termstructure.mjs` (SF-1 — re-exports `quantileSorted` as `quantile`) + `js/validate.mjs` (DP1 — `recentDirection` for `dipPostureValidator`) |
 | `js/money-math.js` | the tax/margin/bond MATH (split from `format.js`, R2): `quote-items.mjs`/`screen-flip-niches.mjs` (`tax`) + js-side node imports `js/flip-niches.mjs` (`tax`), `js/estimators.mjs` (`netMargin`/`clamp`), `js/validate.mjs`/`js/trendcore.js` (`tax`/`netMargin`), `js/valuescreen.mjs`/`js/market.js`. Edit ⇒ re-run `quotecore.test`+`reconstruct.test` (byte-identical tax). |
 | `js/money-format.js` | gp/number DISPLAY (split from `format.js`, R2): `quote-items.mjs`, `screen-flip-niches.mjs`, `watch-positions.mjs`, `trigger-alerts.mjs`, `join-outcomes.mjs`, `retrojoin.mjs`, `derive-cash.mjs` + `lib/analyze.mjs`/`item-context.mjs`/`emit.mjs` (`fmt`/`fmtP`/`fmtTurn` for the reports) |
-| `js/windowread.mjs` | **A widely-shared leaf — treat any edit as broad-blast-radius.** Commands: `read-window-range.mjs`, `quote-items.mjs`, `watch-positions.mjs`, `read-book.mjs` (`liveAgeTag` on P&L marks), `read-schedule.mjs`, `join-window-clears.mjs`, `join-depth-outcomes.mjs`, `screen-flip-niches.mjs` (diurnal profile). js/: `js/quotecore.js` (`windowStats`/`floorCeilingTrack` — the edge that makes windowread a PURE LEAF: it can never import quotecore back, so a shared constant is passed as a PARAMETER, not imported), `js/validate.mjs`, `js/forecast.mjs` (PF1 — `hourProfile`), `js/amplitudescreen.mjs`, `js/termstructure.mjs`, `js/estimators/cells.mjs`, `js/estimators/pair.mjs`. pipeline/lib: `render/emit.mjs`, `timing/staleexit.mjs`, `reconstruct/fill-placement.mjs`, `market/warm-term-structure.mjs`, `market/item-context.mjs` (`realityClause` on the thesis-frame exit — PLAN-DIURNAL-RECENCY-GUARD Chunk 2c, 2026-08-12; a NEW `pipeline/lib/market` → `js/windowread.mjs` edge), `market/hourly-lmh.mjs` (HF4 `fadeEntryRead` — `windowStats`/`hourProfile`/`reachMargin`/`reachMarginTrigger`; the scan/quote soft-buy cues ride windowread through it). Experiments: `pipeline/experiments/dt4-window-gate-study.mjs`. _(No importer COUNT is stated here on purpose: a hand-maintained tally in this cell was wrong in four consecutive review rounds, and was wrong again the round after it was re-derived. Enumerate with a grep when you need the set; do not write the number down.)_ Tests: `windowread.test.mjs` (P2 — moved from `pipeline/lib/`), `askexitread.test.mjs`, `projecttrajectory.test.mjs`, `forecast.test.mjs`, `diurnal-recency-replay.test.mjs`, `dt4-timedlap-coverage.test.mjs` (DT4 — the §7 data-guarantee structural pin, direct `diurnalTimedLap` import), `reality-render-coverage.test.mjs` (PLAN-DIURNAL-RECENCY-GUARD **Chunks 2b + 2c**, 2026-08-12 — the render-COVERAGE guard: a source-level scan over **five** NAMED files (`js/windowread.mjs`, `read-window-range.mjs`, `read-schedule.mjs`, `emit.mjs`, `suggestlog.mjs`) asserting the known diurnal-level call sites still render `realityClause`, plus behavioural pins built from the real Green-dragon-leather daily highs (they reproduce the shipped `3/14 · p86 · typical ~1,828` exactly). **It is a fixed regex set, not an enumeration** — it cannot discover a new surface. Chunk 2c added `js/windowread.mjs`, `emit.mjs` (the `also ASK`/`also BID` clause, no longer bare) and `suggestlog.mjs` to its scan. **Two Chunk-2c sites are NOT source-scanned here** and rest on behavioural tests alone: `item-context.mjs`'s thesis-frame exit (`verdictpersist.test.mjs` fixtures 3f–3i) and `quote-items.mjs`'s `windowExit` peak-level bit — a deletion at either would not trip this guard. _(A draft of this cell said "six NAMED files"; it is five. A hand-maintained count in this exact cell has now been wrong in four consecutive review rounds — the durable fix is to stop stating one, not to re-derive it again.)_ `js/trends.js` remains uncovered and still bare, logged in the plan's §10 — which now records it as FOUR app sites, not one, two of them (the ★ badge gate and the `diurnalForecast` projections) being design questions rather than clause-appends. Exists because Chunk 2 enumerated three surfaces and missed two — `read-window-range.mjs`'s own `→ BID/ASK` recommendation line and `/schedule`'s Level column — and a missed CALL SITE is invisible to every behavioural test of the function itself. Also pins the two load-bearing gates that must not be "simplified": the `bidBasis !== 'live'` guard (a repriced bid must not inherit the dip level's reality) and the side-branch on the `⚠⚠` cushion composite. Non-vacuity is scoped, not blanket: every §A assertion that targets a NEW call site fails against `git show HEAD:` copies of the four files §A scans; exactly three §A assertions are before/after invariants guarding a FUTURE deletion, named rather than counted (the `→ BID/ASK` line existing at all, the ASK-leg ⚠⚠ wording surviving the BID-leg fix, and Chunk 2's own `formatTimedLap` clauses); §B pins `computeReality`, which the diff does not touch. **No assertion count is stated** — a hand-maintained count here was wrong in three consecutive review rounds), and the `oscillation-*.test.mjs` set except `oscillation-reachphase.test.mjs` (`oscillation-reachphase.test.mjs` does NOT import it). **APP-IMPORTED by `js/trends.js`** (TV — the Trends Diurnal timing section, same `hourProfile`/`deriveDiurnalRange` the console prints; since 0.73.0 it also imports `windowReliability` + `fitWindowMismatchNote` + `WINDOW_RELIABLE_NIGHTS` — the ★ badge is gated on the SAME split-half reliability verdict the console gates hour-display on, and the lookback toggle defaults to the gate's own window. _It imported `hourConcentration` for the ★ from DT5 (0.68.0) until 0.73.0, when that predicate was dropped here as a measured non-discriminator._) |
-| `js/forecast.mjs` | `pipeline/test/forecast.test.mjs`, `pipeline/commands/read-window-range.mjs` + `pipeline/commands/quote-items.mjs` (`driftExitFrom` Chunk 5), `js/amplitudescreen.mjs`, and **`js/estimators/pair.mjs`** (PLAN-ESTIMATOR-HONEST-SELL E1 — `driftExitFrom` for the `estSellForward` "list at X" forward projection); **APP-IMPORTED by `js/trends.js`** (TV, 0.60.0 — the Trends "Forward forecast" section: `diurnalForecast`/`fmtEta`, provisional PF n≈0). Console-side consumers still pending — PF7 validate. An app-behavior change to it bumps APP_VERSION. |
+| `js/windowread.mjs` | **A widely-shared leaf — treat any edit as broad-blast-radius.** Commands: `read-window-range.mjs`, `quote-items.mjs`, `watch-positions.mjs`, `read-book.mjs` (`liveAgeTag` on P&L marks), `read-schedule.mjs`, `join-window-clears.mjs`, `join-depth-outcomes.mjs`, `screen-flip-niches.mjs` (diurnal profile). js/: `js/quotecore.js` (`windowStats`/`floorCeilingTrack` — the edge that makes windowread a PURE LEAF: it can never import quotecore back, so a shared constant is passed as a PARAMETER, not imported), `js/validate.mjs`, `js/forecast.mjs` (PF1 — `hourProfile`), `js/termstructure.mjs`, `js/estimators/cells.mjs`, `js/estimators/pair.mjs`. pipeline/lib: `render/emit.mjs`, `timing/staleexit.mjs`, `reconstruct/fill-placement.mjs`, `market/warm-term-structure.mjs`, `market/item-context.mjs` (`realityClause` on the thesis-frame exit — PLAN-DIURNAL-RECENCY-GUARD Chunk 2c, 2026-08-12; a NEW `pipeline/lib/market` → `js/windowread.mjs` edge), `market/hourly-lmh.mjs` (HF4 `fadeEntryRead` — `windowStats`/`hourProfile`/`reachMargin`/`reachMarginTrigger`; the scan/quote soft-buy cues ride windowread through it). Experiments: `pipeline/experiments/dt4-window-gate-study.mjs`. _(No importer COUNT is stated here on purpose: a hand-maintained tally in this cell was wrong in four consecutive review rounds, and was wrong again the round after it was re-derived. Enumerate with a grep when you need the set; do not write the number down.)_ Tests: `windowread.test.mjs` (P2 — moved from `pipeline/lib/`), `askexitread.test.mjs`, `projecttrajectory.test.mjs`, `forecast.test.mjs`, `diurnal-recency-replay.test.mjs`, `dt4-timedlap-coverage.test.mjs` (DT4 — the §7 data-guarantee structural pin, direct `diurnalTimedLap` import), `reality-render-coverage.test.mjs` (PLAN-DIURNAL-RECENCY-GUARD **Chunks 2b + 2c**, 2026-08-12 — the render-COVERAGE guard: a source-level scan over **five** NAMED files (`js/windowread.mjs`, `read-window-range.mjs`, `read-schedule.mjs`, `emit.mjs`, `suggestlog.mjs`) asserting the known diurnal-level call sites still render `realityClause`, plus behavioural pins built from the real Green-dragon-leather daily highs (they reproduce the shipped `3/14 · p86 · typical ~1,828` exactly). **It is a fixed regex set, not an enumeration** — it cannot discover a new surface. Chunk 2c added `js/windowread.mjs`, `emit.mjs` (the `also ASK`/`also BID` clause, no longer bare) and `suggestlog.mjs` to its scan. **Two Chunk-2c sites are NOT source-scanned here** and rest on behavioural tests alone: `item-context.mjs`'s thesis-frame exit (`verdictpersist.test.mjs` fixtures 3f–3i) and `quote-items.mjs`'s `windowExit` peak-level bit — a deletion at either would not trip this guard. _(A draft of this cell said "six NAMED files"; it is five. A hand-maintained count in this exact cell has now been wrong in four consecutive review rounds — the durable fix is to stop stating one, not to re-derive it again.)_ `js/trends.js` remains uncovered and still bare, logged in the plan's §10 — which now records it as FOUR app sites, not one, two of them (the ★ badge gate and the `diurnalForecast` projections) being design questions rather than clause-appends. Exists because Chunk 2 enumerated three surfaces and missed two — `read-window-range.mjs`'s own `→ BID/ASK` recommendation line and `/schedule`'s Level column — and a missed CALL SITE is invisible to every behavioural test of the function itself. Also pins the two load-bearing gates that must not be "simplified": the `bidBasis !== 'live'` guard (a repriced bid must not inherit the dip level's reality) and the side-branch on the `⚠⚠` cushion composite. Non-vacuity is scoped, not blanket: every §A assertion that targets a NEW call site fails against `git show HEAD:` copies of the four files §A scans; exactly three §A assertions are before/after invariants guarding a FUTURE deletion, named rather than counted (the `→ BID/ASK` line existing at all, the ASK-leg ⚠⚠ wording surviving the BID-leg fix, and Chunk 2's own `formatTimedLap` clauses); §B pins `computeReality`, which the diff does not touch. **No assertion count is stated** — a hand-maintained count here was wrong in three consecutive review rounds), and the `oscillation-*.test.mjs` set. **APP-IMPORTED by `js/trends.js`** (TV — the Trends Diurnal timing section, same `hourProfile`/`deriveDiurnalRange` the console prints; since 0.73.0 it also imports `windowReliability` + `fitWindowMismatchNote` + `WINDOW_RELIABLE_NIGHTS` — the ★ badge is gated on the SAME split-half reliability verdict the console gates hour-display on, and the lookback toggle defaults to the gate's own window. _It imported `hourConcentration` for the ★ from DT5 (0.68.0) until 0.73.0, when that predicate was dropped here as a measured non-discriminator._) |
+| `js/forecast.mjs` | `pipeline/test/forecast.test.mjs`, `pipeline/commands/read-window-range.mjs` + `pipeline/commands/quote-items.mjs` (`driftExitFrom` Chunk 5), and **`js/estimators/pair.mjs`** (PLAN-ESTIMATOR-HONEST-SELL E1 — `driftExitFrom` for the `estSellForward` "list at X" forward projection); **APP-IMPORTED by `js/trends.js`** (TV, 0.60.0 — the Trends "Forward forecast" section: `diurnalForecast`/`fmtEta`, provisional PF n≈0). Console-side consumers still pending — PF7 validate. An app-behavior change to it bumps APP_VERSION. |
 | `js/validate.mjs` | `pipeline/commands/screen-flip-niches.mjs`, `pipeline/commands/quote-items.mjs`, `pipeline/test/validate.test.mjs`, `pipeline/test/termstructure.test.mjs`, `pipeline/test/dipposture.test.mjs` (DP1 — `dipPostureValidator`) (P2/P3 — the validator registry: reach + floor + dip-posture); imports `js/quotecore.js` (DP1 — `recentDirection`); **APP-IMPORTED by `js/trends.js`** (TV — `reachValidator` beside the Diurnal timing chart; `floorValidator`+`trajectoryValidator` beside the 0.60.0 term-structure overlay — all inform-only) |
 | `js/termstructure.mjs` | `js/validate.mjs`, `pipeline/commands/screen-flip-niches.mjs`, `pipeline/commands/quote-items.mjs`, `pipeline/test/termstructure.test.mjs` (P3 — term structure / durable floor); **APP-IMPORTED by `js/trends.js`** (TV, 0.60.0 — the Price-history floor/ceiling overlay). Imports `js/quotecore.js` for the shared `quantileSorted` (SF-1) and re-exports it as `quantile`. |
 | `js/held-item-strategy.mjs` | `pipeline/lib/market/item-context.mjs` (`pathsStage`, P4b — so `watch-positions.mjs` + `quote-items.mjs --positions` at runtime), `js/flip-niches.mjs` (P4c — `PATH_KEYS` vocabulary), `pipeline/commands/screen-flip-niches.mjs` (P4c — per-row entry-path annotation), `pipeline/test/held-item-strategy.test.mjs`, `pipeline/test/pathpersist.test.mjs` (not yet app-imported) |
 | `js/flip-niches.mjs` | `pipeline/lib/signal/gatecandidates.mjs` (spec-driven gate edge/pool/rank; RF2 — `gate:'reverse'` routes to `gateReverseFlipCandidates`), `pipeline/commands/screen-flip-niches.mjs` (mode-name lists + `defaultPath`; P6b — the per-spec `estimator` family + `priceBasis`; RF2 — the `reverse` mode / `runReverseMode` branch), `js/estimators.mjs` (P6b — `estimatorFor(spec)`/`quotedPair(spec,row)` read those two fields; moved from pipeline/lib 2026-07-10), `pipeline/test/flip-niches.test.mjs` (P4c/P6b/RF2 — the declarative flip-niche registry; not yet app-imported) |
-| `pipeline/lib/signal/admission.mjs` | `pipeline/commands/screen-flip-niches.mjs` (`pickFetchPool`/`buildTrackIndex` — the DEFAULT fetch-pool admission path), `pipeline/test/admission.test.mjs`. Replaces `gatecandidates.mjs`'s `rankAndSlice` thin-lane rank (raw gp-flow → after-tax `expGpDay`) + adds a bounded rotating exploration reserve (starvation-proofing), a boost-only track-record prior off `positions.json` closed lots, and an exclusion report. `gatecandidates.mjs`'s `rankAndSlice` keeps these lane fixes out of the legacy path, still golden-pinned, and stays selectable via `--admission legacy` for rollback — but it is NOT frozen: a fix that must hold on both paths lands in both (the `VALUE_RESERVE`, and PP-R's watch reserve, which changed its signature and return value). AR2 (PLAN-ARCHITECTURE-COHERENCE): a survivor admitted by the `Date.now()`-bucketed exploration reserve (rather than ranked in) is tagged `via:'explore'`; `screen-flip-niches.mjs` surfaces that as a small 🎲 token on the Item cell so a rotating-lottery slot reads honestly as such. The rotation logic itself is intentionally left non-deterministic (marker, not determinism fix); inform-only, no gate/rank/grade/`screen.json`-number impact. F-B (2026-07-22): `pickFetchPool`'s amplitude branch (the DEFAULT admission path — this is the one a real scan actually runs) mirrors `gatecandidates.mjs`'s watchlist reserve, since the amplitude flip-niche's own top-N slice lives here too, not only in the legacy `rankAndSlice`. PLAN-FETCH-POOL-SCALING (2026-07-24): `pickFetchPool`'s value branch gained the SAME `VALUE_RESERVE` carve-out as legacy `rankAndSlice` (both admission paths must implement it — the double-maintenance shape this file's header documents), and `clampUnionFetch(…, TOTAL_FETCH_MAX)` — the cross-flip-niche fetch-budget ceiling that clamps the deduped survivor union under `--mode all --scale-pool`, protecting held/watched/`via`-tagged reserve rows and reporting every trimmed row (reason `total-fetch-max`, never a silent drop). PLAN-MID-TIER-ADMISSION MT2/MT3 (2026-07-27): **`GEAR_RESERVE`** (`--gear-reserve`, default 4) — the last unreserved lane. Mid-price gear (Helm of neitiznot class) is too liquid for `THIN_RESERVE` and too low-margin to outrank churn on the velocity lane's absolute-`expGpDay` sort, so it was never fetched at any bankroll; the reserve gives `gear`-lane (`classifyVolLane`, `volDay < CHURN_VOL_CUT`) candidates from the velocity remainder guaranteed slots, ranked among their own lane, tagged `via:'reserve'`, additive (`0` = byte-identical to pre-MT2). Reads the lane off `volDay` (hpv+lpv, newly carried on the candidate by `gatecandidates.mjs`) and NEVER `limitVol` (min(hpv,lpv)); FAIL-CLOSED — a candidate with no `volDay` gets no slot rather than defaulting to gear. Plus `rotationPeriodMs` (MT3), which reports the exploration reserve's true per-row wait on the `crowded out:` line (a --full-only render since FD7; every pass it rides the dump's `drops.crowdedOut`). PLAN-MID-TIER-V2 (2026-07-27): a re-validation showed `GEAR_RESERVE` alone does NOT reach the GE-restricted mid-price class it targets — `gear` is a VOLUME lane, so its own 4 slots go to high-buy-limit consumables (teleport scrolls, ship parts) that outrank restricted items on raw `expGpDay`, leaving Helm of neitiznot at rank 10/15. Widening it 4→10 was rejected (6 more fetches to reach a WORSE-scoring row, and it contradicts this module's own "fix the ranking dimension, not the reserve size" ruling). Added **`MID_TIER_RESERVE`** (`--mid-tier-reserve`, default 2) + **`--mid-tier-offset`**: a sibling reserve sequenced after `GEAR_RESERVE` over its leftovers, additionally filtered to `limit <= MID_TIER_LIMIT_CUT` (200) so restricted items rank against each other, with the offset paging to the next N picks. `safeSlot` guards the `.slice()` NaN/negative footgun that paging introduces — inside `pickFetchPool`, so direct callers are covered too. A null-limit candidate is excluded but REPORTED as `mid-tier-limit-unknown` (never a silent drop), since `structural-admission.mjs` deliberately does not exclude on null. All PLACEHOLDER n≈0. PP-R: `pickFetchPool` calls `gatecandidates.mjs`'s shared `watchReserved` on the band/churn/scalp path (the amplitude branch already had its own), so a watchlist item excluded from the ranked pool still gets a bounded, additive fetch slot — and a watchlist row that loses even that bound is reported `watch-reserve-full` rather than folded into `thin-reserve-full`/`top-n-full`. Measured on a live `--mode all` pair: band pool 94 → 102, band table 58 → 63 rows, ZERO rows displaced, and the DEDUPED cross-flip-niche survivor union (what actually costs requests) grew by 0–2 ids across three live snapshots (174→175, 162→162, 175→177), because amplitude's own watchlist reserve is already fetching most of the same ids under `--mode all`; the items themselves were being quoted by the always-on watchlist pass regardless, so the incremental request is the survivor-only `/1h` leg. |
+| `pipeline/lib/signal/admission.mjs` | `pipeline/commands/screen-flip-niches.mjs` (`pickFetchPool`/`buildTrackIndex` — the DEFAULT fetch-pool admission path), `pipeline/test/admission.test.mjs`. Replaces `gatecandidates.mjs`'s `rankAndSlice` thin-lane rank (raw gp-flow → after-tax `expGpDay`) + adds a bounded rotating exploration reserve (starvation-proofing), a boost-only track-record prior off `positions.json` closed lots, and an exclusion report. `gatecandidates.mjs`'s `rankAndSlice` keeps these lane fixes out of the legacy path, still golden-pinned, and stays selectable via `--admission legacy` for rollback — but it is NOT frozen: a fix that must hold on both paths lands in both (the `VALUE_RESERVE`, and PP-R's watch reserve, which changed its signature and return value). AR2 (PLAN-ARCHITECTURE-COHERENCE): a survivor admitted by the `Date.now()`-bucketed exploration reserve (rather than ranked in) is tagged `via:'explore'`; `screen-flip-niches.mjs` surfaces that as a small 🎲 token on the Item cell so a rotating-lottery slot reads honestly as such. The rotation logic itself is intentionally left non-deterministic (marker, not determinism fix); inform-only, no gate/rank/grade/`screen.json`-number impact. PLAN-FETCH-POOL-SCALING (2026-07-24): `pickFetchPool`'s value branch gained the SAME `VALUE_RESERVE` carve-out as legacy `rankAndSlice` (both admission paths must implement it — the double-maintenance shape this file's header documents), and `clampUnionFetch(…, TOTAL_FETCH_MAX)` — the cross-flip-niche fetch-budget ceiling that clamps the deduped survivor union under `--mode all --scale-pool`, protecting held/watched/`via`-tagged reserve rows and reporting every trimmed row (reason `total-fetch-max`, never a silent drop). PLAN-MID-TIER-ADMISSION MT2/MT3 (2026-07-27): **`GEAR_RESERVE`** (`--gear-reserve`, default 4) — the last unreserved lane. Mid-price gear (Helm of neitiznot class) is too liquid for `THIN_RESERVE` and too low-margin to outrank churn on the velocity lane's absolute-`expGpDay` sort, so it was never fetched at any bankroll; the reserve gives `gear`-lane (`classifyVolLane`, `volDay < CHURN_VOL_CUT`) candidates from the velocity remainder guaranteed slots, ranked among their own lane, tagged `via:'reserve'`, additive (`0` = byte-identical to pre-MT2). Reads the lane off `volDay` (hpv+lpv, newly carried on the candidate by `gatecandidates.mjs`) and NEVER `limitVol` (min(hpv,lpv)); FAIL-CLOSED — a candidate with no `volDay` gets no slot rather than defaulting to gear. Plus `rotationPeriodMs` (MT3), which reports the exploration reserve's true per-row wait on the `crowded out:` line (a --full-only render since FD7; every pass it rides the dump's `drops.crowdedOut`). PLAN-MID-TIER-V2 (2026-07-27): a re-validation showed `GEAR_RESERVE` alone does NOT reach the GE-restricted mid-price class it targets — `gear` is a VOLUME lane, so its own 4 slots go to high-buy-limit consumables (teleport scrolls, ship parts) that outrank restricted items on raw `expGpDay`, leaving Helm of neitiznot at rank 10/15. Widening it 4→10 was rejected (6 more fetches to reach a WORSE-scoring row, and it contradicts this module's own "fix the ranking dimension, not the reserve size" ruling). Added **`MID_TIER_RESERVE`** (`--mid-tier-reserve`, default 2) + **`--mid-tier-offset`**: a sibling reserve sequenced after `GEAR_RESERVE` over its leftovers, additionally filtered to `limit <= MID_TIER_LIMIT_CUT` (200) so restricted items rank against each other, with the offset paging to the next N picks. `safeSlot` guards the `.slice()` NaN/negative footgun that paging introduces — inside `pickFetchPool`, so direct callers are covered too. A null-limit candidate is excluded but REPORTED as `mid-tier-limit-unknown` (never a silent drop), since `structural-admission.mjs` deliberately does not exclude on null. All PLACEHOLDER n≈0. PP-R: `pickFetchPool` calls `gatecandidates.mjs`'s shared `watchReserved` on the band/churn/scalp path, so a watchlist item excluded from the ranked pool still gets a bounded, additive fetch slot — and a watchlist row that loses even that bound is reported `watch-reserve-full` rather than folded into `thin-reserve-full`/`top-n-full`. Measured on a live `--mode all` pair: band pool 94 → 102, band table 58 → 63 rows, ZERO rows displaced, and the DEDUPED cross-flip-niche survivor union (what actually costs requests) grew by 0–2 ids across three live snapshots (174→175, 162→162, 175→177) — but only because the since-deleted amplitude lane's own watchlist reserve was fetching most of the same ids; without it each reserve-admitted id costs its survivor-only `/1h` leg; the items themselves were being quoted by the always-on watchlist pass regardless, so the incremental request is the survivor-only `/1h` leg. |
 | `pipeline/lib/signal/structural-admission.mjs` | `pipeline/lib/signal/gatecandidates.mjs` (`eachStructuralCandidate`/`DEFAULT_STRUCTURAL` — routed via `t.GATE === 'structural'`), `pipeline/test/structural-admission.test.mjs`. **PLAN-LANE-ADMISSION Chunk B** (2026-07-25) — the NEW edge-blind STRUCTURAL fetch-pool admission gate: one universal gate (`value ≥ 100gp` ∧ `thin = min(hpv,lpv) ≥ max(limit,25)`, null-limit → 25 fallback ∧ `notional = value × volDay ≥ 25m/day`) + a volume lane classifier (`volLane: volDay ≥ 20k → 'churn' else 'gear'` — ORTHOGONAL to the `churn` flip-niche MODE in `js/flip-niches.mjs`, a documented naming-collision risk). Exports `structuralGate(item,t?)` (pure predicate → `{pass,reason,thinDepth,notional,volLane}`), `classifyVolLane`, and `eachStructuralCandidate(ctx,t?,fn)` — an alternate iterator with the SAME callback shape as `gatecandidates.mjs`'s `eachLiquidCandidate` (gear survivors carry `thin:true` as the big-ticket/attention-floor-exempt analogue). Selectable via `GATE` (library-level only — `t.GATE` in gatecandidates.mjs; there is NO `--gate` CLI flag, nothing parses one), INDEPENDENT of `--admission` (a 2×2 with it — `--admission` is pool ORDERING, `--gate` is pool MEMBERSHIP). Purely additive behind the flag: `--gate legacy`/omitted is byte-identical (no golden/fixture change); the per-mode `spec.edge` still runs post-admission in this library-only chunk (edge-blind end-to-end is a later chunk). Thresholds (25m notional, thin-floor 25, 20k vol-cut) are NAMED PLACEHOLDERS (rule 4) — snapshot+own-book calibrated, NOT outcome-validated. |
 
 ### Test-location convention

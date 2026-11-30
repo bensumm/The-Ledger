@@ -8,6 +8,37 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 0.76.4 — 2026-11-30 — the amplitude lane is deleted; PLAN-ARCHIVE-HISTORY folded (scan skill 4.3, overnight 1.33)
+
+Ben approved deleting the multi-day **amplitude** flip-niche (`--mode amplitude`, part of `--mode all` since
+2026-07-19). It never made money as a strategy. 25 closed lots coincide with amplitude picks (+9.33m), but none was
+run as the 4-day cycle: 19 sold within half a day, 19 were also band or watchlist rows, and 1 of 25 sold at or above
+the amplitude ask. Every forward measurement is negative: DT1 measured −813k per entered cycle; PLAN-WEEKLY-CYCLE
+§3 found p50/p50, amplitude's own pair, the worst cell (−1.8%); a scratch replay with a bail read −2.4% per entry in
+both eras (ungated, unreviewed). `verify-pick --scan` already excluded amplitude rows and the scan skill said "never a pick", and
+the lane had no `provisional.json` entry. Its absolute 14-night median levels share the flaw that misread Masori
+body's 45–59m oscillation. The question it asked moves to PLAN-ENTRY-PLACEMENT EPL2 as the big-ticket multi-day cell.
+
+Deleted: `js/amplitudescreen.mjs`, the `amplitude` estimator family, the spec and its `VALID_*` entries,
+`gateAmplitudeCandidates` and the amplitude branches of `rankAndSlice`/`pickFetchPool`, `renderAmplitudeMode` with
+`--hold-days`/`--amp-ask-q`/`--amp-bid-q`, `reachPhaseNote`, `weekdayProfile` (`WEEKDAY_LABELS` stays for
+`read-window-range --lookback`), `OSC_DETECTOR_NIGHTS`, `amplitudeShadow`, `amplitudeRetro` and analyze-record §2b,
+`join-amplitude-outcomes.mjs`, verify-pick's amplitude exclusion count, and the `amplitude-retired-estimators` doclint
+rule. `--mode all` is now band + churn. The `reverse` spec's dormant `estimator` moves from `amplitude` to `value`.
+Historical `mode:'amplitude'` rows in `suggestions.jsonl` still read: `HORIZON_BY_MODE` keeps their 2-day claim window
+and analyze keeps the mode tunable, as it does for the deleted spread and rising niches. `oscillationVsKnife` stays
+(experiment-only consumer now). The two DT1b/WK1 experiments are reproducers that need `git checkout 09cbdbc`.
+Two ripples. The amplitude gate was what made `--mode all` re-derive the deployable pool with live market refs, so
+`--mode all` now re-derives explicitly; without that, band/churn's `THROUGHPUT_CAP_GP` and `MAX_PRICE` would have
+fallen back to the conservative figure. And the band watch reserve no longer shares fetches with amplitude's reserve,
+so each reserve-admitted watchlist id costs its own survivor-only `/1h` request. Measured once (not a test), old and new
+code side by side in temp copies, `--mode all --top 20`: band (26 of 235 gated) and churn (5 of 124) tables
+byte-identical, 86 → 54 unique items fetched, and the digest loses the amplitude row. APP_VERSION bumps because
+`js/flip-niches.mjs` and `js/estimators/families.mjs` are app-imported; nothing the app renders changes.
+
+PLAN-ARCHIVE-HISTORY is folded: HD0/HD1 landed in 09cbdbc, and its only open chunk (HD4, `weekdayProfile` at archive
+depth) is moot. Full text: `git show 09cbdbc:plans/PLAN-ARCHIVE-HISTORY.md`.
+
 ## pipeline 2026-11-30 — verify-pick: two placeholder gates become warnings (no APP_VERSION bump; scan skill 4.2)
 
 Masori body 52,700,001→54,805,601 was NOT NOW on two rules that rest on placeholder thresholds: `askRarelyReached`

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /**
+ * Reproducer: needs `git checkout 09cbdbc` (amplitude deleted 2026-11-30).
  * wk1-weekday-split-study.mjs — WK1 (PLAN-WEEKLY-CYCLE §0 measurement 1, folded — full text via `git show 6d0d970:plans/PLAN-WEEKLY-CYCLE.md`):
  * is the amplitude lane's OWN walk-forward entry record weekday-structured?
  *

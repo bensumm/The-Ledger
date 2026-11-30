@@ -2,7 +2,7 @@
  *
  * WHY THIS FILE EXISTS. The answer used to live in three places that all claimed to agree and
  * silently stopped agreeing: `ACTIONABLE_WINDOWS_PER_DAY` (pipeline/lib/signal/gatecandidates.mjs),
- * `VALUE_WINDOWS_PER_DAY` (js/valuescreen.mjs) and `AMP_WINDOWS_PER_DAY` (js/amplitudescreen.mjs).
+ * `VALUE_WINDOWS_PER_DAY` (js/valuescreen.mjs) and `AMP_WINDOWS_PER_DAY` (the deleted amplitude lane).
  * When the 6→2 haircut landed (2026-08-08) only the first moved; the other two stayed at 6 while
  * their comments still read "mirrors expUnits". Two lanes were sizing off a 3× fantasy and nothing
  * in the tree said so. It could not be fixed by importing the constant from `gatecandidates`,
@@ -19,7 +19,7 @@
  *
  * THE NUMBER IS 2 (Ben, 2026-08-09): "assume 2 windows of attention — enough for 1 band/amp flip
  * or 2 churn flips". Note what that sentence actually says: the DAY's budget is two windows, and
- * different lanes spend it at different rates — a band or amplitude round-trip consumes both, a
+ * different lanes spend it at different rates — a band round-trip consumes both, a
  * churn round-trip consumes one. THIS CONSTANT ONLY ENCODES THE FIRST HALF. It is a bound on
  * TRANCHES ACQUIRED PER DAY (what `expUnits` needs), not a per-lane cost model of completed flips.
  * The differential cost — gp per DECISION rather than gp per hour — is the still-unbuilt "attention
