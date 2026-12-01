@@ -430,12 +430,11 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   `pipeline/test/oscillation-render.test.mjs`),
   `validate.mjs` (P2 — the pure VALIDATOR REGISTRY `(ctx)→{status:pass|caution|reject,reason,evidence}`
   run on EVERY surface: `reachValidator` wraps windowread reach + RC1 into caution/reject WITH the
-  reach evidence; `floorValidator` (P3, BUY-side) rejects/cautions a buy parked above the durable floor
-  — and `durableFloorRead(vres)` (2026-08-06) is the ONE canonical extraction of that verdict
+  reach evidence; `floorValidator` (P3, BUY-side) cautions a buy parked above the durable floor (rejects only the falling knife)
+  — and `durableFloorRead(vres)` is the ONE canonical extraction of that verdict
   (`{status, ranges, lookback}`) for consumers that need the LEVEL read without re-deriving it: the
   soft-buy `unproven-base` cue, the `⚠N×floor` row probe, and the bucketed caution footer all compose
-  it rather than fork it (windowread cannot import validate — the arrow is one-way — so the caller
-  hands it down);
+  it rather than fork it (the caller hands it down: windowread cannot import validate);
   `trajectoryValidator` (TV1 2026-07-09, BUY-side) is the SHAPE policy over `termstructure`'s
   `classifyTrajectory` — knife/oscillating/based/elevated; `valueAmplitudeValidator` (TV1) the recent-week
   amplitude+proximity for value; `limitValidator` (LM1) the rolling-4h buy-limit; `dipPostureValidator`
@@ -3078,8 +3077,8 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     `dipPostureValidator`: no-dip/held/missing-input degrades, falling→pass, reverting→caution with the
     cross message + crossNet, unprofitable-cross language, the NEVER-reject invariant, and the inform clamp),
     `termstructure.test.mjs` (P3 — the `js/termstructure.mjs` math + floorValidator acceptance:
-    decay-knife buy above the durable floor→reject, genuine dip at/below it→pass, spike-robust IQR, and
-    the no-data/thin-floor/held-lot degrade-to-pass contract on both surface ctx shapes),
+    decay-knife buy (falling) above the durable floor→reject, >2.0 otherwise→caution, genuine dip at/below it→pass, spike-robust IQR, and
+    the degrade-to-pass contract on both surface ctx shapes),
     `bandedge.test.mjs` (Bar E — the robust band edge: `robustBand` — home MOVED to `js/quotecore.js` by
     Scope B, `marketfetch.mjs` re-exports it — takes p90 high / p10 low on a DENSE side (≥
     `BAND_EDGE_MIN_SAMPLE`), keeps the raw extremum on a SPARSE side, so a lone flier can't set

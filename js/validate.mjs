@@ -193,17 +193,9 @@ export function reachValidator(ctx) {
 //       only 6–8.5% of the time within 48h, NON-monotonically — the DISTANCE carries the information,
 //       the DESTINATION does not. The reason no longer asserts the destination.
 export const FLOOR_CAUTION_RANGES = 1.5;   // buy > this many typical swings above the durable floor ⇒ caution (MEASURED; was 1.0)
-// UNMEASURED IN BAND/CHURN — CENSORED BY ITS OWN GATE (an earlier note here called
-// this tier "inert", which was circular): floor runs mode:'gate' in band/churn, and a reject row is
-// `continue`d out of screen-flip-niches.mjs BEFORE it reaches the suggestions ledger — so the ledger
-// CANNOT contain a band/churn row above 2.0 by construction. The distribution shows the wall (a dense
-// 1.95–2.00 shoulder, then a hard zero above), and the 14 ledgered floor rejects all came from surfaces
-// that don't drop (13 via quote-items' mode-null registry run; 1 via scalp, where floor is inform; 3 of
-// the 14 are R3 escalations at ranges 1.13–1.33). Items DO exceed 2.0 in the wild — the screen's own
-// `rejected:` footer names them; they just never reach the ledger, so this tier has NO outcome evidence
-// either way. Left at 2.0 DELIBERATELY — lowering it would drop MORE rows on an unmeasured tier. Do not
-// cite the ledger as proof this tier is inert, and do not "fix" it by making it reachable.
-export const FLOOR_REJECT_RANGES = 2.0;    // buy > this many typical swings above the durable floor ⇒ reject
+// UNMEASURED: until BT17 a row above 2.0 was rejected before the suggestions ledger, so the ledger holds no
+// band/churn outcomes above it. BT17 (ruling 6) made it a caution; provisional floor-reject-tier (BT8) settles it.
+export const FLOOR_REJECT_RANGES = 2.0;    // not read by floorValidator since BT17; sets the NEAR_REJECT footer split only
 // R3 (PLAN-SIGNAL-RECENCY): a falling recentTrend TIGHTENS the level check (additive-only — never relaxes).
 // A `pass` only escalates to caution once the bid is already within this fraction of the caution line
 // (borderline-elevated); a clean low pass with real headroom is NEVER touched by the trend alone.
@@ -234,8 +226,8 @@ export const FLOOR_TYPICAL_DRAWDOWN_SWINGS = 0.6;
  * WHAT IT IS NOT (measured — the MEASURED block above carries the numbers). It is NOT a loss
  * predictor and NOT a "support is down there" claim. Elevation predicts DRAWDOWN, not a bleed: 7-day
  * returns are flat across every elevation bucket, and the floor it names prints only 6–8.5% of the time
- * within 48h. The reject tier is UNMEASURED in band/churn — its own gate censors the evidence (see the
- * FLOOR_REJECT_RANGES note above); in the ledger this validator is caution-only in practice.
+ * within 48h. Above FLOOR_REJECT_RANGES is a caution since BT17 (its reject was unmeasured: its own gate censored
+ * the evidence). The only reject left is the recent-trend knife (caution + falling).
  *
  * BUY-SIDE DISCIPLINE (load-bearing — the spec's "must NOT reject/flag held lots' sell decisions"):
  *   - A HELD lot (ctx.position.held) is a SELL decision → this validator DEGRADES to pass immediately.
@@ -277,9 +269,7 @@ export function floorValidator(ctx) {
     level, floor: round2(floor), typicalSwing: round2(swing),
     floorLookback: ts.floorLookback, ranges: round2(ranges), current: ts.current, recentTrend: trendDir,
   };
-  let status = ranges > FLOOR_REJECT_RANGES ? 'reject'
-             : ranges > FLOOR_CAUTION_RANGES ? 'caution'
-             : 'pass';
+  let status = ranges > FLOOR_CAUTION_RANGES ? 'caution' : 'pass';
   let trendNote = '';
   if (trendDir === 'falling') {
     if (status === 'caution') { status = 'reject'; trendNote = ' + recent trend falling (elevated INTO a decline — a knife)'; }

@@ -155,5 +155,13 @@
     "files": [
       "pipeline/lib/signal/gatecandidates.mjs"
     ]
+  },
+  {
+    "id": "floor-reject-tier",
+    "decideBy": "2027-03-30",
+    "passTest": "BT8 (PLAN-BIG-TICKET) replays floorValidator off the archive at each logged screen survivor's ts (ranges are not on the row): rows above 2.0 swings show worse forward drawdown below the bid or after-tax outcome than matched rows at 1.5-2.0, interval excluding zero -> restore the reject; no difference -> keep the caution; no signal for the line at all -> delete FLOOR_REJECT_RANGES and rework NEAR_REJECT, which derives from it",
+    "files": [
+      "js/validate.mjs"
+    ]
   }
 ]

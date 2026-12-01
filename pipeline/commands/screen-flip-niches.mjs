@@ -1142,8 +1142,8 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
     // the grade (the bid-leg fix). P3's
     // floorValidator scores the patient BUY (optBuy) against the durable multi-week floor from the
     // loadDaily {ts,mid} regime-proxy series ALREADY loaded at gate time (daily[id]) — no new fetch.
-    // A buy parked well above where the 14/28d structure says support prints (the decay-knife shape) is
-    // REJECTED (dropped + counted + footer); a marginally-elevated buy is CAUTIONed (row still shows).
+    // An elevated buy is CAUTIONed (row still shows; BT17); only the falling-trend knife is REJECTED
+    // (dropped + counted + footer).
     // A cold/absent daily series degrades to pass (the common case until the archive warms). Explicit
     // asks/held/watchlist are handled on their own surfaces where nothing is ever hidden.
     const ts = termStructure(daily && daily[s.id]);
@@ -1802,14 +1802,14 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
   // live A/B column. Loud about the placeholder (rule 4). Console/last-report only — screen.json stays on Grade.
   if (useRows.length) footerLines.push(`Path-A gp/d* = NEW PRIMARY console/last-report sort — after-tax intraday-flip gp/day (captureFrac PLACEHOLDER, n≈0, live A/B vs the Grade backup column) · L#·lane = rank within its gear/churn volume lane · ⚠<floor = below the ${(MIN_GPD / 1e3).toLocaleString()}k attention floor (surfaced, not gated) · no-pathA = no intraday range → grade-ranked. The published screen.json / app stay on Grade + the neutral sort (console-only until validated).`);
   // FD7: drop accounting prints under --full only (dropAccounting() owns the wording + gate +
-  // `drops`); reachValidator degrades to pass here (no 1h series), floorValidator CAN reject once
-  // loadDaily warms. Caution rows still show.
+  // `drops`); reachValidator degrades to pass here (no 1h series), floorValidator rejects only the
+  // falling-trend knife once loadDaily warms. Caution rows still show.
   const da = dropAccounting(dropInput, { diet });
   footerLines.push(...da.footer);
   // C: BUCKET, don't sort. To "would we put severe at the top or the
   // bottom?" the honest answer is that ordering fourteen identically-formatted lines just picks
-  // which one you read first. Every floor caution lives in the 1.5×–2.0× band by construction (above
-  // FLOOR_REJECT_RANGES the row is already a hard `rejected:`), so the useful split is NEAR-REJECT vs
+  // which one you read first. Floor cautions start at 1.5×, and since BT17 the old >2.0× reject tier is
+  // a caution that always lands NEAR-REJECT, so the useful split is NEAR-REJECT vs
   // marginal. The boundary is the MIDPOINT of the existing band — derived from the two constants that
   // already own this policy, NOT a new placeholder threshold. Near-reject rows keep their own lines;
   // the marginal tail collapses to ONE line, the same trim the /scan skill already applies to the

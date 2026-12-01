@@ -8,6 +8,17 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 0.76.7 — PLAN-BIG-TICKET BT17: the floor validator's over-2.0-swings tier is a caution
+
+Ruling 6. `floorValidator` (`js/validate.mjs`) no longer rejects a buy more than `FLOOR_REJECT_RANGES` (2.0) typical swings
+above its durable floor: that tier is a caution with the same reason text. The screen keeps caution rows (only a reject
+is `continue`d; `validator-caution` in `--stats` counts flagged rows, not drops), so these rows now show with the
+`⚠ caution` footer line and reach the ledger. The tier's reject was unmeasured because it dropped the row before
+logging. The one reject left is the recent-trend knife: caution plus a falling trend, at any elevation. On one real
+`--mode all` pass, band rejects went 11 → 1 and survivors 68 → 76 (Sanguinesti staff at 2.14× among them); churn rejects
+5 → 1 with survivors unchanged (later gates took them). The app's Trends note colours the tier gold, not red.
+`provisional.json` `floor-reject-tier` is settled by BT8. Tests: `termstructure.test.mjs`.
+
 ## pipeline 2026-12-01 — PLAN-BIG-TICKET BT4: docs say what the code does (no APP_VERSION bump)
 
 `/overnight` 1.34 no longer says big tickets survive the posture: it drops every thin row (so every thin big ticket)

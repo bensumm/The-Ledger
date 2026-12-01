@@ -1,6 +1,6 @@
 # PLAN-BIG-TICKET — stop the tool ordering panic cuts on big-ticket lots, then measure what to relax
 
-Status: **DRAFT v2 (2026-12-01): Ben's rulings recorded, one adversarial review folded in. BT1 shipped e54c604; BT2 shipped 84ed0d0; BT3 shipped 6833dfb; BT7 shipped 6e84a20 + 9af350c; BT4 built 2026-12-01 (sha on landing).**
+Status: **DRAFT v2 (2026-12-01): Ben's rulings recorded, one adversarial review folded in. BT1 shipped e54c604; BT2 shipped 84ed0d0; BT3 shipped 6833dfb; BT7 shipped 6e84a20 + 9af350c; BT4 shipped 343d9d4; BT17 built 2026-12-01 (sha on landing).**
 Chunk prefix `BT`. Plan slot: this is the fourth open plan (target five, `lint-budget.mjs` `PLAN_TARGET`). The first
 executor commit adds the README entry for this file (rule 8); the drafting session could create only the plan.
 
@@ -196,14 +196,14 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
 - Files: `screen-flip-niches.mjs`, `gatecandidates.mjs`. Test: the displaced list equals the set difference of two
   fixture pools; mutation on the default.
 
-**BT4 — docs say what the code does (I, N9, ruling 3). FIX text. BUILT 2026-12-01.**
+**BT4 — docs say what the code does (I, N9, ruling 3). FIX text. SHIPPED 343d9d4.**
 - `overnight/SKILL.md`: delete "big tickets survive the posture"; the posture drops thin rows, which is every big
   ticket today. `BID-BEHIND` names `read-schedule.mjs -c` instead of "Nudge up". `scan/SKILL.md` "`--max-price` only
   narrows". MONITORING "hair-trigger". SKILL-TRIAGE: the overnight chase-offer sweep is judgment, not encoded.
 - Files: the three skills, `watch-positions.mjs` (one string), `pipeline/MONITORING.md`, `docs/SKILL-TRIAGE.md`.
 - Test: `lint-skills.mjs`, `lint-docs.mjs`, `lint-budget.mjs --bless` (ceilings come down).
 
-**BT17 — floor validator reject → caution (N5, ruling 6). FIX.**
+**BT17 — floor validator reject → caution (N5, ruling 6). FIX. BUILT 2026-12-01.**
 - `js/validate.mjs`: the over-2.0-swings tier returns `caution`. First read what the screen does with a caution
   (`screen-flip-niches.mjs:1174`; the stats line counts "validator-caution" among discards), so the commit states
   whether rows now surface or only change bucket. Docs: `validate.mjs` header, MARKET-ANALYSIS.

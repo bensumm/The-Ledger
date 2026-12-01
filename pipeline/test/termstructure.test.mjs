@@ -107,7 +107,7 @@ function decayKnifeSeries() {
   for (const m of [45_000, 58_000, 60_000, 56_000, 53_000, 52_000]) mids.push(m);   // spike then decaying, still high
   return seriesFrom(mids);
 }
-ok('DECAY-KNIFE buy well above the durable floor → REJECT (screen-shaped ctx)', () => {
+ok('DECAY-KNIFE buy well above the durable floor, trend falling → REJECT (screen-shaped ctx)', () => {
   const ts = termStructure(decayKnifeSeries());
   assert.ok(ts.floor < 32_000, `durable floor is the ~30k base (got ${ts.floor})`);
   const r = floorValidator(screenCtx({ optBuy: 52_000 }, ts, 52_000));
@@ -227,6 +227,17 @@ ok('the 1.0–1.5 band that the MEASURED study silenced now PASSES (the threshol
   }
   const over = lvlAtRanges(1.6);
   assert.equal(floorValidator(screenCtx({ optBuy: over }, tsWith(null), over)).status, 'caution');
+});
+ok('BT17: above FLOOR_REJECT_RANGES is a CAUTION (the row survives with its note); only a falling trend rejects it', () => {
+  const far = lvlAtRanges(FLOOR_REJECT_RANGES + 0.5);   // 2.5 swings
+  for (const dir of [null, 'rising', 'flat']) {
+    const r = floorValidator(screenCtx({ optBuy: far }, tsWith(dir), far));
+    assert.equal(r.status, 'caution', `trend ${dir}`);
+    assert.match(r.reason, /2\.5× typical swing above the 28d floor 1000 — elevated entry/);
+    assert.equal(worstStatus(runValidators(screenCtx({ optBuy: far, optSell: far + 300 }, tsWith(dir), far))), 'caution',
+      'screen keeps a caution row (only reject is dropped)');
+  }
+  assert.equal(floorValidator(screenCtx({ optBuy: far }, tsWith('falling'), far)).status, 'reject', 'the knife still rejects');
 });
 ok('R3: real termStructure emits recentTrend (dir over the daily-mid series)', () => {
   const rising = termStructure(seriesFrom([100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 110, 120, 130, 140, 150].map(x => x * 1000)));
