@@ -130,5 +130,14 @@
     "files": [
       "pipeline/commands/screen-flip-niches.mjs"
     ]
+  },
+  {
+    "id": "cut-trigger-level",
+    "decideBy": "2027-02-28",
+    "passTest": "BT6 cell 3 (join-cut-outcomes.mjs, PLAN-BIG-TICKET): after a breach of the production cut-trigger on a >=10m item, forward 24-72h return is lower than matched unbreached origins with the interval excluding zero (date and item clustering); null or not run by the date -> DELETE cutTrigger and the structural escalation, keep support as description",
+    "files": [
+      "pipeline/lib/signal/levels.mjs",
+      "pipeline/lib/thesis/watchstate.mjs"
+    ]
   }
 ]

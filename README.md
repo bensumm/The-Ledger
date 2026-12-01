@@ -2422,7 +2422,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     drift, with a reset policy on identity change / `STALE_GAP_MS`; plus the `convictionGate()` — the pure
     arm-then-confirm ALERT-escalation decision, now **TIME-based (V7, `ALERT_PERSIST_MS`)** so alert
     sensitivity is independent of loop cadence (Gate-2 breakdown CUT exempt/immediate; Gate-D
-    CUT-CANDIDATE, structural break, AND `LIST-TO-CLEAR` gated on elapsed persistence). **P4b** adds
+    CUT-CANDIDATE, structural break (not ≥10m units, BT2) and `LIST-TO-CLEAR` gated on persistence). **P4b** adds
     `pathPersistence()` — the SAME arm-then-confirm discipline applied to PATH DOMINANCE: a dominance
     flip must beat the incumbent by `PATH_HYSTERESIS_MARGIN` and hold for `PATH_PERSIST_MS` (both
     named placeholders) before the persisted `currentPath` changes; a flip-back disarms, so flapping
@@ -3153,8 +3153,8 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     position), THE PIN (`HOLD — ask filling` renders the same verdict on compact + verbose off one
     `ctx.position.mv`), and the CONVICTION PIN (an armed-not-escalated Gate-D CUT-CANDIDATE is
     consistent on both surfaces, then escalates once the underwater streak persists ≥ `ALERT_PERSIST_MS`)),
-    `alert-cause.test.mjs` (PLAN-BIG-TICKET BT1 — one `cause:` per held alert, no cut-trigger suffix, hold tags
-    free of the Gate-D rationale, and ruling 7's thesis-covered Gate-2 CUT above/at/below the tripwire),
+    `alert-cause.test.mjs` (BT1 — `cause:` tokens, hold tags, ruling 7, the episode rule),
+    `cut-trigger-context.test.mjs` (BT2 — no structural headline on a ≥10m unit; the support note stays),
     `subfloor.test.mjs` (P6c — the empty-result sub-floor fallback: `subFloorFallback`'s relaxation
     ladder identifies WHICH floor emptied the flip-niche (min-gpd vs liquidity), never relaxes the two-sided
     gate or the thesis edge (null when those emptied it), the honest `subFloorLabel` wording, the

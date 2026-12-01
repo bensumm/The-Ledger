@@ -2,9 +2,9 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 18450,
-    "README.md": 364967,
+    "README.md": 364966,
     "PLAN.md": 6082,
-    "pipeline/MONITORING.md": 63977,
+    "pipeline/MONITORING.md": 63946,
     "pipeline/FILLS-PIPELINE.md": 74696,
     "docs/ARCHITECTURE.md": 18741,
     "docs/FLOW.md": 15502,

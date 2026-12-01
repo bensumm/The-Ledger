@@ -42,7 +42,7 @@
 import { computeQuote, momVerdict, breakEven, phase, askIsFilling, BIG_TICKET_GP, FRESH_HOURS } from '../../../js/quotecore.js';
 import { fmtP } from '../../../js/money-format.js';
 import { realityClause, diurnalTimedLap } from '../../../js/windowread.mjs';   // PLAN-DIURNAL-RECENCY-GUARD 2c — the ONE reality-flag renderer; '' on a clean/absent read, so a clean row stays byte-identical
-import { computeDeltas, advanceState, convictionGate, pathPersistence,
+import { computeDeltas, advanceState, convictionGate, isBigTicketUnit, pathPersistence,
   verdictPersistence, VERDICT_PERSIST_MS } from '../thesis/watchstate.mjs';
 import { parseHorizonDate, thesisExpired } from '../thesis/holdthesis.mjs';   // TF3 — the ONE shape test for a date-valued horizon
 import { enumeratePaths, weighPaths } from '../../../js/held-item-strategy.mjs';
@@ -344,6 +344,7 @@ export function positionStage(ctx, {
       price: row.quickSell, support, cutTrigger,
       underwaterMs: deltas.underwaterMs, belowSupportMs: deltas.belowSupportMs, breakdownMs: deltas.breakdownMs,
       thesis: thesisEntry, underwater: deltas.underwater, nowMs,
+      bigTicketUnit: isBigTicketUnit(avgCost),
     });
   }
 

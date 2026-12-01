@@ -487,9 +487,9 @@ of the numbered signals, in more detail:
      - a **structural-break `CUT`** fires when the live instabuy is **convincingly** below the V2
        cut-trigger (`< cut-trigger`, i.e. ≥ `CUT_TRIGGER_DELTA` below support) OR below support for
        **≥ `ALERT_PERSIST_MS`**; a single non-convincing graze **arms** (`approaching cut-trigger —
-       armed…`) rather than alerting. This is the codified override-discipline "require conviction
-       (0.5% or sustained)" — the fix for the 2026-07-06 too-tight tripwire (a level broke −0.9% then
-       bounced within one pass).
+       armed…`) rather than alerting (require conviction: a −0.9% graze once bounced within a pass).
+       **BT2:** neither fires on a lot whose unit cost is ≥ `BIG_TICKET_GP` — there the level is the
+       support note only (provisional `cut-trigger-level`, settled by BT6 cell 3).
      - **THESIS silence (TG1; VN-2 widened) — a declared hold plan silences the EXPECTED signals.** A
        patient/accumulation hold is *definitionally* underwater on the instant-clear from the moment
        its bid fills, so `UNDERWATER`/`CUT-CANDIDATE` cries wolf every pass on a lot where being
@@ -589,22 +589,21 @@ of the numbered signals, in more detail:
    reflect consecutive, recent passes. The `passesUnderwater` / `passesBelowSupport` counts here
    ALSO feed V4's arm-then-confirm alert gating (item 1) — the line itself still raises no alert.
 5. **STRUCTURAL-SUPPORT line** (V2, OUTPUT-ONLY — nested under a held note), e.g.
-   `support 17.59m · cut-trigger 17.50m (context — not a verdict)`. The recent higher-low that
+   `support 17.59m · cut-trigger 17.50m [· live through it] (context — not a verdict)`. The recent higher-low that
    held (or the N-day floor) and a placeholder δ-below cut-trigger tripwire, off the per-day
    lows watch-positions.mjs already fetches for the window line (`lib/levels.mjs` — **no new fetch**).
    The line itself is context (it names the level; `CUT_TRIGGER_DELTA` is an unvalidated
-   placeholder), but as of **V4** a *convincing* break of this tripwire drives the arm-then-confirm
+   placeholder), but on units under 10m (BT2) a *convincing* break drives the arm-then-confirm
    structural-break alert in item 1 (`< cut-trigger`, or below support for `ALERT_PERSIST_MS`).
-   THE BAR IS ELAPSED TIME, NOT A PASS COUNT, deliberately: a pass-count threshold means polling
-   twice as often manufactures alerts twice as fast. `watchstate.mjs` is the ONE home for the value.
+   The bar is elapsed time, never a pass count (faster polling must not alert faster; `watchstate.mjs`).
 6. **RECOVERY-READ line** (V6, ADVISORY, OUTPUT-ONLY — nested under a held/bid note), e.g.
    `recovery-read: likely recovers — post-trough hour · flat regime · at support (a lean, not a
    probability)`. It answers the question every non-clean position poses — *recover above break-even,
    or keep dropping?* — by COMPOSING signals `momVerdict` already computes (`diurnalRead` seasonal ·
    `regimeLabel`/`phase` trend · `underwaterHours` persistence · position vs the V2 structural
    support), via the pure `lib/recovery.mjs`. **It decides NOTHING**: it changes no verdict, raises no
-   alert, and auto-cuts nothing — the cut-trigger (V2/V4) stays the mechanical backstop; this is
-   decision SUPPORT the human/LLM reads. HONESTY (process rule 4): it's a LEAN, not a probability — it
+   alert, and auto-cuts nothing — the momVerdict gates (and, under 10m, the cut-trigger) stay the backstop; this is
+   decision SUPPORT the human/LLM reads. It's a LEAN, not a probability — it
    leans on the robust STRUCTURAL shape (UK day/night, the item's regime/phase/support), not a precise
    per-item-per-hour number (low-sample, the F1 cell-count problem), and it is BLIND to shocks /
    repricings: a `phase==='spike'` CAPS confidence (a decisive lean is downgraded to `uncertain`).

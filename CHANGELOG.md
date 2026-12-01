@@ -8,6 +8,18 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## pipeline 2026-12-01 — PLAN-BIG-TICKET BT2: the cut-trigger is context on big-ticket units (no APP_VERSION bump)
+
+`convictionGate` takes `bigTicketUnit` (unit cost ≥ `BIG_TICKET_GP`, the per-unit reading `screen-flip-niches.mjs`
+`isBigTicket` and the fade/asym studies already use); when set, the structural escalation (through the cut-trigger, or
+below support persisted) and its armed graze never fire. The `support … · cut-trigger … · live through it` note still
+prints. This does not quiet a big lot: the structural step ran ahead of Gate-D and LIST-TO-CLEAR's clear and masked them,
+so a Gate-D CUT-CANDIDATE or CLEAR headline now shows after its own persistence instead. The relief on such a lot is a
+declared thesis (BT1 thesis-armed); whether Gate-D itself is too strict is BT6/BT9's question. `isBigTicketUnit`
+(`watchstate.mjs`) is the one test both callers use.
+Units under 10m are unchanged. `provisional.json` `cut-trigger-level` is settled by BT6 cell 3; a null deletes
+`cutTrigger` and keeps support as description. Tests: `cut-trigger-context.test.mjs`.
+
 ## pipeline 2026-12-01 — PLAN-BIG-TICKET BT1: one cause per alert; a declared thesis covers a Gate-2 CUT (no APP_VERSION bump)
 
 Every held-verdict alert in `watch-positions.mjs` (`heldAlert`: CUT, CUT-CANDIDATE, LIST-TO-CLEAR, NO-READ, DIURNAL,

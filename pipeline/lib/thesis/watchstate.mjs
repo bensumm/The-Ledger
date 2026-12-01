@@ -33,7 +33,8 @@
 
 import fs from 'node:fs';
 import { dirname } from 'node:path';
-import { thesisExpired } from './holdthesis.mjs';   // BT1 — the ONE expiry test (Gate-2 CUT cover)
+import { thesisExpired } from './holdthesis.mjs';
+import { BIG_TICKET_GP } from '../../../js/quotecore.js';   // BT1 — the ONE expiry test (Gate-2 CUT cover)
 
 // --- named tunables (NOT magic numbers) ----------------------------------------------------
 // A position is considered a NEW episode (counters reset) when the gap since its last observed
@@ -225,6 +226,9 @@ export function marginBudgetNote(state) {
   return `margin budget: given back ${pctTxt}% of the original ask (${from != null ? from : '?'} → ${to != null ? to : '?'}) across ${streak} straight step-down${streak === 1 ? '' : 's'} — consider stopping the chase (cut/hold) instead of another reprice. PLACEHOLDER threshold, n≈0.`;
 }
 
+// BT2: the per-unit big-ticket class (unit cost ≥ BIG_TICKET_GP); both convictionGate callers pass it.
+export const isBigTicketUnit = avgCost => avgCost != null && avgCost >= BIG_TICKET_GP;
+
 /* PURE. The V4 arm-then-confirm ESCALATION decision — decides ONLY whether a held-lot verdict is
    allowed to become a HEADLINE ⚠ ALERT this pass. It does NOT change any verdict string (momVerdict
    is untouched) and NOT any pricing; watch-positions.mjs consumes { escalate, armed, reason } to route an
@@ -258,13 +262,14 @@ export function marginBudgetNote(state) {
         underwater-liquid time before escalating; before that it ARMS (visible note, not a headline).
      4. A non-convincing graze of support (below support, not through the trigger, under persistMs)
         → ARM the structural break (visible note), no headline.
+     #2 and #4 never fire with `bigTicketUnit` (unit cost ≥ BIG_TICKET_GP; PLAN-BIG-TICKET BT2).
      5. LIST-TO-CLEAR (gate 2, verdict LIST-TO-CLEAR) is NOT the #1 exemption and IS gated here — #1b
         cross-references this rule, which was missing from the list.
    Anything else → neither escalate nor armed. */
 export function convictionGate({ verdict, gate,
   price = null, support = null, cutTrigger = null,
   underwaterMs = 0, belowSupportMs = 0, breakdownMs = 0, persistMs = ALERT_PERSIST_MS,
-  thesis = null, underwater = false, nowMs = Date.now() } = {}) {
+  thesis = null, underwater = false, nowMs = Date.now(), bigTicketUnit = false } = {}) {
   const aboveTripwire = !!(thesis && thesis.tripwire != null && price != null && price > thesis.tripwire);
   const isGate2Cut = verdict === 'CUT' && gate === 2;
   // 1. Gate-2 breakdown CUT — immediate. LIST-TO-CLEAR also carries gate:2 but is gated at #4.
@@ -281,7 +286,8 @@ export function convictionGate({ verdict, gate,
   if (aboveTripwire && (underwater || isGate2Cut || verdict === 'CUT-CANDIDATE' || verdict === 'LIST-TO-CLEAR'))
     return { escalate: false, armed: true, reason: 'thesis-armed', thesis };
 
-  const belowSupport = price != null && support != null && price < support;
+  // BT2: on a lot ≥ BIG_TICKET_GP per unit the support level is context only (provisional cut-trigger-level).
+  const belowSupport = !bigTicketUnit && price != null && support != null && price < support;
   const throughTrigger = belowSupport && cutTrigger != null && price < cutTrigger;
 
   // 2. Structural break: CONVINCINGLY through the trigger (immediate) OR below support PERSISTED for
