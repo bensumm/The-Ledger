@@ -1,0 +1,419 @@
+# PLAN-BIG-TICKET — stop the tool ordering panic cuts on big-ticket lots, then measure what to relax
+
+Status: **DRAFT v2 (2026-12-01): Ben's six rulings recorded, one adversarial review folded in; nothing built.**
+Chunk prefix `BT`. Plan slot: this is the fourth open plan (target five, `lint-budget.mjs` `PLAN_TARGET`). The first
+executor commit adds the README entry for this file (rule 8); the drafting session could create only the plan.
+
+**Decision it changes:** what `/positions` and the watch loop tell Ben to do with a lot of ≥10m per unit in its first
+hours, and whether a big-ticket pick reaches the scan at all.
+**If the answer is "no effect":** the measurement chunks (BT6, BT8) put a null line in `docs/BACKLOG.md`, the hard
+gates stay byte-identical, and only the text, skill and ruled changes of wave 0 remain. Those need no measurement:
+they remove contradictions and misattributed causes.
+
+## Finding letters (from the brief)
+
+| Letter | Finding |
+| --- | --- |
+| A | `/positions` skill contradicts itself on overriding a CUT |
+| B | the cut-trigger is an unvalidated placeholder the skill treats as an order |
+| C | Gate-2 breakdown: no fresh softening, harsher on lots ≥10m |
+| D | no multi-week context enters a verdict |
+| E | nothing is declared at a big-ticket fill |
+| F | alert text appends `through cut-trigger` to a CUT another gate fired |
+| G | `staleReach` was demoted FAIL→WARN in `verify-pick.mjs` (LN5, 2026-11-24). Context only: LEAVE IT |
+| H | big tickets compete for the thin fetch reserve |
+| I | overnight posture drops thin rows; the skill says big tickets survive |
+| J | placeholder entry gates and inconsistent big-ticket definitions |
+| K | process: exit priced before the hourly/trajectory reads; the 45-day trajectory step skipped |
+
+## Context / diagnosis
+
+Ben: about 150m idle, slots exhausted on small churn flips, "our restrictions make us too cautious on big tickets".
+Anchor incident: **the Primordial boots base buy** (3 units near the bottom of a 30-day base after a pump). Whether
+that trade pays is irrelevant and is n=1; the findings are confirmed in code.
+
+Confirmed (file:line read 2026-11-30):
+
+- **A.** `.claude/skills/positions/SKILL.md` "Override discipline" + "Fresh entry" (execute on `through cut-trigger`,
+  override only on `[flicker]`, a Gate-2 CUT under 1h "still stands") against "At the FLOOR and oscillating: price
+  to the swing, do not cut". The strict lines win by position and wording.
+- **B.** `pipeline/lib/signal/levels.mjs` (`SUPPORT_LOOKBACK_DAYS`, `CUT_TRIGGER_DELTA` "PLACEHOLDER"). After a pump
+  the most recent higher-low is the pump's base; in the anchor the printed support sat about 4% above the live
+  price. The script prints "(context — not a verdict)" (`watch-positions.mjs:299`); only the skill escalates it.
+- **C.** `js/quotecore.js:425` (`mom='breakdown'` on any live instasell under the raw 2h low), matrix `:685-708`,
+  `FRESH_HOURS` softening only on Gate D (`:731`). Lots ≥ `BIG_TICKET_GP` lose SHOCK-WATCH and HOLD-watch. Gate 2 is
+  also exempt from `convictionGate` (`watchstate.mjs:248,269`; `watch-positions.mjs:407,433`).
+- **The mechanism in the anchor (shape, n=1).** The CUT row's live instasell equals the price of Ben's own fill
+  minutes earlier (ledger row for the item at the 23:03 pass; `positions.json` open lot). Gate 2 fired on his own
+  fill print: a bid under the 2h low that fills *becomes* the latest low print, and the lot is under break-even by
+  the tax. "A deep big-ticket fill draws CUT by construction" is that shape, seen once; its rate is unmeasured.
+- **F.** `cutGapClause` (`watch-positions.mjs:422`) appends `through cut-trigger X` to Gate-2, Gate-D and structural
+  alerts whenever the level is breached, whichever gate fired.
+- **D.** `read-window-range.mjs --lookback` prints the deep range "description only". The entry side is not empty:
+  `js/validate.mjs` has a floor validator (N5).
+- **E.** `scan/SKILL.md` calls a deep bid "optionality, never the plan"; nothing prompts a declaration at the fill.
+- **I.** `gatecandidates.mjs:569` drops every thin row overnight; `overnight/SKILL.md` step 5 says big tickets
+  "survive the posture". On the cached market snapshot every admitted item ≥10m is thin.
+
+### Newly found by the sweep (four read-only agents; code sites verified by the planner unless marked)
+
+"Ledger" = `pipeline/suggestions-archive/*.jsonl` + `suggestions.jsonl`, 07-04 on.
+
+- **N1 LIVE — `[flicker]` is 6 gp absolute** (`watch-positions.mjs:412`) and is the only override the skill names,
+  so the skill gives no big-ticket override at all. Ruled: the tag stays; the override is a declared thesis (ruling 4).
+- **N2 LIVE — the regime label misreads a retrace.** Agent replay, NOT re-run by the planner, post-hoc, one era:
+  `floorCeilingTrack` (`js/windowread.mjs`, 5-day OLS + floor-break against the prior 13 lows, no minimum gap) read
+  `falling` on 62 of 71 at-base-after-pump item-days against 685 of 3,870 quiet at-base days. This label drops
+  rows, caps `optSell`, fires CANCEL-BID and the falling CUT. Sibling of BACKLOG bug 18.
+- **N3 LIVE — FADE at entry.** Tonight's watch report: a FADE alert with a "price-to-sell-EARLY" price on a lot
+  minutes old. The hours half (`hourly-lmh.mjs`) uses a ≤7-date median that a pump sets; the price clause prints
+  even when the composite did not fire (`watch-positions.mjs:515`).
+- **N4 LIVE — a hold verdict carries the cut rationale.** `item-context.mjs:486` tests `mv.gate==='D'` before the
+  action, so `WATCH — fresh entry` prints "(underwater through a liquid window — persistence, not the clock)".
+- **N5 LIVE — floor validator hard-rejects; its header says the tier is unmeasured** (`js/validate.mjs:237,280`).
+  Tonight's `screen.json`: 6 of 6 rejects were this tier, 2 of them ≥10m. Agent-reported, unverified: the band/churn
+  window is 17 days though labelled 28d (`screen-flip-niches.mjs:442` verified), which passes post-pump tops.
+- **N6 LIVE — "liquid (busy-hour) window" is one 5m bucket at or above median activity** (`quotecore.js:584`).
+  Agent count: Gate D on 714 of 914 clean-underwater held rows.
+- **N7 LIVE — the Gate-2 reason says the break "leads the multi-day regime" unconditionally**; agent count: 21 of 36
+  ≥10m CUT rows had a rising regime.
+- **N8 measured — breakdown is about twice as frequent on ≥10m units** (agent: 90 of 905 held rows against 50 of
+  1,022 under 100k); in tonight's ledger 2 of 2 Gate-2 CUTs read `clean` at the next logged pass (n=2, one
+  session, quotes not fills).
+- **N9 text — `BID-BEHIND` says "Nudge up"** (`watch-positions.mjs:362`) against the skill's never-chase rule.
+- **N10 latent — falling + underwater is a third unsoftened CUT** (`plan.mjs`, `item-context.mjs:546`); agent: at
+  most 55 ledger rows, 53 under 100k. N2 makes it reachable on big tickets.
+- **N11 definitional — the fade and asym studies stratify "big-ticket" on unit ≥10m, `momVerdict` on lot ≥10m.**
+  Agent count: 44 of 210 closed ≥10m lots are bulk lots of sub-1m units.
+- Triaged out: CANCEL-BID reason wording, "overrode cut" label scope, the diurnal gate never reaching big units
+  (cause unmeasured), value-lane ceiling (lane on trial), dislocation mean, class cadence.
+
+Corrections to the brief: `BIG_TICKET_UNIT_GP` (1m) steers cadence only. `MAX_PRICE: 45e6` is reached only by
+`replay.mjs` and fixtures; the live ceiling is the deployable pool. Big tickets are not absent from the screen:
+12 rows ≥10m rated at the default reserve in the measured run.
+
+## Rulings
+
+Ben, 2026-12-01:
+
+1. **The cut gate reopens for BT9 only if BT6 passes.** `PLAN.md`'s out-of-scope line on `momVerdict` stands otherwise.
+2. **Thin reserve: 6 now; 12 once BT1–BT3 have landed.** BT7's displacement line shows what each slot costs.
+3. **Overnight: thin big tickets stay excluded for now**; BT4 makes the skill match the code. After BT3 exists, a
+   thin big ticket is admitted overnight only when its price sits inside its multi-week base (BT16, own provisional
+   entry).
+4. **`[flicker]` stays at 6 gp.** The sanctioned big-ticket override is a declared hold thesis with an abort level
+   (the existing hold-thesis machinery, as used for the sweets lot).
+5. **Wave 1 may edit DEPS files after EPL2's 12-02 verdict.** Any EPL2 re-run uses a worktree at its FROZEN-AT,
+   because EPL2's `frozenCheck` sees only its own file.
+6. **The floor validator's reject tier becomes a caution now** (BT17), with a `floor-reject-tier` provisional entry
+   that BT8 settles.
+7. **A declared thesis covers a Gate-2 CUT while live is above its abort level** (in BT1, pipeline-only). It stays
+   visible: the plan line prints `PLAN … (machinery: CUT 2h breakdown)` with no headline. Below the abort level the
+   CUT headlines as now.
+8. **BT18 ships before BT6, provisional and narrow:** only prints at the lot's own fill price inside the fresh
+   window are ignored; any print below the fill still counts as a break.
+9. **BT16's base bounds and BT6's MDE bar keep the placeholders.** Retune them when BT6's power check reports.
+
+Standing, from the draft (unchallenged): text and cause fixes ship before any relaxation; no breakdown size cutoff
+(BACKLOG "2h-breakdown size does not predict a further drop"); rating placeholders stay LEAVE IT under `PLAN.md`.
+
+Ben, 2026-07-23, applied here: multi-week position is a caution at extremes, never a "bought well" credit. So the
+BT3 base token is description only, and no abort level defaults to the base floor.
+
+## Existing scaffolding (not greenfield)
+
+- `hold-thesis.json`, `pipeline/lib/thesis/holdthesis.mjs`, `declare-thesis.mjs`, `watchstate.mjs` `convictionGate`,
+  `plan.mjs`. Today a declared thesis does NOT cover a Gate-2 CUT (`item-context.mjs:203,223` force the frame off).
+- `watchstate.mjs` already tracks `breakdownSince` and first-seen state per lot.
+- `archive-series.mjs` `history1h` + `deepRange`: the multi-week range, one local read.
+- `pipeline/experiments/break-size-study.mjs` (registered, null) and `frozen-market.mjs` (replay snapshot).
+- `placement.mjs`, `cluster-ci.mjs`, `fillmodel.mjs`, `expectedfill.mjs` (the EPL2d fill model and EF1): import, never edit.
+- BACKLOG lines this plan absorbs: `isBigTicketUnit`/`Lot` split, TR2, bug 18, and the idea "counterfactual join
+  for vetoed and cut rows" (BT6 closes its cut half; delete that half of the line when BT6 lands).
+
+## Sequencing against the frozen studies
+
+- **EPL2 (`join-entry-placement.mjs`) runs 2026-12-02 from the main checkout and checks only its own file**
+  (`frozenCheck` at `:429`). Its import closure: `js/quotecore.js`, `js/windowread.mjs`, `js/forward-reach.mjs`,
+  `js/money-math.js`, `js/money-format.js`, `pipeline/lib/market/placement.mjs`, `archive.mjs`, `archive-series.mjs`,
+  `pipeline/lib/signal/cluster-ci.mjs`, `pipeline/lib/render/cli.mjs`. An edit to any of them before the run changes
+  its numbers with FROZEN-AT still reading "matches". **Wave 0 touches none of them.**
+- `join-entry-placement.mjs` is itself inside EPL2b's closure: it is not edited or moved before EPL2b's verdict.
+- **After 12-02** (ruling 5) EPL2c, EPL2b and EPL2d check DEPS and refuse from a changed main checkout. They run from
+  `git worktree add <tmp> <FROZEN-AT>` with `--db`/`--model` pointing at the main checkout, so wave 1 neither blocks
+  nor alters them. **Any EPL2 re-run after wave 1 also runs from a worktree at its FROZEN-AT**; BT8's first commit
+  writes that sentence into PLAN-ENTRY-PLACEMENT's build rules (it has no dependency check to refuse).
+- New study scripts import DEPS modules; they never edit or add exports to them.
+- `js/validate.mjs` is in no frozen closure, so BT17 is wave 0.
+
+## Staged chunks
+
+Order = decision impact over cost. Each chunk carries its own docs pass and a separate adversarial review.
+
+### Wave 0 — no file in a frozen closure
+
+Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
+
+**BT1 — one cause per alert; the override is a declared thesis (A, F, N4, ruling 4). FIX + ENCODE.**
+- Every held alert names its firing gate once (`cause: 2h-break | persistence | support | falling`). The support
+  level prints on its own context note, never as a suffix on another gate's alert. `item-context.mjs` tags by
+  action before gate. `[flicker]` is untouched.
+- Skill: DELETE "`through cut-trigger` … execute, do not re-argue"; one precedence sentence keyed on the printed
+  `cause:` token; "the big-ticket override is a declared thesis with an abort level" replaces the flicker-only
+  sentence for lots ≥10m. Net skill bytes go down (budgets are at ceiling).
+- Open point this exposes (decision 1 below): the declared thesis does not cover a Gate-2 CUT today.
+- Files: `pipeline/commands/watch-positions.mjs`, `pipeline/lib/market/item-context.mjs`, `pipeline/lib/render/plan.mjs`,
+  `.claude/skills/positions/SKILL.md`, `pipeline/MONITORING.md`, tests beside `fade-alert.test.mjs`.
+- Test: table test, one tag per action; mutation: swap the fixture's gate and the cause token must change; a breach
+  with a Gate-2 cause prints no cut-trigger suffix.
+
+**BT2 — cut-trigger is context until it earns more (B). DELETE the order.**
+- Remove the structural-support escalation from headline alerts for lots ≥10m per unit; keep the note.
+- `provisional.json` `cut-trigger-level`, with a test of *this* level: BT6 cell 3 (below). If cell 3 is null or not
+  run by the decide-by date, DELETE `cutTrigger` and keep support as description.
+- Files: `watch-positions.mjs`, `provisional.json`, `positions/SKILL.md`, `MONITORING.md`. Test: a pump-then-retrace
+  daily-low fixture asserts no headline; mutation: restoring the escalation fails it.
+
+**BT3 — the multi-week read and the declaration prompt come from the script (E, K). ENCODE.**
+- `verify-pick.mjs` appends one token to its existing line when the bid is ≥10m:
+  `base <N>d p<pos> <floor>–<ceiling>` from `history1h`/`deepRange` (archive only). **Description only**: it moves no
+  status, and the skill line says a low position is not a credit.
+- Watch: the first pass that sees an undeclared lot ≥10m per unit adds `· undeclared` and the `declare-thesis.mjs`
+  command stem to that lot's existing plan line, once (first-seen in `watchstate`), never again. The abort level is
+  NOT pre-filled: the agent proposes one and Ben confirms.
+- Skill: "optionality, never the plan" and the "`read-trajectory --lookback 45` for a big-ticket entry" step become
+  pointers to those outputs. Adverse selection gets one judgment line.
+- `provisional.json` `bigticket-base-token`, tested on itself: BT6's pre-registered base-position stratum (top
+  against bottom tercile of position at the fill, arm-b outcome, interval excluding zero). Otherwise DELETE the token.
+- Files: `verify-pick.mjs`, `watch-positions.mjs`, `watchstate.mjs`, `scan/SKILL.md`, `positions/SKILL.md`, README.
+- Test: verify-pick fixture with and without archive rows (no archive → token absent, line otherwise identical);
+  watch fixture: pass 1 carries the stem, pass 2 does not; mutation on the first-seen check.
+
+**BT7 — what a thin slot displaces, then reserve 12 (H, ruling 2). ENCODE, then the ruled default.**
+- TR2: `--verbose` prints the rows a reserve slot displaced; each scan logs rows ≥10m rated and rows displaced.
+- After BT1–BT3 have landed: `THIN_RESERVE` default 6 → 12 in its own commit, CHANGELOG line, BACKLOG "widening the
+  thin reserve loses at present capital" amended in place with the ruling.
+- Files: `screen-flip-niches.mjs`, `gatecandidates.mjs`. Test: the displaced list equals the set difference of two
+  fixture pools; mutation on the default.
+
+**BT4 — docs say what the code does (I, N9, ruling 3). FIX text.**
+- `overnight/SKILL.md`: delete "big tickets survive the posture"; the posture drops thin rows, which is every big
+  ticket today. `BID-BEHIND` names `read-schedule.mjs -c` instead of "Nudge up". `scan/SKILL.md` "`--max-price` only
+  narrows". MONITORING "hair-trigger". SKILL-TRIAGE: the overnight chase-offer sweep is judgment, not encoded.
+- Files: the three skills, `watch-positions.mjs` (one string), `pipeline/MONITORING.md`, `docs/SKILL-TRIAGE.md`.
+- Test: `lint-skills.mjs`, `lint-docs.mjs`, `lint-budget.mjs --bless` (ceilings come down).
+
+**BT17 — floor validator reject → caution (N5, ruling 6). FIX.**
+- `js/validate.mjs`: the over-2.0-swings tier returns `caution`. First read what the screen does with a caution
+  (`screen-flip-niches.mjs:1174`; the stats line counts "validator-caution" among discards), so the commit states
+  whether rows now surface or only change bucket. Docs: `validate.mjs` header, MARKET-ANALYSIS.
+- `provisional.json` `floor-reject-tier`, settled by BT8 (reject tier restored, kept as caution, or deleted).
+- Files: `js/validate.mjs`, its test, `js/state.js` (APP_VERSION), `docs/MARKET-ANALYSIS.md`. Browser pass required.
+- Test: fixture at 2.5 swings returns caution; mutation back to reject fails; screen replay diff on the snapshot.
+
+**BT5 — FADE prints no sell price at entry (N3). ENCODE.**
+- The price clause prints only when the composite fired; the hours half becomes a note when its run began before
+  the lot's buy time. Threshold untouched (`join-fade-outcomes` measured it).
+- Files: `watch-positions.mjs`, `fade-alert.test.mjs`. Test: lot bought mid-run → note, not alert; mutation on the
+  buy-time comparison.
+
+**BT18 — the lot's own fill is not a breakdown print (anchor mechanism). FIX, flagged for veto.**
+- Assessed pipeline-only: every pipeline `momVerdict` call takes `row` (`watch-positions.mjs`, `item-context.mjs`,
+  `trigger-alerts.mjs`). One helper returns the row with `mom: 'clean'` when all hold: the lot is under
+  `FRESH_HOURS` old, the live instasell equals the lot's own fill price (`fills.json`), and that print is no newer
+  than the fill. A later, lower market print breaks as before. The line says `own fill print — not a break`.
+- It suppresses a hard-gate CUT, so it sits under ruling 1 unless Ben says otherwise (decision 2). The argument for
+  shipping before BT6: BT6 cannot see this event (below), so waiting for BT6 never resolves it.
+- `provisional.json` `own-fill-break`: pass test = on logged rows after it ships, how often it fired and whether the
+  next market print was lower; n will be small and is reported as such. App `js/watch.js` keeps the old read.
+- Files: a new helper in `pipeline/lib/thesis/`, the three callers, tests, MONITORING. Test: fixture where the
+  latest low equals the own fill → clean; one tick lower → CUT; mutation on the equality and on the age check.
+
+**BT6 — the measurement that gates any Gate-2 change (C, N8). New registered study.**
+- New `pipeline/commands/join-cut-outcomes.mjs`, built and frozen like the EPL studies (FROZEN-AT header, DEPS
+  list, selftest on a synthetic market, spec reviewed before the first real run).
+- **What break-size-study already says:** over 133 dates and 14,483 breaks, loss after a 2h break does not rise with
+  break size and shows no excess over near-floor controls on any scale. That was every break, all price classes,
+  4h primary, with no position. **BT6 adds:** conditioning on a fresh fill at the break (adverse selection), units
+  ≥10m, a policy comparison after tax, and 24–72h horizons.
+- **Cell 1 (decides).** Origins on EPL2's grid. Universe by price *at the origin* (trailing 14-day median mid ≥10m),
+  never today's price. A bid at or under the trailing 2h low fills by the `placement.mjs` rule. Where the production
+  `momVerdict` reads Gate-2 CUT within 1h of the fill, compare:
+  (a) sell at the instabuy then (a market sell, treated as filled);
+  (b) hold to a base-floor tripwire and a resting ask at the every-day rung; an ask that never fills is **marked to
+  market at the horizon** (instabuy side, after tax), a tripwire breach exits at the next instabuy;
+  (c) persistence: cut only if the break still stands N minutes later;
+  (d) the FRESH softening.
+  All inputs are trailing at the fill: the base-floor window and the every-day-rung window end at the origin.
+- **Touch ≠ fill is asymmetric here** (arm a is a market sell, arm b a resting ask), which favours (b). Primary
+  scoring weights arm b's ask leg by the EPL2d fill model through `expectedfill.mjs`; touch-as-fill is a labelled
+  sensitivity. The model's sha is frozen in the header as EPL2b does.
+- **Pass bar (written before the run):** (b) − (a), or the best of (c)/(d) − (a), mean after-tax return per fill,
+  interval lower bound above zero in the pre era AND the post-09-30 era, wider of date and item cluster, 72h
+  primary, 24h and 48h as sign checks. NULL: an interval inside ±MDE → BT9 closed, BACKLOG line.
+- **Power.** A `--power` mode runs first and sees no arm difference: from the arm-blind variance of per-fill returns
+  and the count of independent 72h blocks (about 60 post-era days gives about 20), it prints the minimum
+  detectable effect. If the post-era MDE exceeds 1% of the bid, the post era prints UNDERPOWERED, the re-run date
+  is registered, and BT9 stays closed without a null. The 1% is a placeholder set against the 2% tax.
+- **Blind spot, stated in the header.** The 5m archive holds averaged prints, so "the lot's own fill is the breaking
+  print" is invisible in cell 1. Proxy stratum: fills whose breaking 5m bucket has low-side volume no larger than
+  the bid's quantity. Cell 2 scores the real thing. A cell-1 null does not close BT18.
+- **Cell 2 (descriptive).** Ben's own lots: 133 closed at ≥10m per unit across 36 items, 84 with 5m archive at the
+  buy, 7 since 09-30. Includes the stratum "ledger CUT row whose instasell equals the lot's own fill price".
+- **Cell 3 (tests BT2's level).** After a breach of the production cut-trigger on a ≥10m item, forward 24–72h return
+  against matched unbreached origins; same clustering. Decides `cut-trigger-level` only.
+- **Stratum for BT3's token:** base position at the fill, terciles, pre-registered as above.
+- Also: `suggestlog` rows gain `momPct`, `bandPop`, break-even and lot value.
+- Files: the new command and test, `pipeline/lib/render/suggestlog.mjs`, README, `provisional.json`
+  (`join-cut-outcomes`). Read-only against the archive.
+
+**BT9a — Gate-2 persistence (C). Gated on BT6 arm (c) passing; pipeline-only.**
+- Remove Gate 2's exemption from `convictionGate` for lots under the passed age, using the existing
+  `breakdownSince`: the CUT arms on pass 1 and headlines once the break has stood N minutes. `momVerdict` untouched.
+- Files: `watchstate.mjs`, `watch-positions.mjs`, `item-context.mjs`, tests, `positions/SKILL.md`, MONITORING.
+- Test: pass 1 armed note, pass at N+ headline; mutation on the elapsed comparison. Null → not built.
+
+**BT16 — overnight admits a thin big ticket inside its base (ruling 3). After BT3.**
+- `surviveMode` keeps a thin row ≥10m under the overnight posture when its bid sits inside its multi-week base
+  (bounds are placeholders Ben sets; extremes at either end stay excluded). Admission only: grade and caps unchanged.
+- `provisional.json` `overnight-base-admit`: pass test = logged overnight-admitted rows fill and exit after tax no
+  worse than the non-thin overnight rows of the same nights; decide-by 60 days after it ships; else delete.
+- Files: `gatecandidates.mjs`, `screen-flip-niches.mjs`, `overnight/SKILL.md`. Test: fixture rows inside, above and
+  below the base; mutation on each bound.
+
+### Wave 1 — after EPL2's 12-02 verdict is recorded; DEPS files, app run, APP_VERSION
+
+**BT8 — regime and floor read on a retrace (D, N2, N5). MEASURE, then FIX.**
+- Re-run the agent's replay as a registered script in `pipeline/experiments/` (base, pump and control defined
+  beforehand, both eras, outcome = after-tax return of a base bid). Pass: `falling` on retraced-to-base days has no
+  worse forward outcome than quiet base days. If passed: condition `cooling`/`crash-risk` on level against a longer
+  floor, give floor-break a minimum gap (closes bug 18), settle 17 against 28 days and the `floor-reject-tier` entry.
+- Files: `js/windowread.mjs`, `js/quotecore.js`, `js/validate.mjs`, `screen-flip-niches.mjs`, PLAN-ENTRY-PLACEMENT
+  (the ruling-5 sentence), tests, docs. Null → BACKLOG line, no change.
+- Widest blast radius in the plan: golden replay on the frozen snapshot before and after, every changed row explained.
+
+**BT9b — Gate-2 inside `momVerdict` (C). Gated on BT6 and ruling 1.**
+- Only the arm BT6 passes: FRESH softening above a declared abort, or SHOCK/HOLD-watch restored to big lots.
+- Files: `js/quotecore.js`, tests (the "byte-identical breakdown" fixtures change by design and are listed in the
+  commit), skills, MONITORING. Mutation: each softened branch fails when its age or level comparison is inverted.
+
+**BT10 — quotecore wording (N6, N7, the rebid knife phrase). FIX text.**
+- "liquid (busy-hour) window" → what the test checks; the Gate-2 reason becomes regime-conditional; delete the
+  causal "it keeps falling" phrase that `flip-niches.mjs` measured the other way.
+- Test: a new string test over `momVerdict` fixtures (rising and flat regime, one-bucket underwater) asserting the
+  `why` text. `check-verdict-guards.mjs` pins only the sixth argument and proves nothing here.
+- The app's `js/watch.js` keeps its own older verdict text; the app is unused, LEAVE IT.
+
+## Simplification (ranked by payoff over cost; none sits ahead of the fix it serves)
+
+| Id | What | Remedy | Files | Proof of no change | When |
+| --- | --- | --- | --- | --- | --- |
+| BT15 | `verify-pick --scan` is the slowest step; it spawns the trio per pick | PROFILE, then CONSOLIDATE in-process if the spawn is the cost | `verify-pick.mjs`, `read-window-range.mjs` | verdict lines identical on the snapshot; timing before/after | any time |
+| — | `gatecandidates.mjs` `MAX_PRICE: 45e6` fallback and its false comment | DELETE the literal | `gatecandidates.mjs`, `replay.mjs` | replay fixtures | with BT7 |
+| BT14 | Override prose in the positions skill | DELETE what BT1's token replaces | `positions/SKILL.md`, SKILL-TRIAGE | five-ask replay; budget blessed down | inside BT1 |
+| BT11 | Verdict → text in one table keyed by action | LEAVE IT until BT1 has landed; then CONSOLIDATE only if BT1 had to edit the same string in more than two files, else DELETE this row | `watch-positions.mjs`, `item-context.mjs`, `plan.mjs`, `trigger-alerts.mjs` | `last-report` JSON identical on the snapshot | after BT1 |
+| BT12 | Exit levels in one function | LEAVE IT unless BT2/BT3 touch more than one call site each | `levels.mjs`, `watch-positions.mjs`, `item-context.mjs`, `emit.mjs` | snapshot diff | only if needed |
+| BT13 | Size classes named once (unit ≥10m, lot ≥10m, fast-poll ≥1m) | LEAVE IT unless BT3/BT16 would add another inline `>= 10m` | new pipeline module, `watch-positions.mjs`, `screen-flip-niches.mjs` | snapshot diff; `check-imports.mjs` | only if needed |
+
+LEAVE IT outright: unifying the 6h and 1h regime bases (documented deliberate; archive-against-live flips measured
+rare); the two thesis stores (owner decision, ARCH-2); `dislocation.mjs`'s own big-ticket class (WK3 measured on
+it); any rank or reserve rebuild (BACKLOG: TOP, max-price and gear reserve only reshuffle — BT7 prints displacement
+and applies a ruled default, it rebuilds nothing).
+
+## Scan-flow impact and latency budget
+
+Baseline: one machine, 2026-11-30 late evening, **single runs**. The first executor re-takes each as the median of
+three (cold runs spaced past the 30-minute series TTL) and replaces this table; budgets below bind on those medians.
+
+| Step | Wall time | Notes |
+| --- | --- | --- |
+| `screen-flip-niches.mjs` cold series cache | 9.5 s | includes the local sync; 105 items fetched |
+| same, 5m series expired only | 6.6 s | |
+| same, warm | about 2 s | |
+| `verify-pick.mjs --scan` | 11.7 s | 19 output lines |
+| `quote-items.mjs` one item / `--positions` | 1.2 s / 2.1 s | |
+| `watch-positions.mjs` | 2.3 s | 3 rows |
+| `read-trajectory.mjs --lookback 45`, 1 item / 3 items | 0.3 s / 0.5 s | 55 output lines per item |
+| archive read, per item | about 8 ms (45 d), 20 ms (120 d) | open 1 ms |
+
+| Chunk | Network fetches | Archive reads | Wall time | Output lines |
+| --- | --- | --- | --- | --- |
+| BT1, BT2, BT4, BT5, BT10, BT18, BT9a | 0 | 0 | 0 | 0 or fewer |
+| BT3 | 0 | one 45 d read per pick ≥10m; one per undeclared big lot, once | under 0.1 s per run | 0 new lines (token and stem ride existing lines) |
+| BT7 | 0 | 0 | 0 | 1 line in `--verbose` only |
+| BT17 | 0 | 0 | 0 | rows may move from rejected to caution; stated in its commit |
+| BT16 | 0 (admitted rows take existing pool slots) | one 45 d read per thin candidate ≥10m, overnight posture only | measure in the chunk | 0 |
+| BT6, BT8 study | 0 | offline | none in the flow | none |
+| BT8 fix | 0 | a 28-day floor adds whole-market daily reads (agent estimate, unmeasured) | measure; reject if cold screen exceeds budget | 0 |
+| BT15 | fewer or equal | 0 | target: lower | 0 |
+
+**Thin reserve, measured (same market, minutes apart, one run each):**
+
+| `--thin-reserve` | Items fetched | Rows rated | Rows ≥10m | Never fetched |
+| --- | --- | --- | --- | --- |
+| 6 | 105 | 73 | 12 | 106 |
+| 12 (ruled, after BT1–BT3) | 104 | 71 | 15 | 107 |
+| 24 | 102 | 71 | 21 | 109 |
+| 40 | 101 | 73 | 31 | 110 |
+
+Raising the reserve costs no fetches and no time: thin slots displace velocity slots inside a fixed pool.
+
+**Budget (median of three; a chunk that breaks it does not land):** cold screen ≤ 10.5 s, warm ≤ 2.5 s;
+`verify-pick --scan` no slower than baseline; watch pass ≤ 2.6 s; zero added network fetches anywhere in the plan;
+output stays winners-only, one line per item; no new always-on line.
+
+## Encoding boundary
+
+| Prose today | Disposition |
+| --- | --- |
+| "`through cut-trigger` … execute" | RETIRE (BT1/BT2); the level is context |
+| "Override only on `[flicker]`" | KEEP for small lots; for ≥10m the override is a declared thesis (ruling 4) |
+| "Gate-2 CUT under 1h … still stands" | KEEP until BT6; then BT9a/BT9b or keep with the measured reason |
+| "At the FLOOR and oscillating: do not cut" | KEEP-AS-JUDGMENT, subordinate to the `cause:` token |
+| "deep bid … optionality, never the plan" | RETIRE → verify-pick token + one adverse-selection judgment line |
+| "`read-trajectory --lookback 45` for a big-ticket entry" | ENCODE (BT3) |
+| "big tickets survive the posture" | RETIRE (false); BT16 later makes a narrower version true |
+| overnight chase-offer sweep listed as ENCODED | relabel KEEP-AS-JUDGMENT (no code behind it) |
+
+## Bookkeeping
+
+- README entries at creation: this plan, `join-cut-outcomes.mjs`, the BT18 helper, the BT8 experiment, the BT3 token.
+- `provisional.json`, each in the commit that ships its feature, each testing that feature: `cut-trigger-level`
+  (BT6 cell 3), `bigticket-base-token` (BT6 stratum), `floor-reject-tier` (BT8), `own-fill-break` (logged rows),
+  `overnight-base-admit` (logged rows), `join-cut-outcomes` (its verdict line). A null deletes the feature.
+- Wave 0 except BT17: skill `version:` bumps, no APP_VERSION. BT17 and wave 1: APP_VERSION and a browser pass.
+- Skill and doc budgets only come down: every skill edit is net-negative in bytes, then `lint-budget.mjs --bless`.
+- `build-registry.mjs --write` after adding the `@ask` for `join-cut-outcomes.mjs`.
+- Chunk ids `BT1`–`BT18` are unused in `PLAN.md`'s list (`lint-plan-refs.mjs --collisions` shows none).
+
+## Honesty
+
+- The incident is n=1: evidence of the defects' shape, not of their cost. The own-fill mechanism is seen once.
+- Counts marked "agent" came from read-only subagents' scratch scripts; the planner verified code sites, not counts.
+  N2 is a post-hoc single-era replay and decides nothing until BT8 re-runs it as registered.
+- "Reverted at the next pass" (N8) is two alerts in one session, read off logged quotes.
+- BT6: touch is not fill even with the fill model; the post-09-30 era is about 60 days; cell 1 cannot see an own-fill
+  break; Ben's own lots are too few to decide.
+- Timings are single runs until re-taken.
+- Placeholders left in place and named: `CUT_TRIGGER_DELTA`, `SUPPORT_LOOKBACK_DAYS`, `FRESH_HOURS`,
+  `ALERT_PERSIST_MS`, `FLICKER_GP`, `FC_RECENT_N`, `FC_BREAK_LOOKBACK`, `MARGIN_FADE_FRAC`, `THIN_RESERVE_MAX`, the
+  rating caps, BT6's 1% MDE bar, BT16's base bounds. BT6 accrues data for the first four; BT8 for the regime pair;
+  nothing here validates the rest.
+- Sweep gaps: `read-schedule.mjs`, `js/trends.js`, `js/watch.js`, `js/estimators/**` and the morning, schedule and
+  book skills were skimmed, not read. This plan has had one review round, not a converged one.
+
+## Verification
+
+- Wave 0: `node --check`, `run-tests.mjs`, all CI guards; watch, quote and verify-pick replayed on the frozen
+  market snapshot with every changed line explained by a chunk; each new branch forced to run (an undeclared ≥10m
+  lot, a lot bought mid-FADE-run, a breach with a Gate-2 cause, a latest low equal to the own fill).
+- BT6/BT8: selftest on a synthetic market where the right answer is known in both directions, including a case
+  where arm (b) never exits; spec reviewed and frozen before real data; the verdict line is the result.
+- Wave 1: the same replay plus the browser smoke test; FROZEN-AT lines of EPL2c/EPL2b checked from a worktree after
+  the first DEPS edit, to prove the worktree rule holds.
+- Each chunk: a separate reviewer briefed to attack the previous round's fixes first, one pass scoped away from the
+  edited region, stop at an empty round, five at most.
+
+## Open decisions for Ben
+
+None open. Rulings 7–9 settled the v2 questions.
