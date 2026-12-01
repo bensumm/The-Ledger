@@ -17,7 +17,9 @@ gate-validity line. The spec was reviewed three times and is not built yet.
 EPL2d: replays treat an hour's average as its extreme. On Ben's trade log, resting offers often filled when the
 average never reached the price. `pipeline/lib/market/fillmodel.mjs` estimates the chance that real trades went past
 the average, from hours with full 5m data. `pipeline/commands/join-fill-model.mjs` is its pre-registered validation
-against the strict and touch rules on Ben's resting offers. It refuses the real archive until frozen.
+against the strict and touch rules on Ben's resting offers. Frozen at 406e681 and run once: the verdict is WIN on every
+pre-registered condition; `join-fill-model.mjs` prints the numbers. A post-hoc check found resting duration alone
+does not predict fills, so logger lag does not explain the result.
 
 ## pipeline 2026-11-30 — PLAN-ENTRY-PLACEMENT EPL2c: the reverse-flip test built (no APP_VERSION bump)
 

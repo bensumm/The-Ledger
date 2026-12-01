@@ -236,6 +236,10 @@ beyond the hour's average.
   line; the strict rule stays. Disclosed: the trade-log diagnostic already showed non-strict offers filling, so the
   Brier condition is close to assured; the two AUC conditions carry the test.
 - **Not used by** EPL2 or EPL2c except as a labelled POST-HOC comparison.
+- **Result (run 2026-11-30 at FROZEN-AT 406e681, verdict WIN):** run `join-fill-model.mjs` for the numbers. A
+  POST-HOC check (decides nothing): resting duration alone does not predict fills, and the model ranks within one-hour
+  offers as well as overall. Next: an expected-fill mode in a NEW module beside `placement.mjs` (editing the harness
+  would break EPL2c's dependency freeze), then EPL2b registers it as a secondary before its freeze.
 
 ### EPL2c — the reverse-flip mirror (Ben 2026-11-30; replaces a separate reverse study)
 
