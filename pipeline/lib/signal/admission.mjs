@@ -356,7 +356,15 @@ export function pickFetchPool(mode, cand, dailySeries, opts = {}) {
       : (midTierEligible(c) && c.limit == null ? 'mid-tier-limit-unknown' : 'top-n-full')) }))
     .sort((a, b) => (b.expGpDay || 0) - (a.expGpDay || 0));
 
-  return { survivors, excluded };
+  return { survivors, excluded, thinRanked: thinAdmitted.map(c => c.id) };
+}
+
+/* thinDisplaced — TR2 (PLAN-BIG-TICKET BT7): the non-thin rows the thin reserve pushed out of a fixed pool, i.e.
+   survivors at `baseline` minus survivors at opts.thinReserve. Pass opts.now so both pools rotate alike. */
+export function thinDisplaced(mode, cand, dailySeries, opts = {}, survivors = null, baseline = 0) {
+  if (!(opts.thinReserve > baseline) || !cand.length || cand[0].valueScore !== undefined) return [];
+  const kept = new Set((survivors || pickFetchPool(mode, cand, dailySeries, opts).survivors).map(c => c.id));
+  return pickFetchPool(mode, cand, dailySeries, { ...opts, thinReserve: baseline }).survivors.filter(c => !c.thin && !kept.has(c.id));
 }
 
 // --- PLAN-FETCH-POOL-SCALING chunk 4: the cross-niche fetch-budget ceiling -------------------------

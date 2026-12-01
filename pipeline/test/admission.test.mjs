@@ -3,7 +3,7 @@
 // No live data (CLAUDE.md rule 4): synthetic candidates only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildTrackIndex, trackBoost, pickFetchPool, TRACK_BOOST_MIN_N, TRACK_BOOST_CAP, clampUnionFetch, rotationPeriodMs, ROTATE_MS, safeSlot } from '../lib/signal/admission.mjs';
+import { buildTrackIndex, trackBoost, pickFetchPool, thinDisplaced, TRACK_BOOST_MIN_N, TRACK_BOOST_CAP, clampUnionFetch, rotationPeriodMs, ROTATE_MS, safeSlot } from '../lib/signal/admission.mjs';
 import { CHURN_VOL_CUT } from '../lib/signal/structural-admission.mjs';
 
 test('buildTrackIndex aggregates closed lots per item, ignoring malformed entries', () => {
@@ -469,4 +469,28 @@ test('EF-0a: value branch stamps preRank by valueScore ordering; reserve/exclude
   assert.equal(reserve.id, 3, 'highest cycle-amplitude of the excluded remainder wins the reserve');
   assert.equal(reserve.preRank, 4, 'the via-tagged reserve CLONE inherits the position stamp');
   assert.ok(all.every(c => c.prePool === 4));
+});
+
+// --- thinDisplaced (TR2, PLAN-BIG-TICKET BT7) ----------------------------------------------------
+test('thinDisplaced = the non-thin survivors at reserve 0 minus the survivors at the given reserve', () => {
+  const cand = [
+    ...[1, 2, 3, 4, 5, 6].map(i => mkCand(i, { expGpDay: 1000 - i * 10 })),                     // velocity lane
+    ...[11, 12, 13].map(i => mkCand(i, { thin: true, expGpDay: 50 - i, mid: 20_000_000 })),     // thin big tickets
+  ];
+  const opts = { top: 5, thinReserve: 2, exploreReserve: 0, gearReserve: 0, midTierReserve: 0, risingReserve: 0, now: 0 };
+  const ids = r => r.survivors.map(c => c.id);
+  const without = ids(pickFetchPool('band', cand.map(c => ({ ...c })), {}, { ...opts, thinReserve: 0 }));
+  const withR = new Set(ids(pickFetchPool('band', cand.map(c => ({ ...c })), {}, opts)));
+  const expected = without.filter(id => id < 10 && !withR.has(id));
+  const got = thinDisplaced('band', cand.map(c => ({ ...c })), {}, opts).map(c => c.id);
+  assert.deepEqual(got, expected);
+  assert.deepEqual(got, [4, 5], 'two thin slots push the two lowest velocity rows out of a pool of 5');
+  assert.deepEqual(thinDisplaced('band', cand, {}, { ...opts, thinReserve: 0 }), [], 'no reserve, nothing displaced');
+  // a thin row can sit in the baseline pool only through the exploration rotation; it is never 'displaced'
+  const rot = { top: 5, thinReserve: 1, exploreReserve: 1, gearReserve: 0, midTierReserve: 0, risingReserve: 0, now: ROTATE_MS };
+  assert.deepEqual(thinDisplaced('band', cand.map(c => ({ ...c })), {}, rot).map(c => c.id), [4]);
+  // against a baseline reserve: only the rows the EXTRA slots pushed out
+  assert.deepEqual(thinDisplaced('band', cand.map(c => ({ ...c })), {}, { ...opts, thinReserve: 3 }, null, 2).map(c => c.id), [3]);
+  assert.deepEqual(thinDisplaced('band', cand.map(c => ({ ...c })), {}, opts, null, 2), [], 'reserve at the baseline displaces nothing');
+  assert.deepEqual(pickFetchPool('band', cand.map(c => ({ ...c })), {}, opts).thinRanked, [11, 12], 'thin-lane ids in rank order');
 });

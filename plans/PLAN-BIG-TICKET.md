@@ -1,6 +1,6 @@
 # PLAN-BIG-TICKET — stop the tool ordering panic cuts on big-ticket lots, then measure what to relax
 
-Status: **DRAFT v2 (2026-12-01): Ben's rulings recorded, one adversarial review folded in. BT1 shipped e54c604; BT2 shipped 84ed0d0; BT3 built 2026-12-01 (sha on landing).**
+Status: **DRAFT v2 (2026-12-01): Ben's rulings recorded, one adversarial review folded in. BT1 shipped e54c604; BT2 shipped 84ed0d0; BT3 shipped 6833dfb; BT7 built 2026-12-01 (sha on landing).**
 Chunk prefix `BT`. Plan slot: this is the fourth open plan (target five, `lint-budget.mjs` `PLAN_TARGET`). The first
 executor commit adds the README entry for this file (rule 8); the drafting session could create only the plan.
 
@@ -174,7 +174,7 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
 - Files: `watch-positions.mjs`, `provisional.json`, `positions/SKILL.md`, `MONITORING.md`. Test: a pump-then-retrace
   daily-low fixture asserts no headline; mutation: restoring the escalation fails it.
 
-**BT3 — the multi-week read and the declaration prompt come from the script (E, K). ENCODE. BUILT 2026-12-01.**
+**BT3 — the multi-week read and the declaration prompt come from the script (E, K). ENCODE. SHIPPED 6833dfb.**
 - `verify-pick.mjs` appends one token to its existing line when the bid is ≥10m:
   `base <N>d p<pos> <floor>–<ceiling>` from `history1h`/`deepRange` (archive only). **Description only**: it moves no
   status, and the skill line says a low position is not a credit.
@@ -189,7 +189,7 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
 - Test: verify-pick fixture with and without archive rows (no archive → token absent, line otherwise identical);
   watch fixture: pass 1 carries the stem, pass 2 does not; mutation on the first-seen check.
 
-**BT7 — what a thin slot displaces, then reserve 12 (H, ruling 2). ENCODE, then the ruled default.**
+**BT7 — what a thin slot displaces, then reserve 12 (H, ruling 2). ENCODE, then the ruled default. BUILT 2026-12-01.**
 - TR2: `--verbose` prints the rows a reserve slot displaced; each scan logs rows ≥10m rated and rows displaced.
 - After BT1–BT3 have landed: `THIN_RESERVE` default 6 → 12 in its own commit, CHANGELOG line, BACKLOG "widening the
   thin reserve loses at present capital" amended in place with the ruling.

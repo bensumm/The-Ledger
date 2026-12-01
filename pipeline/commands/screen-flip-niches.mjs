@@ -84,12 +84,12 @@ import { formatTimedLap, formatBasePosition, formatAsymFill, asymClassRateNote }
 // screen-flip-niches.mjs passes its CLI THRESHOLDS / sizing explicitly; fixtures drive them in
 // gatecandidates.test.mjs + survivemode.test.mjs.
 import { gateCandidates, rankAndSlice, surviveMode, expUnits, expUnitsOvernight, VALUE_TOP_DEFAULT, VALUE_RESERVE_DEFAULT, subFloorFallback, subFloorLabel, SUBFLOOR_TOP, SUBFLOOR_GRADE_CAP,
-  scaleSlots, TOP_MAX, THIN_RESERVE_MAX, VALUE_TOP_MAX, VALUE_RESERVE_MAX } from '../lib/signal/gatecandidates.mjs';   // RF2 — reverse routes via gateCandidates('reverse', …) → gateReverseFlipCandidates internally
+  scaleSlots, TOP_MAX, THIN_RESERVE_MAX, THIN_RESERVE_BASELINE, VALUE_TOP_MAX, VALUE_RESERVE_MAX } from '../lib/signal/gatecandidates.mjs';   // RF2 — reverse routes via gateCandidates('reverse', …) → gateReverseFlipCandidates internally
 import { loadOwned, computeOwnedQty } from '../lib/capital/ownedledger.mjs';   // RF2 — the owned-item pool source (classification:'keep') + the pure owned-qty fold
 import { loadReverseFlip, reverseFlipFor } from '../lib/thesis/reverseflipstate.mjs';   // RF2 — the declared reverse-flip cycle store (surfaces in-flight state per item)
 import { loadHoldThesis } from '../lib/thesis/holdthesis.mjs';   // RF2 — the hold-thesis store; reverseFlip:true entries join the reverse-flip pool (Case-A marker)
 import { isThinBigTicket, reverseListBandCell, askSpreadFlag, askSpreadNote, rebuyStrandNote } from '../../js/reverseflip.mjs';   // RF6 — thin big-ticket DISPLAY guards (inform-only, thin-item-only; a liquid reverse row renders byte-identically)
-import { pickFetchPool, buildTrackIndex, clampUnionFetch, TOTAL_FETCH_MAX, GEAR_RESERVE_DEFAULT, EXPLORE_RESERVE_DEFAULT, rotationPeriodMs, MID_TIER_RESERVE_DEFAULT, MID_TIER_OFFSET_DEFAULT } from '../lib/signal/admission.mjs';
+import { pickFetchPool, thinDisplaced, buildTrackIndex, clampUnionFetch, TOTAL_FETCH_MAX, GEAR_RESERVE_DEFAULT, EXPLORE_RESERVE_DEFAULT, rotationPeriodMs, MID_TIER_RESERVE_DEFAULT, MID_TIER_OFFSET_DEFAULT } from '../lib/signal/admission.mjs';
 import { pathAGpDay, comparePathARows, assignRankInLane } from '../lib/signal/patha.mjs';   // PLAN-LANE-ADMISSION Chunk C/D — the Path-A gp/day scorer (captureFrac PLACEHOLDER n≈0) + the pure two-tier console ranker and in-lane ranker.
 import { classifyVolLane } from '../lib/signal/structural-admission.mjs';   // PLAN-LANE-ADMISSION Chunk B — the gear/churn volume lane selecting Path-A's captureFrac
 import { valueRanges, valueScore, valueGate, valueTier, deployUnits } from '../../js/valuescreen.mjs';   // P5 — value niche gate/rank/tier; deployUnits = the shared three-way-min deployable position size (PLAN-CAPITAL-EFFICIENCY-AND-DIGEST), reused for the digest's `deploy` SIZING column, never its sort basis.
@@ -1092,7 +1092,7 @@ export function dropAccounting({ reject = 0, rejReasons = {}, rejected = [], ski
 // (the app contract stays byte-identical — a previously-empty niche still publishes []). Everything else
 // — validators (reject still DROPS), per-spec falling doctrine, posture — runs UNCHANGED on the fallback
 // rows: a sub-floor pass relaxes floors, never doctrine. subFloor==null ⇒ byte-identical to pre-P6c.
-function renderMode(mode, { cand, survivors, excluded = [], subFloor = null }, qcache, map, series5m, series6h, series1h, v24, daily, { partition = false, dailyRanges = {} } = {}) {
+function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, displaced = [], thinReserve = null }, qcache, map, series5m, series6h, series1h, v24, daily, { partition = false, dailyRanges = {} } = {}) {
   const rows = [];
   const dist = {};
   const disc = { falling: 0, notRising: 0, breakdown: 0, posture: 0, rescued: 0, reject: 0, caution: 0, negNet: 0, subBeNet: 0, notFalling: 0, partition: 0 };  // post-fetch discard reasons (--stats)
@@ -1997,6 +1997,7 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null }, q
   // --full render — the common --verbose pass is winners-only. Empty under `--admission legacy`
   // (rankAndSlice never returns excluded) and on the value niche (its own §F footer covers this).
   if (da.extra.length) extraSections.push({ type: 'lines', blank: false, lines: da.extra });
+  if (displaced.length) extraSections.push({ type: 'lines', blank: false, lines: [`thin reserve ${thinReserve} displaced ${displaced.length} vs ${THIN_RESERVE_BASELINE}: ${displaced.map(c => map.byId[c.id]?.name || '#' + c.id).join(', ')}`] });
   if (STATS) {
     const fetched = survivors.length, kept = rows.length;
     const reasons = `falling ${disc.falling}` + (mode === 'scalp' ? `, not-falling ${disc.notFalling}` : '') + (partition ? `, band-lane partition ${disc.partition}` : '') + (POSTURE === 'overnight' ? `, posture ${disc.posture}` : '') + (PHASE_RESCUE ? `, basing-rescued ${disc.rescued}` : '') + `, validator-reject ${disc.reject}, validator-caution ${disc.caution}, neg-net ${disc.negNet}, below-shown-net ${disc.subBeNet}`;
@@ -2527,6 +2528,7 @@ async function main() {
   // after-tax edge instead of raw gp-flow, a bounded exploration reserve rotates in starved candidates,
   // the track-record boost folds into every lane's sort key, and every non-admitted candidate comes
   // back with a reason instead of silently vanishing.
+  const ADMIT_NOW = Date.now();   // one rotation clock for admission and TR2's baseline pool
   const admit = (m, cand, opts) => ADMISSION === 'legacy'
     ? { survivors: rankAndSlice(m, cand, daily, opts), excluded: [] }
     : pickFetchPool(m, cand, daily, { ...opts, trackIndex: TRACK_INDEX });
@@ -2566,8 +2568,11 @@ async function main() {
         continue;
       }
     }
-    const { survivors, excluded } = admit(m, cand, { thinReserve: thinReserveN, top, valueReserve: valueReserveN, gearReserve: GEAR_RESERVE, midTierReserve: MID_TIER_RESERVE, midTierOffset: MID_TIER_OFFSET });
+    const admitOpts = { thinReserve: thinReserveN, top, valueReserve: valueReserveN, gearReserve: GEAR_RESERVE, midTierReserve: MID_TIER_RESERVE, midTierOffset: MID_TIER_OFFSET, now: ADMIT_NOW };
+    const { survivors, excluded, thinRanked } = admit(m, cand, admitOpts);
     gated[m] = { cand, survivors, excluded };
+    if (ADMISSION !== 'legacy' && thinRanked) Object.assign(gated[m], { thinReserve: thinReserveN, thinRanked,
+      displaced: thinDisplaced(m, cand, daily, { ...admitOpts, trackIndex: TRACK_INDEX }, survivors, THIN_RESERVE_BASELINE) });
   }
 
   // PLAN-FETCH-POOL-SCALING chunk 4 — clamp the cross-niche fetch-pool UNION to TOTAL_FETCH_MAX. Only
@@ -2592,9 +2597,14 @@ async function main() {
   // on this pass's market snapshot). Console-silent + screen.json-untouched (ledger-only); nothing under
   // `--admission legacy` (excluded is always [] there) or when every candidate was fetched. The rows carry
   // NO itemId, so every suggestion→fill joiner skips them (see suggestlog.mjs's aggregate-row block).
+  // TR2 (BT7): the same row carries the thin reserve, the thin lane's ids in rank order, the non-thin rows displaced
+  // against THIN_RESERVE_BASELINE, and big10m = fetched survivors (held lots included) at admission mid ≥ BIG_TICKET_GP.
   for (const m of RUN_MODES) {
-    const ex = excludedShadow(gated[m].excluded);
-    if (ex) logSuggestions('screen', { mode: m, params: SCREEN_PARAMS }, [{ excluded: ex, prePool: gated[m].cand.length }]);
+    const g = gated[m], ex = excludedShadow(g.excluded), tr2 = g.thinReserve != null;
+    const displaced = tr2 ? g.displaced.map(c => c.id) : [];
+    const big10m = tr2 ? g.survivors.filter(c => c.mid != null && c.mid >= BIG_TICKET_GP).length : 0;
+    if (ex || displaced.length || big10m || (tr2 && g.thinRanked.length)) logSuggestions('screen', { mode: m, params: SCREEN_PARAMS }, [{ excluded: ex || [], prePool: g.cand.length,
+      ...(tr2 ? { thinReserve: g.thinReserve, thinIds: g.thinRanked, displacedVs: THIN_RESERVE_BASELINE, displaced, big10m } : {}) }]);
   }
 
   // fetch each unique survivor's series ONCE (shared across modes in --mode all; cached on disk), quote it.

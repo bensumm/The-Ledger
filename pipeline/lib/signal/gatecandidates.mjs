@@ -97,6 +97,8 @@ export const DEFAULT_THRESHOLDS = {
 };
 // Default rank/slice sizing (screen-flip-niches.mjs's --thin-reserve / --top defaults).
 export const THIN_RESERVE_DEFAULT = 6;
+// TR2's displacement baseline: the thin reserve before PLAN-BIG-TICKET ruling 2.
+export const THIN_RESERVE_BASELINE = 6;
 // RISING_RESERVE_DEFAULT (Steps 3+4) — fetch-pool slots reserved for the highest-proxyDrift risers, the
 // absorbed `rising` niche mechanism (see rankAndSlice). Small + bounded (a named PLACEHOLDER, rule 4).
 export const RISING_RESERVE_DEFAULT = 6;

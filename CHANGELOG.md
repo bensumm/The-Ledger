@@ -8,6 +8,15 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## pipeline 2026-12-01 — PLAN-BIG-TICKET BT7a (TR2): what a thin-reserve slot displaces (no APP_VERSION bump)
+
+`thinDisplaced` (`admission.mjs`) is the non-thin survivors at a baseline reserve minus the survivors at the live one,
+both pools on one rotation clock. The screen's existing per-niche admission aggregate row in `suggestions.jsonl` now
+carries `thinReserve`, `thinIds` (the thin lane in rank order, so the slots past the baseline are identifiable),
+`displacedVs` (`THIN_RESERVE_BASELINE`, 6) with the `displaced` ids, and `big10m` (fetched survivors, held lots included, at
+admission mid ≥10m); none of them under `--admission legacy`. `--verbose` prints one `thin reserve N displaced k vs 6: …`
+line per niche. Default output is unchanged. Tests: `admission.test.mjs`.
+
 ## pipeline 2026-12-01 — PLAN-BIG-TICKET BT3: the multi-week base and the declaration prompt come from the scripts (no APP_VERSION bump)
 
 `verify-pick.mjs` appends `base <N>d live p<pos> ↗|↘ <older extreme> (MM-DD) → <newer> (MM-DD)` to the line of a bid

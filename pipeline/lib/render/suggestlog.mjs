@@ -113,7 +113,10 @@
  * ADMISSION-EXCLUSION AGGREGATE ROWS. Each screen pass also appends ONE aggregate line per niche recording the
  * CROWDED-OUT set — every gated candidate that never got a fetch slot (pickFetchPool's `excluded` report, incl.
  * 'total-fetch-max' trims), shaped by excludedShadow below. The WHOLE row is { ts, script:'screen', mode,
- * params, prePool, excluded:[{ id, reason, preRank?, expGpDay? }, …] }: ADMISSION TELEMETRY, NOT suggestions.
+ * params, prePool, excluded:[{ id, reason, preRank?, expGpDay? }, …], thinReserve?, thinIds?, displacedVs?, displaced?, big10m? }:
+ * ADMISSION TELEMETRY, NOT suggestions. BT7 TR2 (absent under --admission legacy): thinIds = thin-lane ids in rank order;
+ * displaced = non-thin ids the reserve pushed out against a reserve of displacedVs; big10m = fetched survivors (held
+ * lots included) at admission mid ≥ BIG_TICKET_GP.
  * ⚠ They carry NO `itemId` KEY AT ALL — the property is absent, not null, and so are `class`, `verdict`,
  * `quickBuy`, `mom` and `regime`. Every joiner (retroJoin, join-outcomes, join-window-clears, report-retro)
  * skips them via a LOOSE `== null` test, and analyze-record.mjs skips them before its noKey health counter so
