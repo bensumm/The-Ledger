@@ -18,6 +18,9 @@ import { windowStats, hourProfile, reachMargin, reachMarginTrigger, recencySplit
 import { breakEven, QUICK_FRESH_MIN } from '../../js/quotecore.js';
 import { netMargin, isBond } from '../../js/money-math.js';
 import { MODE_KEYS } from '../../js/flip-niches.mjs';
+import { open as openArchive } from '../lib/market/archive.mjs';
+import { history1h, deepRange } from '../lib/market/archive-series.mjs';
+import { isBigTicketUnit } from '../lib/thesis/watchstate.mjs';
 
 const TRIO = path.join(path.dirname(fileURLToPath(import.meta.url)), 'read-window-range.mjs');
 const USAGE = `usage: node pipeline/commands/verify-pick.mjs "<item>@<bid>:<ask>[@<flip-niche>]" [...more] [--why]   niche: ${MODE_KEYS.join('|')} (default band)
@@ -160,11 +163,27 @@ export function judge(f) {
 }
 
 const reach = l => l && fin(l.hit) && l.n > 0 ? `${l.hit}/${l.n}` : '—';
+// BT3: the multi-week base (read-window-range --trajectory --lookback's deep range). Description only: no rule reads it,
+// and a low position is a caution at the extremes, never a credit.
+export const BASE_LOOKBACK_DAYS = 45;
+export function baseRange(deep, live) {
+  if (!deep || deep.basis.archiveFrom == null) return null;
+  const st = windowStats(deep.series, { nights: BASE_LOOKBACK_DAYS, wStart: 0, wEnd: 0 });
+  const dr = st && st.days.length ? deepRange(st.days, live ? (live.low ?? live.high ?? null) : null) : null;
+  return dr && { n: st.days.length, pos: dr.pos, floor: dr.floor, ceiling: dr.ceiling, floorDay: dr.floorDay, ceilingDay: dr.ceilingDay };
+}
+// Older extreme first, so a faller (ceiling then floor) reads ↘ and is never mistaken for a base.
+const baseToken = b => {
+  if (!b) return [];
+  const md = k => k.slice(5), lo = [b.floor, b.floorDay], hi = [b.ceiling, b.ceilingDay];
+  const [a, z] = b.floorDay <= b.ceilingDay ? [lo, hi] : [hi, lo];
+  return [`base ${b.n}d live p${fin(b.pos) ? Math.round(b.pos * 100) : '—'} ${a === lo ? '↗' : '↘'} ${fmt(a[0])} (${md(a[1])}) → ${fmt(z[0])} (${md(z[1])})`];
+};
 const SHOWN = { FAIL: 'NOT NOW' };
 export function formatLine(f, j) {
   const left = fin(f.limit?.remaining) ? `${fmt(f.limit.remaining)} left` : 'limit left —';
   return [`${SHOWN[j.status] ?? j.status} ${f.name} ${fmt(f.bid)}→${fmt(f.ask)} ${signed(f.net)} BE ${fmt(f.be)}`,
-    `reach bid ${reach(f.day?.bid)} ask ${reach(f.day?.ask)} (peak ask ${reach(f.peak?.ask)})`, left,
+    `reach bid ${reach(f.day?.bid)} ask ${reach(f.day?.ask)} (peak ask ${reach(f.peak?.ask)})`, left, ...baseToken(f.base),
     ...j.fails, ...(j.warns.length ? ['warn: ' + j.warns.join('; ')] : []), ...(j.unknowns.length ? ['unknown: ' + j.unknowns.join('; ')] : [])].join(' · ');
 }
 
@@ -180,7 +199,7 @@ export function formatWhy(f) {
   ].map(s => '    ' + s).join('\n');
 }
 
-export function fieldsFrom({ name, bid, ask, niche = null, trio, series, latest, limit, bond = false, now = new Date() }) {
+export function fieldsFrom({ name, bid, ask, niche = null, trio, series, latest, limit, bond = false, deep = null, now = new Date() }) {
   const ageMin = t => fin(t) ? (now / 1000 - t) / 60 : null;
   const live = latest && { low: latest.low ?? null, high: latest.high ?? null, lowAgeMin: ageMin(latest.lowTime), highAgeMin: ageMin(latest.highTime) };
   const isStale = age => !(fin(age) && age <= QUICK_FRESH_MIN);
@@ -194,7 +213,7 @@ export function fieldsFrom({ name, bid, ask, niche = null, trio, series, latest,
   const trioLeg = (l, hit) => l ? { hit, n: l.nDays, recency: l.recency, rm: l.reachMargin } : null;
   const pk = trio?.windowScored?.peak;
   return {
-    name, bid, ask, niche, bond, be: breakEven(bid), net: netMargin(bid, ask), maxBuy: trio?.exit?.maxBuy, live, fold: trio?.fold ?? null, limit,
+    name, bid, ask, niche, bond, base: isBigTicketUnit(bid) ? baseRange(deep, latest) : null, be: breakEven(bid), net: netMargin(bid, ask), maxBuy: trio?.exit?.maxBuy, live, fold: trio?.fold ?? null, limit,
     track: st ? formatFloorCeiling(floorCeilingTrack(st.days, { forming: st.forming }), fmt) : null,
     day: st && { bid: dayLeg('bid', bid), ask: dayLeg('ask', ask), todayLow: st.forming?.low ?? null },
     peak: trio ? { resolved: trio.window?.resolvedFrom === 'peak', window: trio.window, level: pk?.level, gap: pk?.user?.gap ?? null, rarelyPrints: trio.exit?.rarelyPrints,
@@ -217,12 +236,15 @@ function readBuys() {
   } catch { return null; }
 }
 
-async function checkPick(p, { map, buys, latest = fetchLatest }) {
+function readArchive() { try { return openArchive(undefined, { readonly: true }); } catch { return null; } }
+
+async function checkPick(p, { map, buys, latest = fetchLatest, archive = null }) {
   const r = map?.resolve(p.item);
   if (!r) return { name: p.item + ' (not in the item mapping)', bid: p.bid, ask: p.ask, be: breakEven(p.bid), net: netMargin(p.bid, p.ask) };
   const or = v => v.catch(() => null);
   const [live, series, trio] = await Promise.all([or(latest(r.id)), or(fetchTs(r.id, '1h')), or(runTrio(r.id, p))]);
-  return fieldsFrom({ name: r.name, bid: p.bid, ask: p.ask, niche: p.niche, trio, series, latest: live, bond: isBond(r.id),
+  const deep = archive && isBigTicketUnit(p.bid) ? history1h(archive, r.id, series, { days: BASE_LOOKBACK_DAYS + 1 }) : null;
+  return fieldsFrom({ name: r.name, bid: p.bid, ask: p.ask, niche: p.niche, trio, series, latest: live, bond: isBond(r.id), deep,
     limit: buys && limitWindow({ buys: buys.get(r.id) || [], limit: map.byId[r.id]?.limit ?? null }) });
 }
 
@@ -285,7 +307,7 @@ async function runScan(n, opts) {
   const skipped = [c.bonds && `${c.bonds} bond skipped`, c.unpriced && `${c.unpriced} unpriced skipped`].filter(Boolean).join(', ');
   console.log(`scan dump ${ageMin(payload.generatedAt)}m old: checking ${c.picks.length} (${c.digest} digest + churn + top ${Math.min(n, c.bandTotal)} of ${c.bandTotal} band)${skipped ? ', ' + skipped : ''}`);
   const [map, bulk] = await Promise.all([loadMapping().catch(() => null), jget(API + '/latest').then(j => j.data, () => null)]);
-  const ctx = { map, buys: readBuys(), latest: bulk ? async id => bulk[id] ?? null : fetchLatest };
+  const ctx = { map, buys: readBuys(), latest: bulk ? async id => bulk[id] ?? null : fetchLatest, archive: readArchive() };
   const results = await mapLimit(c.picks, SCAN_CONCURRENCY, async row => {
     const f = await checkPick({ item: map ? String(row.itemId) : row.name, bid: row.bid, ask: row.ask, niche: row.mode }, ctx);
     return { row, f, j: judge(f) };
@@ -308,9 +330,9 @@ async function main() {
   }
   const picks = args.filter(a => a !== '--why').map(a => a.startsWith('--') ? null : parsePick(a));
   if (!picks.length || picks.includes(null)) { console.error(USAGE); process.exit(1); }
-  const map = await loadMapping().catch(() => null), buys = readBuys();
+  const map = await loadMapping().catch(() => null), buys = readBuys(), archive = readArchive();
   for (const p of picks) {
-    const f = await checkPick(p, { map, buys });
+    const f = await checkPick(p, { map, buys, archive });
     console.log(formatLine(f, judge(f)));
     if (why) console.log(formatWhy(f));
   }

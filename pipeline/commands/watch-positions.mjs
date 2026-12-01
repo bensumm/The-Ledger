@@ -69,7 +69,7 @@ import { FLIP_NICHES } from '../../js/flip-niches.mjs';   // RC-S1: the neutral 
 import { blindWarningLine } from '../lib/reconstruct/logblind.mjs'; // LH2 restart-blindness header line
 import { reachRelief, askReachFactor } from '../lib/signal/estimators.mjs'; // PLAN-LIQUIDITY-REACH: size/liquidity-conditioned ask-reach relief on a held lot
 import { resolve, loadPipelineConfig } from '../lib/market/compose.mjs';   // PC1 — the flag>config>default precedence resolver (routes --est-sell here)
-import { loadState, saveState, computeDeltas, advanceState, convictionGate, isBigTicketUnit, ALERT_PERSIST_MS, marginBudgetNote } from '../lib/thesis/watchstate.mjs'; // V1 cross-pass memory + V4/V7 conviction gating; PB-COPILOT-1 margin-reduction budget
+import { loadState, saveState, computeDeltas, advanceState, convictionGate, isBigTicketUnit, undeclaredPrompt, ALERT_PERSIST_MS, marginBudgetNote } from '../lib/thesis/watchstate.mjs'; // V1 cross-pass memory + V4/V7 conviction gating; PB-COPILOT-1 margin-reduction budget
 import { cycleTick, cycleNoteLines } from '../lib/timing/cyclewatch.mjs'; // PLAN-OSCILLATION-CYCLE Chunk 4 — the opt-in (--cycle) adaptive cycle-expectation loop (INFORM-ONLY, ALERTS-never-places)
 import { driftExitFrom } from '../../js/forecast.mjs'; // Chunk 1/2 — the drift-adjusted trough/peak prior the cycle loop tracks (REUSED, not forked)
 import { structuralSupport, cutTrigger, SUPPORT_LOOKBACK_DAYS } from '../lib/signal/levels.mjs';   // V2 support/cut-trigger
@@ -425,6 +425,13 @@ export function cutGapClause(it) {
   return ` · quick-sell ${fmtP(qs)} is ${parts.join(' / ')}${flick}`;
 }
 
+// BT3: the once-per-episode suffix on an undeclared big-ticket lot. The abort level is the agent's proposal, Ben's call.
+export const undeclaredStem = name => ` · undeclared — node pipeline/commands/declare-thesis.mjs set "${name}" "<plan>" --path <key> --tripwire <abort gp> --exit <gp> --until <YYYY-MM-DD>`;
+
+// A suffix rides the RENDERED line, never the verdict string briefDot and verdict matchers read.
+export const withSuffix = (lines, suffix) => suffix ? [lines[0] + suffix, ...lines.slice(1)] : lines;
+export const briefRowLines = rows => rows.map(r => briefLine(r) + (r.suffix || ''));
+
 // The note/brief sell price: the frame's exit when a declared plan governs (as plan.mjs prints), else the verdict's.
 export function heldSellAt(it, mv) {
   return (it._display && it._display.frame)
@@ -718,7 +725,7 @@ async function main() {
   const wlWindow = loadWatchlistIds({ map, tolerant: true });   // WC1: big-ticket force-include (mirrors the incidental filter's watchlist test) for the window-clear rung shadow
   for (const it of held) {
     it.gate = { escalate: false, armed: false, reason: null };
-    it._deltas = null; it._support = null; it._cutTrigger = null; it._thesis = null; it._pathCtx = null; it._display = null;
+    it._deltas = null; it._support = null; it._cutTrigger = null; it._thesis = null; it._pathCtx = null; it._display = null; it._undeclared = null;
     it._reachable = null; it._estShadow = null; it._asymShadow = null; it._windowExit = null; it._reachRead = null;
     it._fade = null;   // HF2 (PLAN-HOLD-FADE-ALERT) — the per-lot FADE read {hours, maxDeficit, minGp, trigger, rm}
     it._cycle = null;   // Chunk 4 (--cycle): the per-item cycle-expectation tick result (null unless --cycle)
@@ -824,6 +831,9 @@ async function main() {
       newState[key].displayVerdict = it._display.state.displayVerdict;
       newState[key].verdictArmedKey = it._display.state.verdictArmedKey;
       newState[key].verdictArmedSince = it._display.state.verdictArmedSince;
+      const up = undeclaredPrompt(priorState[key], { bigUnit: isBigTicketUnit(it.avgCost), declared: !!it._thesis, episodeTs: it.episodeTs });
+      newState[key].undeclaredPromptedEp = up.promptedEp;
+      it._undeclared = up.prompt ? undeclaredStem(it.name) : null;
       // V2-P4b: weigh the lot's thesis-paths + persistence-gate dominance flips (arm-then-confirm +
       // hysteresis, pathPersistence via pathsStage) against the prior state entry. pathsStage folds
       // currentPath/pathArmedKey/pathArmedSince/enteredUnder ADDITIVELY into newState[key] — this
@@ -1052,7 +1062,7 @@ async function main() {
       ? [qs.sell ? `instabuy ${Math.ceil(row.quoteAgeMin?.sell ?? 0)}m old` : null,
          qs.buy ? `instasell ${Math.ceil(row.quoteAgeMin?.buy ?? 0)}m old` : null].filter(Boolean).join(', ') + ' — not a live tick, re-quote'
       : null;
-    notes.push(...heldNoteBlock({
+    notes.push(...withSuffix(heldNoteBlock({
       name, verdict: verdictText, window: wl,
       pressure: pressureText(row.pressure, { compact: true }),
       reliableReason: row.reliable ? null : row.reliableReason,
@@ -1060,8 +1070,8 @@ async function main() {
       conviction, delta, tripwire, recovery, path: pathLine, marginBudget, reachRead: it._reachRead,
       listAt: heldLa, breakEven: be,
       fillProgress: listed || null,
-    }));
-    briefRows.push({ verdict: heldVer, name, position: heldPos, listAt: heldLa, breakEven: be });
+    }), it._undeclared));
+    briefRows.push({ verdict: heldVer, name, position: heldPos, listAt: heldLa, breakEven: be, suffix: it._undeclared });
     // YT1 (#4): the recorded session thesis for this lane, as an ADDITIONAL nested reminder AFTER the
     // guaranteed emit-contract fields (never displaces the sell/list-at line; never a verdict input).
     const th = thesisLine(thesisStore[it.id]);
@@ -1140,7 +1150,7 @@ async function main() {
   // --brief: the compact one-line-per-item book. Format is OWNED BY watchcore.briefLine (stable,
   // fixture-pinned) — the agent relays this verbatim and only ADDS judgment notes. Headline
   // (alerts) above and SUMMARY below still render; the verbose table + per-item notes are skipped.
-  const briefLines = BRIEF ? briefRows.map(briefLine) : [];
+  const briefLines = BRIEF ? briefRowLines(briefRows) : [];
 
   // V1: persist THIS pass's state (rebuilt fresh from current items) for the next pass's deltas.
   // Guarded — a save failure is silent; it must never break the pass output. (VZ1: no output ordering

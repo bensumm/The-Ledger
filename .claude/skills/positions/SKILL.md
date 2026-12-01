@@ -1,6 +1,6 @@
 ---
 name: positions
-version: 2.1
+version: 2.2
 description: Review Ben's held GE positions against the live market and produce a prioritized cut/list/hold action plan. Triggers — "how are my positions", "check the market against what I hold", "am I underwater", "should I cut/hold anything", "review my holds", "positions".
 ---
 
@@ -31,13 +31,10 @@ Run each command alone: no pipe, no redirect, no `;`, and never `node -e` over
   `read-book.mjs --lots --item "<item>"`. Buy limit left: `read-buy-limits.mjs "<item>"`.
 - **Freshness is enforced, not remembered.** Both calls sync the book first (`runLocalSync` in
   `pipeline/lib/reconstruct/sync-invoke.mjs`); do not run `sync-fills.mjs` yourself. `held basis
-  positions.json last changed Nm ago` is the time since a trade last changed the book. It is not a
-  staleness warning. Never infer freshness from elapsed time on a surface that does not sync.
+  positions.json last changed Nm ago` is time since a trade changed the book, not staleness. Never infer freshness from elapsed time on a surface that does not sync.
 - **A trade Ben made is missing (a lot, an offer, `NOT LISTED`).** _(judgment: source first)_
   Suspect Exchange Logger lag before the book: read the SUMMARY's `offer basis live log, newest
-  line Nm ago` (`monitor-offers.mjs` is the zero-lag log view). A relog or world-hop flushes
-  RuneLite; then re-run. A phone trade folds in only on
-  `sync-fills.mjs --publish`, which runs only when Ben asks.
+  line Nm ago`. A relog or world-hop flushes RuneLite; then re-run. A phone trade folds in only on `sync-fills.mjs --publish` (Ben asks).
 - **`⚠ stale live print`.** _(judgment: fresh read)_ Never quote a price or a profit off the
   flagged side. Read the fresher side it names and re-run before naming a price.
 
@@ -47,7 +44,7 @@ Run each command alone: no pipe, no redirect, no `;`, and never `node -e` over
   lots the offer rows of call 2 are the review.
 - **Incidental inventory is filtered in code** (`pipeline/commands/quote-items.mjs`: lots under
   `NOISE_OFFER_GP` unless watchlisted, collapsed to one `incidental inventory, ignored:` line). A
-  tiny loot lot that still draws a verdict is a bug to report, not a call to make.
+  tiny loot lot with a verdict is a bug to report.
 - **Personal use is per TRADE, never per item.** _(judgment: Ben-ruled)_ A mention is the
   instruction: `add-manual-fill.mjs --item "<item>" --type withdraw --qty N --time <after the buy>`
   the same turn, re-run call 1, never verdict the lot. Add to `ignored-items.json` only when Ben
@@ -116,8 +113,10 @@ one line, `overriding: <script's> → <yours> — <rule>`, then how the plan pla
 - **Declare the thesis AT ENTRY.** _(judgment: operating rule)_ Every deliberate diurnal or value
   hold: `declare-thesis.mjs set "<item>" "<plan>" --tripwire <gp> --exit <gp> --window <h-h>
   --until <YYYY-MM-DD> --path <key>`. `--path` with a numeric `--tripwire` is what gates; `--until` alone only
-  dates the plan, and the tool refuses a path with neither (`--no-tripwire` to say so on purpose). When a hold you have
-  judged keeps drawing a flip-flopping verdict for lack of one, declare it and report in one line.
+  dates the plan, and the tool refuses a path with neither (`--no-tripwire` to say so on purpose). On `· undeclared` propose a plan:
+  abort at the floor of `read-window-range.mjs --trajectory --lookback 45` or a
+  structural level; Ben confirms. When a judged hold
+  keeps flip-flopping for lack of one, declare it and report in one line.
 - **A declared lot is reported in the plan's terms.** _(judgment: Ben-ruled terse)_ Relay the plan
   line's word (`HOLD`, or `HOLD (overrode cut) · abort < Y`) and its price, which is the declared
   exit. Do not re-litigate the gate. Exit, abort and date detail only when asked or changed.

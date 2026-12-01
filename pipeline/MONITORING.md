@@ -518,15 +518,14 @@ of the numbered signals, in more detail:
        pre-TF3 watch-state entries don't re-arm).
        The frame exit is the DECLARED/diurnal level, never the 2h band top (the band top under-priced
        the diurnal exit — the 43.60m-vs-44.22m Masori leak).
-       **Chunk 2c (2026-08-12): when the exit is the DIURNAL fallback it can now carry the level-reality
-       clause** — `exit 1,904 ⚠ spike-top — typical ~1,828` — because that level can be a few-days-only
-       artifact and this line is a price to sell at. A **declared** `exitPrice` is NEVER annotated:
+       **2c:** a DIURNAL fallback exit carries the reality clause (`exit 1,904 ⚠ spike-top — typical ~1,828`),
+       and a flagged one is never the list price (BT1). A **declared** `exitPrice` is NEVER annotated:
        `reality` describes the derived cluster level, not the operator's own number. A clean or absent
        reality renders byte-identically to before. Declare it at entry:
        `node pipeline/commands/declare-thesis.mjs set "<item>" "<plan>" --tripwire <gp> --exit <gp> --window <h-h> --until <YYYY-MM-DD> --path <key>`.
-       (TF1: a `--path` declaration with NO numeric tripwire and no `--until` date is REFUSED —
-       it would look armed and gate nothing; `--no-tripwire` is the deliberate frame-only override,
-       and the CUT/UNDERWATER headline then stays live.)
+       (TF1: a `--path` with no tripwire and no `--until` is REFUSED; `--no-tripwire` overrides.)
+       **BT3:** the first watch pass on an UNDECLARED ≥10m-unit holding appends `· undeclared — node …
+       declare-thesis.mjs set …` to its note and brief line, once per episode; no abort is pre-filled.
        **Gate-2 `CUT` (PLAN-BIG-TICKET ruling 7, BT1):** an unexpired thesis above its tripwire covers
        it too — no headline, the frame shows `(machinery: CUT — 2h breakdown & underwater)`, the plan
        line `HOLD (overrode cut) … abort < X (machinery: CUT 2h-break)`. At/below the tripwire or past

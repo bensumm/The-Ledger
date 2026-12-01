@@ -2,9 +2,9 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 18450,
-    "README.md": 364966,
+    "README.md": 364954,
     "PLAN.md": 6082,
-    "pipeline/MONITORING.md": 63946,
+    "pipeline/MONITORING.md": 63905,
     "pipeline/FILLS-PIPELINE.md": 74696,
     "docs/ARCHITECTURE.md": 18741,
     "docs/FLOW.md": 15502,
@@ -19,8 +19,8 @@
     ".claude/skills/cleanup/SKILL.md": 12095,
     ".claude/skills/morning/SKILL.md": 15596,
     ".claude/skills/overnight/SKILL.md": 16984,
-    ".claude/skills/positions/SKILL.md": 19468,
-    ".claude/skills/scan/SKILL.md": 29017,
+    ".claude/skills/positions/SKILL.md": 19459,
+    ".claude/skills/scan/SKILL.md": 29012,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
     "docs/BACKLOG.md": 12925

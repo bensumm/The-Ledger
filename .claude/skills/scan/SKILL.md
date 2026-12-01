@@ -1,6 +1,6 @@
 ---
 name: scan
-version: 4.4
+version: 4.5
 description: Screen the GE market for flip opportunities and apply Ben's judgment layer over the rated output. Triggers — "find me flips", "any opportunities", "what should I buy", "screen the market", "anything in <flip-niche>", "scan".
 ---
 
@@ -152,12 +152,11 @@ estimate that passed may be pitched as it stands, labelled `(screen est.)` with 
   mid-spread flips). Never list below break-even. Never chase a softening item's buy.
 - **Tax dominates thin flips.** _(judgment: the after-tax bar)_ Under roughly 0.5% after tax is not
   worth a slot. Stable and tight is not profitable.
-- **Anchor pricing.** _(judgment: pricing nudge, n=2; the nudge itself is `pipeline/probes/anchor.mjs`)_
-  Asks sit just under a round number, bids just over it. Guards the probe cannot see: it refines a
+- **Anchor pricing.** _(judgment: pricing nudge, n=2; `pipeline/probes/anchor.mjs`)_
+  Asks sit just under a round number, bids just over it. Probe-blind guards: it refines a
   price the band already justified, never sets one; the guide counts as an anchor only when guide ≈
-  live; never cross a TIGHT band to get over a round (bones: 3,001 ate 26 of 36 gp/u and all 7,500
-  filled before a cancel); on a sell ladder, rungs straddle the round million, with nothing parked
-  just over it and under the real daily-high prints (blowpipe 11.098m stalled).
+  live; never cross a TIGHT band to get over a round (bones: 3,001 ate 26 of 36 gp/u); on a sell
+  ladder, rungs straddle the round million, with nothing parked just over it and under the real daily-high prints (blowpipe 11.098m stalled).
 - **A flagged level travels with its clause.** _(judgment: relay discipline; renderer is `realityClause` in `js/windowread.mjs`)_
   `⚠ spike-top` / `⚠ stale` never reprice the level. Quote the typical level it names, or carry the
   clause beside the number.
@@ -179,13 +178,12 @@ node pipeline/commands/verify-pick.mjs "<A>@<bid>:<ask>@<lane>" "<B>@…" --why 
 `--scan` reads the dump the scan just wrote: the digest rows, every churn row and the band rows (N = top N only)
 by net × units per window, each at the screen's pair and judged for its own lane. It prints one line
 per PASS (a PASS carrying warnings is marked) and others by reason. The second form runs
-the fresh trio at your prices; `@churn` judges a churn lap with the churn fold. `--why` adds the live
-prints and their age, max profitable buy, the peak window and its level, the fold, the floor/ceiling
-track, and each rule's result.
+the fresh trio at your prices; `@churn` judges a churn lap with the churn fold. `--why` adds the inputs
+(prints and ages, max buy, peak window, fold, floor/ceiling track) and each rule's result.
 
 - **Only a PASS at the quoted pair is pitched.** _(judgment: Ben 2026-09-21; the rules are `RULES` in `pipeline/commands/verify-pick.mjs`)_
   A PASS is not a fill guarantee. Paste its line as printed. Re-recommending later or before he places
-  (prices are point-in-time) means re-running it; a dump row or an earlier run is not validation (495 chinchompas bought off a stale row).
+  means re-running it; a dump row or an earlier run is not validation (495 chinchompas bought off a stale row).
 - **"Nothing clears today" only after `--scan`.** _(judgment: Ben 2026-09-21)_ Never from the digest
   rows alone, and never lower the bar to produce a pick.
 - **Read the floor/ceiling track before pitching a PASS.** _(judgment: read call; the line is `formatFloorCeiling` in `js/windowread.mjs`)_
@@ -193,8 +191,7 @@ track, and each rule's result.
   is a prompt; the per-day lows and highs are the signal.
 - **NOT NOW.** _(judgment: what to do next)_ Drop the row silently. You may re-price ONCE from the
   failure's own numbers (bid above max profitable buy → bid at or under it) and re-verify at the new
-  exact prices. Never soften it into a caveat. It means the pair, not the
-  item.
+  exact prices. Never soften it into a caveat; it means the pair, not the item.
 - **UNKNOWN is never pitched.** _(judgment: what to do next)_ `--why` names the missing read (an old print
   included); say "unverified, re-check later" on its lane line.
 - **Warnings do not change the status; each changes the pitch.** _(judgment: one line each; they are `WARN_RULES` in `pipeline/commands/verify-pick.mjs`)_
@@ -203,24 +200,24 @@ track, and each rule's result.
   - `ask … above the peak window's level`: re-verify with the ask at that level. If that is under
     break-even, or the ask's recent split is 0/3, it is not a pick.
   - `reach ⚠ stale`: the full count is rosier than the recent days. Trust the recent split. On a bid
-    it means "do not assert the fill" (Hydra leather 13.44m, recent 0/3, live 90k above).
-  - `bid touched on 0/N recent days and live … above it`: a deep resting bid. Fine as optionality,
-    never the plan.
+    it means "do not assert the fill" (Hydra leather).
+  - `bid touched on 0/N recent days and live … above it`: a deep resting bid: optionality, never
+    the plan; plan the exit before the fill.
   - `no buy limit listed (not unlimited)`: size conservatively off volume and say the limit is unknown.
   - `stale live print`, `ask reached only k/N`: placeholders. State the age; never pitch before checking
     the ask vs `read-trajectory.mjs "<item>" --lookback 45` highs (Masori, 11-30).
+- **A ≥10m bid carries `base <N>d live p<pos> ↗|↘ <older> → <newer>`.** _(judgment: adverse selection)_ ↘ is a faller, not
+  a base: a deep bid there fills just as it breaks down. A low `p` is not a credit.
 - **Depth softens a low BID count, nothing else.** _(judgment: read call; the deep-book clause is `avgBoundRead` in `js/windowread.mjs`)_
-  On a deep book a bare low touch count or recent split on the bid is not a reject (ruby dragon bolts
-  skipped off `touched 0/14` on a 349k/d book). On a thin book stay near the centre. An ask at the
+  On a deep book a bare low touch count or recent split on the bid is not a reject (ruby bolts
+  skipped at `touched 0/14` on a 349k/d book). On a thin book stay near the centre. An ask at the
   extreme of its distribution (the `pXX` on the quote's `⊙ reach/placement` line) or a band top that
   reached about 0 of 7 days is an artifact on any book (Dharok's, ruby bolts).
 - **Margin is max-buy minus bid, never ask minus bid.** _(judgment: arithmetic discipline; `maxBuyForExit` in `js/quotecore.js`)_
   The Tormented synapse subtraction overstated margin about 4x.
 - **A deeper look is the same tool, not a script of your own.** _(judgment: tool `pipeline/commands/read-window-range.mjs`)_
-  `--window peak|dip` literals, never hand-typed hours (`0-23` is all-day, and all-day reach once
-  hid a peak window reading 0/3). `--hourly --days 3` answers "is it stepping down by the hour".
-  `read-trajectory.mjs "<item>" --lookback 45` is the multi-week trajectory for a spike, a `basing` tag or a
-  big-ticket entry.
+  `--window peak|dip` literals, never hand-typed hours (`0-23` once hid a peak window). `--hourly --days 3` answers "is it stepping down by the hour".
+  `read-trajectory.mjs "<item>" --lookback 45` is the multi-week trajectory for a spike or a `basing` tag.
 
 ### C. Size and capital
 

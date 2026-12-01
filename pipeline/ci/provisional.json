@@ -139,5 +139,13 @@
       "pipeline/lib/signal/levels.mjs",
       "pipeline/lib/thesis/watchstate.mjs"
     ]
+  },
+  {
+    "id": "bigticket-base-token",
+    "decideBy": "2027-02-28",
+    "passTest": "BT6's pre-registered base-position stratum (join-cut-outcomes.mjs, PLAN-BIG-TICKET): top vs bottom tercile of base position at the fill differ on the arm-b outcome with the interval excluding zero; otherwise DELETE the verify-pick base token",
+    "files": [
+      "pipeline/commands/verify-pick.mjs"
+    ]
   }
 ]

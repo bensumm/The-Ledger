@@ -1290,8 +1290,8 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     `alerts[]` (level `'FADE'`, additive beside any CUT; fires on `reachMarginTrigger` where the
     big-ticket/watchlist reach read runs OR `hoursUnderProfile ≥ FADE_MIN_HOURS` on every held lot —
     the measured bar, see `join-fade-outcomes.mjs`) — and the CUT/CUT-CANDIDATE magnitude clause
-    (`cutGapClause`: signed quick-sell gap vs cost/BE, `[flicker]` at ≤ `FLICKER_GP`; the /positions override rule keys on the tag; BT1 ends every held
-    alert `· cause: <gate>` and moves the breached cut-trigger to the support note). Both fixture-pinned
+    (`cutGapClause`: signed quick-sell gap vs cost/BE, `[flicker]` at ≤ `FLICKER_GP`; the /positions override keys on it; BT1 adds `· cause:`, no
+    cut-trigger suffix). Both fixture-pinned
     in `pipeline/test/fade-alert.test.mjs`; the app never reads `watch.json` (grep-verified). Each
     held lot computes the pressure band (`reachableBand`) and shadow-logs it as the lean `reachable`
     ledger field (inform-only; `reachable` is bid/band-only since the retirement). The DE3 two-lens render clause
@@ -1372,7 +1372,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     (anchor + Σ sells-after-tax − Σ buys − resting escrow, via `lib/derive-cash-tiers.mjs`); `<amount>` =
     re-anchor the `.capital-state.json` starting point — the total-capital denominator `watch-positions.mjs`'s
     SUMMARY reads),
-    `verify-pick.mjs` (named FAIL rules over `read-window-range.mjs --json` plus a full-day read; a pick may end `@<flip-niche>`, forwarded as `--niche` for band/churn/scalp (others warn); `--scan [N]` checks the last screen dump's digest, churn and top N band `laneRows` and refuses one over 30 min old; writes nothing; `verify-pick.test.mjs`),
+    `verify-pick.mjs` (named FAIL rules over `read-window-range.mjs --json` plus a full-day read; a pick may end `@<flip-niche>`, forwarded as `--niche` for band/churn/scalp (others warn); `--scan [N]` checks the last screen dump's digest, churn and top N band `laneRows` and refuses a stale one; a ≥10m bid adds the archive `base` token (BT3); writes nothing; `verify-pick.test.mjs`),
     `read-window-range.mjs` (né `nightlows.mjs` — time-of-day
     range read / overnight fill-realism scoring; `--window` accepts `peak`/`dip`,
     resolved PER ITEM off that item's own `hourProfile`; `--window 0-23` omits hour 23;
@@ -3153,8 +3153,8 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     position), THE PIN (`HOLD — ask filling` renders the same verdict on compact + verbose off one
     `ctx.position.mv`), and the CONVICTION PIN (an armed-not-escalated Gate-D CUT-CANDIDATE is
     consistent on both surfaces, then escalates once the underwater streak persists ≥ `ALERT_PERSIST_MS`)),
-    `alert-cause.test.mjs` (BT1 — `cause:` tokens, hold tags, ruling 7, the episode rule),
-    `cut-trigger-context.test.mjs` (BT2 — no structural headline on a ≥10m unit; the support note stays),
+    `alert-cause`, `cut-trigger-context`, `bigticket-base.test.mjs` (PLAN-BIG-TICKET BT1–BT3: `cause:`, ruling 7,
+    episodes; no structural headline on ≥10m units; the base token and the `undeclared` prompt),
     `subfloor.test.mjs` (P6c — the empty-result sub-floor fallback: `subFloorFallback`'s relaxation
     ladder identifies WHICH floor emptied the flip-niche (min-gpd vs liquidity), never relaxes the two-sided
     gate or the thesis edge (null when those emptied it), the honest `subFloorLabel` wording, the

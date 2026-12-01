@@ -41,6 +41,17 @@ const THESIS_PATH = path.join(HERE, '..', '.cache', 'session-thesis.json');
 const HOLD_THESIS_PATH = path.join(HERE, '..', '..', 'hold-thesis.json');   // TRACKED repo-root store (P4a path decl)
 const BID_THESIS_PATH = path.join(HERE, '..', '..', 'bid-thesis.json');     // TRACKED repo-root store (FD4 bid decl)
 
+// BT3: refuse a placeholder or non-numeric value rather than silently keeping the old one. PURE; error text or null.
+export function placeholderFlagError(flags) {
+  for (const k of ['tripwire', 'exit', 'path']) {
+    const v = flags[k];
+    if (v == null) continue;
+    if (String(v).includes('<')) return `--${k} "${v}" is a placeholder: fill in a real value`;
+    if (k !== 'path' && !Number.isFinite(parseGp(v))) return `--${k} "${v}" is not a number (gp, e.g. 15.5m)`;
+  }
+  return null;
+}
+
 /* TF1 — the PURE path-declaration gate: a failure condition (numeric tripwire / date horizon) or
    the explicit `--no-tripwire` frame-only override, else { ok:false, reason }. */
 export function pathDeclGate({ tripwire = null, horizon = null, noTripwire = false } = {}) {
@@ -136,6 +147,8 @@ async function main() {
 
   if (cmd === 'set') {
     if (pos.length < 2) { usage(); process.exit(1); }
+    const bad = flags.path ? placeholderFlagError(flags) : null;
+    if (bad) { console.error(`! REFUSED — ${bad}`); process.exit(1); }
     const { id, name } = await resolveId(pos[0]);
     const thesis = pos.slice(1).join(' ');
     // P4a: `--path` ALSO declares the path-engine entry path into the tracked hold-thesis store (the
@@ -146,7 +159,6 @@ async function main() {
       const prev = holdThesisFor(hstore, id) || {};
       const enteredUnder = flags.enteredUnder != null ? flags.enteredUnder
         : (prev.enteredUnder != null ? prev.enteredUnder : flags.path);   // first declaration = entered under this path
-      // VN-2: parseable --tripwire/--exit/--window ride the entry; omitted/unparseable preserves (never clobbers to null).
       const trip = flags.tripwire != null && Number.isFinite(parseGp(flags.tripwire)) ? parseGp(flags.tripwire) : (prev.tripwire ?? null);
       const exit = flags.exit != null && Number.isFinite(parseGp(flags.exit)) ? parseGp(flags.exit) : (prev.exitPrice ?? null);
       const win = flags.window != null ? flags.window : (prev.window ?? null);

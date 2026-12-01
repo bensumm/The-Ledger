@@ -229,6 +229,13 @@ export function marginBudgetNote(state) {
 // BT2: the per-unit big-ticket class (unit cost ≥ BIG_TICKET_GP); both convictionGate callers pass it.
 export const isBigTicketUnit = avgCost => avgCost != null && avgCost >= BIG_TICKET_GP;
 
+// undeclaredPrompt — BT3: once per holding episode; the caller persists promptedEp on the entry every pass.
+export function undeclaredPrompt(prior, { bigUnit, declared, episodeTs }) {
+  const ep = episodeTs ?? 'none', had = prior && prior.undeclaredPromptedEp != null ? prior.undeclaredPromptedEp : null;
+  const prompt = !!(bigUnit && !declared && had !== ep);
+  return { prompt, promptedEp: prompt ? ep : had };
+}
+
 /* PURE. The V4 arm-then-confirm ESCALATION decision — decides ONLY whether a held-lot verdict is
    allowed to become a HEADLINE ⚠ ALERT this pass. It does NOT change any verdict string (momVerdict
    is untouched) and NOT any pricing; watch-positions.mjs consumes { escalate, armed, reason } to route an

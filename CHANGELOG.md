@@ -8,6 +8,22 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## pipeline 2026-12-01 — PLAN-BIG-TICKET BT3: the multi-week base and the declaration prompt come from the scripts (no APP_VERSION bump)
+
+`verify-pick.mjs` appends `base <N>d live p<pos> ↗|↘ <older extreme> (MM-DD) → <newer> (MM-DD)` to the line of a bid
+≥10m per unit; `p` is the live instasell's position and the arrow says whether the range rose or fell, so a downtrend
+is never read as a base (`isBigTicketUnit`): the
+45-day deep range from the local archive, the same `history1h` + `deepRange` read as `read-window-range --trajectory
+--lookback 45`. No archive rows, no token; no fetch; no rule reads it, so the status never moves. It costs one archive
+read per big pick. Watch appends `· undeclared — node pipeline/commands/declare-thesis.mjs set …` AFTER rendering the note and `--brief` line
+(so the dot and verdict matchers never see it) of
+an undeclared ≥10m-unit holding on the first pass of each holding episode (`undeclaredPrompt`, `watchstate.mjs`), with
+no abort level filled in. Quote does not print it: it never writes watch state. declare-thesis now refuses a placeholder or non-numeric
+`--tripwire`/`--exit` (and a placeholder `--path`) instead of keeping the old value. `/scan` 4.5 adds an adverse-selection
+line on the token and drops big-ticket entries from the 45-day trajectory step only for the base range (the ask-vs-highs
+check still uses `read-trajectory --lookback 45`); `/positions` 2.2 acts on `· undeclared`.
+`provisional.json` `bigticket-base-token` is settled by BT6's base-position stratum. Tests: `bigticket-base.test.mjs`.
+
 ## pipeline 2026-12-01 — PLAN-BIG-TICKET BT2: the cut-trigger is context on big-ticket units (no APP_VERSION bump)
 
 `convictionGate` takes `bigTicketUnit` (unit cost ≥ `BIG_TICKET_GP`, the per-unit reading `screen-flip-niches.mjs`

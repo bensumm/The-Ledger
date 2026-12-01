@@ -1,6 +1,6 @@
 # PLAN-BIG-TICKET — stop the tool ordering panic cuts on big-ticket lots, then measure what to relax
 
-Status: **DRAFT v2 (2026-12-01): Ben's rulings recorded, one adversarial review folded in. BT1 shipped e54c604; BT2 built 2026-12-01 (sha on landing).**
+Status: **DRAFT v2 (2026-12-01): Ben's rulings recorded, one adversarial review folded in. BT1 shipped e54c604; BT2 shipped 84ed0d0; BT3 built 2026-12-01 (sha on landing).**
 Chunk prefix `BT`. Plan slot: this is the fourth open plan (target five, `lint-budget.mjs` `PLAN_TARGET`). The first
 executor commit adds the README entry for this file (rule 8); the drafting session could create only the plan.
 
@@ -167,14 +167,14 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
 - Test: table test, one tag per action; mutation: swap the fixture's gate and the cause token must change; a breach
   with a Gate-2 cause prints no cut-trigger suffix.
 
-**BT2 — cut-trigger is context until it earns more (B). DELETE the order. BUILT 2026-12-01.**
+**BT2 — cut-trigger is context until it earns more (B). DELETE the order. SHIPPED 84ed0d0.**
 - Remove the structural-support escalation from headline alerts for lots ≥10m per unit; keep the note.
 - `provisional.json` `cut-trigger-level`, with a test of *this* level: BT6 cell 3 (below). If cell 3 is null or not
   run by the decide-by date, DELETE `cutTrigger` and keep support as description.
 - Files: `watch-positions.mjs`, `provisional.json`, `positions/SKILL.md`, `MONITORING.md`. Test: a pump-then-retrace
   daily-low fixture asserts no headline; mutation: restoring the escalation fails it.
 
-**BT3 — the multi-week read and the declaration prompt come from the script (E, K). ENCODE.**
+**BT3 — the multi-week read and the declaration prompt come from the script (E, K). ENCODE. BUILT 2026-12-01.**
 - `verify-pick.mjs` appends one token to its existing line when the bid is ≥10m:
   `base <N>d p<pos> <floor>–<ceiling>` from `history1h`/`deepRange` (archive only). **Description only**: it moves no
   status, and the skill line says a low position is not a credit.
