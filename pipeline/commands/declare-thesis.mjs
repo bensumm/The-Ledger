@@ -19,7 +19,7 @@
    BOTH stores — FIX 2, 2026-07-13 — so a cleared plan can't leave a gating exit/tripwire behind.)
 
    TF1/TF3 — a `--path` declaration with no failure condition REFUSES exit 1 (`pathDeclGate`;
-   `--no-tripwire` overrides); `--until <YYYY-MM-DD>` → `horizon` (render-only; beyond-TTL warns).
+   `--no-tripwire` overrides); `--until <YYYY-MM-DD>` → `horizon` (frame lapse; past it no Gate-2 CUT cover; beyond-TTL warns).
 
    FD4 — `bid`/`bid-clear` declare/clear a DEEP/LONG resting-bid intent into TRACKED root bid-thesis.json (bidthesis.mjs): silences watch's stale-bid flag until TTL, gates nothing else.
 
@@ -176,7 +176,7 @@ async function main() {
       saveHoldThesis(HOLD_THESIS_PATH, next);
       console.log(`declared plan for ${name} (${id}): path=${flags.path} enteredUnder=${enteredUnder}`
         + `${trip != null ? ` tripwire=${trip}` : ''}${exit != null ? ` exit=${exit}` : ''}${win != null ? ` window=${win}` : ''}`
-        + `${untilDate != null ? ` until=${horizon} (frame lapses LOUDLY past it — render-only, never gates)` : ''} (hold-thesis.json)`);
+        + `${untilDate != null ? ` until=${horizon} (frame lapses LOUDLY past it, and the Gate-2 CUT cover ends)` : ''} (hold-thesis.json)`);
       if (trip == null)
         console.log(`⚠ frame-only declaration: NO numeric tripwire — the convictionGate stays un-armed, so the CUT/UNDERWATER headline stays LIVE for this lot.`);
       if (untilDate != null && untilDate.getTime() > ttlEnd.getTime())

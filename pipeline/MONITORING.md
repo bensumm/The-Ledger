@@ -102,9 +102,8 @@ Print-only — it never writes trade data. Each run emits:
      the instabuy: **controlled loss-taking** to free the capital, never "staying ahead of the
      drop" (you can't outrun a fall by chasing your own ask down — the sell-side framing below).
      **LIST-TO-CLEAR** = list at the instabuy to clear (a softer clear when the book can absorb it).
-     A Gate-2 breakdown **CUT** on a lot with a declared thesis still ABOVE its tripwire is *annotated*
-     with the tripwire context (VN-4 — still fires + headlines + escalates, never silenced; see the
-     thesis-silence invariant block below for the exact rendered form).
+     A Gate-2 breakdown **CUT** on a lot whose declared thesis is still ABOVE its tripwire renders as the
+     plan with the CUT in its machinery parens, no headline (PLAN-BIG-TICKET ruling 7; thesis block below).
    - **D-escalation — persistence.** Clean `mom` but the band has printed below break-even
      **through a liquid (busy-hour) window** → **CUT-CANDIDATE**: a genuine daily trough
      recovers when the book fills, so this is persistence, not the clock. This is what stops a
@@ -417,9 +416,9 @@ field is a nested (4-space) sub-line. **Fixed field order:**
 1. **verdict** — momVerdict/offerVerdict action's first sentence (+ window read's key number, an
    optional compact `pressure buy 1.4×` flow token, and a `⚠ <reason>` soft-quote flag).
 2. **conviction-state** (V4/V7 + TG1) — the arm-then-confirm note, when armed (a TG1 thesis-armed
-   lot shows the per-thesis expected-underwater line instead). Omitted when not armed.
+   lot shows the per-thesis line — `expected-underwater` or `CUT (2h-break) covered`). Omitted when not armed.
 3. **Δ-since-last** (V1) — cross-pass delta, when informative.
-4. **structural tripwire** (V2) — `support X · cut-trigger Y`, when computable.
+4. **structural tripwire** (V2) — `support X · cut-trigger Y [· live through it]`, when computable.
 4a. **recovery-read** (V6, ADVISORY) — `recovery-read: likely recovers|drops|uncertain — <drivers>`;
    only on a non-clean lot. Decision SUPPORT, never a verdict/alert input.
 4b. **dominant path** (V2-P4b, decision SUPPORT) — the persistence-gated `path <current> 0.6 ·
@@ -444,10 +443,12 @@ of the numbered signals, in more detail:
    lesson). An item also alerts if it's simply UNDERWATER (`instabuy < break-even`) or its
    multi-day regime is FALLING.
    **CUT magnitude + `[flicker]` (HF3, PLAN-HOLD-FADE-ALERT):** CUT / CUT-CANDIDATE alert text
-   carries the quick-sell's signed gap vs cost and vs BE (`cutGapClause`, watch-positions.mjs), a
-   `[flicker]` tag when |gap to BE| ≤ `FLICKER_GP` (the /positions override rule permits an override
-   ONLY on that tag), and `through cut-trigger <t>` when the quick-sell has printed through the V2
-   trigger — a −3 gp flicker and a −76 gp break no longer print the same word.
+   carries the quick-sell's signed gap vs cost and vs BE (`cutGapClause`, watch-positions.mjs) and a
+   `[flicker]` tag when |gap to BE| ≤ `FLICKER_GP` (the /positions small-lot override keys on it).
+   **`cause:` (BT1):** every held-verdict alert (not FADE/bids) ends `· cause: <gate>` — `2h-break`, `persistence` (Gate D),
+   `support` (structural break), `underwater`, `falling`, `no-read`, `diurnal`, `shock` — its one
+   firing gate (`heldCause`, item-context.mjs). The support level never suffixes an alert: it is the
+   held note's own line (item 4), marked `live through it` when breached.
    - **Conviction gating — arm-then-confirm, TIME-based (V4 + V7); the DISPLAYED label is gated
      too (VN-1).** Whether a verdict becomes a *headline* ⚠ ALERT is gated by the pure
      `convictionGate()` (`lib/watchstate.mjs`). The RAW verdict string (`momVerdict`, what the
@@ -470,9 +471,9 @@ of the numbered signals, in more detail:
      longer manufactures faster alerts — sensitivity is independent of the /loop cadence (the fix for
      the 1-min-cadence flicker headlines). The persistence is measured from `underwaterSince` /
      `belowSupportSince` / `breakdownSince` timestamps carried across passes.
-     - the **Gate-2 breakdown `CUT` is EXEMPT** — it escalates IMMEDIATELY, unconditionally, never
-       time-gated (a live 2h breakdown while underwater is not a thing to sit on; the byte-identical
-       invariant). Note `LIST-TO-CLEAR` also carries `gate:2` but its verdict string is
+     - the **Gate-2 breakdown `CUT` is EXEMPT** — it escalates IMMEDIATELY, never time-gated (a live
+       2h breakdown while underwater is not a thing to sit on), unless a declared thesis covers it
+       (thesis block below). Note `LIST-TO-CLEAR` also carries `gate:2` but its verdict string is
        `LIST-TO-CLEAR`, not `CUT`, so it is NOT exempt — it IS gated (next bullet);
      - a **Gate-D clean-momentum `CUT-CANDIDATE`** must stay underwater-liquid for **≥ `ALERT_PERSIST_MS`**
        before it headlines. Before that → **ARMED**: a visible note (`CUT-CANDIDATE armed — underwater
@@ -504,7 +505,7 @@ of the numbered signals, in more detail:
        **VN-2 render frame (label re-shaped by TF3, PLAN-THESIS-FRAME 2026-09-09):** on both console
        surfaces a declared lot above its tripwire also RENDERS as the plan —
        `PLAN <path> · day k/n · exit <declared exitPrice, or the diurnal ASK off the
-       in-hand 1h series on watch-positions.mjs, else "exit per plan"> @ <window>h local · abort < <tripwire>
+       in-hand 1h series (`thesisDiurnalExit`), else "exit per plan"> @ <window>h local · abort < <tripwire>
        · until <date> (machinery: <read>)` — via the shared display layer (`heldDisplay`). The
        `day k/n`/`until` segments render only when `horizon` carries a `YYYY-MM-DD` date
        (`declare-thesis --until`; day 1 = the declaration day); the `(machinery: …)` parens show the
@@ -526,18 +527,11 @@ of the numbered signals, in more detail:
        (TF1: a `--path` declaration with NO numeric tripwire and no `--until` date is REFUSED —
        it would look armed and gate nothing; `--no-tripwire` is the deliberate frame-only override,
        and the CUT/UNDERWATER headline then stays live.)
-       **Invariants:** the Gate-2 breakdown `CUT` is checked FIRST, so a real breakdown is NEVER
-       silenced (or frame-masked) by a thesis — it still fires, headlines, and escalates unchanged.
-       **VN-4 ANNOTATE, don't hide (render-only):** when that breakdown `CUT` fires on a declared-thesis
-       lot whose live clear still sits **ABOVE** the declared tripwire, the two console surfaces
-       *annotate* the CUT string with the tripwire context instead of the bare "free capital" tag —
-       `CUT (2h breakdown) — live <X> still ~<gap> ABOVE declared abort <tripwire> · within plan — your
-       call` (`breakdownThesisAnnotation`, `lib/item-context.mjs`, applied in BOTH `heldVerdictCompact`
-       and `heldActionVerbose`). This is NOT silencing: verdict/action/gate and the alert escalation are
-       byte-unchanged (`immediate` stays true, `momVerdict` + the ledger token untouched); only the
-       rendered text differs, and it's a PURE function of `mv` + `thesis.tripwire` + `live` (safe on the
-       stateless `quote-items.mjs` surface). When live ≤ the tripwire (a real breach) there is NO
-       softening — the hard `CUT @ <price> (2h breakdown & underwater — free capital)` text stands.
+       **Gate-2 `CUT` (PLAN-BIG-TICKET ruling 7, BT1):** an unexpired thesis above its tripwire covers
+       it too — no headline, the frame shows `(machinery: CUT — 2h breakdown & underwater)`, the plan
+       line `HOLD (overrode cut) … abort < X (machinery: CUT 2h-break)`. At/below the tripwire or past
+       the `--until` date the CUT headlines as with no thesis (VN-4 retired: CHANGELOG). A thesis binds
+       only its own lot (`episodeThesis`).
        Absent a thesis (empty store) behavior is byte-identical to today. The thesis is a *declaration*
        Ben makes — never a market claim; it silences a known-expected signal, never manufactures a new
        one. The store is TRACKED (`hold-thesis.json` at repo root, agent-written like the greenlist,
@@ -555,8 +549,8 @@ of the numbered signals, in more detail:
        edits the thesis — Ben re-declares via `declare-thesis.mjs` if he agrees. Honesty: touched ≠ filled,
        ~14 nights is a small sample; thin history degrades to silence. watch-positions.mjs does not run it yet.
      The headline alert count reflects only **confirmed** escalations + the always-immediate
-     breakdowns / UNDERWATER / FALLING / CANCEL-BID (an UNDERWATER/CUT-CANDIDATE/LIST-TO-CLEAR is
-     suppressed only when a declared hold thesis silences it above the tripwire — TG1/VN-2). Armed
+     breakdowns / UNDERWATER / FALLING / CANCEL-BID (any of these held verdicts is suppressed only
+     when a declared hold thesis covers it above the tripwire — TG1/VN-2/ruling 7). Armed
      candidates (including thesis-armed) are visible in the notes, never the headline.
    - **`FADE` (HF2, PLAN-HOLD-FADE-ALERT — held lots, ADDITIVE beside the verdict alerts).** The
      reach-margin fade read PROMOTED from the per-held notes into `alerts` (the loop-tick relay reads

@@ -1,6 +1,6 @@
 ---
 name: positions
-version: 2.0
+version: 2.1
 description: Review Ben's held GE positions against the live market and produce a prioritized cut/list/hold action plan. Triggers — "how are my positions", "check the market against what I hold", "am I underwater", "should I cut/hold anything", "review my holds", "positions".
 ---
 
@@ -23,8 +23,8 @@ Run each command alone: no pipe, no redirect, no `;`, and never `node -e` over
   note block per lot, the `Conviction` / `Paths` / `Rebid advisory` blocks, any `Reverse-flip
   pending` block, and LAST the plan lines (one per lot, action-ordered).
 - **Call 2 whenever call 1 shows a held lot or the `sync ·` line an open offer.** _(judgment:
-  procedure)_ It adds what call 1 cannot print: the alerts (`FADE`, the `[flicker]` tag, `through
-  cut-trigger`, `CANCEL-BID`), `listed n/m` or `NOT LISTED` per lot, `support` / `cut-trigger`,
+  procedure)_ It adds what call 1 cannot print: the alerts (`FADE`, the `[flicker]` tag, `cause:`,
+  `CANCEL-BID`), `listed n/m` or `NOT LISTED` per lot, `support` / `cut-trigger`,
   `recovery-read`, a row per resting offer, and the capital `SUMMARY`.
 - **Details on demand, one command each.** A row of the last saved report: `read-rows.mjs` with
   `quote --item "<item>"` (its row and notes; or `watch`; re-run the read when it prints STALE). A lot's history:
@@ -65,21 +65,21 @@ script's word and price unless a rule below or in §4 changes it. When you chang
 one line, `overriding: <script's> → <yours> — <rule>`, then how the plan plays out. Never rebuild the case on later passes. Read every lot's note block even when its line is quiet.
 
 - **Vocabulary has one home: `pipeline/MONITORING.md` step 4.** `(X arming ~Nm)`, an `arming`
-  reason or a `Conviction … armed` line means X has not confirmed. Armed is not actionable: until confirmed, quote `list @ BE`, name the
+  reason or a `Conviction … armed` line means X has not confirmed. Armed is not actionable: quote `list @ BE`, name the
   armed price, and re-run after the stated minutes. If no rung clears BE, say so; do not invent
   one. Timing is elapsed time
-  (`pipeline/lib/thesis/watchstate.mjs`), so never quote a pass count. A 2h-breakdown `CUT` is
+  (`pipeline/lib/thesis/watchstate.mjs`), so never quote a pass count. An uncovered 2h-break `CUT` is
   never delayed. `was PREV` marks a verdict that changed: render that lot in full.
 - **A verdict is a prompt, not an order.** _(judgment: per-item dossier)_ Read it against what this
   session already knows about the lot: entry intent, today's range, how the same alert resolved
   before, whether the ask is filling.
 - **Override discipline.** _(judgment: the override rule)_ This binds undeclared lots. A declared
-  lot above its tripwire follows its plan line, and a 2h-breakdown CUT still prints CUT there.
-  Override a CUT or CUT-CANDIDATE only when its alert carries `[flicker]`; an untagged gap is real
-  money. Name a concrete structural level in the override line. `through cut-trigger` in the alert
-  ends the override that same pass: execute, do not re-argue. A level you named yourself breaks on
-  a print about 0.5% through it or one that persists, not on a graze. While overriding, watch the
-  clear price: if it decays, step the ask down instead of holding all-or-nothing.
+  lot above its tripwire follows its plan line; a covered CUT shows only in its `machinery:` parens.
+  An alert's `cause:` is its one firing gate and outranks the `⇅ floor/ceiling` read; the
+  support note is context. Override a CUT or CUT-CANDIDATE only on `[flicker]`; on a lot ≥10m the
+  big-ticket override is a declared thesis with an abort level. Name a concrete level in the
+  override line; it breaks on a print ~0.5% through it or one that persists, not a graze.
+  While overriding, watch the clear price: if it decays, step the ask down, not all-or-nothing.
 - **Fresh entry.** `WATCH — fresh entry` prints while a lot is under `FRESH_HOURS` old
   (`js/quotecore.js`, CUT-CANDIDATE only). A bare `UNDERWATER` on a just-filled patient buy is
   normal, not a cut signal. A CUT-CANDIDATE past that age is the gate working: overriding it is

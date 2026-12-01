@@ -56,7 +56,7 @@ import { computeQuote, breakEven, momVerdict, offerVerdict, BIG_TICKET_GP,
   quoteCells as canonicalQuoteCells, cellText } from '../../js/quotecore.js';   // VZ2b — the ONE canonical table-v2 cell format for the watch Quick/Optimistic cells
 import { fmtP, fmt } from '../../js/money-format.js';
 import { briefLine } from '../../js/watchcore.js';   // --brief compact book: format owned by the script
-import { renderHeldVerdict, pathsStage, renderPathLine, rawHeldToken, heldDisplay, staleBookBanner } from '../lib/market/item-context.mjs';   // P0 — the ONE shared held-verdict renderer (verbose mode = this surface); P4b — path stage + shared dominant-path line; VN-1 — persistence-gated display layer
+import { renderHeldVerdict, pathsStage, renderPathLine, rawHeldToken, heldDisplay, staleBookBanner, heldCause, thesisDiurnalExit } from '../lib/market/item-context.mjs';   // P0 — the ONE shared held-verdict renderer (verbose mode = this surface); P4b — path stage + shared dominant-path line; VN-1 — persistence-gated display layer
 import { loadIgnored } from '../lib/ignored.mjs';   // MERCH-book quarantine (farming/loot) for the live-offer view
 import { loadWatchlistIds } from '../lib/config/watchlist.mjs';
 import { loadMapping, loadGuide, fetchItemInputs, loadSnapshot, vol24FromInputs } from '../lib/market/marketfetch.mjs';   // vol24FromInputs (PLAN-VOL24) — corrected per-item rolling-24h volume off the in-hand ts1h
@@ -73,14 +73,14 @@ import { loadState, saveState, computeDeltas, advanceState, convictionGate, ALER
 import { cycleTick, cycleNoteLines } from '../lib/timing/cyclewatch.mjs'; // PLAN-OSCILLATION-CYCLE Chunk 4 — the opt-in (--cycle) adaptive cycle-expectation loop (INFORM-ONLY, ALERTS-never-places)
 import { driftExitFrom } from '../../js/forecast.mjs'; // Chunk 1/2 — the drift-adjusted trough/peak prior the cycle loop tracks (REUSED, not forked)
 import { structuralSupport, cutTrigger, SUPPORT_LOOKBACK_DAYS } from '../lib/signal/levels.mjs';   // V2 support/cut-trigger
-import { heldNoteBlock, heldListAt, formatReachMargin } from '../lib/render/emit.mjs';   // V5 standardized per-held emit contract
+import { heldNoteBlock, heldListAt, frameListAt, formatReachMargin } from '../lib/render/emit.mjs';   // V5 standardized per-held emit contract
 import { askReachDecay, hoursUnderProfile, fadeMinGp, FADE_MIN_HOURS } from '../lib/market/hourly-lmh.mjs';   // HF2 (PLAN-HOLD-FADE-ALERT) — the hours-under-profile half of the FADE read
 import { recoveryRead, recoveryLine, recoveryTrigger } from '../lib/signal/recovery.mjs';   // V6 advisory recover-vs-drop forecast
 import { freedCapital } from '../lib/capital/freed-capital.mjs';   // V6 companion — freed-capital redeploy prompt
 import { bookUtilization, totalCapital } from '../lib/capital/capital-utilization.mjs';   // YV1 (#3) — working-vs-parked capital line
 import { loadDerivedCash } from '../lib/capital/derive-cash-tiers.mjs';    // total-capital: DERIVED idle-cash denominator (derive-cash.mjs anchor + log flow)
 import { loadThesis, pruneThesis, thesisLine } from '../lib/thesis/sessionthesis.mjs';   // YT1 (#4) — read-only session-thesis reminder
-import { loadHoldThesis, pruneHoldThesis, thesisFor } from '../lib/thesis/holdthesis.mjs';   // TG1 — read-only declared-hold-thesis store (gates the expected-underwater headline)
+import { loadHoldThesis, pruneHoldThesis, thesisFor, episodeThesis } from '../lib/thesis/holdthesis.mjs';   // TG1 — read-only declared-hold-thesis store (gates the expected-underwater headline)
 import { loadBidThesis, pruneBidThesis } from '../lib/thesis/bidthesis.mjs';
 import { staleBidNotes } from '../lib/signal/stalebid.mjs';
 import { loadGuideHistory, guideUpdates, guideAnchorModel, guideAnchorLine } from '../lib/market/guideanchor.mjs';   // YP1 (#2) advisory guide re-anchor line
@@ -293,10 +293,11 @@ function dayLowsFrom(ts1h) {
   if (!stats) return [];
   return stats.days.map(([, n]) => n.low).filter(v => v != null); // oldest→newest complete-day lows
 }
-function supportLine(ts1h) {
+export function supportLine(ts1h, live = null) {
   const support = structuralSupport(dayLowsFrom(ts1h));
   if (support == null) return null;
-  return `support ${fmtP(support)} · cut-trigger ${fmtP(Math.round(cutTrigger(support)))} (context — not a verdict)`;
+  const trig = Math.round(cutTrigger(support));
+  return `support ${fmtP(support)} · cut-trigger ${fmtP(trig)}${live != null && live < trig ? ' · live through it' : ''} (context — not a verdict)`;
 }
 
 // --- V6 RECOVERY-READ (ADVISORY, OUTPUT-ONLY — recover-vs-drop forecast) ---------------------
@@ -376,7 +377,7 @@ function bidAlert(it) {
   return null;
 }
 
-async function buildItem({ id, name, qty, avgCost, buyTs }, map, guide) {
+async function buildItem({ id, name, qty, avgCost, buyTs, episodeTs }, map, guide) {
   const inp = await fetchItemInputs(id, { ts1h: true }); // ts1h feeds the window-context line
   // PLAN-VOL24: correct vol24 from the in-hand 1h series (rolling24, zero new fetch) — the /24h per-item
   // endpoint is unusable as a trailing-24h source (a complete UTC-day aggregate closing 0–24h before the
@@ -392,7 +393,7 @@ async function buildItem({ id, name, qty, avgCost, buyTs }, map, guide) {
   const lotValue = held ? qty * avgCost : null;
   // V3 lot-context: buyTs (oldest lot's buy time, unix s) enables the entry-age softening;
   // askFilling is set later in main() once the live asks are known (needs both this row + asks).
-  return { id, name, qty, avgCost, buyTs: buyTs ?? null, held, row, cls, meta, be, lotValue, ts5m: inp.ts5m, ts6h: inp.ts6h, ts1h: inp.ts1h, askFilling: false };
+  return { id, name, qty, avgCost, buyTs: buyTs ?? null, episodeTs: episodeTs ?? null, held, row, cls, meta, be, lotValue, ts5m: inp.ts5m, ts6h: inp.ts6h, ts1h: inp.ts1h, askFilling: false };
 }
 
 // V3 lot-context for momVerdict's Gate-D softening — { buyTs, askFilling } off a built held item.
@@ -404,11 +405,13 @@ const lotCtxOf = it => ({ buyTs: it.buyTs, askFilling: it.askFilling });
 // separate escalation logic. V4: the Gate-D clean-momentum CUT-CANDIDATE and a structural break
 // are ARM-THEN-CONFIRM (they become a headline alert only once convictionGate — computed in main
 // and stored on `it.gate` — says escalate; until then they are visible armed NOTES, not headlines).
-// The Gate-2 breakdown CUT is EXEMPT: immediate on pass 1, byte-identically as before (the invariant).
+// The Gate-2 breakdown CUT is immediate on pass 1 unless a declared thesis covers it (PLAN-BIG-TICKET
+// ruling 7). BT1: every alert ends `· cause: <gate>`, its one firing gate; the support level is the
+// held note's own context line, never an alert suffix.
 // HF3 (PLAN-HOLD-FADE-ALERT): the CUT magnitude clause — a −3 gp flicker and a −76 gp break must not
 // print the same word. Signed quick-sell gap vs cost/BE; |gap to BE| ≤ FLICKER_GP tags [flicker]
 // (a DESCRIPTION of the band actually overridden, not a measurement — the /positions override rule
-// keys on the tag); `through cut-trigger` prints when breached, so obeying the tripwire is reading.
+// keys on the tag).
 export const FLICKER_GP = 6;
 export function cutGapClause(it) {
   const qs = it.row && it.row.quickSell;
@@ -419,25 +422,35 @@ export function cutGapClause(it) {
   if (it.be != null) parts.push(`${sg(qs - it.be)} vs BE`);
   if (!parts.length) return '';
   const flick = (it.be != null && Math.abs(qs - it.be) <= FLICKER_GP) ? ' [flicker]' : '';
-  const through = (it._cutTrigger != null && qs < it._cutTrigger) ? ` · through cut-trigger ${fmtP(Math.round(it._cutTrigger))}` : '';
-  return ` · quick-sell ${fmtP(qs)} is ${parts.join(' / ')}${flick}${through}`;
+  return ` · quick-sell ${fmtP(qs)} is ${parts.join(' / ')}${flick}`;
 }
 
-function heldAlert(it) {
+// The note/brief sell price: the frame's exit when a declared plan governs (as plan.mjs prints), else the verdict's.
+export function heldSellAt(it, mv) {
+  return (it._display && it._display.frame)
+    ? frameListAt(it._display.frameExit, it.be, heldListAt(it.row, it.be, null)) : heldListAt(it.row, it.be, mv);
+}
+
+export function heldAlert(it) {
+  const a = heldAlertCore(it);
+  return a ? { level: a.level, cause: a.cause, msg: `${a.msg} · cause: ${a.cause}` } : null;
+}
+
+function heldAlertCore(it) {
   const { row, be, lotValue, ts5m, name, gate } = it;
   const instabuy = row.quickSell;
   const mv = momVerdict(row, be, lotValue, ts5m, undefined, lotCtxOf(it));
+  const cause = heldCause(mv);
   if (mv) {
     if (mv.action === 'CUT') {
-      if (mv.gate === 2)
-        // Gate-2 breakdown CUT — EXEMPT from conviction gating: escalate immediately (the invariant).
-        return { level: mv.verdict, msg: `${mv.verdict} ${name} @ ${fmtP(mv.listAt)} — 2h breakdown & underwater${cutGapClause(it)}; free the capital.` };
+      if (mv.gate === 2 && !(gate && gate.reason === 'thesis-armed'))
+        return { level: mv.verdict, cause, msg: `${mv.verdict} ${name} @ ${fmtP(mv.listAt)} — 2h breakdown & underwater${cutGapClause(it)}; free the capital.` };
       // Gate-D CUT-CANDIDATE — headline only once conviction confirms (ALERT_PERSIST_MS of
       // underwater time, not a pass count). Until then it is armed: fall through so no headline fires
       // (the armed note is emitted in the table loop).
       if (gate && gate.escalate && gate.reason === 'cut-candidate') {
         const um = Math.max(0, Math.round(((it._deltas && it._deltas.underwaterMs) || 0) / 60000));
-        return { level: mv.verdict, msg: `${mv.verdict} ${name} @ ${fmtP(mv.listAt)} — underwater through a liquid window, sustained ~${um}m${cutGapClause(it)}; free the capital.` };
+        return { level: mv.verdict, cause, msg: `${mv.verdict} ${name} @ ${fmtP(mv.listAt)} — underwater through a liquid window, sustained ~${um}m${cutGapClause(it)}; free the capital.` };
       }
       // armed Gate-D (or masked by a structural escalation handled just below) — no headline here.
     } else {
@@ -445,18 +458,18 @@ function heldAlert(it) {
       // (gate.reason==='clear'). A single-pass momentum flicker only arms (no headline) — fall through
       // (the armed note is emitted in the table loop; a genuine structural break below still fires).
       if (mv.action === 'CLEAR' && gate && gate.escalate && gate.reason === 'clear')
-        return { level: 'CLEAR', msg: `LIST-TO-CLEAR ${name} @ ${fmtP(mv.listAt)} — 2h breakdown held; bank it, don't hold for the premium.` };
+        return { level: 'CLEAR', cause, msg: `LIST-TO-CLEAR ${name} @ ${fmtP(mv.listAt)} — 2h breakdown held; bank it, don't hold for the premium.` };
       if (mv.action === 'CLEAR') { /* armed flicker or structural — no CLEAR headline; fall through */ }
       if (mv.action === 'NO_READ') {
         // VN-1 (RC3): a NO-READ against an established display incumbent is a feed artifact, not
         // news — demoted to the "(read unreliable this pass)" note on the label; no headline.
         if (it._display && it._display.unreliableThisPass) return null;
-        return { level: 'NO-READ', msg: `NO-READ ${name} (${row.reliableReason}) — can't price a decision off this quote. Keep any ask ≥ break-even ${fmtP(be)}; re-check at a liquid window.` };
+        return { level: 'NO-READ', cause, msg: `NO-READ ${name} (${row.reliableReason}) — can't price a decision off this quote. Keep any ask ≥ break-even ${fmtP(be)}; re-check at a liquid window.` };
       }
       if (mv.action === 'DIURNAL_WATCH')
-        return { level: 'DIURNAL', msg: `DIURNAL-WATCH ${name} — underwater at a quiet hour that recovered yesterday. Hold ≥ break-even ${fmtP(be)}; don't cut into the trough.` };
+        return { level: 'DIURNAL', cause, msg: `DIURNAL-WATCH ${name} — underwater at a quiet hour that recovered yesterday. Hold ≥ break-even ${fmtP(be)}; don't cut into the trough.` };
       if (mv.action === 'SHOCK_WATCH')
-        return { level: 'SHOCK', msg: `SHOCK-WATCH ${name} @ ${fmtP(mv.listAt)} — one-off shock, not a bleed; hold one more cycle.` };
+        return { level: 'SHOCK', cause, msg: `SHOCK-WATCH ${name} @ ${fmtP(mv.listAt)} — one-off shock, not a bleed; hold one more cycle.` };
     }
   }
   // Structural-break escalation (V4) — a CONVINCING break of the V2 tripwire (≥δ below support, or
@@ -471,7 +484,7 @@ function heldAlert(it) {
   // fallback to the raw mv token only matters if display computation itself failed.
   if (gate && gate.escalate && gate.reason === 'structural') {
     const label = (it._display && it._display.label) || (mv && mv.verdict) || 'WATCH';
-    return { level: label, msg: `${label} ${name} @ ${fmtP(instabuy)} — ⚠ also broke structural support ${fmtP(it._support)} (cut-trigger ${fmtP(Math.round(it._cutTrigger))})${cutGapClause(it)}; verdict unchanged, watch closely.` };
+    return { level: label, cause: 'support', msg: `${label} ${name} @ ${fmtP(instabuy)} — ⚠ also broke structural support ${fmtP(it._support)} (cut-trigger ${fmtP(Math.round(it._cutTrigger))})${cutGapClause(it)}; verdict unchanged, watch closely.` };
   }
   // An ARMED Gate-D candidate must NOT fall through to the immediate UNDERWATER alert — that would
   // defeat arm-then-confirm (an armed CUT-CANDIDATE is by definition underwater). A structural-armed
@@ -484,9 +497,9 @@ function heldAlert(it) {
   // PARKED requires a non-falling row, so a falling lot never reaches this suppression).
   if (it._display && it._display.parked) return null;
   if (instabuy != null && be != null && instabuy < be)
-    return { level: 'UNDERWATER', msg: `UNDERWATER ${name} — live sell ${fmtP(instabuy)} < break-even ${fmtP(be)}. Hold ≥ break-even only if regime is flat/rising; cut if it turns.` };
+    return { level: 'UNDERWATER', cause: 'underwater', msg: `UNDERWATER ${name} — live sell ${fmtP(instabuy)} < break-even ${fmtP(be)}. Hold ≥ break-even only if regime is flat/rising; cut if it turns.` };
   if (row.falling)
-    return { level: 'FALLING', msg: `FALLING ${name} — multi-day regime ${row.regime.classification || row.regimeLabel}${Number.isFinite(row.regime.driftPct) && Math.round(row.regime.driftPct) !== 0 ? ` (${Math.round(Math.abs(row.regime.driftPct))}% ${row.regime.driftPct < 0 ? 'below' : 'above'} 2wk)` : ''}. Price to clear at the instabuy ${fmtP(instabuy)}; don't defend the ask down.` };
+    return { level: 'FALLING', cause: 'falling', msg: `FALLING ${name} — multi-day regime ${row.regime.classification || row.regimeLabel}${Number.isFinite(row.regime.driftPct) && Math.round(row.regime.driftPct) !== 0 ? ` (${Math.round(Math.abs(row.regime.driftPct))}% ${row.regime.driftPct < 0 ? 'below' : 'above'} 2wk)` : ''}. Price to clear at the instabuy ${fmtP(instabuy)}; don't defend the ask down.` };
   return null;
 }
 
@@ -614,10 +627,10 @@ async function main() {
     else {
       posAge = ageMin;
       const watchlistIds = loadWatchlistIds({ map, tolerant: true });
-      for (const { itemId, qty, avgCost, buyTs } of groups) {
+      for (const { itemId, qty, avgCost, buyTs, episodeTs } of groups) {
         const name = map.byId[itemId]?.name || ('#' + itemId);
         if (qty * avgCost < NOISE_OFFER_GP && !watchlistIds.has(itemId)) { incidentalNames.push(name); continue; }
-        heldSpecs.push({ id: itemId, name, qty, avgCost, buyTs });
+        heldSpecs.push({ id: itemId, name, qty, avgCost, buyTs, episodeTs });
       }
     }
   }
@@ -753,7 +766,7 @@ async function main() {
         // fiveReach is honestly null, never faked; quote --positions carries the 5m grain. The shadow log
         // is inform-only; the reachRead line below renders on the held note block.
         if (it.lotValue != null && (it.lotValue >= BIG_TICKET_GP || wlWindow.has(it.id))) {
-          const list = (thesisFor(holdThesisStore, it.id)?.exitPrice ?? null) ?? (it.row.optSell ?? null);
+          const list = (episodeThesis(holdThesisStore, it.id, it.episodeTs)?.exitPrice ?? null) ?? (it.row.optSell ?? null);
           // profile off the in-hand lap + stale-guarded live (quote-items' shape) so the pace read runs here too
           const aerLive = { lo: it.row.quickBuy ?? null, hi: it.row.quickSell ?? null,
             staleLo: !!it.row.quickStale?.buy, staleHi: !!it.row.quickStale?.sell,
@@ -788,7 +801,7 @@ async function main() {
       const d = computeDeltas(priorState[key], cur, nowMs);
       newState[key] = advanceState(priorState[key], cur, nowMs);
       it._deltas = d; it._support = support; it._cutTrigger = trig;
-      it._thesis = thesisFor(holdThesisStore, it.id);   // TG1: the agent-declared hold plan for this lot (or null)
+      it._thesis = episodeThesis(holdThesisStore, it.id, it.episodeTs);   // TG1: this lot's declared hold plan (or null)
       const mv = momVerdict(it.row, it.be, it.lotValue, it.ts5m, undefined, lotCtxOf(it));
       it.gate = convictionGate({
         verdict: mv && mv.verdict, gate: mv && mv.gate,
@@ -796,31 +809,14 @@ async function main() {
         // V7: TIME-based arm-then-confirm — elapsed persistence, not pass count (cadence-independent).
         underwaterMs: d.underwaterMs, belowSupportMs: d.belowSupportMs, breakdownMs: d.breakdownMs,
         // TG1: the declared-hold-thesis silence (expected-underwater not news above the tripwire).
-        thesis: it._thesis, underwater: d.underwater,
+        thesis: it._thesis, underwater: d.underwater, nowMs,
       });
       // VN-1: the persistence-gated DISPLAY read (shared heldDisplay, lib/item-context.mjs) — what the
       // table/brief/note render; the raw verdict stays what the ledger logs. Fields ride
       // newState[key] ADDITIVELY (this loop stays the ONE writer of the state file).
       // VN-2: the declared thesis activates the render frame; when the plan declares no exitPrice,
       // the diurnal ASK off the already-in-hand 1h series is the fallback exit (zero extra fetch).
-      let diurnalAsk = null, peakReality = null;
-      if (it._thesis && it._thesis.tripwire != null && it._thesis.exitPrice == null) {
-        try {
-          // PLAN-DIURNAL-TIMING DT3: diurnalTimedLap replaces the hourProfile+deriveDiurnalRange pair.
-          // ⚠ `lap.ask` is NOT the plain nights:7 number: on a gate-PASSING item DT4b refits the lap over
-          // windowReliability's 14-day window, so it can differ from a direct 7d derivation. This value
-          // becomes `diurnalAsk` → heldDisplay → the rendered `PLAN … · exit <price>` frame, i.e. a
-          // HELD-LOT EXIT PRICE. Measured: it differs on 19 of 31 passers (max 11%). Intended — the exit
-          // should read the same window the rest of the row does — but do not assume the two agree.
-          const lap = diurnalTimedLap(it.ts1h, { nights: 7, liveLo: it.row.quickBuy ?? null, liveHi: it.row.quickSell ?? null });
-          diurnalAsk = (!lap.degraded && lap.ask != null) ? lap.ask : null;
-          // PLAN-DIURNAL-RECENCY-GUARD 2c: `lap.peakReality` is the computeReality read for THIS ask level,
-          // already computed by the same lap and previously discarded here — so the exit price this line
-          // renders was quoted bare even when the rest of the run tagged the level ⚠ spike-top. It travels
-          // WITH the ask (heldDisplay renders it only on this derived fallback, never on a declared exit).
-          peakReality = diurnalAsk != null ? (lap.peakReality ?? null) : null;
-        } catch { /* fallback only — the frame degrades to "exit per plan" */ }
-      }
+      const { diurnalAsk, peakReality } = thesisDiurnalExit(it._thesis, it.ts1h, it.row);   // shared with quote (BT1)
       it._display = heldDisplay({ row: it.row, be: it.be, mv,
         prior: (d.firstSeen || d.reset) ? null : priorState[key], nowMs,
         thesis: it._thesis, diurnalAsk, peakReality });
@@ -1003,7 +999,7 @@ async function main() {
     let conviction = null, delta = null, tripwire = null, recovery = null;
     try {
       delta = it._deltas ? deltaLine(it._deltas) : null;
-      tripwire = supportLine(it.ts1h);
+      tripwire = supportLine(it.ts1h, row.quickSell);
       // V6 recovery-read — computed on every held lot, SURFACED only when the naive action isn't
       // obviously right (underwater / thin-margin / ask not filling / lean conflicts with verdict).
       // ADVISORY: it changes no verdict and raises no alert.
@@ -1022,7 +1018,8 @@ async function main() {
         const th = it._thesis || {};
         const exitBit = th.exitPrice != null ? `, exit ${fmtP(th.exitPrice)}` : '';
         const horizonBit = th.horizon ? ` (${th.horizon})` : '';
-        conviction = `per thesis${horizonBit}: expected-underwater — silent above tripwire ${fmtP(th.tripwire)}${exitBit}; headline only on a break below.`;
+        const what = (mvHeld && mvHeld.action === 'CUT' && mvHeld.gate === 2) ? 'CUT (2h-break) covered' : 'expected-underwater';
+        conviction = `per thesis${horizonBit}: ${what} — silent above tripwire ${fmtP(th.tripwire)}${exitBit}; headline only on a break below.`;
       }
       else if (it.gate && it.gate.armed && it.gate.reason === 'cut-candidate-armed')
         conviction = `CUT-CANDIDATE armed — underwater ~${heldMin(it._deltas && it._deltas.underwaterMs)}m through a liquid window; headline only once it persists ~${persistMin}m (time-based, not per-pass).`;
@@ -1037,7 +1034,7 @@ async function main() {
     // instabuy, deliberately below break-even to free stuck capital; heldListAt passes it through
     // unfloored). The note block renders `list @ X · break-even Y` (line below), so a sub-BE X is
     // self-labeling — the operator sees the cut price beside its break-even, never a hidden loss.
-    const heldLa = heldListAt(row, be, mvHeld);
+    const heldLa = heldSellAt(it, mvHeld);
     // V2-P4b: the persistence-gated dominant-path line (shared renderPathLine) — decision support
     // rendered ALONGSIDE the verdict in the note block; a CONFIRMED migration surfaces prominently
     // here as `path MIGRATED <enteredUnder> → <current>` (never a new alert class).

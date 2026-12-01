@@ -120,7 +120,7 @@ ok('EXPIRED reaches the display-less call sites too (renderer-level wrap, full c
   const c = renderHeldVerdict(ctx, { mode: 'compact' });
   assert.match(c, /^PLAN EXPIRED 01-02 \(wpc-weekly-cycle\) — reassess · machinery: HOLD — list @ 35m$/);
 });
-ok('EXPIRED kills the VN-4 "within plan" annotation — a lapsed plan vouches for nothing', () => {
+ok('EXPIRED wraps a Gate-2 CUT on the display-less path — a lapsed plan vouches for nothing', () => {
   const row = rowOf({ quickSell: 34_000_000 });
   const mv = { action: 'CUT', verdict: 'CUT', listAt: 34_000_000, gate: 2 };
   const ctx = { market: { row }, intraday: {}, position: { be: 34_800_000, mv, thesis: LAPSED } };

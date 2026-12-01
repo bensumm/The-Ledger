@@ -753,8 +753,8 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   VN-2 — MONITORING.md step 4; machinery read in parens on disagreement, hard `PLAN EXPIRED` lapse
   past a `--until` date, `parseHorizonDate` the ONE date-shape test); below the
   tripwire the real-risk headline fires and normal escalation resumes.
-  `momVerdict` is untouched (the raw verdict stays honest in the ledger). The Gate-2
-  breakdown `CUT` is never silenced or frame-masked. Ships empty (`[]`); fixture-pinned in
+  `momVerdict` is untouched (the raw verdict stays honest in the ledger). A Gate-2
+  breakdown `CUT` is covered too while live is above an unexpired tripwire (PLAN-BIG-TICKET ruling 7). Ships empty (`[]`); fixture-pinned in
   `pipeline/test/holdthesis.test.mjs` + `pipeline/test/watchstate.test.mjs` + `pipeline/test/verdictpersist.test.mjs`.
   RF0 (PLAN-REVERSE-FLIP) adds an optional additive `reverseFlip: true` MARKER to an entry — the Case-A
   flag that elects a normal tracked hold into the reverse-flip candidate pool; written only when set (a
@@ -1290,8 +1290,8 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     `alerts[]` (level `'FADE'`, additive beside any CUT; fires on `reachMarginTrigger` where the
     big-ticket/watchlist reach read runs OR `hoursUnderProfile ≥ FADE_MIN_HOURS` on every held lot —
     the measured bar, see `join-fade-outcomes.mjs`) — and the CUT/CUT-CANDIDATE magnitude clause
-    (`cutGapClause`: signed quick-sell gap vs cost/BE, `[flicker]` at ≤ `FLICKER_GP`, `through
-    cut-trigger` when breached; the /positions override rule keys on the tag). Both fixture-pinned
+    (`cutGapClause`: signed quick-sell gap vs cost/BE, `[flicker]` at ≤ `FLICKER_GP`; the /positions override rule keys on the tag; BT1 ends every held
+    alert `· cause: <gate>` and moves the breached cut-trigger to the support note). Both fixture-pinned
     in `pipeline/test/fade-alert.test.mjs`; the app never reads `watch.json` (grep-verified). Each
     held lot computes the pressure band (`reachableBand`) and shadow-logs it as the lean `reachable`
     ledger field (inform-only; `reachable` is bid/band-only since the retirement). The DE3 two-lens render clause
@@ -1338,9 +1338,8 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     hold-thesis entry too (parseGp; omitted/unparseable flags preserve the existing values), making
     one command the full declared-plan writer the thesis render frame reads.
     **TF1/TF3 (PLAN-THESIS-FRAME)** — `--until <YYYY-MM-DD>` writes a failure DATE into the entry's
-    `horizon` (render-only: the frame shows `until <date>`/day counts and hard-lapses `PLAN EXPIRED`
-    past it — never gates; a date beyond declaration+14d warns that the TTL prunes first, and a
-    malformed `--until` refuses rather than silently preserving). A `--path` declaration whose entry
+    `horizon` (the frame shows `until <date>`/day counts, hard-lapses `PLAN EXPIRED` past it and stops covering a
+    Gate-2 CUT; a date past declaration+14d warns that the TTL prunes first; a malformed `--until` refuses). A `--path` declaration whose entry
     would carry NO numeric tripwire and no date REFUSES exit 1 (`pathDeclGate` — such an entry looks
     armed but the convictionGate thesis branch no-ops); `--no-tripwire` is the deliberate frame-only
     override, and a tripwire-less write prints a "CUT headline stays live" notice either way.
@@ -2660,7 +2659,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     shared helpers: day/until segments only for a `YYYY-MM-DD` horizon, the machinery read in parens
     on disagreement (a bare mv-null UNDERWATER deliberately suppressed — underwater IS the plan),
     a hard `PLAN EXPIRED <date> — reassess · machinery: …` lapse past the date at BOTH the display
-    layer and the display-less renderer path, the VN-4 annotation dropped on a lapsed plan, and the
+    layer and the display-less renderer path, and the
     internal persistence token kept at `HOLD — per thesis` for state compat); **VN-3** `parkedDeadband` +
     the `PARKED — at break-even (±X)` dead-band state (`BE_DEADBAND_BAND_FRAC`/`BE_DEADBAND_MIN_PCT`
     placeholders) and one-decimal path-menu weights in `renderPathLine` (F4 — the ±0.12 placeholder
@@ -3056,7 +3055,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     `thesisframe.test.mjs` (PLAN-THESIS-FRAME — TF1 `pathDeclGate` refusal/override/date acceptance,
     `parseHorizonDate` shape, `thesisUntil` day-count + EOD-expiry semantics, `machineryShort`
     agree/suppress/show cases, the three signed-off MOCK lines (frame alone / machinery parens /
-    hard EXPIRED lapse incl. the display-less renderer path and the VN-4-annotation kill), and the
+    hard EXPIRED lapse incl. the display-less renderer path), and the
     TF2 digest per-item note grouping),
     `reconstruct.test.mjs` (FIFO/tombstone/
     snapshot-dedupe fixtures), `format.test.mjs` (money primitives), `lib/rating.test.mjs`
@@ -3154,6 +3153,8 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     position), THE PIN (`HOLD — ask filling` renders the same verdict on compact + verbose off one
     `ctx.position.mv`), and the CONVICTION PIN (an armed-not-escalated Gate-D CUT-CANDIDATE is
     consistent on both surfaces, then escalates once the underwater streak persists ≥ `ALERT_PERSIST_MS`)),
+    `alert-cause.test.mjs` (PLAN-BIG-TICKET BT1 — one `cause:` per held alert, no cut-trigger suffix, hold tags
+    free of the Gate-D rationale, and ruling 7's thesis-covered Gate-2 CUT above/at/below the tripwire),
     `subfloor.test.mjs` (P6c — the empty-result sub-floor fallback: `subFloorFallback`'s relaxation
     ladder identifies WHICH floor emptied the flip-niche (min-gpd vs liquidity), never relaxes the two-sided
     gate or the thesis edge (null when those emptied it), the honest `subFloorLabel` wording, the

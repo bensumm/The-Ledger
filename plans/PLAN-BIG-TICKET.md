@@ -1,6 +1,6 @@
 # PLAN-BIG-TICKET — stop the tool ordering panic cuts on big-ticket lots, then measure what to relax
 
-Status: **DRAFT v2 (2026-12-01): Ben's six rulings recorded, one adversarial review folded in; nothing built.**
+Status: **DRAFT v2 (2026-12-01): Ben's rulings recorded, one adversarial review folded in. BT1 built 2026-12-01 (sha on landing).**
 Chunk prefix `BT`. Plan slot: this is the fourth open plan (target five, `lint-budget.mjs` `PLAN_TARGET`). The first
 executor commit adds the README entry for this file (rule 8); the drafting session could create only the plan.
 
@@ -123,7 +123,7 @@ BT3 base token is description only, and no abort level defaults to the base floo
 ## Existing scaffolding (not greenfield)
 
 - `hold-thesis.json`, `pipeline/lib/thesis/holdthesis.mjs`, `declare-thesis.mjs`, `watchstate.mjs` `convictionGate`,
-  `plan.mjs`. Today a declared thesis does NOT cover a Gate-2 CUT (`item-context.mjs:203,223` force the frame off).
+  `plan.mjs`. Since BT1 a declared thesis covers a Gate-2 CUT above its tripwire (ruling 7).
 - `watchstate.mjs` already tracks `breakdownSince` and first-seen state per lot.
 - `archive-series.mjs` `history1h` + `deepRange`: the multi-week range, one local read.
 - `pipeline/experiments/break-size-study.mjs` (registered, null) and `frozen-market.mjs` (replay snapshot).
@@ -154,14 +154,14 @@ Order = decision impact over cost. Each chunk carries its own docs pass and a se
 
 Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
 
-**BT1 — one cause per alert; the override is a declared thesis (A, F, N4, ruling 4). FIX + ENCODE.**
-- Every held alert names its firing gate once (`cause: 2h-break | persistence | support | falling`). The support
+**BT1 — one cause per alert; the override is a declared thesis (A, F, N4, rulings 4, 7). FIX + ENCODE. BUILT 2026-12-01.**
+- Every held-verdict alert (`heldAlert`; FADE and bid alerts keep their own text) names its firing gate once (`cause: 2h-break | persistence | support | falling`, plus the code's other gates). The support
   level prints on its own context note, never as a suffix on another gate's alert. `item-context.mjs` tags by
   action before gate. `[flicker]` is untouched.
 - Skill: DELETE "`through cut-trigger` … execute, do not re-argue"; one precedence sentence keyed on the printed
   `cause:` token; "the big-ticket override is a declared thesis with an abort level" replaces the flicker-only
   sentence for lots ≥10m. Net skill bytes go down (budgets are at ceiling).
-- Open point this exposes (decision 1 below): the declared thesis does not cover a Gate-2 CUT today.
+- Ruling 7 settled the open point: a declared thesis above its tripwire covers a Gate-2 CUT (built with BT1).
 - Files: `pipeline/commands/watch-positions.mjs`, `pipeline/lib/market/item-context.mjs`, `pipeline/lib/render/plan.mjs`,
   `.claude/skills/positions/SKILL.md`, `pipeline/MONITORING.md`, tests beside `fade-alert.test.mjs`.
 - Test: table test, one tag per action; mutation: swap the fixture's gate and the cause token must change; a breach

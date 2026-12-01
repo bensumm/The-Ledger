@@ -294,12 +294,19 @@ ok('TG1: live AT-OR-BELOW the tripwire falls through to the normal escalation (r
   assert.equal(at.escalate, true, 'AT the tripwire is a break — not silenced');
 });
 
-ok('TG1 INVARIANT: a Gate-2 breakdown CUT is NEVER silenced by a thesis, even above the tripwire', () => {
-  // the breakdown CUT is checked BEFORE the thesis branch — a real breakdown is real risk, thesis or not.
+ok('ruling 7: a thesis above the tripwire covers a Gate-2 CUT; at/below it, or expired, the CUT headlines', () => {
   const g = convictionGate({ verdict: 'CUT', gate: 2, price: 4700, underwater: true, thesis: NEST_THESIS,
     underwaterMs: 10 * MIN, persistMs: PERSIST });
-  assert.equal(g.escalate, true, 'a Gate-2 breakdown CUT must headline even with a declared thesis above the tripwire');
-  assert.equal(g.reason, 'breakdown');
+  assert.equal(g.escalate, false);
+  assert.equal(g.reason, 'thesis-armed');
+  const dated = { ...NEST_THESIS, horizon: '2026-11-01' }, after = new Date(2026, 10, 2, 12).getTime();
+  for (const [price, thesis] of [[4678, NEST_THESIS], [4600, NEST_THESIS], [4700, dated]]) {
+    const h = convictionGate({ verdict: 'CUT', gate: 2, price, underwater: true, thesis, nowMs: after });
+    assert.equal(h.reason, 'breakdown', `price ${price} horizon ${thesis.horizon}`);
+  }
+  // 1b only covers a Gate-2 CUT: a 'CUT' verdict on any other gate is not swept in by it
+  const other = convictionGate({ verdict: 'CUT', gate: 'X', price: 4700, underwater: false, thesis: NEST_THESIS });
+  assert.notEqual(other.reason, 'thesis-armed');
 });
 
 ok('TG1 (VN-2): LIST-TO-CLEAR IS thesis-silenced ABOVE the tripwire (the expected pre-peak trough)', () => {

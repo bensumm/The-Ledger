@@ -8,6 +8,34 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## pipeline 2026-12-01 — PLAN-BIG-TICKET BT1: one cause per alert; a declared thesis covers a Gate-2 CUT (no APP_VERSION bump)
+
+Every held-verdict alert in `watch-positions.mjs` (`heldAlert`: CUT, CUT-CANDIDATE, LIST-TO-CLEAR, NO-READ, DIURNAL,
+SHOCK, structural, UNDERWATER, FALLING; not FADE or the bid alerts) now ends `· cause: <gate>` (`heldCause`, `item-context.mjs`), naming
+the one gate that fired. `cutGapClause` no longer appends `through cut-trigger`: on the anchor lot it was attached
+to a Gate-2 CUT and to a structural alert alike, so the skill's "execute, do not re-argue" read a placeholder level as
+the cause. The breach now marks the held note's own support line (`live through it`). The compact verdict tags key on
+the action before the gate, so `WATCH — fresh entry` and `HOLD — ask filling` no longer print the Gate-D cut rationale.
+
+Ruling 7: an unexpired declared thesis with live above its tripwire covers a Gate-2 breakdown CUT. `convictionGate`
+arms instead of escalating, `heldAlert` raises no headline, and `heldDisplay` keeps the plan frame with the CUT in its
+machinery parens; the plan line reads `HOLD (overrode cut) … (machinery: CUT 2h-break)`. At or below the tripwire,
+or past its date, the CUT headlines as before; with no thesis nothing changes. This retires the TG1/VN-4 invariant
+that a thesis can never silence a breakdown CUT, and deletes `breakdownThesisAnnotation`, which no caller with a
+display could reach any more. `[flicker]` is unchanged. `/positions` 2.1: the `through cut-trigger` order is gone, a
+`cause:` precedence line is added, and on lots ≥10m the override is a declared thesis with an abort level.
+`trigger-alerts.mjs` still pushes on the raw verdict and never read a thesis; unchanged.
+
+Review fixes. A thesis now binds only its own lot: `episodeThesis` (`holdthesis.mjs`) drops an entry declared before the
+holding's episode start (`episodeStartTs`, `positions.mjs`: the first buy since the item's open quantity was last
+zero, so a FIFO roll mid-holding does not move it) minus `THESIS_EPISODE_SLACK_S`, so a plan from an earlier holding of
+the same item cannot silence the next one. This also closes the older leak where such a stale entry silenced UNDERWATER, CUT-CANDIDATE and LIST-TO-CLEAR.
+`reverseFlip:true` and ts-less entries keep the old lookup. On a lot the frame governs, the watch note, `--brief`
+row and plan line all list `display.frameExit`, the one exit the frame rendered (declared, else the diurnal ask from
+`thesisDiurnalExit`, which quote now computes too, unless that ask carries a spike-top/stale flag: then the hold price), floored at break-even by `frameListAt`; never the cut price.
+`convictionGate` takes `nowMs` and reads expiry through `thesisExpired`, the one test the frame also uses. Tests:
+`alert-cause.test.mjs`.
+
 ## pipeline 2026-11-30 — PLAN-ENTRY-PLACEMENT EF1 and the EPL2b script (no APP_VERSION bump)
 
 `pipeline/lib/market/expectedfill.mjs` scores `placement.mjs`'s round trip with fills as probabilities from EPL2d's

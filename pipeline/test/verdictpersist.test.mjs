@@ -170,14 +170,17 @@ ok('FIXTURE 2: a Gate-2 breakdown CUT displays on pass 1 through heldDisplay (la
   assert.equal(d.mvDisplay, mv, 'nothing diverges → the raw mv renders (full CUT prose, byte-identical)');
 });
 
-ok('FIXTURE 2b: the Gate-2 CUT headline layer (convictionGate) is still escalation-exempt (alert layer)', () => {
+ok('FIXTURE 2b: the Gate-2 CUT headline layer (convictionGate) is escalation-exempt without a covering thesis', () => {
   const g = convictionGate({ verdict: 'CUT', gate: 2 });
   assert.equal(g.escalate, true);
   assert.equal(g.reason, 'breakdown');
-  // and a declared thesis above the tripwire STILL cannot silence it (checked before the thesis branch)
-  const g2 = convictionGate({ verdict: 'CUT', gate: 2, price: 3_200_000, underwater: true,
-    thesis: { tripwire: 3_060_000, exitPrice: 3_240_000 } });
-  assert.equal(g2.escalate, true, 'a real breakdown headlines, thesis or not');
+  // PLAN-BIG-TICKET ruling 7: a declared thesis above its tripwire covers it; at/below, it headlines
+  const th = { tripwire: 3_060_000, exitPrice: 3_240_000 };
+  const g2 = convictionGate({ verdict: 'CUT', gate: 2, price: 3_200_000, underwater: true, thesis: th });
+  assert.equal(g2.escalate, false);
+  assert.equal(g2.reason, 'thesis-armed');
+  const g3 = convictionGate({ verdict: 'CUT', gate: 2, price: 3_060_000, underwater: true, thesis: th });
+  assert.equal(g3.escalate, true, 'AT the tripwire the breakdown headlines');
 });
 
 /* =============================================================================================
@@ -224,14 +227,18 @@ ok('FIXTURE 3c: live AT/BELOW the tripwire → frame off, normal escalation resu
   assert.equal(d.armedKey, 'LIST-TO-CLEAR');
 });
 
-ok('FIXTURE 3d: a Gate-2 breakdown CUT OVERRIDES the frame — immediate at the label layer', () => {
+ok('FIXTURE 3d: a Gate-2 breakdown CUT above the tripwire renders in the frame machinery (ruling 7)', () => {
   const row = rowOf({ quickSell: 43_000_000, mom: 'breakdown' });
   const mv = { action: 'CUT', verdict: 'CUT', listAt: 43_000_000, gate: 2 };
   const d = heldDisplay({ row, be: 43_070_000, mv, prior: { displayVerdict: 'HOLD — per thesis' },
-    nowMs: T0, thesis: MASORI_THESIS });   // live 43.0m is still ABOVE the 42.5m tripwire — the CUT wins anyway
-  assert.equal(d.frame, false);
-  assert.equal(d.token, 'CUT');
-  assert.equal(d.label, 'CUT');
+    nowMs: T0, thesis: MASORI_THESIS });   // live 43.0m is still ABOVE the 42.5m tripwire
+  assert.equal(d.frame, true);
+  assert.equal(d.raw, 'CUT');
+  assert.ok(d.label.startsWith('PLAN value-hold ') && d.label.endsWith(' (machinery: CUT — 2h breakdown & underwater)'), d.label);
+  const below = heldDisplay({ row: rowOf({ quickSell: 42_400_000, mom: 'breakdown' }), be: 43_070_000,
+    mv: { ...mv, listAt: 42_400_000 }, prior: { displayVerdict: 'HOLD — per thesis' }, nowMs: T0, thesis: MASORI_THESIS });
+  assert.equal(below.frame, false);
+  assert.equal(below.label, 'CUT', 'below the tripwire the CUT is immediate again');
 });
 
 ok('FIXTURE 3e (alert layer): convictionGate thesis-silences LIST-TO-CLEAR above the tripwire only', () => {

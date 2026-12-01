@@ -170,8 +170,7 @@ ok('a sub-bar run is NULLED (alert-grade only leaves this function)', () => {
 // BUSINESS REQUIREMENTS pinned here:
 //   - CUT/CUT-CANDIDATE text carries the quick-sell's signed gap vs cost AND vs BE;
 //   - |gap to BE| ≤ FLICKER_GP tags [flicker] (the override rule keys on the tag);
-//   - a quick-sell through the V2 cut-trigger prints `through cut-trigger <t>` — the tripwire fact
-//     is READ off the alert, not remembered;
+//   - the clause never carries the cut-trigger (BT1: the support level is its own context note);
 //   - no quick-sell ⇒ empty clause (never a fabricated gap).
 console.log('\ncutGapClause (HF3) acceptance:');
 
@@ -182,15 +181,13 @@ ok('a −3 gp graze tags [flicker]; the gaps are signed and both bases print', (
   assert.ok(c.includes('[flicker]'), `|−3| ≤ FLICKER_GP(${FLICKER_GP}): ${c}`);
   assert.ok(!c.includes('through cut-trigger'), c);
 });
-ok('a −45 gp break: NO [flicker], and `through cut-trigger` prints when the trigger is set and breached', () => {
+ok('a −45 gp break: NO [flicker], and no cut-trigger suffix even when the trigger is breached', () => {
   const c = cutGapClause({ row: { quickSell: 2612 }, avgCost: 2655, be: 2710, _cutTrigger: 2624 });
   assert.ok(c.includes('−43 vs cost') && c.includes('−98 vs BE'), c);
   assert.ok(!c.includes('[flicker]'), c);
-  assert.ok(c.includes('through cut-trigger 2,624'), c);
+  assert.ok(!c.includes('cut-trigger'), c);
 });
-ok('a quick-sell ABOVE the trigger does not print `through`; a missing quick-sell yields an empty clause', () => {
-  const c = cutGapClause({ row: { quickSell: 2700 }, avgCost: 2655, be: 2710, _cutTrigger: 2624 });
-  assert.ok(!c.includes('through cut-trigger'), c);
+ok('a missing quick-sell yields an empty clause', () => {
   assert.equal(cutGapClause({ row: { quickSell: null }, avgCost: 2655, be: 2710 }), '');
   assert.equal(cutGapClause({ row: {}, avgCost: null, be: null }), '');
 });

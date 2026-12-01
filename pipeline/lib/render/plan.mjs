@@ -1,8 +1,10 @@
 /* plan.mjs — planLines(): the action-ordered, one-line-per-lot plan `quote-items.mjs --positions` prints even in quiet
  * mode. PURE. A lot is { name, qty, be, display (heldDisplay's result or null), verdictText, listAt (heldListAt with the
- * verdict), live (instabuy), holdListAt (heldListAt without it, never under BE), exitPrice, tripwire, prev }.
- * Only a CUT/LIST/SELL word may print a price under break-even. */
+ * verdict), live (instabuy), holdListAt (heldListAt without it, never under BE), tripwire, prev }; a frame lists display.frameExit.
+ * Only a CUT/LIST/SELL word may print a price under break-even. A thesis-covered CUT/CLEAR keeps its raw word and
+ * cause in the machinery parens (PLAN-BIG-TICKET ruling 7). */
 import { fmtP } from '../../../js/money-format.js';
+import { frameListAt } from './emit.mjs';
 
 const GROUPS = [/^CUT/, /^(LIST|SELL)/, /^(WATCH|NO[ -]|FALLING|UNDERWATER|DIURNAL|SHOCK)/];
 const WATCH = 2;
@@ -22,8 +24,8 @@ export function planLine(l) {
   const arming = d?.arming && d.armedKey ? `${d.armedKey} arming` : null;
   if (expired || (arming && /^CUT/.test(d.armedKey))) g = Math.min(g, WATCH);
   const exitWord = !frame && groupOf(token) < WATCH;
-  const price = falling ? l.live : exitWord ? l.listAt : frame && l.exitPrice != null ? l.exitPrice : l.listAt >= l.be ? l.listAt : l.holdListAt;
-  const reason = expired ? 'plan expired — reassess' : overrode && l.tripwire != null ? `abort < ${fmtP(l.tripwire)}`
+  const price = falling ? l.live : exitWord ? l.listAt : frame ? frameListAt(d.frameExit, l.be, l.holdListAt) : l.listAt >= l.be ? l.listAt : l.holdListAt;
+  const reason = expired ? 'plan expired — reassess' : overrode && l.tripwire != null ? `abort < ${fmtP(l.tripwire)} (machinery: ${d.raw}${d.cause ? ` ${d.cause}` : ''})`
     : frame ? '' : arming ?? (/\(([^)]*)\)/.exec(l.verdictText || '') || [])[1] ?? '';
   const cur = d?.state?.displayVerdict;
   const parts = [`${word} ${l.name} ×${l.qty}`, `list @ ${fmtP(price)} (BE ${fmtP(l.be)})`];

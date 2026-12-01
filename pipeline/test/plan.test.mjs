@@ -30,8 +30,12 @@ ok('a frame with no declared exit never lists under break-even', () => {
   const [l] = planLines([lot({ mv: CUT, thesis: { ...THESIS, exitPrice: null } })]);
   assert.match(l, /^HOLD \(overrode cut\)/); assert.equal(price(l), '1.40m');
 });
-ok('a Gate-2 breakdown CUT beats the frame and prints its own price', () => {
+ok('a Gate-2 breakdown CUT above the tripwire rides the plan with the CUT in its machinery (ruling 7)', () => {
   const [l] = planLines([lot({ mv: GATE2, thesis: THESIS })]);
+  assert.ok(l.startsWith('HOLD (overrode cut) X'), l); assert.ok(l.includes('abort < 1.20m (machinery: CUT 2h-break)'), l);
+});
+ok('a Gate-2 breakdown CUT at/below the tripwire beats the frame and prints its own price', () => {
+  const [l] = planLines([lot({ mv: GATE2, thesis: { ...THESIS, tripwire: 1_300_000 } })]);
   assert.match(l, /^CUT X/); assert.equal(price(l), '1.30m');
 });
 ok('a CUT under an EXPIRED plan reads CUT, sorts first and says the plan expired', () => {

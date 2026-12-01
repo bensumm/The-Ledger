@@ -32,7 +32,7 @@
  *     tripwire     — the declared structural break level (gp); THE gating level
  *     horizon      — free-text plan horizon ("multi-day", …) OR an ISO `YYYY-MM-DD` failure DATE
  *                    (TF3; parseHorizonDate is the ONE shape test; renders `until`/day counts,
- *                    lapses LOUDLY past it — display only). ⚠ The 14d prune still applies
+ *                    lapses LOUDLY past it; past it the Gate-2 CUT cover ends too). ⚠ The 14d prune still applies
  *                    regardless (declare-thesis warns on a beyond-TTL date; re-declare restamps ts).
  *     window       — (VN-2, optional) the declared exit WINDOW, local hours "h-h" (e.g. "1-3" =
  *                    the diurnal peak window the exit targets); display/frame only, never gates
@@ -44,12 +44,8 @@
  * An entry with no numeric tripwire cannot gate (thesisFor still returns it for display, but the
  * convictionGate branch no-ops without a tripwire — safe-degrade to today's behavior).
  *
- * BACK-COMPAT (P4a): path/enteredUnder are ADDITIVE + optional. LEGACY entries written before P4a
- * (no path/enteredUnder keys) stay fully valid everywhere — load/lookup/prune never read them, and
- * upsertThesis defaults both to null. The path engine treats a missing path/enteredUnder as
- * "undeclared" (no migration signal), exactly the degrade-not-throw contract js/held-item-strategy.mjs relies on.
- * VN-2 adds `window` under the same contract: additive, optional, defaults null, never read by
- * load/lookup/prune — only the render frame displays it.
+ * BACK-COMPAT: path/enteredUnder (P4a) and window (VN-2) are additive + optional, default null, never read by
+ * load/lookup/prune; a missing path reads as "undeclared" to the path engine.
  *
  * RF0 (PLAN-REVERSE-FLIP) adds an optional additive `reverseFlip: true` MARKER — the Case-A flag that
  * elects a normal tracked hold into the reverse-flip candidate pool (owned ∪ hold-thesis reverseFlip:true,
@@ -72,6 +68,14 @@ export function parseHorizonDate(horizon) {
   return (d.getFullYear() === +m[1] && d.getMonth() === +m[2] - 1 && d.getDate() === +m[3]) ? d : null;
 }
 
+/* thesisExpired — the ONE expiry test (frame + Gate-2 cover): past a date horizon, EOD-local; free text never. */
+export function thesisExpired(thesis, nowMs = Date.now()) {
+  const until = parseHorizonDate(thesis && thesis.horizon);
+  if (!until) return false;
+  const d = new Date(nowMs);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() > until.getTime();
+}
+
 /* loadHoldThesis — read the tracked store. Degrades to [] on ANY failure (missing / corrupt) so a
    bad store file can never break a watch pass — matches watchstate.loadState's degrade-not-throw. */
 export function loadHoldThesis(p) {
@@ -89,6 +93,15 @@ export function thesisFor(store, id) {
   const matches = (store || []).filter(e => e && e.id === id);
   if (!matches.length) return null;
   return matches.reduce((a, b) => ((b.ts ?? 0) >= (a.ts ?? 0) ? b : a));
+}
+
+/* episodeThesis — thesisFor for a HELD lot: an entry declared before the holding's episode start (positions.mjs
+   episodeStartTs, minus the slack) is an earlier holding's plan → null. reverseFlip:true (predates its rebuy by design), ts-less and no-buyTs keep thesisFor. */
+export const THESIS_EPISODE_SLACK_S = 2 * 3600;   // PLACEHOLDER: a plan declared as its bid was placed
+export function episodeThesis(store, id, episodeTs, slackS = THESIS_EPISODE_SLACK_S) {
+  const t = thesisFor(store, id);
+  if (!t || t.reverseFlip === true || t.ts == null || episodeTs == null) return t;
+  return t.ts >= episodeTs - slackS ? t : null;
 }
 
 /* upsertThesis — the agent's write path: replace any existing entry for the id, else append. PURE

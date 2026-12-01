@@ -33,6 +33,7 @@
 
 import fs from 'node:fs';
 import { dirname } from 'node:path';
+import { thesisExpired } from './holdthesis.mjs';   // BT1 — the ONE expiry test (Gate-2 CUT cover)
 
 // --- named tunables (NOT magic numbers) ----------------------------------------------------
 // A position is considered a NEW episode (counters reset) when the gap since its last observed
@@ -239,18 +240,16 @@ export function marginBudgetNote(state) {
      persistMs              — the confirm bar every elapsed field is compared against (ALERT_PERSIST_MS)
 
    THESIS (TG1) — `thesis = {exitPrice, tripwire, horizon}` (holdthesis.mjs, READ-ONLY) plus
-   `underwater`. A patient hold is DEFINITIONALLY underwater from the moment its bid fills, so the
+   `underwater` and `nowMs` (holdthesis thesisExpired: past a date horizon; only the Gate-2 cover reads it). A patient hold is DEFINITIONALLY underwater from the moment its bid fills, so the
    headline cries wolf on a lot where being underwater IS the plan. Above the declared tripwire that
    signal is SILENCED to an armed note; below it, normal escalation. momVerdict is UNTOUCHED — the
    verdict still SAYS underwater; only the headline is gated.
 
    PRECEDENCE (highest first):
-     1. Gate-2 breakdown CUT — EXEMPT: escalates IMMEDIATELY, unconditionally, never gated, never
-        thesis-silenced. A live 2h breakdown while underwater is not a thing to sit on (the bludgeon
-        exit is what delaying it cost).
-     1b. THESIS silence (TG1; VN-2 widened) — a declared-thesis lot still ABOVE its tripwire → ARM,
-        no headline, for underwater/CUT-CANDIDATE AND for LIST-TO-CLEAR (on a declared hold the
-        pre-peak trough's "clear at the band top" re-litigates the plan the abort level supersedes).
+     1. Gate-2 breakdown CUT — escalates IMMEDIATELY, never time-gated, unless an unexpired declared
+        thesis has live ABOVE its tripwire (PLAN-BIG-TICKET ruling 7): then #1b covers it.
+     1b. THESIS silence (TG1; VN-2 widened; ruling 7) — a declared-thesis lot still ABOVE its tripwire
+        → ARM, no headline, for underwater/CUT-CANDIDATE/LIST-TO-CLEAR and the Gate-2 CUT.
         Below the tripwire → fall through, a LIST-TO-CLEAR resuming its own #4.
      2. Structural break CONVINCINGLY broken — price ≥δ below support (below the cut-trigger) OR
         below support for at least persistMs → escalate. The override-discipline "require conviction
@@ -265,23 +264,21 @@ export function marginBudgetNote(state) {
 export function convictionGate({ verdict, gate,
   price = null, support = null, cutTrigger = null,
   underwaterMs = 0, belowSupportMs = 0, breakdownMs = 0, persistMs = ALERT_PERSIST_MS,
-  thesis = null, underwater = false } = {}) {
-  // 1. Gate-2 breakdown CUT — EXEMPT (the invariant). Immediate, unconditional, never time-gated.
-  //    A live 2h breakdown WHILE UNDERWATER is not a thing to sit on; delaying it is the exact
-  //    failure that cost the bludgeon exit. (Note: LIST-TO-CLEAR also carries gate:2 but its verdict
-  //    is 'LIST-TO-CLEAR', not 'CUT' — so it does NOT match here and IS gated at #4.) Checked BEFORE
-  //    the thesis branch so a declared thesis can NEVER silence a real breakdown CUT.
-  if (verdict === 'CUT' && gate === 2)
+  thesis = null, underwater = false, nowMs = Date.now() } = {}) {
+  const aboveTripwire = !!(thesis && thesis.tripwire != null && price != null && price > thesis.tripwire);
+  const isGate2Cut = verdict === 'CUT' && gate === 2;
+  // 1. Gate-2 breakdown CUT — immediate. LIST-TO-CLEAR also carries gate:2 but is gated at #4.
+  //    Only an unexpired thesis above its tripwire covers it (ruling 7).
+  if (isGate2Cut && !(aboveTripwire && !thesisExpired(thesis, nowMs)))
     return { escalate: true, armed: false, reason: 'breakdown' };
 
   // 1b. THESIS silence (TG1; VN-2 widened) — an expected signal is not news. A declared thesis with
   //     a numeric tripwire silences the UNDERWATER/CUT-CANDIDATE headline AND (VN-2) the
-  //     LIST-TO-CLEAR headline while the live price holds ABOVE the tripwire → ARM, no headline (the
+  //     LIST-TO-CLEAR headline (ruling 7: and the Gate-2 CUT) while live holds ABOVE the tripwire → ARM, no headline (the
   //     pre-peak trough's band-top "clear" is the dip the declared abort level supersedes — RC7).
   //     Below the tripwire, fall through to the normal escalation so the real risk headlines.
   //     No thesis / no numeric tripwire / no price → skip (byte-identical).
-  if (thesis && thesis.tripwire != null && price != null && price > thesis.tripwire
-      && (underwater || verdict === 'CUT-CANDIDATE' || verdict === 'LIST-TO-CLEAR'))
+  if (aboveTripwire && (underwater || isGate2Cut || verdict === 'CUT-CANDIDATE' || verdict === 'LIST-TO-CLEAR'))
     return { escalate: false, armed: true, reason: 'thesis-armed', thesis };
 
   const belowSupport = price != null && support != null && price < support;
@@ -410,8 +407,8 @@ export function pathPersistence(prior, {
 //
 // INVARIANTS (structurally preserved):
 //   - the Gate-2 breakdown CUT bypasses the timer via `immediate` (caller sets it from
-//     mv.action==='CUT' && mv.gate===2) — a genuine breakdown displays AND headlines on pass 1,
-//     the same carve-out convictionGate #1 encodes for the alert layer.
+//     mv.action==='CUT' && mv.gate===2, unless a declared thesis covers it — ruling 7) — the
+//     same carve-out convictionGate #1 encodes for the alert layer.
 //   - NO-READ demotion (RC3): a NO-READ candidate against a non-NO-READ incumbent keeps the
 //     incumbent label and sets `unreliableThisPass` (rendered as a "(read unreliable this pass)"
 //     note) — a feed artifact stops interleaving with real verdicts. NO-READ is the label only

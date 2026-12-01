@@ -63,7 +63,7 @@ import { loadGuideHistory, guideUpdates, guideAnchorModel, guideAnchorLine } fro
 import { buildItemContext, renderHeldVerdict, renderPathLine, staleBookBanner } from '../lib/market/item-context.mjs';   // P0 — the shared context chain + held-verdict renderer; P4b — the shared dominant-path line; COD-4 — the shared positions.json-age banner
 import { formatTimedLap, formatAsymFill, asymClassRateNote, dwellSellClassRateNote, formatReachMargin, formatDwell, formatExitRungs, heldListAt } from '../lib/render/emit.mjs';   // PLAN-DIURNAL-TIMING DT3 — the ONE shared diurnalTimedLap renderer (also DT2's screen call site); formatAsymFill — the shared ◆ asym fill clause pair (screen emits the same line)
 import { loadState, ALERT_PERSIST_MS } from '../lib/thesis/watchstate.mjs';   // P0 — READ the watch loop's cross-pass state (conviction timers; quote never writes it)
-import { loadHoldThesis, pruneHoldThesis, thesisFor } from '../lib/thesis/holdthesis.mjs';   // P0 — declared-hold-thesis (silences expected-underwater), READ-ONLY
+import { loadHoldThesis, pruneHoldThesis, episodeThesis } from '../lib/thesis/holdthesis.mjs';   // P0 — declared-hold-thesis (silences expected-underwater), READ-ONLY
 import { loadReverseFlip, pruneReverseFlip } from '../lib/thesis/reverseflipstate.mjs';   // RF0 store — RF4 additive reverse-flip pending block (read-only)
 import { reverseFlipPendingEntries, reverseFlipCycleNotes } from '../../js/reverseflip.mjs';   // RF4 — shared pure cycle-surfacing core
 
@@ -337,7 +337,8 @@ async function runItems() {
   // read of an item we don't hold. Build the open-position id set once (read-only; degrades to empty).
   const heldIds = new Set();
   const heldQty = new Map();   // itemId → total open qty (PLAN-LIQUIDITY-REACH: real lot size feeds reachRelief, not the buy-limit proxy)
-  try { const { groups } = readOpenPositions(POSITIONS); for (const g of (groups || [])) { heldIds.add(g.itemId); heldQty.set(g.itemId, g.qty); } } catch { /* no positions.json → nothing held → no anchoring */ }
+  const heldEpisodeTs = new Map();
+  try { const { groups } = readOpenPositions(POSITIONS); for (const g of (groups || [])) { heldIds.add(g.itemId); heldQty.set(g.itemId, g.qty); heldEpisodeTs.set(g.itemId, g.episodeTs); } } catch { /* no positions.json → nothing held → no anchoring */ }
   await loadModules();   // PM1: discover pipeline/modules/*.mjs once (empty/absent dir → zero probes → byte-identical)
   // P3: read-only daily mids from whatever the Tier-1 archive already holds (noFetch → zero network,
   // no fetch-semantics change on this surface) → floorValidator's term structure. Cold archive → empty
@@ -458,7 +459,7 @@ async function runItems() {
     // "not sellable now" = the live instabuy sits below the target. whenSellable's held-lot home — zero
     // new fetch, the same shared fc.
     if (fc && heldIds.has(id) && row.quickSell != null) {
-      const targetAsk = (thesisFor(holdThesisStore, id)?.exitPrice ?? null) ?? row.optSell;
+      const targetAsk = (episodeThesis(holdThesisStore, id, heldEpisodeTs.get(id))?.exitPrice ?? null) ?? row.optSell;
       if (targetAsk != null && row.quickSell < targetAsk) {          // can't sell at the target at the live instabuy now
         const ws = whenSellable(fc, targetAsk);
         const head = `not sellable at ${fmt(targetAsk)} now (live instabuy ${fmt(row.quickSell)})`;
@@ -581,7 +582,7 @@ async function runItems() {
     // rev2 + FIX 1: a declared thesis exit anchors Est. sell ONLY when the id is an actual open lot
     // (a declared exit is a held-lot SELL plan; it must not inflate an ad-hoc read of an item we don't
     // hold). spec stays FLIP_NICHES.band — an explicit "how's X" is a generic flip read.
-    const declaredExit = heldIds.has(id) ? (thesisFor(holdThesisStore, id)?.exitPrice ?? null) : null;
+    const declaredExit = heldIds.has(id) ? (episodeThesis(holdThesisStore, id, heldEpisodeTs.get(id))?.exitPrice ?? null) : null;
     // RC-S2 (PLAN-REACHABILITY-CONSOLIDATION): the pressure-driven reachable band off
     // the SAME in-hand windowStats (`ast`)/1h series — the exit-estimator co-log (the reachable ASK leg
     // stopped logging with the pressure exit retirement; the bid/band record continues).
@@ -745,7 +746,7 @@ async function runPositions() {
   const planLots = [];
   const rows = [], notes = [], sugg = [], staleRisk = [], convLines = [], pathLines = [], rebidLines = [];
   const rfMarks = new Map(), rfInfoById = {};   // RF4: in-hand marks/rows for any reverse-flip item that overlaps the held set (no new fetch)
-  for (const { itemId, qty, cost, avgCost, buyTs } of groups) {
+  for (const { itemId, qty, cost, avgCost, buyTs, episodeTs } of groups) {
     const name = map.byId[itemId]?.name || ('#' + itemId);
     const inp = await getInputs(itemId);
     // PLAN-VOL24 parity fix: this booked-lots view was computing Vol/d + pressure off the raw, BROKEN
@@ -755,7 +756,7 @@ async function runPositions() {
     // reused via inp.ts1h so this doesn't double the fetch) before computeQuote ever sees vol24.
     if (!inp.ts1h) { try { inp.ts1h = await fetchTsCached(itemId, '1h', TS_TTL_1H_EXIT); } catch { inp.ts1h = null; } }
     inp.vol24 = vol24FromInputs(inp).vol24;
-    const thesisEntry = thesisFor(holdThesisStore, itemId);   // Proposal C reads it too (declared exit)
+    const thesisEntry = episodeThesis(holdThesisStore, itemId, episodeTs);   // Proposal C reads it too (declared exit)
     // Build the shared item context: identity → market → history → intraday → position. The position
     // stage folds in the live ask (askFilling), the cross-pass state (conviction), and any hold thesis.
     const ctx = buildItemContext({
@@ -785,7 +786,7 @@ async function runPositions() {
     {
       const P = ctx.position, dl = P.deltas, fresh = !dl || dl.firstSeen || dl.reset;
       planLots.push({ name, qty, be, display: P.display, verdictText: v, listAt: heldListAt(row, be, P.mv), holdListAt: heldListAt(row, be, null), live: row.quickSell,
-        exitPrice: thesisEntry && thesisEntry.exitPrice, tripwire: thesisEntry && thesisEntry.tripwire,
+        tripwire: thesisEntry && thesisEntry.tripwire,
         prev: fresh ? null : ((priorState['held:' + itemId] || {}).displayVerdict ?? null) });
     }
     // P2 validators — the level we'd list the held lot at (patient band top). Set the reach candidate
@@ -822,7 +823,7 @@ async function runPositions() {
     if (g && g.armed && g.reason === 'cut-candidate-armed')
       convLines.push(`  ${name}: CUT-CANDIDATE armed — underwater ~${heldMin(d && d.underwaterMs)}m through a liquid window; confirms once it persists ~${persistMin}m (per shared watch-state).`);
     else if (g && g.armed && g.reason === 'thesis-armed')
-      convLines.push(`  ${name}: expected-underwater — silenced above declared tripwire ${fmtP(ctx.position.thesis?.tripwire)} (per hold thesis).`);
+      convLines.push(`  ${name}: ${ctx.position.mv && ctx.position.mv.action === 'CUT' && ctx.position.mv.gate === 2 ? 'CUT (2h-break) covered' : 'expected-underwater'} — silenced above declared tripwire ${fmtP(ctx.position.thesis?.tripwire)} (per hold thesis).`);
     else if (g && g.escalate && g.reason === 'cut-candidate')
       convLines.push(`  ${name}: CUT-CANDIDATE confirmed — underwater sustained ~${heldMin(d && d.underwaterMs)}m (≥ ${persistMin}m) through a liquid window.`);
     // P4b: the shared dominant-path line (same renderPathLine watch-positions.mjs's note block uses) — the

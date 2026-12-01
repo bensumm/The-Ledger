@@ -47,6 +47,12 @@ export function heldListAt(row, be, mv) {
   return be;
 }
 
+/* frameListAt — the list price of a lot the thesis frame governs: its declared (or diurnal) exit, never under
+   break-even, else the no-verdict hold price. Never the machinery's cut price (BT1). Shared by plan.mjs + watch. */
+export function frameListAt(exit, be, holdListAt) {
+  return exit != null ? Math.max(exit, be ?? exit) : holdListAt;
+}
+
 /**
  * Build the ordered note-block lines for one held lot. Returns string[] (the caller pushes them
  * onto its notes list). The header line is `- <name>: …`; every other field is a nested (4-space)

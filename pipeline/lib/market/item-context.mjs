@@ -41,10 +41,10 @@
  */
 import { computeQuote, momVerdict, breakEven, phase, askIsFilling, BIG_TICKET_GP, FRESH_HOURS } from '../../../js/quotecore.js';
 import { fmtP } from '../../../js/money-format.js';
-import { realityClause } from '../../../js/windowread.mjs';   // PLAN-DIURNAL-RECENCY-GUARD 2c — the ONE reality-flag renderer; '' on a clean/absent read, so a clean row stays byte-identical
+import { realityClause, diurnalTimedLap } from '../../../js/windowread.mjs';   // PLAN-DIURNAL-RECENCY-GUARD 2c — the ONE reality-flag renderer; '' on a clean/absent read, so a clean row stays byte-identical
 import { computeDeltas, advanceState, convictionGate, pathPersistence,
   verdictPersistence, VERDICT_PERSIST_MS } from '../thesis/watchstate.mjs';
-import { parseHorizonDate } from '../thesis/holdthesis.mjs';   // TF3 — the ONE shape test for a date-valued horizon
+import { parseHorizonDate, thesisExpired } from '../thesis/holdthesis.mjs';   // TF3 — the ONE shape test for a date-valued horizon
 import { enumeratePaths, weighPaths } from '../../../js/held-item-strategy.mjs';
 
 // ---------------------------------------------------------------------------
@@ -128,7 +128,7 @@ const localMidnightMs = t => { const d = new Date(t); return new Date(d.getFullY
 export function thesisUntil(thesis, nowMs = Date.now()) {
   const until = parseHorizonDate(thesis && thesis.horizon);
   if (!until) return null;
-  const expired = localMidnightMs(nowMs) > until.getTime();
+  const expired = thesisExpired(thesis, nowMs);
   let dayBit = '';
   if (thesis.ts != null) {
     const declared = localMidnightMs(thesis.ts * 1000);
@@ -141,6 +141,18 @@ export function thesisUntil(thesis, nowMs = Date.now()) {
   return { until, expired, dayBit, untilBit: ` · until ${wd} ${mmdd}`, mmdd };
 }
 
+/* heldCause — the ONE firing-gate token for a fired verdict (PLAN-BIG-TICKET BT1); null for the
+   HOLD family. Callers with no mv name their own gate (support / underwater / falling). */
+export function heldCause(mv) {
+  if (!mv) return null;
+  return mv.action === 'NO_READ'       ? 'no-read'
+       : mv.action === 'DIURNAL_WATCH' ? 'diurnal'
+       : mv.action === 'SHOCK_WATCH'   ? 'shock'
+       : mv.action === 'CUT'           ? (mv.gate === 'D' ? 'persistence' : '2h-break')
+       : mv.action === 'CLEAR'         ? '2h-break'
+       : null;
+}
+
 /* machineryShort — the frame's `(machinery: …)` clause; null on agreement (HOLD-family) AND on a
    bare mv-null UNDERWATER (underwater IS the plan); fired verdicts + mv-null FALLING always show. */
 export function machineryShort(row, be, mv) {
@@ -150,8 +162,7 @@ export function machineryShort(row, be, mv) {
     const why = mv.action === 'NO_READ'       ? 'unreliable read'
               : mv.action === 'DIURNAL_WATCH' ? 'quiet-hour trough'
               : mv.action === 'SHOCK_WATCH'   ? 'volume shock'
-              : mv.gate === 'D'               ? 'underwater through a liquid window'
-              : mv.action === 'CUT'           ? '2h breakdown & underwater'
+              : mv.action === 'CUT'           ? (mv.gate === 'D' ? 'underwater through a liquid window' : '2h breakdown & underwater')
               : mv.action === 'CLEAR'         ? '2h breakdown'
               : null;
     return `${mv.verdict}${why ? ` — ${why}` : ''}`;
@@ -165,6 +176,19 @@ export function expiredPlanWrap(thesis, machineryText, nowMs = Date.now()) {
   const tu = thesisUntil(thesis, nowMs);
   if (!tu || !tu.expired) return null;
   return `PLAN EXPIRED ${tu.mmdd}${thesis.path != null ? ` (${thesis.path})` : ''} — reassess · machinery: ${machineryText}`;
+}
+
+/* thesisDiurnalExit — the frame's fallback exit for a declared plan with a tripwire and no exitPrice: the 7-night
+   diurnal ask off the in-hand 1h series, with its reality read (rendered only on this fallback). ONE home so watch
+   and quote frame the same exit (BT1). ⚠ DT4b may refit the lap over a 14-day window on a gate-passing item. */
+export function thesisDiurnalExit(thesis, ts1h, row) {
+  const none = { diurnalAsk: null, peakReality: null };
+  if (!thesis || thesis.tripwire == null || thesis.exitPrice != null || !ts1h || !row) return none;
+  try {
+    const lap = diurnalTimedLap(ts1h, { nights: 7, liveLo: row.quickBuy ?? null, liveHi: row.quickSell ?? null });
+    const diurnalAsk = (!lap.degraded && lap.ask != null) ? lap.ask : null;
+    return { diurnalAsk, peakReality: diurnalAsk != null ? (lap.peakReality ?? null) : null };
+  } catch { return none; }
 }
 
 /* isParkedAtBE — PURE: a held lot counts as PARKED when no momVerdict fired (a clean read — any
@@ -200,7 +224,6 @@ export function heldDisplay({ row = null, be = null, mv = null, prior = null,
   nowMs = Date.now(), persistMs = VERDICT_PERSIST_MS, thesis = null, diurnalAsk = null,
   peakReality = null } = {}) {
   const raw = rawHeldToken(row, be, mv);
-  const immediate = !!(mv && mv.action === 'CUT' && mv.gate === 2);   // the Gate-2 breakdown CUT invariant
   // VN-2 THESIS RENDER FRAME (RC7; label re-shaped by TF3, PLAN-THESIS-FRAME): a lot with a
   // DECLARED plan whose live price still holds ABOVE the declared tripwire RENDERS as the plan —
   // `PLAN <path> · day k/n · exit <declared> @ <window> · abort < <tripwire> · until <date>
@@ -209,20 +232,16 @@ export function heldDisplay({ row = null, be = null, mv = null, prior = null,
   // so pre-TF3 watch-state entries keep matching (no re-arm on deploy). The exit is the
   // DECLARED exitPrice (falling back to the caller-supplied diurnal ASK off the in-hand 1h series —
   // never the 2h band top, which under-priced the diurnal exit: the 43.60m-band-top-vs-44.22m-peak
-  // money leak). The Gate-2 breakdown CUT ALWAYS overrides the frame (`immediate` above — same
-  // precedence convictionGate #1 encodes); live at/below the tripwire → frame off, normal
-  // escalation resumes. Display-only: momVerdict + the raw ledger token are untouched.
-  // VN-4 (annotate, don't hide): the Gate-2 breakdown CUT is NOT frame-masked here — `immediate`
-  // still forces frameActive off, the CUT still headlines + escalates. When such a CUT fires on a
-  // declared-thesis lot whose live still sits ABOVE the tripwire, the RENDERERS (heldVerdictCompact
-  // / heldActionVerbose, via breakdownThesisAnnotation) add tripwire context to the CUT string —
-  // the verdict/gate/escalation are byte-unchanged; only the rendered text differs.
+  // money leak). A Gate-2 breakdown CUT renders inside the frame's machinery parens (PLAN-BIG-TICKET
+  // ruling 7, same rule as convictionGate #1); live at/below the tripwire or past the date → frame off,
+  // the CUT is `immediate` again. Display-only: momVerdict + the raw ledger token are untouched.
   const live = row ? row.quickSell : null;
   // TF3: a date horizon bounds the frame — past it the EXPIRED wrap below leads instead (hard lapse).
   const tu = thesis ? thesisUntil(thesis, nowMs) : null;
-  const frameActive = !immediate && thesis && thesis.tripwire != null && live != null && live > thesis.tripwire
-    && !(tu && tu.expired);
-  let frameLabel = null;
+  const frameActive = !!(thesis && thesis.tripwire != null && live != null && live > thesis.tripwire
+    && !(tu && tu.expired));
+  const immediate = !frameActive && !!(mv && mv.action === 'CUT' && mv.gate === 2);
+  let frameLabel = null, frameExit = null;   // frameExit: the exit the frame rendered — the one sell price (BT1)
   if (frameActive) {
     // PLAN-DIURNAL-RECENCY-GUARD 2c: the exit price this frame prints is a HELD-LOT EXIT. When it comes
     // from the DERIVED diurnal peak (`diurnalAsk`), that level can be a spike-top/stale artifact — the
@@ -234,6 +253,7 @@ export function heldDisplay({ row = null, be = null, mv = null, prior = null,
     const exit = thesis.exitPrice ?? diurnalAsk ?? null;
     const exitRC = (!declaredExit && exit != null)
       ? realityClause(peakReality, { side: 'ask', fmt: fmtP, style: 'exit' }) : '';
+    frameExit = declaredExit ? exit : exitRC ? null : exit;   // a flagged diurnal level is not a list price (BT1)
     const exitBit = exit != null ? `exit ${fmtP(exit)}${exitRC ? ` ${exitRC}` : ''}` : 'exit per plan';
     const winBit = thesis.window != null ? ` @ ${thesis.window}h local` : '';
     // TF3: the frame leads with the PLAN; a disagreeing machinery read shows beside it, never hidden.
@@ -269,7 +289,7 @@ export function heldDisplay({ row = null, be = null, mv = null, prior = null,
     ? { synthetic: true, kind: expiredWrap != null ? 'expired' : frameShown ? 'frame' : parkedShown ? 'parked' : 'persist', verdict: label, raw }
     : mv;
   return {
-    raw, token, label, frame: frameShown, parked: parkedShown, arming: vp.arming, armedKey: vp.armedKey,
+    raw, cause: heldCause(mv), frameExit: frameShown ? frameExit : null, token, label, frame: frameShown, parked: parkedShown, arming: vp.arming, armedKey: vp.armedKey,
     armedMs: vp.armedMs, persistMs, confirmedThisPass: vp.confirmedThisPass,
     unreliableThisPass: vp.unreliableThisPass, mvDisplay,
     state: { displayVerdict: vp.displayVerdict ?? candidate,
@@ -323,7 +343,7 @@ export function positionStage(ctx, {
       verdict: mv && mv.verdict, gate: mv && mv.gate,
       price: row.quickSell, support, cutTrigger,
       underwaterMs: deltas.underwaterMs, belowSupportMs: deltas.belowSupportMs, breakdownMs: deltas.breakdownMs,
-      thesis: thesisEntry, underwater: deltas.underwater,
+      thesis: thesisEntry, underwater: deltas.underwater, nowMs,
     });
   }
 
@@ -334,8 +354,10 @@ export function positionStage(ctx, {
   let display = null;
   if (held && row) {
     const freshD = deltas ? (deltas.firstSeen || deltas.reset) : true;
+    const de = diurnalAsk != null ? { diurnalAsk, peakReality }
+      : thesisDiurnalExit(thesisEntry, ctx.intraday ? ctx.intraday.ts1h : null, row);
     display = heldDisplay({ row, be, mv, prior: freshD ? null : watchStatePrior, nowMs,
-      thesis: thesisEntry, diurnalAsk, peakReality });   // VN-2: declared plan → render frame (quote passes the declared plan verbatim; watch adds the diurnal-ask fallback). 2c: `peakReality` is a PASS-THROUGH here — no current caller of this stage supplies `diurnalAsk` (quote-items.mjs's buildItemContext omits it, so the fallback branch is unreachable on that surface and nothing renders bare); it exists so the pair travels together the moment one does.
+      thesis: thesisEntry, diurnalAsk: de.diurnalAsk, peakReality: de.peakReality });   // VN-2 frame; the diurnal fallback exit travels with its reality read (2c)
     if (newStateEntry) {
       newStateEntry.displayVerdict = display.state.displayVerdict;
       newStateEntry.verdictArmedKey = display.state.verdictArmedKey;
@@ -448,42 +470,22 @@ export function heldMomVerdict(ctx) {
   return ctx && ctx.position ? ctx.position.mv : null;
 }
 
-/* breakdownThesisAnnotation — VN-4 (ANNOTATE, don't hide): a Gate-2 breakdown CUT on a lot with a
-   DECLARED thesis whose live price still sits ABOVE the declared tripwire renders the tripwire
-   context INSTEAD of the bare "free capital" text. The CUT is NOT softened, silenced, or routed
-   through the thesis frame — it still fires + headlines + escalates exactly as before (`immediate`
-   stays true in heldDisplay; watchstate convictionGate #1's Gate-2 exemption is untouched). This is
-   a RENDER annotation ONLY: a PURE function of `mv` + `thesis.tripwire` + `live` (no persisted state
-   → safe on the stateless quote-items.mjs surface). Returns the annotated string, or null when it
-   does NOT apply — no thesis / no numeric tripwire / live ≤ tripwire / not a Gate-2 breakdown CUT.
-   When live ≤ tripwire the thesis IS invalidating (a real breach), so there is NO softening
-   annotation: the hard CUT text stands. ONE home for both compact + verbose so the surfaces agree. */
-export function breakdownThesisAnnotation(mv, thesis, live) {
-  if (!(mv && mv.action === 'CUT' && mv.gate === 2)) return null;
-  if (!thesis || thesis.tripwire == null || live == null || !(live > thesis.tripwire)) return null;
-  const gap = live - thesis.tripwire;
-  return `CUT (2h breakdown) — live ${fmtP(live)} still ~${fmtP(Math.round(gap))} ABOVE declared abort ${fmtP(thesis.tripwire)} · within plan — your call`;
-}
-
 /* COMPACT — the quote-items.mjs `--positions` table Verdict cell. Body reproduced VERBATIM from the pre-P0
    quote-items.mjs verdict() so booked-lots output stays byte-identical; the only change is that `mv` now
-   carries the askFilling softening (the HOLD — ask filling case quote could not previously reach). VN-4:
-   a Gate-2 breakdown CUT on a declared-thesis lot ABOVE its tripwire gets the tripwire annotation
-   (breakdownThesisAnnotation) instead of the bare "free capital" tag — verdict/gate/escalation unchanged. */
+   carries the askFilling softening (the HOLD — ask filling case quote could not previously reach). Tags key
+   on the ACTION before the gate (BT1): a Gate-D hold never carries the Gate-D cut rationale. */
 function heldVerdictCompact(row, be, mv, thesis = null) {
   const instabuy = row ? row.quickSell : null;
-  // TF3 hard lapse (display-less call sites): full compact text, EXPIRED-wrapped; a lapsed plan
-  // also loses the VN-4 annotation — it cannot vouch for anything.
-  const lapsed = !!(thesis && (thesisUntil(thesis) || {}).expired);
+  // TF3 hard lapse (display-less call sites): full compact text, EXPIRED-wrapped.
   const wrap = s => (thesis && expiredPlanWrap(thesis, s)) || s;
   if (mv) {
-    const ann = lapsed ? null : breakdownThesisAnnotation(mv, thesis, instabuy);
-    if (ann) return wrap(ann);
     const at = mv.listAt != null ? ` @ ${fmtP(mv.listAt)}` : '';
     const tag = mv.action === 'NO_READ'       ? ` (unreliable: ${row.reliableReason} — no action, keep ask ≥ break-even)`
               : mv.action === 'DIURNAL_WATCH' ? ' (quiet-hour trough; dipped+recovered yesterday — hold ≥ break-even, re-check at a liquid hour)'
               : mv.action === 'SHOCK_WATCH'   ? ' (one-off shock not a bleed — hold one more cycle; cut on a fresh low)'
-              : mv.gate === 'D'               ? ' (underwater through a liquid window — persistence, not the clock)'
+              : mv.action === 'HOLD_FRESH'    ? ` (under ${FRESH_HOURS}h old — hold the ask ≥ break-even)`
+              : mv.action === 'HOLD_FILLING'  ? ' (own ask filling above the clear — let it fill)'
+              : mv.action === 'CUT' && mv.gate === 'D' ? ' (underwater through a liquid window — persistence, not the clock)'
               : mv.action === 'CUT'           ? ' (2h breakdown & underwater — free capital)'
               : mv.action === 'CLEAR'         ? (row.rising ? ` (2h breakdown vs uptrend; big-ticket ≥ ${BIG_TICKET_GP / 1e6}m → clearing)` : ' (2h breakdown — bank it, don’t hold for the premium)')
               : mv.action === 'HOLD_WATCH'    ? ` (2h pullback vs uptrend on a sub-${BIG_TICKET_GP / 1e6}m lot — may reabsorb)`
@@ -504,22 +506,15 @@ function heldVerdictCompact(row, be, mv, thesis = null) {
 }
 
 /* VERBOSE — the watch-positions.mjs per-held action line. Body reproduced VERBATIM from the pre-P0 watch-positions.mjs
-   heldAction() (it now takes the shared `mv` rather than recomputing it — same inputs, same result). VN-4:
-   the Gate-2 breakdown CUT on a declared-thesis lot ABOVE its tripwire gets the SAME tripwire annotation
-   the compact cell does (breakdownThesisAnnotation) so the two surfaces agree — the CUT still fires +
-   headlines + escalates unchanged; the annotation only records that live is above the declared abort. */
+   heldAction() (it now takes the shared `mv` rather than recomputing it — same inputs, same result). */
 function heldActionVerbose(row, be, lotValue, ts5m, mv, thesis = null) {
   const instabuy = row ? row.quickSell : null;
-  // TF3 hard lapse, verbose twin: EXPIRED wrap + the what-now sentence; VN-4 annotation dropped too.
-  const lapsed = !!(thesis && (thesisUntil(thesis) || {}).expired);
+  // TF3 hard lapse, verbose twin: EXPIRED wrap + the what-now sentence.
   const wrap = s => {
     const w = thesis && expiredPlanWrap(thesis, s);
     return w ? `${w}. The declared failure date has passed — re-declare (declare-thesis --until) to extend the plan, or act on the machinery verdict.` : s;
   };
   if (mv) {
-    const ann = lapsed ? null : breakdownThesisAnnotation(mv, thesis, instabuy);
-    if (ann)
-      return wrap(`${ann}. A real 2h breakdown still fired and still headlines/escalates — it is never thesis-silenced; the annotation only notes the live clear is above your declared abort, so the plan is not yet invalidated. Not out-running the drop; chasing the ask lower just sells cheaper.`);
     if (mv.action === 'NO_READ')
       return wrap(`NO-READ (${row.reliableReason}) — the quote isn't a reliable price right now (Gate 0). No price action; keep any ask ≥ break-even ${fmtP(be)} and re-check at the next liquid window.`);
     if (mv.action === 'DIURNAL_WATCH')
@@ -568,7 +563,7 @@ export function renderHeldVerdict(ctx, { mode = 'compact' } = {}) {
   if (mv && mv.synthetic) {
     if (mv.kind === 'frame')
       return mode === 'verbose'
-        ? `${mv.verdict} — the declared plan governs; the machinery's read shows beside it in parens whenever it disagrees (a bare expected-underwater is the one suppressed state — being underwater IS the plan). Below the tripwire normal escalation resumes; a Gate-2 breakdown CUT always overrides the frame.`
+        ? `${mv.verdict} — the declared plan governs; the machinery's read shows beside it in parens whenever it disagrees (a bare expected-underwater is the one suppressed state — being underwater IS the plan). Below the tripwire normal escalation resumes, a Gate-2 breakdown CUT included.`
         : mv.verdict;
     if (mv.kind === 'expired')
       return mode === 'verbose'
@@ -583,7 +578,7 @@ export function renderHeldVerdict(ctx, { mode = 'compact' } = {}) {
       : mv.verdict;
   }
   const ts5m = ctx && ctx.intraday ? ctx.intraday.ts5m : null;
-  const thesis = p.thesis || null;   // VN-4: the declared thesis annotates a Gate-2 breakdown CUT above its tripwire
+  const thesis = p.thesis || null;   // TF3: the display-less EXPIRED wrap
   return mode === 'verbose'
     ? heldActionVerbose(row, p.be, p.lotValue, ts5m, mv, thesis)
     : heldVerdictCompact(row, p.be, mv, thesis);
