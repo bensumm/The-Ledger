@@ -100,6 +100,14 @@
     ]
   },
   {
+    "id": "ask-never-reached",
+    "decideBy": "2027-01-31",
+    "passTest": "EPL2b (join-exit-placement.mjs) is run from a worktree at its FROZEN-AT once the archive reaches its POWERED_FROM; its verdict acts (B win → EPL3b; gate validity keeps or deletes the FAIL; still underpowered → gate validity alone); if it has not run, Ben decides the FAIL's fate",
+    "files": [
+      "pipeline/commands/verify-pick.mjs"
+    ]
+  },
+  {
     "id": "verify-pick",
     "decideBy": "2027-02-28",
     "passTest": "the scan trio step runs through it and, over 20+ picks, it neither fails all nor passes one that breaks the owner's fail list; otherwise cut the over-firing rules, or delete",

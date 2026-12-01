@@ -62,6 +62,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
 - `join-crash-entry.mjs` — Replays the crash-entry rules on archived dump events
 - `join-entry-placement.mjs` — Registered EPL2 test: does a bid deeper in the daily-low range beat the screen's band bid
 - `join-exit-ev.mjs` — Realised-gp backtest of every exit estimator
+- `join-exit-placement.mjs` — Registered EPL2b test: today's hard exit gate vs a replayed expected-net policy on archive-replayed pairs
 - `join-fade-outcomes.mjs` — Pre-registered scorer behind the watch FADE alert
 - `join-fill-model.mjs` — Registered EPL2d test: an hourly fill model vs the strict and touch rules on resting offers
 - `join-outcomes.mjs` — Rebuilds outcomes.json: campaigns, fill times, bands
@@ -838,15 +839,9 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   `--section a|b|c|d|e`, `--json`; needs the local archive + `mapping.cache.json`, so it does NOT run on
   a clean checkout. **Carries a correction banner** — two adversarial passes overturned seven headline
   claims and found two script bugs; the verdict survived, the numbers were re-derived. Plus
-  **`amp-cycle-reproduction.mjs`** (2026-08-09, DT1b) — the head-to-head that settled which of two
-  round-trip measurements was broken: the in-sample day-grain `cycleCompletion` vs the DT1 study's
-  out-of-sample hour-grain design. The study reproduces exactly (Saturated heart 0.0% @96h n=41; Masori
-  chaps 12.9% @24h n=31) while the in-sample version reads ~100% on the same items, which is why
-  `ampWalkForward` shipped. **Reproducer only since the amplitude lane was deleted (2026-11-30): it needs
-  `git checkout 09cbdbc`.** It runs THREE columns — the rejected in-sample figure, an
-  independent reimplementation of the study, and the SHIPPED `ampWalkForward`. Cols 2 and 3 agreeing is
-  the HEALTHY state (they are independent implementations of one design). Col 1 converging on col 3 ⇒ a
-  break in the shared helpers; col 3 diverging from col 2 ⇒ a regression inside `ampWalkForward` itself.
+  **`amp-cycle-reproduction.mjs`** (2026-08-09, DT1b) — settled that the in-sample day-grain `cycleCompletion`
+  was broken and the DT1 study's out-of-sample hour-grain design right, which is why `ampWalkForward` shipped.
+  **Reproducer only since the amplitude lane was deleted (2026-11-30): it needs `git checkout 09cbdbc`.**
   Plus **`dt4-window-gate-study.mjs`** + **`DT4-WINDOW-GATE-FINDINGS.md`** (2026-08-09, PLAN-DIURNAL-TRIAGE
   DT4) — the measurement that had to precede the DT4 build: does a per-item split-half reliability gate on
   the diurnal shape actually select items whose window holds OUT-OF-SAMPLE? Gate = parity split (even/odd
@@ -1881,6 +1876,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     verdict lines for the primary (p25-of-14-daily-lows bid, capped at the band-proxy bid, vs that bid), the
     big-ticket and below-guide registrations; the rule, FROZEN-AT sha and plan-silent readings are its header. It
     refuses the real archive while FROZEN-AT is unfilled. `--selftest`, `--json <path>`, `--db`/`--items`),
+    `join-exit-placement.mjs` (EPL2b — the pre-registered exit-gate test; rule in its header; run from a worktree),
     `join-fill-model.mjs` (EPL2d — the pre-registered fill-model validation; rule in its header),
     `join-reverse-placement.mjs` (EPL2c — the pre-registered reverse-flip test on `placement.mjs`, REL vs the lane's
     own rule, basket-adjusted; rule and readings in its header; refuses the real archive until frozen),
@@ -2238,6 +2234,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     levels carry an `asOf` asserted readable at t.
     `crash-entry.mjs` runs on it),
     `fillmodel.mjs` (EPL2d — PURE: P(an hour's trades passed a level beyond its average); a lower bound),
+    `expectedfill.mjs` (EF1 — `placement.mjs`'s round trip with fills as probabilities),
     `marketfetch.mjs`
     (node-side price/guide fetch layer + historical bands `loadHistBands`/past-anchored 6h series
     `loadHistDaily` (YF1) + `loadBands(hours,{db})` — the whole-market 5m intraday band read off the D0
@@ -3239,7 +3236,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     interval, and the all-conditions "beats" verdict),
     `placement.test.mjs` (EPL2a — the plan's fixtures plus a real item-day from `fixtures/placement-item-day.json`),
     `join-entry-placement.test.mjs` (that command's `--selftest`; never the real archive),
-    `join-reverse-placement.test.mjs` (EPL2c's `--selftest`), `join-fill-model.test.mjs`
+    `join-reverse-placement.test.mjs` (EPL2c's `--selftest`), `join-fill-model.test.mjs`, `join-exit-placement.test.mjs`, `expectedfill.test.mjs`
     — all auto-discovered by
     `run-tests.mjs` (below), which CI runs once
   - `pipeline/test/fixtures/replay/snapshot.json` + `golden.json` (**tracked**, P1) — the committed inputs +

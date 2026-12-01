@@ -8,6 +8,15 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## pipeline 2026-11-30 — PLAN-ENTRY-PLACEMENT EF1 and the EPL2b script (no APP_VERSION bump)
+
+`pipeline/lib/market/expectedfill.mjs` scores `placement.mjs`'s round trip with fills as probabilities from EPL2d's
+model. It is a separate module because the harness is a dependency of frozen tests. With a strict model it returns
+the harness's numbers exactly; `expectedfill.test.mjs` checks that differentially. `pipeline/commands/join-exit-placement.mjs`
+builds EPL2b as specified, on EPL2's frozen helpers, with expected fill as the registered secondary. The
+`ask-never-reached` provisional entry carries its run. Frozen tests run from a worktree at their FROZEN-AT, so later
+edits to shared modules cannot block them.
+
 ## pipeline 2026-11-30 — PLAN-ENTRY-PLACEMENT EPL2b v2 spec and EPL2d fill model (no APP_VERSION bump)
 
 EPL2b now replays the band pair for every liquid item instead of scoring the scan's logged picks, which only see what

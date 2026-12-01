@@ -2,8 +2,8 @@
 
 Status: **v3 (2026-11-30): EPL2 is the priority and is now one shared placement harness (EPL2a) with lane cells
 (EPL2 entry, EPL2b exit, EPL2c reverse-flip mirror); the spec was adversarially reviewed before any build.** EPL1 is
-information only (Ben 2026-11-25). EPL2 is frozen (first run from 2026-12-02); EPL2c is frozen; EPL2b (archive-replayed, v2)
-is specified and under review. Chunk prefix `EPL`.
+information only (Ben 2026-11-25). EPL2 is frozen (first run from 2026-12-02); EPL2c is frozen; EPL2d won; EF1 is built and EPL2b is
+frozen (first run at an archive end ≥ 2026-12-30 09h UTC). Chunk prefix `EPL`.
 
 **Decision it changes:** which bid `/scan` quotes, and whether a pick with a high bid is pitched at all.
 **If the answer is "no effect":** EPL1's printed placement is deleted (it is provisional), EPL3 never opens, and one line
@@ -240,6 +240,65 @@ beyond the hour's average.
   POST-HOC check (decides nothing): resting duration alone does not predict fills, and the model ranks within one-hour
   offers as well as overall. Next: an expected-fill mode in a NEW module beside `placement.mjs` (editing the harness
   would break EPL2c's dependency freeze), then EPL2b registers it as a secondary before its freeze.
+
+### Build plan: EF1 (expected-fill module) then EPL2b (Ben 2026-11-30; reviewed 2026-11-30)
+
+**Where it sits.** Pipeline only: no `js/`, scan, verify-pick or app change, no APP_VERSION. Nothing live changes until
+EPL3b, which needs EPL2b's verdict and Ben. Sequence: EF1 → EPL2b → review rounds → freeze → the run at POWERED_FROM
+(about 2026-12-31). EPL2 still runs on 2026-12-02 as frozen (on the Pacific-time machine); EPL2c in 2027-02.
+- **Never edit or export from a file in EPL2c's or EPL2d's DEPS** (`placement.mjs`, `frozen.mjs`, `fillmodel.mjs`,
+  `cluster-ci.mjs`, `windowread.mjs`, `quotecore.js`, …): copy private helpers (the moving-block bootstrap,
+  `assertLevel`) instead. `join-entry-placement.mjs` is not edited or deleted before EPL2b's verdict.
+- **Frozen runs execute from a worktree:** `git worktree add <tmp> <FROZEN-AT>`, then the script there with `--db
+  <main checkout>/pipeline/.market-archive.sqlite` (EPL2b also `--model <main checkout>/pipeline/.cache/fill-model.json`),
+  so later edits to shared modules cannot block or change a frozen test. The printed FROZEN-AT line is the proof and
+  must read "matches" with no changed dependencies. Applies to EPL2c too. A refusal for changed dependencies prints
+  this command.
+- A provisional entry `ask-never-reached` (verify-pick.mjs, decide-by 2027-01-31) carries the run: pass test = EPL2b's
+  verdict line (B win → EPL3b; gate validity keep/delete; still underpowered after its one re-run → gate validity
+  alone). No chore: it is a one-off run.
+
+**EF1 — `pipeline/lib/market/expectedfill.mjs` (pure).**
+- `loadFillModel(path)` → { model, sha256, frozen } or null when missing.
+- `fillCurve(model, series, from, level, { side, windowH })`: per 1h bucket in (from, from + windowH], the chance the
+  order first fills there, P_k = p_k · Π_{j<k}(1 − p_j), p_k = `fillProb` (missing bucket → 0); and pNone.
+- `expectedRoundTrip(model, series, t, { legs, bail, clampBE, cover, nowSec })`: `scoreRoundTrip`'s contract (asOf
+  assertion, clampBE mirrored exactly). E[net] = Σ_k P_k · [Σ_m Q_{m|k} · net(exit at the ask) + Q_{none|k} ·
+  net(median24 bail from k)], fills at the order's own price, unfilled → 0. Censored iff probability mass reaches a
+  bucket past lastSeen(nowSec) in either leg, or a fill bucket with mass has no bail print; with cover, also when
+  t + both windows is not seen. Returns { status, eNet, eNetFrac, pFill, pExitGivenFill }.
+- **Equivalence (the correctness anchor):** with the real `fillProb` on { cuts: {}, cells: {} } (cross → 1, else 0),
+  `expectedRoundTrip` equals `scoreRoundTrip` on every `placement.test.mjs` round-trip fixture with strict: true,
+  minVol 1, in both cover modes, and on `fixtures/placement-item-day.json`. Touch-rule and minVol ≠ 1 fixtures are out
+  of scope. Plus hand-computed two-bucket and censoring cases. `pipeline/test/expectedfill.test.mjs`.
+- Hours are treated as independent (EPL2d validated that over hours, not 72–168h windows): disclosed, and the mean
+  P(exit | fill) is printed beside the strict exit rate.
+
+**EPL2b — `pipeline/commands/join-exit-placement.mjs` (the registered rule above, built as written).**
+- Imports EPL2's frozen helpers (`dailyTable`, `blockVolume`, `regimeAt`, `levelsAt`, `dayIdx`, `dayStartTs`,
+  `ERA_DAY`, `CFG`). A pair exists only where `levelsAt` is non-null and the two buckets' max avgHigh exists
+  (else counted). Pre era from the 07-02 block. TZ America/Los_Angeles is set in `main` and the selftest (it also
+  governs `regimeAt`, so the universe matches EPL2's as run on Ben's machine).
+- A: `recencySplit(windowStats(the 365 1h rows before hour(t), with `timestamp`, { wStart: 0, wEnd: 0, now: new
+  Date(t * 1000) }).days, 'ask', ask)` fullHit/fullN (verify-pick's call, 14 nights).
+- B: a rolling 7-day median of hourly mids per item-hour (≥ 84 mids, else no reference); replays at h−1/h/h+1 on every
+  prior fixed-UTC−8 day within 60 days, levels = each replay's own median × the pair's offsets, rounded to whole gp,
+  scored strict by `scoreRoundTrip` with nowSec t and cover (censored replays dropped; H = 168 needs 192h before t);
+  fewer than 10 fill days → A's call.
+- **Secondary (EPL2d):** the policies are unchanged; only each pair's outcome becomes `expectedRoundTrip`'s eNetFrac.
+  Fill-fragile = the expected-fill B − A point at H = 72 is ≤ 0 in either era. A missing model, or one whose sha256
+  differs from the frozen value, prints SECONDARY NOT RUN and counts as fill-fragile. Fill-fragile never creates or
+  removes a win; it makes EPL3b wait for Ben. Gate validity has no secondary (strict counting only makes a deletion
+  harder). The model was calibrated on the outcome hours; it sets outcomes, never decisions.
+- Statistics, power, gate validity, population check and descriptive lines as specified; intervals = the wider of
+  item-cluster and a moving-block bootstrap over grid steps (block ⌈(24 + H)/72⌉), 4,000 draws, seed 20261130. While
+  the post era is underpowered no post-era number is printed or saved.
+- Frozen into the header before the freeze: the production share (a `--production-share` mode computes it from
+  `suggestions.jsonl` + `pipeline/suggestions-archive/*.jsonl`) and the fill model's sha256.
+- Freeze: DEPS = the static import closure, asserted equal by the selftest. Selftest: a synthetic market with every
+  expectation hand-computed; a synthetic `--db` run before review.
+- Docs: README entries (terse, with the bytes trimmed from named stale text in the same commit), CHANGELOG, this plan's
+  status; no `@ask` (EPL2d precedent), the registry via `build-registry.mjs --write`.
 
 ### EPL2c — the reverse-flip mirror (Ben 2026-11-30; replaces a separate reverse study)
 
