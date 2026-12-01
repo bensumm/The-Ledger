@@ -2,8 +2,8 @@
 
 Status: **v3 (2026-11-30): EPL2 is the priority and is now one shared placement harness (EPL2a) with lane cells
 (EPL2 entry, EPL2b exit, EPL2c reverse-flip mirror); the spec was adversarially reviewed before any build.** EPL1 is
-information only (Ben 2026-11-25). EPL2 is frozen (first run from 2026-12-02); EPL2c is built and awaits the freeze; EPL2b
-waits on pick-days. Chunk prefix `EPL`.
+information only (Ben 2026-11-25). EPL2 is frozen (first run from 2026-12-02); EPL2c is frozen; EPL2b (archive-replayed, v2)
+is specified and under review. Chunk prefix `EPL`.
 
 **Decision it changes:** which bid `/scan` quotes, and whether a pick with a high bid is pitched at all.
 **If the answer is "no effect":** EPL1's printed placement is deleted (it is provisional), EPL3 never opens, and one line
@@ -166,15 +166,47 @@ Anchor: **Masori body 52,700,001→54,805,601** (2026-11-30). `verify-pick` said
 13 peak-window days. The 14-day window started at a trough of a ~45–59m oscillation that has run since 10-22. Both
 the k/14 count and an absolute "bid touched → ask within H" count measure the window's phase, not the exit.
 
-- **Pairs:** the logged band and churn picks that FILLED (strict, volume ≥ 1, within 24h), not EPL2's panel;
-  big-ticket (≥10m) is its own stratum; `admitSkip` rows excluded.
-- **Two predictors, both from data before the pick:** (a) the ask's k/14 peak-window reach; (b) E[net | fill] from
-  the pick's bid and ask as % offsets from the trailing 7-day median mid, replayed over prior origins at the pick's
-  local hour ±1h where origin + 24h + H ≤ the pick's time, needing ≥30 days of prior archive. H = 72h primary.
-- **Outcome:** the pick's realised forward net from its fill, same exit and bail rules.
-- **Win:** Spearman(b) − Spearman(a) > 0, interval excluding zero (wider of day- and item-cluster), in both eras.
-  **UNDERPOWERED:** fewer than 20 pick-days in an era (post-era had 10 on 2026-11-30) → wait and re-run.
-  Win → EPL3b. Null → the exit check stays a WARN, one BACKLOG line.
+- **v2, archive-replayed (Ben 2026-11-30; replaces logged picks, which only see what today's gates pass and
+  grew too slowly). Reviewed as a spec 2026-11-30; the primary is a decision test, not a rank correlation (a
+  correlation of net against a predictor built from the same net rewards the pair's own margin).**
+- **Decides:** `askNeverReached`, the hard all-day FAIL (k ≤ 1 of n ≥ 10). `askRarelyReached` (peak window, a WARN)
+  is out of scope and stays as it is.
+- **Pairs:** EPL2's universe and grid (≥20k/d low-side volume in the 14 days before each 30-day block; origins at
+  01/07/13/19 fixed UTC−8 on a 72h grid anchored at 09-30; production-falling origins excluded). Bid = EPL2's band
+  proxy (the min avgLow of the last two readable buckets); ask = its mirror (the max avgHigh of the same two);
+  admitted only if ask ≥ breakEven(bid). The pre era starts at the first 30-day block whose 14-day volume window is
+  inside the archive (07-02).
+- **Policies, from data before the origin:** P0 = place every admitted pair. A = place iff k ≥ 2 or n < 10, with k/n
+  from production (`recencySplit(windowStats(series, { wStart: 0, wEnd: 0, now }).days, 'ask', ask)` fullHit/fullN, on
+  production's local daylight-time days: the script pins TZ America/Los_Angeles; the grid stays fixed UTC−8).
+  B = place iff E[net] > 0: the pair's bid and ask as % offsets from the 7-day median of hourly mids (mid = (avgHigh +
+  avgLow)/2 where both printed, else no mid), replayed at every prior day's h−1, h and h+1 within the trailing 60 days
+  whose window ends by t, each replay re-reading its own 7-day median; unfilled = 0. Fewer than 10 distinct replay
+  days with a fill → B takes A's decision (the pair stays, counted per k bin). E[net] is recomputed per horizon.
+- **Outcome per pair:** net % of the bid after tax: unfilled = 0; filled (strict, volume ≥ 1, within 24h) → the ask
+  reached (strict, volume ≥ 1) within H = 72h, else the median24 bail. 24h and 168h are sign checks on the pairs
+  covered at all three horizons.
+- **Primary:** B − A = mean over pairs of net × (1[B] − 1[A]), printed with its two cell contributions (rescue: A
+  refuses, B places; veto: A places, B refuses), each with an interval. Interval = the wider of item-cluster and a
+  moving-block bootstrap over grid steps with blocks of ⌈(24 + H)/72⌉ steps; 4,000 draws, seed 20261130; the 2.5–97.5
+  percentile interval. **Win:** B − A > 0 and B − P0 > 0, both intervals above zero in both eras, the 24h/168h points
+  of the same sign. A win carried by the veto cell ships B only as a WARN beside the old count (EPL3b), never as a
+  FAIL wider than today's without Ben. Veto-carried = the rescue cell's interval includes zero in either era.
+- **UNDERPOWERED:** fewer than 15 non-overlapping H = 72 blocks (2 grid steps) in an era, or fewer than 10 of them
+  holding a disagreement pair. Pairs belong to the era of their origin. The pre era has exactly 15 and can never grow,
+  so an underpowered pre era makes the primary null at the first run. The post era is powered from the archive end printed as POWERED_FROM (about
+  2026-12-31); one re-run then, and if still underpowered the primary is null and the gate-validity line alone decides.
+- **Gate validity (decides `askNeverReached` whatever B does):** the refused cohort's (k ≤ 1, n ≥ 10) mean net per pair,
+  same interval and power rule (blocks holding a refused pair). Interval wholly below zero in both eras → the FAIL
+  stays; wholly above zero in both → the FAIL is deleted; otherwise it stays as it is (Ben's two-tier rule, 2026-11-30).
+  **Population check:** if the proxy's k ≤ 1 share of admitted pairs is under half the production share, the
+  gate-validity line is descriptive and decides nothing. Production share = the screen band/churn rows in
+  `suggestions.jsonl` and `pipeline/suggestions-archive/*.jsonl` (one row per item-day, estSell < 1m) whose `estSell`
+  has k ≤ 1 of n ≥ 10 by the same call on the 1h archive at the row's ts; computed and printed at the freeze.
+- **Descriptive:** P0's own EV; the refused cohort vs the passed cohort; the k histograms (proxy vs production); the
+  fallback share per k bin; a price-band split (<1k, 1k–100k, 100k–1m) and an item-equal-weight primary; EV per
+  slot-hour; the share of E[net] replays from the other era; a big-ticket cell (bid ≥ 1m, no volume floor, the Masori
+  class), which decides nothing.
 - Known sensitivity: EPL2's own exit (p25 of 14 daily highs) is an absolute count of the kind this chunk tests.
 
 ### EPL2c — the reverse-flip mirror (Ben 2026-11-30; replaces a separate reverse study)
@@ -202,11 +234,13 @@ from July. So the cell scores timing relative to the class, not the market.
   r_adj above zero (beats holding). No post-era number is shown while underpowered (powered from an archive end of 2027-02-03).
   Built as `pipeline/commands/join-reverse-placement.mjs`.
 
-### EPL3b — replace the exit check (only if EPL2b wins)
+### EPL3b — act on the exit check (opens on EPL2b's result: a B win or a gate-validity verdict)
 
-- `askRarelyReached` (a WARN since 2026-11-30) is replaced by the relative read, shown beside the old count first.
-  Opens on EPL2b's win alone, independent of EPL2 and EPL3.
-- **Verification:** fixtures for an oscillating series (the k/14 count misreads it, the relative read does not) and a
+- A B win replaces the old count: as a FAIL, unless the win is veto-carried or gate validity deletes the FAIL, in
+  which case B ships as a WARN beside it first. Without a B win, gate validity alone acts on `askNeverReached`
+  (delete, or it stays). ≥1m items keep the old rule unless the big-ticket cell's matching point estimate (B − A; for a
+  deletion, the refused-cohort mean) has the same sign in both eras.
+- **Verification:** fixtures for an oscillation longer than the 7-day median (the Masori ~5-week cycle) and a
   trending series; the Masori pair hand-checked.
 
 ### EPL3 — change the quoted bid (only if EPL2 wins)
