@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @does Registered EPL2b test: today's hard exit gate vs a replayed expected-net policy on archive-replayed pairs
 /* join-exit-placement.mjs — EPL2b, read-only over the 1h archive, on the EPL2a harness and EPL2's frozen helpers.
- * FROZEN-AT: <to be filled>. A real-archive run refuses unless this file and DEPS match that commit; run it from a
+ * FROZEN-AT: a09242c4512f. A real-archive run refuses unless this file and DEPS match that commit; run it from a
  *   worktree at that commit (plan, "Build plan").
  * PRE-REGISTERED RULE (plans/PLAN-ENTRY-PLACEMENT.md, EPL2b v2; decides `askNeverReached`):
  *   Pairs: EPL2's universe and grid (≥20k/d low-side volume in the 14 days before each 30-day block; 01/07/13/19
