@@ -63,6 +63,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
 - `join-entry-placement.mjs` — Registered EPL2 test: does a bid deeper in the daily-low range beat the screen's band bid
 - `join-exit-ev.mjs` — Realised-gp backtest of every exit estimator
 - `join-fade-outcomes.mjs` — Pre-registered scorer behind the watch FADE alert
+- `join-fill-model.mjs` — Registered EPL2d test: an hourly fill model vs the strict and touch rules on resting offers
 - `join-outcomes.mjs` — Rebuilds outcomes.json: campaigns, fill times, bands
 - `join-reach-basis.mjs` — Forward-scores the recent-3 and full-window reach bases
 - `join-reach-outcomes.mjs` — Forward-scores the co-logged exit estimators per side, class and regime
@@ -724,10 +725,8 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   property the once-per-process banner dedup below depends on.
   **The MALFORMED-ENTRY case:** an OBJECT entry inside the array. `buildMapping.resolve`
   (`pipeline/lib/market/marketfetch.mjs`) does `String(token)`, so an object becomes
-  `"[object Object]"`, misses `byName`, and returns `null` **without throwing**. Measured against the
-  verbatim pre-SEP16a loader: that costs exactly ONE member (60 clean → 59 with one member rewritten
-  as an object), and only a WHOLE-FILE schema rewrite empties the set — which `pushWatchlist` cannot
-  produce, it writes bare numeric ids. So the default throws `WatchlistFormatError` (plus
+  `"[object Object]"`, misses `byName`, and returns `null` **without throwing**, dropping that one member
+  (`pushWatchlist` writes bare numeric ids, so only a hand edit produces one). So the default throws `WatchlistFormatError` (plus
   `console.error`), and the six desk commands pass `tolerant: true`: the bad entries are dropped, the
   rest still grant, and ONE banner goes straight to `process.stdout` — not through `console.log`,
   which quiet mode stubs and the screen's report capture reassigns — deduped to once per process
@@ -1882,6 +1881,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     verdict lines for the primary (p25-of-14-daily-lows bid, capped at the band-proxy bid, vs that bid), the
     big-ticket and below-guide registrations; the rule, FROZEN-AT sha and plan-silent readings are its header. It
     refuses the real archive while FROZEN-AT is unfilled. `--selftest`, `--json <path>`, `--db`/`--items`),
+    `join-fill-model.mjs` (EPL2d — the pre-registered fill-model validation; rule in its header),
     `join-reverse-placement.mjs` (EPL2c — the pre-registered reverse-flip test on `placement.mjs`, REL vs the lane's
     own rule, basket-adjusted; rule and readings in its header; refuses the real archive until frozen),
     `join-window-clears.mjs` (WC2, PLAN-WINDOW-CLEAR-OUTCOMES — the window-clear ask-RUNG fill-attribution
@@ -2237,6 +2237,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     = reverse; `cover` censors a window the archive does not reach), `scorePaired` (arms share one exit and bail);
     levels carry an `asOf` asserted readable at t.
     `crash-entry.mjs` runs on it),
+    `fillmodel.mjs` (EPL2d — PURE: P(an hour's trades passed a level beyond its average); a lower bound),
     `marketfetch.mjs`
     (node-side price/guide fetch layer + historical bands `loadHistBands`/past-anchored 6h series
     `loadHistDaily` (YF1) + `loadBands(hours,{db})` — the whole-market 5m intraday band read off the D0
@@ -3200,11 +3201,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     arithmetic + both-ends exclusivity, VWAP volume-weighting, the degradation contract (absent /
     too-short / all-zero series), **F4's both-ends coverage guard** (a series reaching back far enough
     but stopping short of the anchor used to sum a PARTIAL window while still reporting
-    `volSrc:'rolling'` — measured on one stratified n=24 sample at 10/24 items with short coverage, of
-    which 5 were still bit-exact because the missing hour had no trades and 2 under-reported by >1%;
-    an earlier "4/24, 3 under-reporting" figure came from a different probe and was incompatible with
-    the "22/24 bit-identical" published beside it — and the "19/24" that replaced BOTH was itself an
-    artifact of the 00:00–01:00 UTC read hour, see the loadAll24hRolling header), F5's `buckets` count (DIAGNOSTIC — no production
+    `volSrc:'rolling'`; the read-hour trap behind its old counts: the loadAll24hRolling header), F5's `buckets` count (DIAGNOSTIC — no production
     caller reads it, or `volSrc`; this test is the only thing exercising either field), and
     F7 (a string-timestamped series degrades SAFELY — `rolling24FromTs1h`'s `>=` would coerce it while
     the guard's `Number.isFinite` does not; the disagreement is real and pinned in its safe direction).
@@ -3242,7 +3239,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     interval, and the all-conditions "beats" verdict),
     `placement.test.mjs` (EPL2a — the plan's fixtures plus a real item-day from `fixtures/placement-item-day.json`),
     `join-entry-placement.test.mjs` (that command's `--selftest`; never the real archive),
-    `join-reverse-placement.test.mjs` (EPL2c's `--selftest`)
+    `join-reverse-placement.test.mjs` (EPL2c's `--selftest`), `join-fill-model.test.mjs`
     — all auto-discovered by
     `run-tests.mjs` (below), which CI runs once
   - `pipeline/test/fixtures/replay/snapshot.json` + `golden.json` (**tracked**, P1) — the committed inputs +
@@ -3268,7 +3265,8 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     ok, detail}}` written by `pipeline/daemons/manager.mjs`'s `saveState`. DELIBERATELY SEPARATE from
     root-level `heartbeat.json` (LW3 — watch-log's browser-facing 30s pulse): this one is desk-only,
     whole-fleet, never fetched by the app. Missing/corrupt → `{}`, never throws. Disposable), `guide-series/<id>.json`
-    (Weird Gloop `last90d` guides, saved by hand; read by `join-entry-placement.mjs`), and the AO1
+    (Weird Gloop `last90d` guides, saved by hand; read by `join-entry-placement.mjs`), `fill-model.json` (EPL2d's
+    model, `join-fill-model.mjs --write`; disposable), and the AO1
     `last-report/<kind>.json`
     dumps (`screen.json`/`quote.json`/`watch.json`/`watchlist.json`, plus `exit-surface.json` — which is NOT a render.mjs
 report object but `read-exit-surface.mjs`'s own report array; the screen dump also carries `laneRows`, and `digestRows` under `--digest`) — the compact-JSON render.mjs report object(s)

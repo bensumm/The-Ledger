@@ -209,6 +209,34 @@ the k/14 count and an absolute "bid touched → ask within H" count measure the 
   class), which decides nothing.
 - Known sensitivity: EPL2's own exit (p25 of 14 daily highs) is an absolute count of the kind this chunk tests.
 
+### EPL2d — a fill model for hourly replays (Ben 2026-11-30; before the EPL2b freeze)
+
+Every replay treats an hour's average as its extreme, so a resting order fills only when the average crosses it.
+Ben's resting offers filled on 19–33% of the occasions the average never reached his price (trade-log check
+2026-11-30), so replays under-count fills. EPL2d estimates, per hour, the chance that real trades reached a level
+beyond the hour's average.
+
+- **Calibration (`pipeline/lib/market/fillmodel.mjs`, pure):** hours whose twelve 5m market-wide buckets are all
+  archived with rows; per item-hour and side, the excursion x = (avgLow₁ₕ − min 5m avgLow) / avgLow₁ₕ for the low side,
+  and the mirror for the high side (sides needing ≥ 1 unit). Cells: price class (<10k, 10k–1m, ≥1m) × the side's
+  hourly volume quintile within the class × the hour's gap tercile ((avgHigh − avgLow)/mid); a cell under 200 hours
+  falls back to class × volume, then class. P(fill at distance d past the average) = the cell's share of hours with
+  x > d; a level the average crosses → 1. 5m minima are averages too, so the model is a lower bound.
+- **Universe:** items with whole-archive low-side volume ≥ 280k or a ≥1m price (a superset of EPL2's), plus every
+  item in Ben's offers.
+- **Coverage check (descriptive):** per class, covered hours' median volume and gap beside all hours'.
+- **Validation (pre-registered, frozen before the run; amended pre-data after code review):** Ben's resting closed
+  offers (no fill within 5 minutes) with ≥ 1 resting 1h bucket (start ≥ placement, before the first fill or close).
+  P(fill) = 1 − Π(1 − p_h); outcome = any fill before close. Comparators: strict (an average crossed), touch (met or
+  crossed), and a distance-blind model (each hour's P(x > 0) wherever the average did not cross). **Win:** the model's
+  Brier below strict's and touch's with paired intervals below zero; among offers no average reached, the AUC interval
+  above 0.5 and the AUC(model) − AUC(blind) interval above zero; any of these failing → null; an interval missing
+  with none failing → INSUFFICIENT DATA. Intervals: the wider of offer-day and item clusters, 4,000 draws, seed 20261130. Win → the
+  harness gains an expected-fill mode and EPL2b registers it as a secondary before its freeze. Null → one BACKLOG
+  line; the strict rule stays. Disclosed: the trade-log diagnostic already showed non-strict offers filling, so the
+  Brier condition is close to assured; the two AUC conditions carry the test.
+- **Not used by** EPL2 or EPL2c except as a labelled POST-HOC comparison.
+
 ### EPL2c — the reverse-flip mirror (Ben 2026-11-30; replaces a separate reverse study)
 
 Ben: the never-rebought keep sells beating holding (2026-11-30) were "sheer luck": big-ticket gear slid broadly

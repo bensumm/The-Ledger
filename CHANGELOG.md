@@ -8,6 +8,17 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## pipeline 2026-11-30 — PLAN-ENTRY-PLACEMENT EPL2b v2 spec and EPL2d fill model (no APP_VERSION bump)
+
+EPL2b now replays the band pair for every liquid item instead of scoring the scan's logged picks, which only see what
+today's gates pass. It compares the hard `askNeverReached` gate with a replayed expected-net policy, and adds a
+gate-validity line. The spec was reviewed three times and is not built yet.
+
+EPL2d: replays treat an hour's average as its extreme. On Ben's trade log, resting offers often filled when the
+average never reached the price. `pipeline/lib/market/fillmodel.mjs` estimates the chance that real trades went past
+the average, from hours with full 5m data. `pipeline/commands/join-fill-model.mjs` is its pre-registered validation
+against the strict and touch rules on Ben's resting offers. It refuses the real archive until frozen.
+
 ## pipeline 2026-11-30 — PLAN-ENTRY-PLACEMENT EPL2c: the reverse-flip test built (no APP_VERSION bump)
 
 `pipeline/commands/join-reverse-placement.mjs` implements EPL2c on the EPL2a harness. At each origin it pairs the
