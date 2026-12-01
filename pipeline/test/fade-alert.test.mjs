@@ -166,6 +166,24 @@ ok('a sub-bar run is NULLED (alert-grade only leaves this function)', () => {
   assert.equal(f.hours, null);
 });
 
+// ── BT5 (PLAN-BIG-TICKET): the sell-early price needs a FIRING composite; the alert itself is unchanged ──
+console.log('\nBT5 — the sell-early price:');
+const hoursOnly = { hours: 12, maxDeficit: 55, minGp: 27, trigger: false, rm: null, listAt: 2716 };
+ok('an hours-only FADE (composite not firing) still alerts, with no price — fresh lot or old', () => {
+  for (const buyTs of [null, 1_800_000_000]) {
+    const a = fadeAlert({ name: 'x', be: BE, _fade: hoursOnly, buyTs });
+    assert.equal(a.level, 'FADE');
+    assert.ok(a.msg.includes('under the 7d profile 12h'), a.msg);
+    assert.ok(!a.msg.includes('price-to-sell-EARLY'), a.msg);
+  }
+  assert.ok(!fadeAlert({ name: 'x', be: BE, _fade: { ...hoursOnly, trigger: null } }).msg.includes('price-to-sell-EARLY'), 'unevaluated composite → no price');
+});
+ok('a firing composite prints the price', () => {
+  const a = fadeAlert({ name: 'x', be: BE, _fade: { ...hoursOnly, trigger: true,
+    rm: { trend: 'fading', cushionFrom: 45, cushionTo: 5, pace: { stale: false, onPace: false, gap: -50 } } } });
+  assert.ok(a.msg.includes('price-to-sell-EARLY: list @ 2,716'), a.msg);
+});
+
 // ── HF3: the CUT magnitude clause + [flicker] tag ─────────────────────────────────────────────
 // BUSINESS REQUIREMENTS pinned here:
 //   - CUT/CUT-CANDIDATE text carries the quick-sell's signed gap vs cost AND vs BE;

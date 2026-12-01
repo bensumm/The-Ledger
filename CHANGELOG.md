@@ -8,6 +8,13 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## pipeline 2026-12-01 — PLAN-BIG-TICKET BT5: FADE prints no sell price at entry (no APP_VERSION bump)
+
+Watch's `FADE` alert printed a price-to-sell-EARLY on a lot minutes old, off the hours-under-profile half alone. The
+price clause now prints only when the reach-margin composite fired; that price was never measured. The alert itself
+(which halves fire, `FADE_MIN_HOURS`, `join-fade-outcomes`) is unchanged, so an hours-only alert still fires, without a
+price. Tests: `fade-alert.test.mjs`.
+
 ## 0.76.7 — PLAN-BIG-TICKET BT17: the floor validator's over-2.0-swings tier is a caution
 
 Ruling 6. `floorValidator` (`js/validate.mjs`) no longer rejects a buy more than `FLOOR_REJECT_RANGES` (2.0) typical swings

@@ -516,6 +516,7 @@ function heldAlertCore(it) {
 // README's join-fade-outcomes.mjs entry; weakest on big-ticket, where the composite carries) OR
 // reachMarginTrigger (the ⚠⚠ doctrine, computed where the big-ticket/watchlist reach read runs).
 // Inform-level: never changes momVerdict, never gates/places; unfired halves are omitted, never "ok".
+// BT5 (PLAN-BIG-TICKET): the sell-early price prints only off a firing composite (it was never measured).
 export function fadeAlert(it) {
   const f = it._fade;
   if (!f) return null;
@@ -532,7 +533,7 @@ export function fadeAlert(it) {
   else if (rm.cushionNow != null && rm.cushionNow < 0)
     parts.push(`cushion ${sg(rm.cushionNow)} NEGATIVE`);
   if (rm.pace && rm.pace.onPace === false && rm.pace.gap != null) parts.push(`pace ${sg(rm.pace.gap)} lagging`);
-  if (f.listAt != null && it.be != null)
+  if (f.trigger === true && f.listAt != null && it.be != null)
     parts.push(`price-to-sell-EARLY: list @ ${fmtP(f.listAt)} (BE ${fmtP(it.be)})`);
   return { level: 'FADE', msg: `FADE ${it.name} — ${parts.join(' · ')}` };
 }

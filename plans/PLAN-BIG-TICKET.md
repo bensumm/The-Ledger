@@ -1,6 +1,6 @@
 # PLAN-BIG-TICKET — stop the tool ordering panic cuts on big-ticket lots, then measure what to relax
 
-Status: **DRAFT v2 (2026-12-01): Ben's rulings recorded, one adversarial review folded in. BT1 shipped e54c604; BT2 shipped 84ed0d0; BT3 shipped 6833dfb; BT7 shipped 6e84a20 + 9af350c; BT4 shipped 343d9d4; BT17 built 2026-12-01 (sha on landing).**
+Status: **DRAFT v2 (2026-12-01): Ben's rulings recorded, one adversarial review folded in. BT1 shipped e54c604; BT2 shipped 84ed0d0; BT3 shipped 6833dfb; BT7 shipped 6e84a20 + 9af350c; BT4 shipped 343d9d4; BT17 shipped dc6dc46; BT5 built 2026-12-01 (sha on landing).**
 Chunk prefix `BT`. Plan slot: this is the fourth open plan (target five, `lint-budget.mjs` `PLAN_TARGET`). The first
 executor commit adds the README entry for this file (rule 8); the drafting session could create only the plan.
 
@@ -203,7 +203,7 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
 - Files: the three skills, `watch-positions.mjs` (one string), `pipeline/MONITORING.md`, `docs/SKILL-TRIAGE.md`.
 - Test: `lint-skills.mjs`, `lint-docs.mjs`, `lint-budget.mjs --bless` (ceilings come down).
 
-**BT17 — floor validator reject → caution (N5, ruling 6). FIX. BUILT 2026-12-01.**
+**BT17 — floor validator reject → caution (N5, ruling 6). FIX. SHIPPED dc6dc46.**
 - `js/validate.mjs`: the over-2.0-swings tier returns `caution`. First read what the screen does with a caution
   (`screen-flip-niches.mjs:1174`; the stats line counts "validator-caution" among discards), so the commit states
   whether rows now surface or only change bucket. Docs: `validate.mjs` header, MARKET-ANALYSIS.
@@ -211,9 +211,9 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
 - Files: `js/validate.mjs`, its test, `js/state.js` (APP_VERSION), `docs/MARKET-ANALYSIS.md`. Browser pass required.
 - Test: fixture at 2.5 swings returns caution; mutation back to reject fails; screen replay diff on the snapshot.
 
-**BT5 — FADE prints no sell price at entry (N3). ENCODE.**
-- The price clause prints only when the composite fired; the hours half becomes a note when its run began before
-  the lot's buy time. Threshold untouched (`join-fade-outcomes` measured it).
+**BT5 — FADE prints no sell price at entry (N3). ENCODE. BUILT 2026-12-01.**
+- The price clause prints only when the composite fired. Threshold untouched (`join-fade-outcomes` measured it).
+  The planned pre-buy note was dropped on review: unmeasured, and it could not lapse within a day.
 - Files: `watch-positions.mjs`, `fade-alert.test.mjs`. Test: lot bought mid-run → note, not alert; mutation on the
   buy-time comparison.
 
