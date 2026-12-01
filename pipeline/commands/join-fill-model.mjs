@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @does Registered EPL2d test: an hourly fill model vs the strict and touch rules on resting offers
 /* join-fill-model.mjs — EPL2d, read-only over the 1h + 5m archive and fills.json.
- * FROZEN-AT: <to be filled>. A real-archive run refuses unless this file and DEPS match that commit.
+ * FROZEN-AT: 406e681bcd75. A real-archive run refuses unless this file and DEPS match that commit.
  * PRE-REGISTERED RULE (copied from plans/PLAN-ENTRY-PLACEMENT.md, EPL2d, as amended pre-data 2026-11-30):
  *   Calibration: hours whose twelve 5m market-wide buckets are all archived with rows; per item-hour and side, the
  *     excursion of the lowest 5m avgLow under the hourly avgLow (mirror for highs), sides needing ≥ 1 unit; cells
