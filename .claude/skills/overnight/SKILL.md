@@ -1,6 +1,6 @@
 ---
 name: overnight
-version: 1.33
+version: 1.34
 description: Two-phase end-of-day setup — resolve current positions, pause for Ben's free capital, then scan and size overnight bids with an accumulation-and-capital table. Triggers — "set up for overnight", "what should I leave running overnight", "overnight offers", "going to bed", "overnight".
 ---
 
@@ -94,9 +94,9 @@ propagate automatically; restate nothing from them. Skills never bump `APP_VERSI
    optimistic bid (`overnightStaleRisk` — the built-in stale/underwater-by-morning test). The
    250k gp/day floor is applied too. So you no longer hand-apply those exclusions on those lanes.
 5. **What the posture does NOT decide — your remaining judgment layer:**
-   - **Big-ticket / mildly-rising items survive the posture** (they're flat/rising, non-thin) —
-     that's intended: an optimistic big-ticket buy is a good overnight option. **Size them**
-     (units × capital at risk, often 1–2 fills) and **flag retrace risk on the line**.
+   - **Thin big tickets do NOT survive the posture** (it drops every thin row; the thin reserve stays 6)
+     until BT16 (ruling 3). A non-thin big ticket that does: **size it** (units × capital at risk) and
+     **flag retrace risk on the line**.
    - Honesty rule (process rule 4): the posture's stale-by-morning test is one prior night =
      one sample. It PICKS among existing edges; it does not predict. Don't oversell it.
    - **Nightly-low TREND check (v1.7, 2026-07-05).** The posture's flat-regime gate passed

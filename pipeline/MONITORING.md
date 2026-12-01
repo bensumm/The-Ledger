@@ -199,7 +199,7 @@ The default run reads the live exchange log via `offers.mjs` (~0 lag) alongside
   FILLS-PIPELINE.md) prints with an honest "break-even unknown, run sync-fills.mjs" note,
   never a fabricated basis.
 - **Bids** get their own section + verdict vocabulary: `BID-OK` (resting inside the band),
-  `BID-BEHIND` (market moved away — unlikely to fill; nudge only while the edge holds),
+  `BID-BEHIND` (market moved away; name the next dip window, never chase),
   `CROSSING` (at/above live instasell — fills imminent, have the exit priced), and
   **`CANCEL-BID`** (item falling or in a *reliable* 2h breakdown — a fill would be adverse
   selection: the market dropped to meet you). Only `CANCEL-BID` joins the alerts section;
@@ -306,7 +306,7 @@ attach to a trending item:
 | Class | Trigger | Cadence | Playbook |
 |---|---|---|---|
 | `FALLING` | regime falling **or** (`mom==='breakdown'` **and** the quote is reliable — PLAN-3 Gate 0) | **3m** | cut/clear discipline; targets → SKIP (don't buy a drop) |
-| `THIN_BIG_TICKET_VOLATILE` | thin (`vol<floor`) & unit ≥ 1m | **3m** | hair-trigger cut; strong adverse-selection warning |
+| `THIN_BIG_TICKET_VOLATILE` | thin (`vol<floor`) & unit ≥ 1m | **3m** | adverse-selection warning; support is context (BT2) |
 | `LIQUID_RANGING_WIDE` | liquid & flat regime & spread ≥ 3% | **5m** | **SCALP** — ladder band low→top; the only class that gets market-making |
 | `STABLE_LIQUID` | liquid & confirmed regime, narrow band | **15m** | ordinary patient flip; glance |
 | `THIN_OTHER` | thin, not big-ticket | **5m** | caution; small size; adverse-selection warning |

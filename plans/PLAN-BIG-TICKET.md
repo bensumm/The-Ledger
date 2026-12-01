@@ -1,6 +1,6 @@
 # PLAN-BIG-TICKET — stop the tool ordering panic cuts on big-ticket lots, then measure what to relax
 
-Status: **DRAFT v2 (2026-12-01): Ben's rulings recorded, one adversarial review folded in. BT1 shipped e54c604; BT2 shipped 84ed0d0; BT3 shipped 6833dfb; BT7 built 2026-12-01 (sha on landing).**
+Status: **DRAFT v2 (2026-12-01): Ben's rulings recorded, one adversarial review folded in. BT1 shipped e54c604; BT2 shipped 84ed0d0; BT3 shipped 6833dfb; BT7 shipped 6e84a20 + 9af350c; BT4 built 2026-12-01 (sha on landing).**
 Chunk prefix `BT`. Plan slot: this is the fourth open plan (target five, `lint-budget.mjs` `PLAN_TARGET`). The first
 executor commit adds the README entry for this file (rule 8); the drafting session could create only the plan.
 
@@ -189,14 +189,14 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
 - Test: verify-pick fixture with and without archive rows (no archive → token absent, line otherwise identical);
   watch fixture: pass 1 carries the stem, pass 2 does not; mutation on the first-seen check.
 
-**BT7 — what a thin slot displaces, then reserve 12 (H, ruling 2). ENCODE, then the ruled default. BUILT 2026-12-01.**
+**BT7 — what a thin slot displaces, then reserve 12 (H, ruling 2). ENCODE, then the ruled default. SHIPPED 6e84a20 (TR2), 9af350c (default 12).**
 - TR2: `--verbose` prints the rows a reserve slot displaced; each scan logs rows ≥10m rated and rows displaced.
 - After BT1–BT3 have landed: `THIN_RESERVE` default 6 → 12 in its own commit, CHANGELOG line, BACKLOG "widening the
   thin reserve loses at present capital" amended in place with the ruling.
 - Files: `screen-flip-niches.mjs`, `gatecandidates.mjs`. Test: the displaced list equals the set difference of two
   fixture pools; mutation on the default.
 
-**BT4 — docs say what the code does (I, N9, ruling 3). FIX text.**
+**BT4 — docs say what the code does (I, N9, ruling 3). FIX text. BUILT 2026-12-01.**
 - `overnight/SKILL.md`: delete "big tickets survive the posture"; the posture drops thin rows, which is every big
   ticket today. `BID-BEHIND` names `read-schedule.mjs -c` instead of "Nudge up". `scan/SKILL.md` "`--max-price` only
   narrows". MONITORING "hair-trigger". SKILL-TRIAGE: the overnight chase-offer sweep is judgment, not encoded.

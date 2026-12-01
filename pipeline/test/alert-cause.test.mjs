@@ -6,7 +6,7 @@
  * heldCause layer only: driving momVerdict's liquid-window read needs a 5m series this file does not build.
  */
 import assert from 'node:assert/strict';
-import { heldAlert, heldSellAt, supportLine, cutGapClause } from '../commands/watch-positions.mjs';
+import { heldAlert, heldSellAt, supportLine, cutGapClause, bidAction } from '../commands/watch-positions.mjs';
 import { heldCause, heldDisplay, renderHeldVerdict, positionStage } from '../lib/market/item-context.mjs';
 import { episodeThesis, THESIS_EPISODE_SLACK_S } from '../lib/thesis/holdthesis.mjs';
 import { readOpenPositions, episodeStartTs } from '../lib/reconstruct/positions.mjs';
@@ -238,6 +238,13 @@ ok('positionStage with a stale entry: no frame, no cover — the Gate-2 CUT esca
   positionStage(ctx, { held: true, qty: 1, avgCost: 1_080, buyTs, nowMs: NOW, thesisEntry });
   assert.equal(ctx.position.gate.reason, 'breakdown');
   assert.equal(ctx.position.display.frame, false);
+});
+
+ok('BT4: BID-BEHIND names the dip window and never says to reprice up', () => {
+  const r = row({ quickBuy: 1_000, quickSell: 1_010, optBuy: 990 });
+  const t = bidAction(r, { offer: 900, qty: 0, max: 10 }, null);
+  assert.ok(t.startsWith('BID-BEHIND (0/10 filled)'), t);
+  assert.ok(t.includes('read-schedule.mjs -c') && !/nudge up/i.test(t), t);
 });
 
 console.log(`\nAll ${pass} BT1 checks passed.`);

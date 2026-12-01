@@ -102,7 +102,7 @@ revisit at F1, NOT retires — see the notable list at the bottom). All 30 memor
 | --- | --- | --- |
 | Overnight ASKS favored / DEEP BIDS disfavored (time-geography) | KEEP-AS-JUDGMENT | Volume asymmetry measured, behavioral sample small (1 win / 2 fails). |
 | Weekend→weekday calendar shift (v1.11) | **RETIRED** (Ben, 2026-07-09) | Collapsed to a one-line weekday-basis check pointing at the full-day read (`--window 0-23 --nights 21`); the narrow-slice fade is folded in as an UNCONFIRMED judgment note. `/overnight` v1.15. |
-| Phase 1 chase-offer sweep (two-sided since 2026-09-10: chase bids down, live-edge asks up to their rest-day rung) / STOP-and-wait / measurement-spine refresh | ENCODE | `pipeline/commands/watch-positions.mjs`, `pipeline/commands/join-outcomes.mjs`; the pause-for-capital is the interactive boundary (process). |
+| Phase 1 chase-offer sweep (two-sided: bids down, live-edge asks up to their rest-day rung) / STOP-and-wait / measurement-spine refresh | KEEP-AS-JUDGMENT | `pipeline/commands/watch-positions.mjs`, `pipeline/commands/join-outcomes.mjs`; the pause-for-capital is the interactive boundary (process). |
 | Phase 2 posture screen (what it does / does not decide) | ENCODE | `pipeline/commands/screen-flip-niches.mjs --posture overnight` (S2) does the structural filtering; the sizing/retrace judgment stays. |
 | Nightly-low trend / decay-trough projection / fill-realism checks | KEEP-AS-JUDGMENT | Read `pipeline/commands/read-window-range.mjs`'s per-day low column; projecting the trough is judgment (small sample). |
 | Accumulation-and-capital table | ENCODE | Formula aligned with `pipeline/commands/screen-flip-niches.mjs`'s `expUnits`; the prioritization is judgment. |

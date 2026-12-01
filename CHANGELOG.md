@@ -8,6 +8,15 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## pipeline 2026-12-01 — PLAN-BIG-TICKET BT4: docs say what the code does (no APP_VERSION bump)
+
+`/overnight` 1.34 no longer says big tickets survive the posture: it drops every thin row (so every thin big ticket)
+until BT16, with the thin reserve at 6 overnight. Watch's `BID-BEHIND` line names the next dip window
+(`read-schedule.mjs -c`) instead of "nudge up", matching the never-chase rule. `/scan` 4.6: `--max-price` overrides
+the derived cap rather than "only narrows". MONITORING drops "hair-trigger" for thin big tickets and "nudge" for
+`BID-BEHIND`; SKILL-TRIAGE marks the overnight chase sweep as judgment (no code runs it). The floor validator's reject
+wording waits for BT17, which changes that tier. Tests: `alert-cause.test.mjs` (the `BID-BEHIND` string).
+
 ## pipeline 2026-12-01 — PLAN-BIG-TICKET BT7b: thin reserve default 6 → 12 (no APP_VERSION bump)
 
 Ben's ruling 2 (deployable ~150m): `THIN_RESERVE_DEFAULT` (`gatecandidates.mjs`, read through `thinReserveFor`) is 12.

@@ -346,7 +346,7 @@ function targetAction(row, cls, be) {
 // --- ACTION line for an ACTIVE BID (resting buy offer). The hazard case is a fill you no
 // longer want: a bid filling into a breakdown/falling market IS adverse selection — the market
 // dropped to meet you. Everything else is placement feedback (behind the band / inside / crossing).
-function bidAction(row, off, pathCtx) {
+export function bidAction(row, off, pathCtx) {
   const filled = `${off.qty}/${fmt(off.max)} filled`;
   // decision via the SHARED offerVerdict (js/quotecore.js) so the console and the app Watch tab
   // can never disagree on a bid's state; the strings below are watch-positions.mjs's own (byte-identical).
@@ -360,7 +360,7 @@ function bidAction(row, off, pathCtx) {
     case 'CROSSING':
       return `CROSSING (${filled}) — bid ${fmtP(off.offer)} ≥ live instasell ${fmtP(row.quickBuy)}; expect fills about now. Have the exit priced before they land.`;
     case 'BID-BEHIND':
-      return `BID-BEHIND (${filled}) — bid ${fmtP(off.offer)} is below the 2h band low ${fmtP(row.optBuy)}${row.mom === 'breakup' ? ', and mom ↑ is moving the market further away' : ''}; unlikely to fill soon. Nudge up only while the exit still clears break-even; never chase past the edge.`;
+      return `BID-BEHIND (${filled}) — bid ${fmtP(off.offer)} is below the 2h band low ${fmtP(row.optBuy)}${row.mom === 'breakup' ? ', and mom ↑ is moving the market further away' : ''}; unlikely to fill soon. Never reprice up to chase it: name the next BUY-dip window (read-schedule.mjs -c).`;
     default:
       return `BID-OK (${filled}) — resting inside the band (${fmtP(row.optBuy)} band low · ${fmtP(row.quickBuy)} live)${row.mom === 'breakup' ? '; note mom ↑ — fills get less likely as it runs' : ''}. Patience is the plan.`;
   }

@@ -1,6 +1,6 @@
 ---
 name: scan
-version: 4.5
+version: 4.6
 description: Screen the GE market for flip opportunities and apply Ben's judgment layer over the rated output. Triggers — "find me flips", "any opportunities", "what should I buy", "screen the market", "anything in <flip-niche>", "scan".
 ---
 
@@ -38,8 +38,8 @@ node pipeline/commands/screen-flip-niches.mjs --digest --mode all [--capital <gp
 - A general ask runs `--mode all` (band + churn). A named lane runs `--mode
   band|churn|scalp|value` (`invest` = value). Scalp and value run only when named.
 - "Anything in herbs?" has no flag: scan, then `read-rows.mjs screen --item "<word>"`.
-- `--capital` is a session budget Ben states; without it the pool is the derived deployable figure.
-  `--max-price` only narrows; big tickets need no flag. `--posture overnight` comes from `/overnight`.
+- `--capital` is a session budget Ben states; else the derived deployable pool.
+  `--max-price` overrides the derived cap; big tickets need no flag. `--posture overnight` comes from `/overnight`.
 - Not on a common pass: `--verbose` (one lane's table, only when Ben asks for that lane), `--full`
   (debugging render), `--no-publish` (throwaway read that must not touch `screen.json`), and the
   trial or rollback flags `--phase-rescue`, `--admission legacy`, `--vol-source legacy`, `--raw`.
