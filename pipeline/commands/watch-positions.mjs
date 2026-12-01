@@ -81,12 +81,14 @@ import { bookUtilization, totalCapital } from '../lib/capital/capital-utilizatio
 import { loadDerivedCash } from '../lib/capital/derive-cash-tiers.mjs';    // total-capital: DERIVED idle-cash denominator (derive-cash.mjs anchor + log flow)
 import { loadThesis, pruneThesis, thesisLine } from '../lib/thesis/sessionthesis.mjs';   // YT1 (#4) — read-only session-thesis reminder
 import { loadHoldThesis, pruneHoldThesis, thesisFor, episodeThesis } from '../lib/thesis/holdthesis.mjs';   // TG1 — read-only declared-hold-thesis store (gates the expected-underwater headline)
+import { ownFillRow, ownFillNote } from '../lib/thesis/ownfill.mjs';   // BT18 — the lot's own fill is not a break
 import { loadBidThesis, pruneBidThesis } from '../lib/thesis/bidthesis.mjs';
 import { staleBidNotes } from '../lib/signal/stalebid.mjs';
 import { loadGuideHistory, guideUpdates, guideAnchorModel, guideAnchorLine } from '../lib/market/guideanchor.mjs';   // YP1 (#2) advisory guide re-anchor line
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const POSITIONS = path.join(HERE, '..', '..', 'positions.json');
+const FILLS = path.join(HERE, '..', '..', 'fills.json');
 const GUIDE_HISTORY = path.join(HERE, '..', '.guide-history.jsonl'); // TRACKED change-only guide log (accruing record; kept OUTSIDE .cache/)
 const WATCH_STATE = path.join(HERE, '..', '.cache', 'watch-state.json'); // gitignored, V1 cross-pass state (.cache/ ignored)
 const CYCLE_WATCH = path.join(HERE, '..', '..', 'cycle-watch.json'); // gitignored repo-root sibling, Chunk 4 per-item cycle-expectation state (--cycle)
@@ -377,7 +379,7 @@ function bidAlert(it) {
   return null;
 }
 
-async function buildItem({ id, name, qty, avgCost, buyTs, episodeTs }, map, guide) {
+async function buildItem({ id, name, qty, avgCost, buyTs, fillTs = null, episodeTs, lots = null }, map, guide) {
   const inp = await fetchItemInputs(id, { ts1h: true }); // ts1h feeds the window-context line
   // PLAN-VOL24: correct vol24 from the in-hand 1h series (rolling24, zero new fetch) — the /24h per-item
   // endpoint is unusable as a trailing-24h source (a complete UTC-day aggregate closing 0–24h before the
@@ -386,19 +388,19 @@ async function buildItem({ id, name, qty, avgCost, buyTs, episodeTs }, map, guid
   // Reassigned so Vol/d + pressure read the corrected value; computeQuote untouched.
   const _cv = vol24FromInputs(inp); inp.vol24 = _cv.vol24;
   const held = qty != null;
-  const row = computeQuote({ ...inp, guide: guide[id] ?? null, limit: map.byId[id]?.limit ?? null, held, asked: true });
+  const row = ownFillRow(computeQuote({ ...inp, guide: guide[id] ?? null, limit: map.byId[id]?.limit ?? null, held, asked: true }), held ? lots : null);   // BT18
   const cls = classify(row);
   const meta = CLASSES[cls];
   const be = held ? breakEven(avgCost) : (row.quickBuy != null ? breakEven(row.quickBuy) : null);
   const lotValue = held ? qty * avgCost : null;
   // V3 lot-context: buyTs (oldest lot's buy time, unix s) enables the entry-age softening;
   // askFilling is set later in main() once the live asks are known (needs both this row + asks).
-  return { id, name, qty, avgCost, buyTs: buyTs ?? null, episodeTs: episodeTs ?? null, held, row, cls, meta, be, lotValue, ts5m: inp.ts5m, ts6h: inp.ts6h, ts1h: inp.ts1h, askFilling: false };
+  return { id, name, qty, avgCost, buyTs: buyTs ?? null, fillTs: fillTs ?? buyTs ?? null, episodeTs: episodeTs ?? null, held, row, cls, meta, be, lotValue, ts5m: inp.ts5m, ts6h: inp.ts6h, ts1h: inp.ts1h, askFilling: false };
 }
 
 // V3 lot-context for momVerdict's Gate-D softening — { buyTs, askFilling } off a built held item.
 // Pure read; every held momVerdict call routes through this so the app/console share one lotCtx.
-const lotCtxOf = it => ({ buyTs: it.buyTs, askFilling: it.askFilling });
+const lotCtxOf = it => ({ buyTs: it.fillTs ?? it.buyTs, askFilling: it.askFilling });   // momVerdict's FRESH_HOURS reads the fill time
 
 // A held item is an ALERT if the shared cut-trigger says CUT/CLEAR, or it's underwater
 // (instabuy < break-even), or its multi-day regime is falling. Reuses momVerdict — no
@@ -630,15 +632,15 @@ async function main() {
   const incidentalNames = [];
   let posAge = null;
   if (!TARGETS_ONLY) {
-    const { groups, ageMin, err } = readOpenPositions(POSITIONS);
+    const { groups, ageMin, err } = readOpenPositions(POSITIONS, { fillsPath: FILLS });
     if (err) { console.error('cannot read positions.json: ' + err); }
     else {
       posAge = ageMin;
       const watchlistIds = loadWatchlistIds({ map, tolerant: true });
-      for (const { itemId, qty, avgCost, buyTs, episodeTs } of groups) {
+      for (const { itemId, qty, avgCost, buyTs, fillTs, episodeTs, lots } of groups) {
         const name = map.byId[itemId]?.name || ('#' + itemId);
         if (qty * avgCost < NOISE_OFFER_GP && !watchlistIds.has(itemId)) { incidentalNames.push(name); continue; }
-        heldSpecs.push({ id: itemId, name, qty, avgCost, buyTs, episodeTs });
+        heldSpecs.push({ id: itemId, name, qty, avgCost, buyTs, fillTs, episodeTs, lots });
       }
     }
   }
@@ -1072,6 +1074,7 @@ async function main() {
       listAt: heldLa, breakEven: be,
       fillProgress: listed || null,
     }), it._undeclared));
+    { const of = ownFillNote(row); if (of) notes.push(`    ${of}`); }
     briefRows.push({ verdict: heldVer, name, position: heldPos, listAt: heldLa, breakEven: be, suffix: it._undeclared });
     // YT1 (#4): the recorded session thesis for this lane, as an ADDITIONAL nested reminder AFTER the
     // guaranteed emit-contract fields (never displaces the sell/list-at line; never a verdict input).

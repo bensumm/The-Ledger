@@ -163,5 +163,13 @@
     "files": [
       "js/validate.mjs"
     ]
+  },
+  {
+    "id": "own-fill-not-break",
+    "decideBy": "2027-03-30",
+    "passTest": "on logged rows carrying ownFill:true (raw mom kept): how often it fired, whether the next market print went lower, and cut-at-the-logged-price vs hold over 24-72h after tax; n will be small and is reported as such. Pre-ship rows carry no marker: join held-position rows (2026-12-01) by quickBuy == a fill price within FRESH_HOURS. Null or worse -> delete ownFillRow",
+    "files": [
+      "pipeline/lib/thesis/ownfill.mjs"
+    ]
   }
 ]

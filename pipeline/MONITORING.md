@@ -95,12 +95,12 @@ Print-only — it never writes trade data. Each run emits:
      ago** → **DIURNAL-WATCH**: hold ≥ break-even, do **not** cut into the trough. Spent
      statelessly — once *this* window is liquid (not quiet) and still underwater, the check no
      longer fires and it falls through to Gate 2.
-   - **GATE 2 — what kind of down-move?** A `mom==='breakdown'` that is a **one-off shock**
+   - **GATE 2 — what kind of down-move?** (BT18: a fresh lot's own fill print is not a break.) A `mom==='breakdown'` that is a **one-off shock**
      (a ≤3-window volume-spike gap that then stabilized) on a small lot with an intact regime
      → **SHOCK-WATCH** (hold one more cycle; cut on a fresh low); a **bleed**, a big-ticket lot,
      or an ambiguous shape → the existing **CUT / LIST-TO-CLEAR** matrix. **CUT** = clear now at
      the instabuy: **controlled loss-taking** to free the capital, never "staying ahead of the
-     drop" (you can't outrun a fall by chasing your own ask down — the sell-side framing below).
+     drop" (the sell-side framing below).
      **LIST-TO-CLEAR** = list at the instabuy to clear (a softer clear when the book can absorb it).
      A Gate-2 breakdown **CUT** on a lot whose declared thesis is still ABOVE its tripwire renders as the
      plan with the CUT in its machinery parens, no headline (PLAN-BIG-TICKET ruling 7; thesis block below).

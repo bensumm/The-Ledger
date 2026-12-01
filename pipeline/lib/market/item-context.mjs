@@ -45,6 +45,7 @@ import { realityClause, diurnalTimedLap } from '../../../js/windowread.mjs';   /
 import { computeDeltas, advanceState, convictionGate, isBigTicketUnit, pathPersistence,
   verdictPersistence, VERDICT_PERSIST_MS } from '../thesis/watchstate.mjs';
 import { parseHorizonDate, thesisExpired } from '../thesis/holdthesis.mjs';   // TF3 — the ONE shape test for a date-valued horizon
+import { ownFillRow } from '../thesis/ownfill.mjs';   // BT18
 import { enumeratePaths, weighPaths } from '../../../js/held-item-strategy.mjs';
 
 // ---------------------------------------------------------------------------
@@ -316,9 +317,10 @@ export function positionStage(ctx, {
   held = false, qty = null, avgCost = null, buyTs = null,
   ask = null, bid = null, support = null, cutTrigger = null,
   watchStatePrior = null, nowMs = Date.now(), thesisEntry = null, diurnalAsk = null,
-  peakReality = null,
+  peakReality = null, ownLots = null,
 } = {}) {
-  const row = ctx.market ? ctx.market.row : null;
+  // BT18: the lot's own fill print is not a 2h break (one home: ownFillRow; watch applies it at build).
+  const row = held && ctx.market && ctx.market.row ? (ctx.market.row = ownFillRow(ctx.market.row, ownLots, nowMs)) : (ctx.market ? ctx.market.row : null);
   const ts5m = ctx.intraday ? ctx.intraday.ts5m : null;
   const be = held
     ? (avgCost != null ? breakEven(avgCost) : null)

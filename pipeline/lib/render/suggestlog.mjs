@@ -24,6 +24,7 @@
  *   optBuy / optSell      the patient 2h-band pair;   mom, regime
  *
  * QUOTED PAIR + RANK · bid?, ask?, pFill?, ttfSec?, rank?, estBasis?, estN? (net × P ÷ TTF components)
+ *   ownFill?   BT18: true when the live instasell was read as the held lot's own fill (mom stays the raw read)
  *   guide?     GE guide price at emit — the anchor the in-game −5%/+5% buttons compute off. NOT reconstructable
  *              later (no archive column; .cache/guide.json is a 10-min snapshot; .guide-history.jsonl holds only
  *              CHANGES), and load-bearing beside the live pair: guide sits above live ~72% of the time, and the
@@ -485,7 +486,7 @@ export function suggestionEntry(row, { itemId, cls, verdict, volSrc, posture, dw
     optBuy:    row.optBuy    ?? null,
     quickSell: row.quickSell ?? null,
     optSell:   row.optSell   ?? null,
-    mom:       row.mom       ?? null,
+    mom:       (row.ownFillPrint ? row.rawMom : row.mom) ?? null,   // the RAW mom; BT18's suppression rides `ownFill`
     regime:    row.regimeLabel ?? null,
     class:     cls ?? null,
     verdict:   verdict ?? null,
@@ -494,6 +495,7 @@ export function suggestionEntry(row, { itemId, cls, verdict, volSrc, posture, dw
   // costs zero call-site changes and ~17 B/row. Why it earns them, and why the live pair alone is not
   // enough, is the `guide?` entry in the header schema.
   if (row.guide != null)     e.guide = row.guide;
+  if (row.ownFillPrint)      e.ownFill = true;   // BT18: this pass read the live instasell as the lot's own fill
   // SF-3 — which volume source the `class` came from, so F1 can bucket/normalize the snapshot sources.
   // watch-positions.mjs supplies none (it passes its own classify() label instead).
   if (volSrc != null)        e.volSrc = volSrc;

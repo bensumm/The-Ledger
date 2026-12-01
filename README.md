@@ -2613,13 +2613,12 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     hour + median step, HONESTY-GATED below `GUIDE_MIN_UPDATES` (ships silent today — the wild history
     is all baselines); advisory line on quote/watch, never a verdict input),
     `sessionthesis.mjs` (YT1 #4 — PURE session-thesis state model: `loadThesis`/`saveThesis`/`upsert`/
-    `clear`/`prune`/`thesisLine`, the intent-per-lane store watch-positions.mjs reads read-only; persists like
-    watchstate),
+    `clear`/`prune`/`thesisLine`, the intent-per-lane store, read-only to watch),
+    `ownfill.mjs` (BT18 — a fresh lot's own fill print is not a 2h break),
     `holdthesis.mjs` (TG1 — PURE declared-hold-thesis store: `loadHoldThesis`/`saveHoldThesis`/
     `thesisFor`/`upsertThesis`/`clearThesis`/`pruneHoldThesis` over the TRACKED root `hold-thesis.json`
     array of `{id,exitPrice,tripwire,horizon,path,enteredUnder,ts}` — **P4a** grew the additive optional
-    `path`/`enteredUnder` (the js/held-item-strategy.mjs entry-path declaration; LEGACY entries without them stay
-    fully valid, both default null); watch-positions.mjs reads it read-only and feeds it to `convictionGate` to
+    `path`/`enteredUnder` (entry-path declaration; legacy entries stay valid); watch-positions.mjs reads it read-only and feeds it to `convictionGate` to
     SILENCE the expected-underwater headline while live holds above the declared tripwire — never
     touches `momVerdict`; fixture-pinned `holdthesis.test.mjs`; RF0 added the additive optional
     `reverseFlip:true` Case-A marker on an entry — presence-of-true, written only when set, preserved
@@ -3152,7 +3151,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     position), THE PIN (`HOLD — ask filling` renders the same verdict on compact + verbose off one
     `ctx.position.mv`), and the CONVICTION PIN (an armed-not-escalated Gate-D CUT-CANDIDATE is
     consistent on both surfaces, then escalates once the underwater streak persists ≥ `ALERT_PERSIST_MS`)),
-    `alert-cause`, `cut-trigger-context`, `bigticket-base.test.mjs` (PLAN-BIG-TICKET BT1–BT3: `cause:`, ruling 7,
+    `ownfill.test.mjs` (BT18), `alert-cause`, `cut-trigger-context`, `bigticket-base.test.mjs` (PLAN-BIG-TICKET BT1–BT3: `cause:`, ruling 7,
     episodes; no structural headline on ≥10m units; the base token and the `undeclared` prompt),
     `subfloor.test.mjs` (P6c — the empty-result sub-floor fallback: `subFloorFallback`'s relaxation
     ladder identifies WHICH floor emptied the flip-niche (min-gpd vs liquidity), never relaxes the two-sided

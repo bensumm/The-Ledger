@@ -44,9 +44,11 @@ import { fmtP } from '../../js/money-format.js';
 import { loadMapping, loadGuide, fetchLatest, fetchItemInputs, sleep } from '../lib/market/marketfetch.mjs';
 import { readOpenPositions } from '../lib/reconstruct/positions.mjs';
 import { readExchangeLog } from '../lib/reconstruct/offers.mjs';
+import { ownFillRow } from '../lib/thesis/ownfill.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const POSITIONS = path.join(HERE, '..', '..', 'positions.json');
+const FILLS = path.join(HERE, '..', '..', 'fills.json');
 const ALERTS = path.join(HERE, '..', '..', 'alerts.json');          // TRACKED — named price alerts, edited in sessions
 const STATE_FILE = path.join(HERE, '..', '.cache', '.alerts-state.json'); // GITIGNORED (pipeline/.cache/, OR2) — last-run state
 
@@ -127,20 +129,20 @@ export function positionSignal(row, be, lotValue, ts5m, lotCtx) {
 async function runPositions(st) {
   // open lots grouped by itemId at weighted-avg cost — the shared reader (same view as
   // quote-items.mjs --positions / watch-positions.mjs); positions.json is read-only here.
-  const { err, groups } = readOpenPositions(POSITIONS);
+  const { err, groups } = readOpenPositions(POSITIONS, { fillsPath: FILLS });
   if (err) { console.error('! cannot read positions.json — skipping position alerts'); return; }
   if (!groups.length) return;
   const map = await loadMapping();
   const guide = await loadGuide();
   const quiet = isOvernightNow();
   const seen = new Set();
-  for (const { itemId, qty, cost, avgCost, buyTs } of groups) {
+  for (const { itemId, qty, cost, avgCost, buyTs, fillTs, lots } of groups) {
     seen.add(String(itemId));
     const name = map.byId[itemId]?.name || ('#' + itemId);
     const be = breakEven(avgCost);
     const inp = await fetchItemInputs(itemId);
-    const row = computeQuote({ ...inp, guide: guide[itemId] ?? null, limit: map.byId[itemId]?.limit ?? null, held: true, asked: true });
-    const s = positionSignal(row, be, cost, inp.ts5m, { buyTs: buyTs ?? null, askFilling: false });
+    const row = ownFillRow(computeQuote({ ...inp, guide: guide[itemId] ?? null, limit: map.byId[itemId]?.limit ?? null, held: true, asked: true }), lots);
+    const s = positionSignal(row, be, cost, inp.ts5m, { buyTs: fillTs ?? buyTs ?? null, askFilling: false });
     const prev = st.held[String(itemId)] || null;
     if (!s) { st.held[String(itemId)] = { sig: null }; continue; }   // no longer alerting → clear baseline
     const transitioned = !prev || prev.sig !== s.sig;

@@ -8,6 +8,21 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## pipeline 2026-12-01 — PLAN-BIG-TICKET BT18: the lot's own fill is not a breakdown print (no APP_VERSION bump)
+
+Ruling 8, provisional. On 11-30 the boots CUT fired on Ben's own fill: a deep bid that fills becomes the latest instasell,
+under the 2h low. `ownFillRow` (`pipeline/lib/thesis/ownfill.mjs`) sets `mom` to clean when the live instasell equals the
+`buyEach` of an open lot whose FILL time is within `FRESH_HOURS` (exact equality: GE prices and logged fills are whole gp;
+any of several fills counts). A lot's `buyTs` is when its bid was placed, so `readOpenPositions(…, { fillsPath })` adds
+each lot's latest real fill at its price from `fills.json` (`buyFillTimes`: only events where `filled` rose, so a late
+cancel or re-emission is not a fill) and, as the group's Gate-D `fillTs`, its earliest real fill since the oldest
+placement (a same-price top-up does not refresh it). Bug fix on
+the same root: Gate D's fresh-entry softening read the placed time too, so a rested deep bid that just filled got no
+"fresh entry" protection; every pipeline caller now passes the fill time (momVerdict untouched). A lower print, an older lot or no own lot change nothing. Watch applies it when it builds the row, quote
+through `positionStage` (`ownLots`), trigger-alerts before its push; `readOpenPositions` groups now carry `lots`. The lot
+note says `own fill print — not a break`; the ledger keeps the raw `mom` and adds `ownFill: true`. The app (`js/`) keeps the old read. A falling regime still cuts an underwater lot
+separately (N10). `provisional.json` `own-fill-not-break`. Tests: `ownfill.test.mjs`.
+
 ## pipeline 2026-12-01 — PLAN-BIG-TICKET BT5: FADE prints no sell price at entry (no APP_VERSION bump)
 
 Watch's `FADE` alert printed a price-to-sell-EARLY on a lot minutes old, off the hours-under-profile half alone. The

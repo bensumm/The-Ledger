@@ -1,6 +1,6 @@
 # PLAN-BIG-TICKET — stop the tool ordering panic cuts on big-ticket lots, then measure what to relax
 
-Status: **DRAFT v2 (2026-12-01): Ben's rulings recorded, one adversarial review folded in. BT1 shipped e54c604; BT2 shipped 84ed0d0; BT3 shipped 6833dfb; BT7 shipped 6e84a20 + 9af350c; BT4 shipped 343d9d4; BT17 shipped dc6dc46; BT5 built 2026-12-01 (sha on landing).**
+Status: **DRAFT v2 (2026-12-01): Ben's rulings recorded, one adversarial review folded in. BT1 shipped e54c604; BT2 shipped 84ed0d0; BT3 shipped 6833dfb; BT7 shipped 6e84a20 + 9af350c; BT4 shipped 343d9d4; BT17 shipped dc6dc46; BT5 built 2026-12-01 (local 682db41); BT18 built 2026-12-01 (sha on landing).**
 Chunk prefix `BT`. Plan slot: this is the fourth open plan (target five, `lint-budget.mjs` `PLAN_TARGET`). The first
 executor commit adds the README entry for this file (rule 8); the drafting session could create only the plan.
 
@@ -217,14 +217,15 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
 - Files: `watch-positions.mjs`, `fade-alert.test.mjs`. Test: lot bought mid-run → note, not alert; mutation on the
   buy-time comparison.
 
-**BT18 — the lot's own fill is not a breakdown print (anchor mechanism). FIX, flagged for veto.**
+**BT18 — the lot's own fill is not a breakdown print (anchor mechanism). FIX, flagged for veto. BUILT 2026-12-01.**
 - Assessed pipeline-only: every pipeline `momVerdict` call takes `row` (`watch-positions.mjs`, `item-context.mjs`,
-  `trigger-alerts.mjs`). One helper returns the row with `mom: 'clean'` when all hold: the lot is under
-  `FRESH_HOURS` old, the live instasell equals the lot's own fill price (`fills.json`), and that print is no newer
-  than the fill. A later, lower market print breaks as before. The line says `own fill print — not a break`.
+  `trigger-alerts.mjs`). One helper returns the row with `mom: 'clean'` when the live instasell equals the
+  `buyEach` of an open lot (`positions.json`) whose FILL time (`fills.json`; a lot's buyTs is when the bid was placed) is
+  under `FRESH_HOURS` old. A lower print breaks as before. Trade-off ruling 8 accepts: an independent seller printing at
+  exactly our price inside the window is ignored too. The line says `own fill print — not a break`.
 - It suppresses a hard-gate CUT, so it sits under ruling 1 unless Ben says otherwise (decision 2). The argument for
   shipping before BT6: BT6 cannot see this event (below), so waiting for BT6 never resolves it.
-- `provisional.json` `own-fill-break`: pass test = on logged rows after it ships, how often it fired and whether the
+- `provisional.json` `own-fill-not-break`: pass test = on logged rows after it ships, how often it fired and whether the
   next market print was lower; n will be small and is reported as such. App `js/watch.js` keeps the old read.
 - Files: a new helper in `pipeline/lib/thesis/`, the three callers, tests, MONITORING. Test: fixture where the
   latest low equals the own fill → clean; one tick lower → CUT; mutation on the equality and on the age check.
@@ -379,7 +380,7 @@ output stays winners-only, one line per item; no new always-on line.
 
 - README entries at creation: this plan, `join-cut-outcomes.mjs`, the BT18 helper, the BT8 experiment, the BT3 token.
 - `provisional.json`, each in the commit that ships its feature, each testing that feature: `cut-trigger-level`
-  (BT6 cell 3), `bigticket-base-token` (BT6 stratum), `floor-reject-tier` (BT8), `own-fill-break` (logged rows),
+  (BT6 cell 3), `bigticket-base-token` (BT6 stratum), `floor-reject-tier` (BT8), `own-fill-not-break` (BT6 stratum or a CUT-row replay),
   `overnight-base-admit` (logged rows), `join-cut-outcomes` (its verdict line). A null deletes the feature.
 - Wave 0 except BT17: skill `version:` bumps, no APP_VERSION. BT17 and wave 1: APP_VERSION and a browser pass.
 - Skill and doc budgets only come down: every skill edit is net-negative in bytes, then `lint-budget.mjs --bless`.

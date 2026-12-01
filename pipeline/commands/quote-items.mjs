@@ -64,6 +64,7 @@ import { buildItemContext, renderHeldVerdict, renderPathLine, staleBookBanner } 
 import { formatTimedLap, formatAsymFill, asymClassRateNote, dwellSellClassRateNote, formatReachMargin, formatDwell, formatExitRungs, heldListAt } from '../lib/render/emit.mjs';   // PLAN-DIURNAL-TIMING DT3 — the ONE shared diurnalTimedLap renderer (also DT2's screen call site); formatAsymFill — the shared ◆ asym fill clause pair (screen emits the same line)
 import { loadState, ALERT_PERSIST_MS } from '../lib/thesis/watchstate.mjs';   // P0 — READ the watch loop's cross-pass state (conviction timers; quote never writes it)
 import { loadHoldThesis, pruneHoldThesis, episodeThesis } from '../lib/thesis/holdthesis.mjs';   // P0 — declared-hold-thesis (silences expected-underwater), READ-ONLY
+import { ownFillNote } from '../lib/thesis/ownfill.mjs';   // BT18
 import { loadReverseFlip, pruneReverseFlip } from '../lib/thesis/reverseflipstate.mjs';   // RF0 store — RF4 additive reverse-flip pending block (read-only)
 import { reverseFlipPendingEntries, reverseFlipCycleNotes } from '../../js/reverseflip.mjs';   // RF4 — shared pure cycle-surfacing core
 
@@ -685,7 +686,7 @@ async function runPositions() {
   // fetch/latency on the fresh-cache common case, and never throws — the try/catch is belt-and-suspenders.
   try { await ensureDaemons({ log: () => {} }); } catch { /* opportunistic warm — never blocks the read */ }
 
-  const { err, groups: allGroups, openLots, ageMin } = readOpenPositions(POSITIONS);
+  const { err, groups: allGroups, openLots, ageMin } = readOpenPositions(POSITIONS, { fillsPath: FILLS });
   if (err) { console.error('cannot read positions.json: ' + err); process.exit(1); }
   // TERMINAL-STATE EMISSION. An early return must NOT report through bare `console.log`: main() stubs
   // that to a no-op under the QUIET DEFAULT, so a book whose every lot is incidental prints ZERO BYTES
@@ -746,7 +747,7 @@ async function runPositions() {
   const planLots = [];
   const rows = [], notes = [], sugg = [], staleRisk = [], convLines = [], pathLines = [], rebidLines = [];
   const rfMarks = new Map(), rfInfoById = {};   // RF4: in-hand marks/rows for any reverse-flip item that overlaps the held set (no new fetch)
-  for (const { itemId, qty, cost, avgCost, buyTs, episodeTs } of groups) {
+  for (const { itemId, qty, cost, avgCost, buyTs, fillTs, episodeTs, lots } of groups) {
     const name = map.byId[itemId]?.name || ('#' + itemId);
     const inp = await getInputs(itemId);
     // PLAN-VOL24 parity fix: this booked-lots view was computing Vol/d + pressure off the raw, BROKEN
@@ -765,11 +766,11 @@ async function runPositions() {
       history: { ts6h: inp.ts6h },
       intraday: { ts5m: inp.ts5m, ts6h: inp.ts6h, ts1h: inp.ts1h ?? null },
       position: {
-        held: true, qty, avgCost, buyTs,
+        held: true, qty, avgCost, buyTs: fillTs ?? buyTs,
         ask: askFromSnapshot(offers, itemId), bid: bidFromSnapshot(offers, itemId),
         // support/cutTrigger need the 1h window series (not fetched on this booked-lots view) → null;
         // conviction still covers underwater/breakdown/thesis persistence off the shared state.
-        watchStatePrior: priorState['held:' + itemId] || null, nowMs, thesisEntry,
+        watchStatePrior: priorState['held:' + itemId] || null, nowMs, thesisEntry, ownLots: lots,
       },
       // P4b: the path stage — weigh the lot's thesis-paths + run the persistence gate off the SAME
       // shared watch-state entry watch-positions.mjs persists. READ-ONLY here (P0 contract): quote renders the
@@ -805,6 +806,7 @@ async function runPositions() {
     notes.push({ kind: 'regime', itemId, text: regimeLine(name, row, map.byId[itemId]?.limit ?? null, limWin) + (fallingAdjHeld ? ' → measured cell:' : '') });
     if (fallingAdjHeld) notes.push({ kind: 'dislocation', itemId, text: `${name}: ${dTxtHeld}` });
     { const s = staleLiveNote(name, itemId, row); if (s) notes.push(s); }
+    { const of = ownFillNote(row); if (of) notes.push({ kind: 'ownFill', itemId, text: `${name}: ${of}` }); }
     const gl = guideAnchorLine(guideAnchorModel(guideUpdates(hist, itemId)), guide[itemId] ?? null);
     if (gl) notes.push({ kind: 'guideAnchor', itemId, text: gl });
     for (const f of flags(vres)) notes.push({ kind: 'validator', itemId, text: `${name} ${f.key}: ${f.reason}` });
