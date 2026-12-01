@@ -35,7 +35,8 @@
  */
 import assert from 'node:assert/strict';
 import { gateCandidates, rankAndSlice, proxyDrift, softFactor, VALUE_TOP_DEFAULT, surviveMode,
-  scaleSlots, CAP_REF, gateReverseFlipCandidates, subFloorFallback } from '../lib/signal/gatecandidates.mjs';
+  scaleSlots, CAP_REF, gateReverseFlipCandidates, subFloorFallback, THIN_RESERVE_DEFAULT, THIN_RESERVE_MAX, THIN_RESERVE_BASELINE, thinReserveFor } from '../lib/signal/gatecandidates.mjs';
+import { readFileSync } from 'node:fs';
 
 let pass = 0;
 const ok = (name, fn) => { fn(); pass++; console.log('  ✓ ' + name); };
@@ -477,6 +478,19 @@ ok('gateReverseFlipCandidates: a missing/short trajectory degrades to caution, n
   const out = gateReverseFlipCandidates([{ id: 4, name: 'NoTraj', source: 'hold-thesis' }], { 4: { ...RF_LIQ } });
   assert.equal(out[0].gate.decision, 'caution');   // no trajectory → 'no-trajectory' caution (degrade)
   assert.equal(out[0].source, 'hold-thesis', 'the pool entry\'s source is carried through for the renderer');
+});
+
+ok('thin reserve default is the ruled 12 (BT7 / ruling 2), within its max, and screen reads the one constant', () => {
+  assert.equal(THIN_RESERVE_DEFAULT, 12);
+  assert.ok(THIN_RESERVE_DEFAULT <= THIN_RESERVE_MAX);
+  const src = readFileSync(new URL('../commands/screen-flip-niches.mjs', import.meta.url), 'utf8');
+  assert.ok(src.includes('const THIN_RESERVE = THIN_RESERVE_ARG ?? thinReserveFor(POSTURE);'));
+});
+
+ok('overnight keeps the baseline thin reserve (surviveMode drops thin rows there) until BT16', () => {
+  assert.equal(thinReserveFor('overnight'), THIN_RESERVE_BASELINE);
+  assert.equal(THIN_RESERVE_BASELINE, 6);
+  assert.equal(thinReserveFor('active'), THIN_RESERVE_DEFAULT);
 });
 
 console.log(`\nAll ${pass} acceptance checks passed.`);

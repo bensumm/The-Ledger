@@ -8,7 +8,7 @@
  *   node pipeline/commands/screen-flip-niches.mjs [--mode band|churn|scalp|value|reverse|all]
  *     [--floor 3500] [--min-roi 1.5] [--min-price 0] [--max-price <capital-derived>] [--top 90]
  *     [--band-hours 2] [--min-traded 6] [--stats] [--publish] [--verbose] [--full] [--archive-regime]
- *     [--thin-reserve 6] [--gear-reserve 4] [--mid-tier-reserve 2] [--mid-tier-offset 0]
+ *     [--thin-reserve 12] [--gear-reserve 4] [--mid-tier-reserve 2] [--mid-tier-offset 0]
  *
  * OUTPUT (AO1). DEFAULT is quiet: ONE summary line + the last-report path; the per-niche report objects are ALWAYS
  * written to pipeline/.cache/last-report/screen.json (gitignored, per run) — read THAT, never the summary line.
@@ -84,7 +84,7 @@ import { formatTimedLap, formatBasePosition, formatAsymFill, asymClassRateNote }
 // screen-flip-niches.mjs passes its CLI THRESHOLDS / sizing explicitly; fixtures drive them in
 // gatecandidates.test.mjs + survivemode.test.mjs.
 import { gateCandidates, rankAndSlice, surviveMode, expUnits, expUnitsOvernight, VALUE_TOP_DEFAULT, VALUE_RESERVE_DEFAULT, subFloorFallback, subFloorLabel, SUBFLOOR_TOP, SUBFLOOR_GRADE_CAP,
-  scaleSlots, TOP_MAX, THIN_RESERVE_MAX, THIN_RESERVE_BASELINE, VALUE_TOP_MAX, VALUE_RESERVE_MAX } from '../lib/signal/gatecandidates.mjs';   // RF2 — reverse routes via gateCandidates('reverse', …) → gateReverseFlipCandidates internally
+  scaleSlots, TOP_MAX, THIN_RESERVE_MAX, thinReserveFor, THIN_RESERVE_BASELINE, VALUE_TOP_MAX, VALUE_RESERVE_MAX } from '../lib/signal/gatecandidates.mjs';   // RF2 — reverse routes via gateCandidates('reverse', …) → gateReverseFlipCandidates internally
 import { loadOwned, computeOwnedQty } from '../lib/capital/ownedledger.mjs';   // RF2 — the owned-item pool source (classification:'keep') + the pure owned-qty fold
 import { loadReverseFlip, reverseFlipFor } from '../lib/thesis/reverseflipstate.mjs';   // RF2 — the declared reverse-flip cycle store (surfaces in-flight state per item)
 import { loadHoldThesis } from '../lib/thesis/holdthesis.mjs';   // RF2 — the hold-thesis store; reverseFlip:true entries join the reverse-flip pool (Case-A marker)
@@ -235,8 +235,8 @@ const MIN_GPD = A['min-gpd'] != null ? parseGp(A['min-gpd']) : 250_000;
 // expGpDay (a couple units/day) so the velocity-weighted pool rank buries them below the top-N and
 // they'd never get fetched/rated — yet surfacing a big-ticket six-figure-net/u edge is the whole point
 // of the gp-flow path. Reserve up to this many (ranked by gp-flow = limitVol×mid) into every niche's pool.
-const THIN_RESERVE = A['thin-reserve'] != null ? +A['thin-reserve'] : 6;
-const THIN_RESERVE_EXPLICIT = A['thin-reserve'] != null;   // an explicit --thin-reserve always wins — never capital-scaled
+const THIN_RESERVE_ARG = A['thin-reserve'] != null ? +A['thin-reserve'] : null;
+const THIN_RESERVE_EXPLICIT = THIN_RESERVE_ARG != null;   // an explicit --thin-reserve always wins — never capital-scaled
 // GEAR_RESERVE (MT2, PLAN-MID-TIER-ADMISSION): fetch-pool slots guaranteed to GEAR-lane candidates on the
 // non-thin velocity lane — the mid-price band (Helm of neitiznot class) that is too liquid for the thin
 // reserve and too low-margin to outrank churn on absolute expGpDay, so it never gets fetched at all.
@@ -290,6 +290,7 @@ const THRESHOLDS = {
 const POSTURE_ARG = A.posture != null && A.posture !== true ? String(A.posture).toLowerCase() : 'active';
 if (!['overnight', 'active', 'auto'].includes(POSTURE_ARG)) { console.error(`! unknown --posture "${A.posture}". Use overnight, active, or auto.`); process.exit(1); }
 const POSTURE = POSTURE_ARG === 'auto' ? (isOvernightNow() ? 'overnight' : 'active') : POSTURE_ARG;
+const THIN_RESERVE = THIN_RESERVE_ARG ?? thinReserveFor(POSTURE);
 // --publish (DEFAULT ON): also write repo-root screen.json so the app's Scan tab renders the SAME
 // per-niche graded scan a session produces (byte-parity via the shared stdCells / rating path). It is
 // self-describing (its own `headers` travel with the rows) and each row keeps its itemId for the

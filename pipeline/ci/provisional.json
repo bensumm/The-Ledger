@@ -147,5 +147,13 @@
     "files": [
       "pipeline/commands/verify-pick.mjs"
     ]
+  },
+  {
+    "id": "thin-reserve-12",
+    "decideBy": "2027-03-30",
+    "passTest": "over >=40 active-posture scan passes of TR2 aggregate rows: the >=10m thin rows in slots 7-12 (thinIds past displacedVs) beat the rows in displaced on reach-qualified net (forward reach in the archive from the logged ids; fills where they exist); otherwise revert THIN_RESERVE_DEFAULT to 6",
+    "files": [
+      "pipeline/lib/signal/gatecandidates.mjs"
+    ]
   }
 ]

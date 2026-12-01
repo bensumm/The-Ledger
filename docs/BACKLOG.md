@@ -68,7 +68,7 @@ Keep `--raw`: a placeholder-model Est. column must never be the only number avai
 - Grade and rank do not predict "ask printed within 3d": absence of validation, so never filter on grade.
 - Archive-versus-live regime flips: 2 of 120. Floor breaks inside a few gp are below derived-6h noise.
 - Suggestion-to-fill: a price key yields ~51 unique attributions of 437; no exact correlation scheme, no mobile capture.
-- Widening the thin reserve loses at present capital (so no default-on `--scale-pool`, no blend to merit); revisit near 150–200m deployable. The weekly window does not clear tax.
+- Widening the thin reserve lost at its measured capital (no default-on `--scale-pool`); ruled 6→12 at ~150m (Ben 12-01, `thin-reserve-12`). The weekly window does not clear tax.
 - No opportunity-cost redeploy cut: "elsewhere earns more" is the least trustworthy output. Frame a stuck lot as least-cost exit.
 - Restart-blind fills are unrecoverable from the exchange log. The wiki has no Cargo or SMW and no botting signal.
 - Both-leg argmax grid search: 3.80% in sample, 0.48% out; ties the median pin (1.84% → 0.49%). The median is the estimator.

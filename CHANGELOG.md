@@ -8,6 +8,15 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## pipeline 2026-12-01 — PLAN-BIG-TICKET BT7b: thin reserve default 6 → 12 (no APP_VERSION bump)
+
+Ben's ruling 2 (deployable ~150m): `THIN_RESERVE_DEFAULT` (`gatecandidates.mjs`, read through `thinReserveFor`) is 12.
+Under `--posture overnight` it stays 6: surviveMode drops thin rows after the fetch there, so extra slots would only
+displace velocity rows (until BT16, ruling 3).
+The slots come out of a fixed pool, so fetches and wall time do not grow; the warm-run measurement is in the commit.
+The BACKLOG "widening loses" line is amended in place. `provisional.json` `thin-reserve-12` (decide by 2027-03-30,
+counted in scan passes) reverts it unless slots 7–12's ≥10m rows beat the displaced rows on reach-qualified net.
+
 ## pipeline 2026-12-01 — PLAN-BIG-TICKET BT7a (TR2): what a thin-reserve slot displaces (no APP_VERSION bump)
 
 `thinDisplaced` (`admission.mjs`) is the non-thin survivors at a baseline reserve minus the survivors at the live one,

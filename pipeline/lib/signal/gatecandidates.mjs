@@ -96,9 +96,11 @@ export const DEFAULT_THRESHOLDS = {
   THROUGHPUT_MODE: 'capital', THROUGHPUT_CAP_GP: null,
 };
 // Default rank/slice sizing (screen-flip-niches.mjs's --thin-reserve / --top defaults).
-export const THIN_RESERVE_DEFAULT = 6;
+export const THIN_RESERVE_DEFAULT = 12;   // PLAN-BIG-TICKET ruling 2; provisional thin-reserve-12
 // TR2's displacement baseline: the thin reserve before PLAN-BIG-TICKET ruling 2.
 export const THIN_RESERVE_BASELINE = 6;
+// The default by posture: overnight drops thin rows after the fetch (surviveMode), so it keeps the baseline until BT16.
+export const thinReserveFor = posture => posture === 'overnight' ? THIN_RESERVE_BASELINE : THIN_RESERVE_DEFAULT;
 // RISING_RESERVE_DEFAULT (Steps 3+4) — fetch-pool slots reserved for the highest-proxyDrift risers, the
 // absorbed `rising` niche mechanism (see rankAndSlice). Small + bounded (a named PLACEHOLDER, rule 4).
 export const RISING_RESERVE_DEFAULT = 6;
