@@ -5,7 +5,7 @@
  * Synthetic only. Run: node pipeline/test/loop-tick.test.mjs.
  */
 import assert from 'node:assert/strict';
-import { paceTick, muteState, loopStatus, offerFills, watchPaceBlock } from '../lib/loop/tick.mjs';
+import { paceTick, HOLD_MAX, muteState, loopStatus, offerFills, watchPaceBlock } from '../lib/loop/tick.mjs';
 import { PACE_DEEP_MIN, PACE_GLANCE_MIN, PACE_DEAD_FACTOR } from '../lib/loop/pace.mjs';
 
 let pass = 0;
@@ -75,7 +75,7 @@ ok('a new offer, a partial fill, a closed lot and a new lot each tighten a runni
     assert.equal(c.log.fills + c.log.fresh > 0, true, name); assert.equal(c.log.sinceMin, 15, name);
   }
   const [first] = run([held]);
-  assert.deepEqual(first.log, { at: T0, tier: 'GLANCE', wakeMin: 15, sinceMin: null, fills: 0, fresh: 0, alerts: 0 });
+  assert.deepEqual(first.log, { at: T0, tier: 'GLANCE', wakeMin: 15, sinceMin: null, fills: 0, fresh: 0, alerts: 0, held: false });
 });
 
 ok('an old or missing loop-state.json is a fresh start: computed tier, no phantom deltas', () => {
@@ -152,6 +152,10 @@ ok('a watch pass that left no fresh block holds ACTIVE instead of loosening past
   assert.equal(missed.rec.tier, 'ACTIVE'); assert.match(missed.line, /no fresh watch read, holding ACTIVE/);
   const [, off] = run([{ book: b1, watch: w }, { book: b1, watch: null }]);
   assert.equal(off.rec.tier, 'GLANCE');
+  const miss = { book: book(), watch: null, watchMissed: true };
+  const ticks = run([{ book: b1, watch: w }, ...Array(HOLD_MAX + 5).fill(miss)]);
+  assert.ok(ticks.slice(1, HOLD_MAX + 1).every(t => t.rec.tier === 'ACTIVE' && t.log.held));
+  assert.ok(ticks.at(-1).rec.stop, 'a watch pass that keeps failing cannot pin the loop at ACTIVE');
 });
 
 ok('loopStatus does not re-START a book a tick already judged empty; a new offer or lot re-arms it', () => {
@@ -165,6 +169,7 @@ ok('loopStatus does not re-START a book a tick already judged empty; a new offer
   assert.equal(loopStatus({ state: s2, book: book({ open: 2 }), now: later }).start, true);
   assert.equal(loopStatus({ state: s2, book: book({ open: 1, offers: [offer(1, 'buy')] }), now: later }).start, true);
   assert.equal(loopStatus({ state: s2, book: book({ open: 1, offers: [offer(1, 'sell', { price: 50 })] }), now: later }).start, false);
+  assert.equal(loopStatus({ state: s2, book: book({ open: 1, closed: 51 }), now: later }).start, true, 'a lot that closed and refilled unseen re-arms');
 });
 
 console.log(`\n${pass} passed`);

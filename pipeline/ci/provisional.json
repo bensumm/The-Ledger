@@ -146,5 +146,14 @@
     "files": [
       "pipeline/lib/thesis/ownfill.mjs"
     ]
+  },
+  {
+    "id": "loop-pace-cadences",
+    "decideBy": "2027-03-02",
+    "passTest": "a scorer over .cache/loop-ticks.jsonl shows the paced wakes noticed fills no later than the fixed --watch cadence while skipping idle ticks; otherwise fix the placeholder PACE_* cadences (or delete pace/tick and keep the fixed cadence)",
+    "files": [
+      "pipeline/lib/loop/pace.mjs",
+      "pipeline/lib/loop/tick.mjs"
+    ]
   }
 ]

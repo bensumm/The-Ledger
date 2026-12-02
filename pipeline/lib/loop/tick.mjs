@@ -52,11 +52,12 @@ export function watchPaceBlock({ items = [], lots = 0, alerts = 0, cadence = nul
  *   dueMin  minutes to the next due action, null when --watch and --scan are both off
  *   capMin  the faster of --watch/--scan; `slower` flags a tier wake beyond it
  *   restart the CLI flags the STOP line echoes
- *   watchMissed  a watch pass was expected but left no fresh block: an ACTIVE loop holds ACTIVE
+ *   watchMissed  a watch pass was expected but left no fresh block: an ACTIVE loop holds ACTIVE (HOLD_MAX ticks)
  * -> { state, rec, line, slower, log }; rec.nextWakeMin is the wake actually recommended (tier wake,
  *    never sooner than the next due action). `log` is the row run-loop appends to loop-ticks.jsonl:
  *    what this tick found, for scoring the placeholder cadences later.
  */
+export const HOLD_MAX = 2;
 export function paceTick({ state = {}, book, watch = null, watchMissed = false, now, dueMin = null, capMin = null, scanMin = null, restart = '' }) {
   const prior = state.recommend && typeof state.recommend === 'object' ? state.recommend : null;
   const dead = loopPresumedDead(prior, now);
@@ -67,7 +68,7 @@ export function paceTick({ state = {}, book, watch = null, watchMissed = false, 
   const fresh = prev ? Object.keys(keys).filter(k => !(k in prev)).length : 0;
   const partial = prev ? Object.keys(keys).filter(k => k in prev && keys[k] > prev[k]).length : 0;
 
-  const hold = !watch && watchMissed && !dead && prior.tier === 'ACTIVE';
+  const hold = !watch && watchMissed && !dead && prior.tier === 'ACTIVE' && (num(state.heldTicks) ?? 0) < HOLD_MAX;
   const fills = delta(book.closed, state.lastClosedCount) + partial;
   const added = fresh + delta(book.open, state.lastOpenCount);
   const p = pace({
@@ -88,7 +89,7 @@ export function paceTick({ state = {}, book, watch = null, watchMissed = false, 
   const muted = stillMuted(state, keys);
   const rec = { tier: p.tier, nextWakeMin: wake, stop: p.stop, startable: p.startable, reasons: p.reasons, at: now };
   const next = { ...state, recommend: rec, idleTicks: p.idleTicks, lastClosedCount: book.closed,
-    lastOpenCount: book.open, lastOfferKeys: keys, muted };
+    lastOpenCount: book.open, lastOfferKeys: keys, muted, heldTicks: hold ? (num(state.heldTicks) ?? 0) + 1 : 0 };
   if (!muted) delete next.mutedKeys;
 
   const why = (hold ? ['no fresh watch read, holding ACTIVE'] : p.reasons).join('; ');
@@ -97,7 +98,7 @@ export function paceTick({ state = {}, book, watch = null, watchMissed = false, 
     ? `# pace: IDLE → STOP the loop (${why}). Restart: /loop node pipeline/commands/run-loop.mjs${restart ? ' ' + restart : ''}${flag}`
     : `# pace: ${p.tier} → next wake ~${wake}m (${why}${wake > p.nextWakeMin ? `; tier ${p.nextWakeMin}m, next work due in ${wake}m` : ''}) · tighten on: fill / new offer / alert${flag}`;
   const log = { at: now, tier: p.tier, wakeMin: wake, sinceMin: prior && num(Number(prior.at)) != null ? Math.round((now - prior.at) / 60000) : null,
-    fills, fresh: added, alerts: watch ? watch.alerts : null };
+    fills, fresh: added, alerts: watch ? watch.alerts : null, held: hold };
   return { state: next, rec, line, slower, log };
 }
 
@@ -117,7 +118,7 @@ export function loopStatus({ state = {}, book, now }) {
   const offers = Object.keys(keys).length;
   const muted = stillMuted(state, keys);
   // a tick already judged this exact book not worth a loop (incidental lots the watch pass drops)
-  const judged = rec && rec.startable === false && book.open === state.lastOpenCount
+  const judged = rec && rec.startable === false && book.open === state.lastOpenCount && book.closed === state.lastClosedCount
     && Object.keys(keys).every(k => k in (state.lastOfferKeys || {}));
   const startable = (book.open > 0 || offers > 0) && !judged;
   const start = dead && !muted && startable;
