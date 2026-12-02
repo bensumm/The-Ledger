@@ -41,6 +41,8 @@ const HERE = pathMod.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_DB = pathMod.join(HERE, '..', '..', '.market-archive.sqlite');
 
 export const GRAINS = new Set(['1h', '5m']);   // the ONLY endpoints we archive (bucketed; never /latest)
+export const ARCHIVE_RETAIN_DAYS = 365;   // owner ruling: twelve months of 1h and 5m
+const PRUNE_SLICE_S = 6 * 3600;
 const RAW_FIELDS = ['avgHighPrice', 'avgLowPrice', 'highPriceVolume', 'lowPriceVolume'];
 
 // --- surgical ExperimentalWarning suppression, installed BEFORE node:sqlite loads (see header) ---
@@ -238,32 +240,36 @@ export function open(dbPath = DEFAULT_DB, { readonly = false } = {}) {
       return fixture;
     },
 
-    /* pruneBefore(ts): the shipped-but-unused `--prune-before` utility. Deletes observations +
-       bucket + seed rows strictly older than `ts` (unix seconds). Returns per-table deleted counts.
-       The archive is append-forever by policy — this exists as a manual escape hatch, NOT a default
-       path, and nothing calls it.
+    /* pruneBefore(ts): deletes observations + bucket + seed rows strictly older than `ts` (unix
+       seconds); returns per-table counts. Policy: ARCHIVE_RETAIN_DAYS, run daily by chores.mjs. Each
+       grain is deleted in PRUNE_SLICE_S slices on the PK prefix, so no transaction holds the write
+       lock past the 5s busy_timeout a live writer waits.
 
-       GROWTH, MEASURED 2026-07-28 (the old "~30–35GB/yr, Ben-approved" figure was an estimate and
-       overstated the real rate by 4–8x; corrected here so a future prune decision starts from facts):
+       GROWTH (measured; the CHANGELOG has the date):
          · on-disk cost   45.4 bytes/row, including indexes + the buckets table
                           (340MB / 7.84M rows on a 60d /1h + 19d /5m archive)
          · /1h            ~2,982 rows/bucket × 24/day  =  72k rows/day = 3.1 MB/day = 1.1 GB/yr
          · /5m            ~1,580 rows/bucket × 288/day = 455k rows/day = 19.7 MB/day = 7.0 GB/yr @100%
          · TOTAL          4.0 GB/yr at OBSERVED coverage · 8.1 GB/yr at 100% coverage
-       /5m is ~86% of the growth (288 buckets/day vs 24), so it is the only grain worth pruning if
-       this ever matters. It does not currently matter: at 4–8 GB/yr a desktop absorbs this for years.
+       /5m is ~86% of the growth (288 buckets/day vs 24); twelve months of both is about 4–8 GB at steady state.
 
        BEFORE PRUNING ANY /5m HISTORY, note it IS read — this is not a write-only grain. Beyond
        loadBands' trailing 2h window, three surfaces read historical 5m via `seriesFor(id,'5m')`:
        `analyze-fill-placement.mjs` (per-lot placement windows, AC1/AC2), `quote-items.mjs`, and
-       `read-window-range.mjs`. A retention cut would silently degrade those, so it needs a stated
-       horizon per consumer, not a blanket date. */
+       `read-window-range.mjs`. Their longest production lookback is 120d, inside the cap; the 400d
+       experiment read truncates to it. */
     pruneBefore(ts) {
       const t = Number(ts);
-      const obs = db.prepare('DELETE FROM observations WHERE ts < ?').run(t);
+      let obsN = 0;
+      const del = db.prepare('DELETE FROM observations WHERE grain = ? AND ts >= ? AND ts < ?');
+      for (const grain of GRAINS) {
+        const lo = db.prepare('SELECT MIN(ts) m FROM observations WHERE grain = ?').get(grain)?.m;
+        if (lo == null) continue;
+        for (let a = lo; a < t; a += PRUNE_SLICE_S) obsN += Number(del.run(grain, a, Math.min(a + PRUNE_SLICE_S, t)).changes || 0);
+      }
       const buk = db.prepare('DELETE FROM buckets WHERE ts < ?').run(t);
       const seed = db.prepare('DELETE FROM daily_seed WHERE ts < ?').run(t);
-      return { observations: Number(obs.changes || 0), buckets: Number(buk.changes || 0), daily_seed: Number(seed.changes || 0) };
+      return { observations: obsN, buckets: Number(buk.changes || 0), daily_seed: Number(seed.changes || 0) };
     },
 
     // --- daily-regime-proxy helpers (loadDaily backing; keep observations raw-only, invariant 3) ---
@@ -335,8 +341,8 @@ export function open(dbPath = DEFAULT_DB, { readonly = false } = {}) {
   return handle;
 }
 
-/* CLI utility path: `node pipeline/lib/archive.mjs --prune-before <unixSeconds|ISO>` (shipped, unused
-   by default — invariant is append-forever). Also bare invocation prints row/bucket counts. */
+/* CLI: `node pipeline/lib/market/archive.mjs --prune-before <unixSeconds|ISO>` (chores.mjs runs it daily);
+   bare invocation prints row/bucket counts. */
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const args = process.argv.slice(2);
   const h = open();

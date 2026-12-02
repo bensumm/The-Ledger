@@ -141,6 +141,17 @@ ok('pruneBefore deletes strictly-older rows/buckets, keeps newer', () => {
   h.close();
 });
 
+ok('pruneBefore slices span days and both grains, and keeps the cutoff bucket', () => {
+  const h = open(':memory:'), day = 86400, base = T0 - 10 * day;
+  for (let d = 0; d < 10; d++) { h.append('5m', base + d * day, snap(300, 100, 5)); h.append('1h', base + d * day, snap(300, 100, 5)); }
+  const r = h.pruneBefore(base + 7 * day);
+  assert.equal(r.observations, 2 * 7 * 3);
+  assert.equal(h.hasBucket('1h', base + 6 * day), false);
+  assert.equal(h.hasBucket('5m', base + 7 * day), true);
+  assert.equal(h.observationCount(), 2 * 3 * 3);
+  h.close();
+});
+
 ok('dailyMidsAt derives mid1h from raw AND unions the seeded mids (loadDaily bridge)', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'd0-seed-'));
   // a pre-D0 .cache/daily file: {window:{id:mid}} — derived mids only

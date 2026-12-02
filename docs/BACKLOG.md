@@ -17,7 +17,6 @@
 
 - F1 calibration: sample gate is met; refresh outcomes first. Candidates: thin-class buy percentile, `TTF_INTRADAY_PRIOR_SEC`. Then reconcile the four clearability constants (0.5%/1% display against 10% gating); no falling buy cell or thin cell yet.
 - AF6: promote `--archive-regime` (archive depth gate met). Then AF7/AF8 retire the fetch reserves; AF3/AF3b (owner: keep, conditional on an archive pool) and AF9 wait on it.
-- DS9 archive retention (5m 30d / 1h 90d). Fade, crash and reach scorers read deeper 1h history: check each.
 - Wave-3 ghost-band drop: gate on durable crossability, never the instant tick. Measure first: rebuild `crossable` from the ledger's `quickBuy`/`quickSell` against outcomes.
 - Do not merge `renderValueMode`/`renderMode` or `valueScore`/`estimateRank` until the value lane survives its trial. The trial has no `provisional.json` entry: pick its decide-by date.
 - N1 alert delivery mechanism (MONITORING); `pnl.mjs` realised/open P&L by item and period; alert basis (mid or instant side); whether held-lot tables carry Est. columns plus the asym note.

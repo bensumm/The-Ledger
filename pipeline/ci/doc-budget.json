@@ -2,7 +2,7 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 18517,
-    "README.md": 77482,
+    "README.md": 77514,
     "PLAN.md": 6064,
     "pipeline/MONITORING.md": 62869,
     "pipeline/FILLS-PIPELINE.md": 74678,
@@ -23,7 +23,7 @@
     ".claude/skills/scan/SKILL.md": 28988,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
-    "docs/BACKLOG.md": 11676
+    "docs/BACKLOG.md": 11567
   },
   "allowances": [
     {
@@ -45,6 +45,13 @@
       "from": 77437,
       "to": 77482,
       "reason": "Ben 2026-12-02: --raise in the guard entry, lint-budget test registered",
+      "date": "2026-12-02"
+    },
+    {
+      "file": "README.md",
+      "from": 77482,
+      "to": 77514,
+      "reason": "Ben 2026-12-02: twelve-month archive retention in the archive and chores entries",
       "date": "2026-12-02"
     }
   ]

@@ -17,7 +17,12 @@ const ok = (name, fn) => { fn(); pass++; console.log('  ✓ ' + name); };
 const H = 3600e3, D = 24 * H;
 
 ok('chores: fresh state does nothing', () => {
-  assert.deepEqual(dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H }), { runBackup: false, notices: [] });
+  assert.deepEqual(dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H, pruneAge: H }), { runBackup: false, runPrune: false, notices: [] });
+});
+ok('chores: the archive prune runs once a day, and on a first run', () => {
+  assert.equal(dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H, pruneAge: 25 * H }).runPrune, true);
+  assert.equal(dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H, pruneAge: null }).runPrune, true);
+  assert.equal(dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H, pruneAge: 23 * H }).runPrune, false);
 });
 ok('chores: never backed up runs; a recent failed attempt is not retried at once', () => {
   assert.equal(dueChores({ backupAge: null, attemptAge: null, outcomesAge: D, noticeAge: H }).runBackup, true);
