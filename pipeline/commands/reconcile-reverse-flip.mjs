@@ -3,14 +3,14 @@
 // @ask "reconcile my reverse-flip", "I sold a keep first", "backfill the banked basis" => ["<item>"]
 /* reconcile-reverse-flip.mjs — RF3 (PLAN-REVERSE-FLIP): the BANKED-backfill reconciliation ADVISORY.
  *
- * The Case-B artifact it reconciles. A reverse-flip on a PRE-LOG owned item (the Ancestral-hat shape:
- * no BUY was ever logged) that gets SOLD-FIRST lands the sell in `positions.json.unmatched` — the
- * reconstruction being honest that it doesn't know the cost basis (Q2). That's SAFE by design (unmatched
- * sells are excluded from every profit sum), just cosmetically incomplete: the realised gain never shows
- * as a `closed` row. The fix-at-the-source doctrine (CLAUDE.md) is to inject a `BANKED` lot at the item's
- * acquisition basis BEFORE the sell in time-order, so the next sync FIFO-matches it into a real `closed`
- * row — the exact same mechanism Ben already uses for boss drops entering the flip flow, NOT a new
- * reconstruction branch (reconstruct.mjs is untouched — Q2's whole point).
+ * What it reconciles: a declared reverse-flip item with no logged BUY, sold first, whose sell sits in
+ * `positions.json.unmatched` (cost basis unknown, so excluded from every profit sum). Injecting a
+ * `BANKED` lot at the acquisition basis BEFORE the sell lets the next sync FIFO-match it into a
+ * `closed` row: the same mechanism as a boss drop entering the flip flow, no reconstruction branch.
+ *
+ * SINCE SM1 (symmetric matching, FILLS-PIPELINE §5.1a) a sold `keep` never lands in `unmatched`: it
+ * opens an `awaitingRebuy` short and the rebuy closes the round trip unaided. So this only fires for a
+ * declared item NOT classified `keep` in owned-items.json; for a keep it prints "nothing to reconcile".
  *
  * This script is READ-ONLY and ADVISORY. It touches NO file (no writes to fills/positions/owned/state,
  * no --publish). It reads the declared cycles (reverse-flip-state.json) + owned registry (owned-items.json)
