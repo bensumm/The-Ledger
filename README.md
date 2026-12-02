@@ -852,7 +852,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   the high-volume tertile. **But gate-fail items still show ~+9pp**, so the findings RECOMMEND AGAINST DT4
   as specified (suppressing the window on failure) in favour of modulating confidence. It measures
   within-day HOUR RANKING, not fills — deliberately a different question from the triage's resting-offer
-  null, and not an EV claim. Freely deletable; nothing imports it.
+  null, and not an EV claim.
   Plus **`wk1-weekday-split-study.mjs`** (2026-09-08, PLAN-WEEKLY-CYCLE WK1; reproducer only, needs
   `git checkout 09cbdbc`) — is the amplitude lane's own walk-forward entry record weekday-structured? Runs the PRODUCTION `ampWalkForward`
   (via its opt-in `collect:true` per-entry detail — not a reimplementation) over 65 items
@@ -864,7 +864,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   this grain, though effects of several pp cannot be excluded (per-bucket se ~4.5pp). Read the
   plan's "WK1 result" section before quoting it: it does NOT refute the §1 price-level cycle, it
   shows the trough-touch entry already absorbs it. `--json <path>`; needs the local archive + `mapping.cache.json`, so it does NOT run
-  on a clean checkout. Freely deletable; nothing imports it.
+  on a clean checkout.
   Plus **`wk2-period-phase-universe.mjs`** (2026-09-08, PLAN-WEEKLY-CYCLE WK2 — §0 measurement 3,
   the program decider) — which items cycle at the day scale on price LEVELS, at what period/phase,
   and does it survive basket subtraction? Full-universe scan (4,323 items, 2,516 tested) off ONE
@@ -883,7 +883,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   Read the plan's
   "WK2 result" section before quoting anything. `--item`/`--limit` spot modes print no branch;
   `--json <path>`; needs the local archive + `mapping.cache.json`, so it does NOT run on a clean
-  checkout. Freely deletable; nothing imports it.
+  checkout.
   Plus **`wk3-class-cycle-study.mjs`** (2026-09-08, PLAN-WEEKLY-CYCLE WK3 — the owner's class
   question + the yield reframe) — per ITEM CLASS (metadata-only taxonomy: name + limit + era-mean
   mid, first-match-wins, seeded audit printed), is a deviation from the item's own STRICTLY
@@ -905,8 +905,10 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   (t 4.33) and the metadata gear class confirms diluted (+0.36%/wk, t 2.18). Decision rule
   committed before the run (`9eb2743`); `--audit`/`--limit` smokes print no class results;
   `--json <path>`; needs the local archive + `mapping.cache.json`, so it does NOT run on a clean
-  checkout. Freely deletable; nothing imports it.
-  All read the `/1h` SQLite archive read-only and gate nothing.
+  checkout.
+  Plus **`exit-pace-study.mjs` → `EXIT-PACE-FINDINGS.md`** (PLAN-EXIT-PACE): held-ask pace and
+  missed-ask carry; `--cross`|`--item <id> --ask <gp>`
+  All read the local SQLite archive read-only and gate nothing.
 - `ignored-items.json` — tracked repo-root config (2026-07-07): items QUARANTINED from the MERCH
   book (farming inputs / loot / personal-use — e.g. snapdragon seed 5300, snapdragon 3000). Its
   `items` are dropped from the DERIVED merch views (`positions.json` phantom lots + unmatched-harvest

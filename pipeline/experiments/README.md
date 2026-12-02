@@ -483,3 +483,7 @@ RESULTS; inform-only, gates nothing.
   reject the wrong shapes? Run `node pipeline/experiments/reverse-gate-study.mjs [--json out.json]
   [--limit N] [--robust-forced]`. **INCONCLUSIVE**: the gate's premise that a rising shape keeps
   rising is false (rising reverts most), but changing the gate moves EV by about zero, so it stays.
+- `exit-pace-study.mjs` — post-hoc 2026-12-02 (draft `plans/PLAN-EXIT-PACE.md`): is a held ask on
+  pace today, and what does a missed fixed ask mean for the next 3 days? Run
+  `node pipeline/experiments/exit-pace-study.mjs --cross` or `--item <id> --ask <gp> [--qty N] [--cost gp]`.
+  Numbers and corrections: `EXIT-PACE-FINDINGS.md`. Reach, not fill; gates nothing.
