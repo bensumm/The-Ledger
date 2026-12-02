@@ -1,6 +1,6 @@
 ---
 name: positions
-version: 2.3
+version: 2.4
 description: Review Ben's held GE positions against the live market and produce a prioritized cut/list/hold action plan. Triggers — "how are my positions", "check the market against what I hold", "am I underwater", "should I cut/hold anything", "review my holds", "positions".
 ---
 
@@ -234,8 +234,8 @@ one line, `overriding: <script's> → <yours> — <rule>`, then how the plan pla
 - Ask Ben's **available capital** and size next moves against the plan (quote the SUMMARY's
   `deployable` figure when call 2 ran). Big-ticket caution applies at `BIG_TICKET_GP` of lot value.
 - If cuts free GE slots, offer `/scan` to redeploy.
-- Offer the watch loop: relay the SUMMARY's `loop /loop Nm node
-  pipeline/commands/watch-positions.mjs` line (cadence doctrine: `pipeline/MONITORING.md`).
+- Loop: `node pipeline/commands/run-loop.mjs --status`; on `START` start it and report one line
+  (`pipeline/MONITORING.md` §Cadence).
 
 **Composition note:** invoked from `/overnight`, skip this tail; its phase boundary owns the
 capital pause.

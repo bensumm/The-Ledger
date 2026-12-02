@@ -1,12 +1,10 @@
 ---
 name: scan
-version: 4.7
+version: 4.8
 description: Screen the GE market for flip opportunities and apply Ben's judgment layer over the rated output. Triggers — "find me flips", "any opportunities", "what should I buy", "screen the market", "anything in <flip-niche>", "scan".
 ---
 
 # /scan — opportunity screen + the judgment layer over it
-
-`version` bumps on a material behavior change; skills never bump `APP_VERSION`.
 
 ## Procedure — follow top to bottom
 
@@ -19,7 +17,9 @@ description: Screen the GE market for flip opportunities and apply Ben's judgmen
    PASS at the quoted pair is pitched.
 5. **Book** (§5): `quote-items.mjs --positions` every pass; `watch-positions.mjs` only when a pick passed.
 6. **Reply** (§4): digest, picks, one rec line, one line per flip-niche.
-7. **Learnings** (§6).
+7. **Loop**: `run-loop.mjs --status`, then `pipeline/MONITORING.md` §Cadence.
+   Picks unplaced: offer the loop in one line, start on "placed". Never under `/overnight`.
+8. **Learnings** (§6).
 
 `read-rows.mjs` answers anything else about the scan (§1). Never `node -e` over a dump.
 
@@ -33,8 +33,7 @@ node pipeline/commands/screen-flip-niches.mjs --digest --mode all [--capital <gp
 ```
 
 - Run it bare from the repo root with a long timeout. **No `| head`, no `| tail`, no `cd … &&`**:
-  the output is short and the size, lane and coverage lines print last. If you must keep it, redirect
-  to a scratch file and Read the file.
+  the output is short and the size, lane and coverage lines print last.
 - A general ask runs `--mode all` (band + churn). A named lane runs `--mode
   band|churn|scalp|value` (`invest` = value). Scalp and value run only when named.
 - "Anything in herbs?" has no flag: scan, then `read-rows.mjs screen --item "<word>"`.
@@ -344,7 +343,7 @@ Order by what Ben can act on now, not by the script's order.
 
 ## 5. Position-context pass
 
-Skip inside `/overnight` (Phase 1 resolved the book) and while a `run-loop.mjs` watch is running.
+Skip inside `/overnight` and while a `run-loop.mjs` watch is running.
 
 - **Every pass.** _(judgment: session-local relay; plan lines from `pipeline/lib/render/plan.mjs`)_
   `node pipeline/commands/quote-items.mjs --positions` prints one plan line per held lot. Relay a

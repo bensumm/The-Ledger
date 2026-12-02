@@ -1,6 +1,6 @@
 ---
 name: overnight
-version: 1.34
+version: 1.35
 description: Two-phase end-of-day setup — resolve current positions, pause for Ben's free capital, then scan and size overnight bids with an accumulation-and-capital table. Triggers — "set up for overnight", "what should I leave running overnight", "overnight offers", "going to bed", "overnight".
 ---
 
@@ -168,7 +168,8 @@ propagate automatically; restate nothing from them. Skills never bump `APP_VERSI
    --path <key>` at placement time — the declared tripwire/exit window is what keeps the
    morning-after verdicts framed against the PLAN instead of band-flip churn (`/positions`
    "Declare the thesis AT ENTRY"; MONITORING.md step 4). An overnight hold's cadence is the
-   morning review, not a tight loop.
+   morning review: `/overnight` never starts the loop (nobody is awake to act; `/morning`
+   restarts it) unless Ben asks for a watch (`pipeline/MONITORING.md` §Cadence).
 7. **Output the cut / hold / slot plan:** which positions were cut (Phase 1), which holds
    stay listed at what break-even-floored price, and the prioritized bid table (the script's
    accumulation table, filtered to the lines you're recommending within stated capital).
@@ -179,13 +180,12 @@ overnight filtering AND the sizing; keep only the prioritization + fill-realism 
 
 ## Encode learnings (self-improvement — after the offers are placed, never during)
 
-The overnight run often teaches the most (a fill-realism read that was wrong, an
-accumulation estimate that overshot, a filter that let a fresh repricer through). Capture
+The overnight run often teaches the most. Capture
 it — but the bid table and placed offers come first, always.
 
 - **Timing:** _(judgment: process)_ only AFTER Phase 2's plan is delivered and Ben has placed the overnight bids
   (or says he's done). Never interleave doc edits with the setup — offers first, encoding
-  after (Ben's explicit rule).
+  after.
 - **Prompt:** _(judgment: process)_ at that point ask one short question — "anything from this run worth
   encoding?" — and propose the candidates this run surfaced (a sizing/fill-realism call
   that worked/failed, a threshold that misled, a filter gap).

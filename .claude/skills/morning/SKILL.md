@@ -1,6 +1,6 @@
 ---
 name: morning
-version: 1.23
+version: 1.24
 description: Morning-after review — reconstruct what filled overnight, re-verdict stale bids, book realized P/L. Triggers — "what happened overnight", "morning review", "what filled", "catch me up", "morning".
 ---
 
@@ -111,9 +111,10 @@ surfaces"); the sell line is where you read every held item's list-at without re
 
 Summarize `closed` trades since the last session (after-tax), what the overnight offers
 achieved vs the plan Ben recalls, and what to redeploy freed capital into. Then **invoke `/scan`**
-(via the Skill tool — the same composition pattern `/overnight` uses to invoke its children) to
-cover the day's opportunities, so `/morning` ends with both an overnight reconstruction AND a
-fresh opportunity read for the freed capital — not a dangling "you could run /scan" offer.
+(via the Skill tool) to cover the day's opportunities, so `/morning` ends with both an overnight
+reconstruction AND a fresh opportunity read for the freed capital. Close on the loop check: a
+non-empty book starts the loop (`node pipeline/commands/run-loop.mjs --status`,
+`pipeline/MONITORING.md` §Cadence).
 
 ## 5. Weekly descriptive-outcomes read (once a week, not every morning)
 
@@ -174,8 +175,7 @@ just makes that distance visible every week.
 
 ## 6. Encode learnings (self-improvement — after the review, never during)
 
-The morning reconstruction can teach what the overnight plan got wrong (a bid that should
-have been repriced, a staleness call that missed). Capture it — but the re-verdicts and any
+The morning reconstruction can teach what the overnight plan got wrong. Capture it — but the re-verdicts and any
 reprice/cancel actions come first, always.
 
 - **Timing:** _(judgment: process)_ only AFTER the review is delivered and Ben has repriced/cancelled the stale
