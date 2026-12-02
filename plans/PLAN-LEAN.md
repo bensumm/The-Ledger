@@ -1,6 +1,6 @@
 # PLAN-LEAN — cut the instruction text, generate the registry
 
-Status: ACTIVE. Prefix `LN`. LN1–LN6 shipped 2026-11-24 (bug 4 measured null, bug 9 dropped: `docs/BACKLOG.md`). LN8 done 2026-12-02 (memory is local, no commit: index 16.5 → 6 KB, 24 entries retired). LN7 is the last chunk (Ben: later). LN0 metrics done; the frozen snapshot is captured (2026-11-24 10:51).
+Status: ACTIVE. Prefix `LN`. LN1–LN6 shipped 2026-11-24 (bug 4 measured null, bug 9 dropped: `docs/BACKLOG.md`). LN8 done 2026-12-02 (memory is local, no commit: index 16.5 → 6 KB, 24 entries retired). LN7 done 2026-12-02 on a worktree branch, unreviewed and unlanded: README `## Files` 364 KB to 80 KB, fates in `pipeline/experiments/LN7-FATES.md`. LN0 metrics done; the frozen snapshot is captured (2026-11-24 10:51).
 
 **Decision it changes:** what an agent reads before every scan (about 42k tokens) and what every code change must
 also edit. **If it has no effect** (agents still hand-write `node -e`, or errors rise): revert the skill commits.
@@ -42,7 +42,7 @@ send agents to `node -e` over the saved reports, and no run used `verify-pick` b
 | LN4 | CLAUDE.md rules 8–12 to imperatives; remove what LN3 generates | 42 → ≤ 20 KB | **Fable** drafts, owner approves the text |
 | LN5 | Script output for deterministic scan steps: buy-limit sizing, crowded-out, capEff reading, verdict diff against the last pass, `--rows` reader for last-report files | enables LN6 | Sonnet |
 | LN6 | Rewrite scan and positions skills around LN5 output | 104 → ≤ 35, 60 → ≤ 25 KB | **Fable** |
-| LN7 | README `## Files` to one line per file (generated where LN3 covers it); history stays in git | 383 → ≤ 80 KB | Sonnet |
+| LN7 | README `## Files` to one line per file (generated where LN3 covers it); history stays in git | 383 → ≤ 80 KB (done, unreviewed) | Sonnet |
 | LN8 | Memory: delete expired and encoded entries, index lines ≤ 120 chars | 16 → ≤ 7 KB | Opus, owner approves list |
 
 Fable is used where the risk is losing meaning (LN4, LN6) and for the final review of those two. Sonnet does

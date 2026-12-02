@@ -170,8 +170,8 @@ ok('the live matcher is NOT a no-op — it compares a real corpus of gloss sites
   // the matcher into matching nothing would otherwise pass silently; this is the tripwire.
   const { checked, scanned } = runConstantDrift();
   assert.ok(scanned > 200, `source scan collapsed: only ${scanned} constants found`);
-  // The floor sits below the live count so a deleted feature's glosses (DL2/DL4, 2026-11-30) do not trip it.
-  assert.ok(checked >= 40, `matcher collapsed: only ${checked} glossed site(s) compared`);
+  // The floor sits below the live count so deleted glosses (DL2/DL4 2026-11-30; README Files diet LN7) do not trip it.
+  assert.ok(checked >= 25, `matcher collapsed: only ${checked} glossed site(s) compared`);
   assert.ok(CONST_DOCS.every(d => !/^(CHANGELOG\.md|PLAN\.md|plans\/|docs\/LORE\.md|pipeline\/experiments\/)/.test(d)),
     'the dated/historical record must stay OUT of the governed corpus — restating a superseded value is its job');
 });
