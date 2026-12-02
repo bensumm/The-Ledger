@@ -51,7 +51,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runLocalSync } from '../lib/reconstruct/sync-invoke.mjs';   // AR1 — the ONE shared "always sync first" (SY1) invocation
 import { renderReport } from '../lib/render/render.mjs';   // VZ1 (PLAN-VIZ-LAYER) — the ONE render layer; this output pass builds a report object and prints renderReport(buildWatchReport(...))
 import { writeLastReport } from '../lib/render/cli.mjs';   // AO1 — agent-readable last-report dump (pipeline/.cache/last-report/watch.json)
-import { computeQuote, breakEven, momVerdict, offerVerdict, BIG_TICKET_GP,
+import { computeQuote, breakEven, momVerdict, offerVerdict, isBigTicketUnit, isBigTicketLot,
   diurnalRead, phase, underwaterHours, isOvernightNow, pressureText,
   quoteCells as canonicalQuoteCells, cellText } from '../../js/quotecore.js';   // VZ2b — the ONE canonical table-v2 cell format for the watch Quick/Optimistic cells
 import { fmtP, fmt } from '../../js/money-format.js';
@@ -69,7 +69,7 @@ import { FLIP_NICHES } from '../../js/flip-niches.mjs';   // RC-S1: the neutral 
 import { blindWarningLine } from '../lib/reconstruct/logblind.mjs'; // LH2 restart-blindness header line
 import { reachRelief, askReachFactor } from '../lib/signal/estimators.mjs'; // PLAN-LIQUIDITY-REACH: size/liquidity-conditioned ask-reach relief on a held lot
 import { resolve, loadPipelineConfig } from '../lib/market/compose.mjs';   // PC1 — the flag>config>default precedence resolver (routes --est-sell here)
-import { loadState, saveState, computeDeltas, advanceState, convictionGate, isBigTicketUnit, undeclaredPrompt, ALERT_PERSIST_MS, marginBudgetNote } from '../lib/thesis/watchstate.mjs'; // V1 cross-pass memory + V4/V7 conviction gating; PB-COPILOT-1 margin-reduction budget
+import { loadState, saveState, computeDeltas, advanceState, convictionGate, undeclaredPrompt, ALERT_PERSIST_MS, marginBudgetNote } from '../lib/thesis/watchstate.mjs'; // V1 cross-pass memory + V4/V7 conviction gating; PB-COPILOT-1 margin-reduction budget
 import { cycleTick, cycleNoteLines } from '../lib/timing/cyclewatch.mjs'; // PLAN-OSCILLATION-CYCLE Chunk 4 — the opt-in (--cycle) adaptive cycle-expectation loop (INFORM-ONLY, ALERTS-never-places)
 import { driftExitFrom } from '../../js/forecast.mjs'; // Chunk 1/2 — the drift-adjusted trough/peak prior the cycle loop tracks (REUSED, not forked)
 import { structuralSupport, SUPPORT_LOOKBACK_DAYS } from '../lib/signal/levels.mjs';   // V2 support (description only)
@@ -762,7 +762,7 @@ async function main() {
         // core item 5): the 5m grain is null here — watch keeps no 14-night 5m archive open this pass, so
         // fiveReach is honestly null, never faked; quote --positions carries the 5m grain. The shadow log
         // is inform-only; the reachRead line below renders on the held note block.
-        if (it.lotValue != null && (it.lotValue >= BIG_TICKET_GP || wlWindow.has(it.id))) {
+        if (it.lotValue != null && (isBigTicketLot(it.lotValue) || wlWindow.has(it.id))) {
           const list = (episodeThesis(holdThesisStore, it.id, it.episodeTs)?.exitPrice ?? null) ?? (it.row.optSell ?? null);
           // profile off the in-hand lap + stale-guarded live (quote-items' shape) so the pace read runs here too
           const aerLive = { lo: it.row.quickBuy ?? null, hi: it.row.quickSell ?? null,

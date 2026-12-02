@@ -32,7 +32,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runLocalSync } from '../lib/reconstruct/sync-invoke.mjs';   // AR1 — the ONE shared "always sync first" (SY1) invocation
 import { ensure as ensureDaemons } from '../daemons/manager.mjs';   // PLAN-DAEMON-SUBSYSTEM Chunk 5 — opportunistic cache-warm hook
-import { computeQuote, QUOTE_HEADERS, isOvernightNow, phase, pressureText, askHeadroomText, rebidAdvice, maxBuyForExit, BIG_TICKET_GP, QUICK_FRESH_MIN } from '../../js/quotecore.js';   // BIG_TICKET_GP (PLAN-POSITIONS-WINDOW-READ) — the ≥10m whole-lot bar that gates the auto ask-side window-clear read
+import { computeQuote, QUOTE_HEADERS, isOvernightNow, phase, pressureText, askHeadroomText, rebidAdvice, maxBuyForExit, isBigTicketLot, QUICK_FRESH_MIN } from '../../js/quotecore.js';   // BIG_TICKET_GP (PLAN-POSITIONS-WINDOW-READ) — the ≥10m whole-lot bar that gates the auto ask-side window-clear read
 import { diurnalForecast, whenBuyable, whenSellable, fmtEta, driftExitFrom } from '../../js/forecast.mjs';   // #6 (PF1) — the "buyable/sellable in ~Xh" forecast lines off the in-hand hourProfile; driftExitFrom (PLAN-OSCILLATION-CYCLE Chunk 5) — the drift-adjusted exit LEVEL folded into the trajectory note
 import { tax, netMargin } from '../../js/money-math.js';   // netMargin — the dwell line's rest-day/per-lot nets (the ONE tax impl, bond-aware)
 import { fmtP, fmt, fmtHour, fmtHourRange } from '../../js/money-format.js';
@@ -46,7 +46,7 @@ import { loadWatchlistIds } from '../lib/config/watchlist.mjs';
 import { open as openArchive } from '../lib/market/archive.mjs';
 import { archiveSeries } from '../lib/market/archive-series.mjs';
 import { dislocationRead, formatDislocation } from '../lib/signal/dislocation.mjs';
-import { loadMapping, loadGuide, fetchItemInputs, loadSnapshot, loadDaily, loadAll24hWarm, fetchTsCached, vol24FromInputs } from '../lib/market/marketfetch.mjs';   // SF-3 — warm-only bulk /24h read (fetch-free class convergence); fetchTsCached — Proposal C's targeted 1h read; vol24FromInputs (PLAN-VOL24) — corrected per-item rolling-24h volume off the in-hand ts1h
+import { loadMapping, loadGuide, fetchItemInputs, loadSnapshot, loadDaily, loadAll24hWarm, fetchTsCached, TS_TTL_1H, vol24FromInputs } from '../lib/market/marketfetch.mjs';   // SF-3 — warm-only bulk /24h read (fetch-free class convergence); fetchTsCached — Proposal C's targeted 1h read; vol24FromInputs (PLAN-VOL24) — corrected per-item rolling-24h volume off the in-hand ts1h
 import { staleExitRead, STALE_EXIT_RECENT_FRAC } from '../lib/timing/staleexit.mjs';   // Proposal C — stale declared-exit auto-flag (inform-only)
 import { readOpenPositions } from '../lib/reconstruct/positions.mjs';
 import { readOffersSnapshot, askFromSnapshot, bidFromSnapshot } from '../lib/reconstruct/offers.mjs';   // P0 — offers.json book (the askFilling source quote lacked)
@@ -80,8 +80,7 @@ const REVERSE_FLIP = path.join(HERE, '..', '..', 'reverse-flip-state.json');   /
 // Proposal C: the stale declared-exit read needs the 1h series, which this booked-lots view doesn't
 // otherwise fetch. The fetch is TARGETED (only lots with a declared numeric thesis exit — typically
 // 0–2 items) and TTL-cached (same fetchTsCached mechanism as screen-flip-niches.mjs's Leg-B survivor fetch), so
-// a re-run inside the TTL is fetch-free. Same 15-min TTL as screen's TS_TTL_1H.
-const TS_TTL_1H_EXIT = 15 * 60 * 1000;
+// a re-run inside the TTL is fetch-free (marketfetch's TS_TTL_1H).
 // Incidental-inventory filter — shared threshold + watchlist exemption with watch-positions.mjs
 // (the /positions skill's incidental-inventory rule, code-enforced here rather than left as prose).
 const NOISE_OFFER_GP = 100_000;
@@ -682,7 +681,7 @@ async function runPositions() {
 
   // PLAN-DAEMON-SUBSYSTEM Chunk 5 — opportunistic cache-warm hook. Same "before the read" seam as the sync
   // above but IN-PROCESS: manager.ensure() is cheap/local/self-throttling (cheap healthCheck every call,
-  // expensive /1h backfill only when the archive is stale AND past MIN_CHECK_INTERVAL_MS), so it adds NO
+  // expensive backfill only when the archive is stale AND past MIN_CHECK_INTERVAL_MS), so it adds NO
   // fetch/latency on the fresh-cache common case, and never throws — the try/catch is belt-and-suspenders.
   try { await ensureDaemons({ log: () => {} }); } catch { /* opportunistic warm — never blocks the read */ }
 
@@ -755,7 +754,7 @@ async function runPositions() {
     // the two surfaces disagreed by ~10x on the same item. Budgeted, TTL-cached 1h fetch (same
     // fetchTsCached mechanism the stale-exit read below already pays for on this lot;
     // reused via inp.ts1h so this doesn't double the fetch) before computeQuote ever sees vol24.
-    if (!inp.ts1h) { try { inp.ts1h = await fetchTsCached(itemId, '1h', TS_TTL_1H_EXIT); } catch { inp.ts1h = null; } }
+    if (!inp.ts1h) { try { inp.ts1h = await fetchTsCached(itemId, '1h', TS_TTL_1H); } catch { inp.ts1h = null; } }
     inp.vol24 = vol24FromInputs(inp).vol24;
     const thesisEntry = episodeThesis(holdThesisStore, itemId, episodeTs);   // Proposal C reads it too (declared exit)
     // Build the shared item context: identity → market → history → intraday → position. The position
@@ -843,10 +842,10 @@ async function runPositions() {
     // declared exit recent nights no longer print gets a NOTE naming the reachable level (the
     // 44.34m-Masori / 3.24m-Berserker miss). NEVER moves a quoted number, verdict, gate, or the
     // break-even floor; the thesis stays as declared until Ben re-declares it. The 1h fetch is
-    // targeted (declared-exit lots only) + TTL-cached — see TS_TTL_1H_EXIT above.
+    // targeted (declared-exit lots only) + TTL-cached — see TS_TTL_1H above.
     if (thesisEntry && typeof thesisEntry.exitPrice === 'number' && Number.isFinite(thesisEntry.exitPrice)) {
       let ts1hExit = inp.ts1h ?? null;                       // reuse a series if one is ever in hand
-      if (!ts1hExit) { try { ts1hExit = await fetchTsCached(itemId, '1h', TS_TTL_1H_EXIT); } catch { ts1hExit = null; } }
+      if (!ts1hExit) { try { ts1hExit = await fetchTsCached(itemId, '1h', TS_TTL_1H); } catch { ts1hExit = null; } }
       const se = staleExitRead({ ts1h: ts1hExit, exitLevel: thesisEntry.exitPrice, now: new Date(nowMs) });
       if (se && se.stale) {
         const reach = se.reachable != null ? `; recent reachable peak ~${fmtP(se.reachable)}` : '';
@@ -883,7 +882,7 @@ async function runPositions() {
     // saved by excluding a lot. The bar is purely OUTPUT NOISE — at ≥ BIG_TICKET_GP a stranded premium (or
     // "which window does this clear?") costs real gp and earns the extra note; below it the note is noise.
     // So don't narrow it to save fetches — there are none — and don't widen it for consistency either.
-    const bigTicket = cost >= BIG_TICKET_GP || watchlistIds.has(itemId);
+    const bigTicket = isBigTicketLot(cost) || watchlistIds.has(itemId);
     let windowExitDone = false;
     if (bigTicket) {
       try {

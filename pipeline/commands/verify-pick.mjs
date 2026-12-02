@@ -8,19 +8,18 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { API, jget, loadMapping, fetchLatest, fetchTs } from '../lib/market/marketfetch.mjs';
+import { API, jget, loadMapping, fetchLatest, fetchTs, cachedAgeToken } from '../lib/market/marketfetch.mjs';
 import { parseGp } from '../lib/render/cli.mjs';
 import { ageMin, STALE_MIN } from '../lib/render/last-report-rows.mjs';
 import { limitWindow, buysByItem } from '../lib/capital/limits.mjs';
 import { LOG_DIR } from '../lib/reconstruct/offers.mjs';
 import { regenerate } from './sync-fills.mjs';
 import { windowStats, hourProfile, reachMargin, reachMarginTrigger, recencySplit, RECENT_NIGHTS, floorCeilingTrack, formatFloorCeiling } from '../../js/windowread.mjs';
-import { breakEven, QUICK_FRESH_MIN } from '../../js/quotecore.js';
+import { breakEven, QUICK_FRESH_MIN, isBigTicketUnit } from '../../js/quotecore.js';
 import { netMargin, isBond } from '../../js/money-math.js';
 import { MODE_KEYS } from '../../js/flip-niches.mjs';
 import { open as openArchive } from '../lib/market/archive.mjs';
 import { history1h, deepRange } from '../lib/market/archive-series.mjs';
-import { isBigTicketUnit } from '../lib/thesis/watchstate.mjs';
 
 const TRIO = path.join(path.dirname(fileURLToPath(import.meta.url)), 'read-window-range.mjs');
 const USAGE = `usage: node pipeline/commands/verify-pick.mjs "<item>@<bid>:<ask>[@<flip-niche>]" [...more] [--why]   niche: ${MODE_KEYS.join('|')} (default band)
@@ -183,7 +182,7 @@ const SHOWN = { FAIL: 'NOT NOW' };
 export function formatLine(f, j) {
   const left = fin(f.limit?.remaining) ? `${fmt(f.limit.remaining)} left` : 'limit left —';
   return [`${SHOWN[j.status] ?? j.status} ${f.name} ${fmt(f.bid)}→${fmt(f.ask)} ${signed(f.net)} BE ${fmt(f.be)}`,
-    `reach bid ${reach(f.day?.bid)} ask ${reach(f.day?.ask)} (peak ask ${reach(f.peak?.ask)})`, left, ...baseToken(f.base),
+    `reach bid ${reach(f.day?.bid)} ask ${reach(f.day?.ask)} (peak ask ${reach(f.peak?.ask)})`, left, ...baseToken(f.base), ...(f.seriesCachedAgeMs == null ? [] : [cachedAgeToken(f.seriesCachedAgeMs)]),
     ...j.fails, ...(j.warns.length ? ['warn: ' + j.warns.join('; ')] : []), ...(j.unknowns.length ? ['unknown: ' + j.unknowns.join('; ')] : [])].join(' · ');
 }
 
@@ -213,7 +212,7 @@ export function fieldsFrom({ name, bid, ask, niche = null, trio, series, latest,
   const trioLeg = (l, hit) => l ? { hit, n: l.nDays, recency: l.recency, rm: l.reachMargin } : null;
   const pk = trio?.windowScored?.peak;
   return {
-    name, bid, ask, niche, bond, base: isBigTicketUnit(bid) ? baseRange(deep, latest) : null, be: breakEven(bid), net: netMargin(bid, ask), maxBuy: trio?.exit?.maxBuy, live, fold: trio?.fold ?? null, limit,
+    name, bid, ask, niche, bond, base: isBigTicketUnit(bid) ? baseRange(deep, latest) : null, be: breakEven(bid), net: netMargin(bid, ask), maxBuy: trio?.exit?.maxBuy, live, fold: trio?.fold ?? null, limit, seriesCachedAgeMs: trio?.seriesCachedAgeMs ?? null,
     track: st ? formatFloorCeiling(floorCeilingTrack(st.days, { forming: st.forming }), fmt) : null,
     day: st && { bid: dayLeg('bid', bid), ask: dayLeg('ask', ask), todayLow: st.forming?.low ?? null },
     peak: trio ? { resolved: trio.window?.resolvedFrom === 'peak', window: trio.window, level: pk?.level, gap: pk?.user?.gap ?? null, rarelyPrints: trio.exit?.rarelyPrints,

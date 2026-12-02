@@ -39,7 +39,7 @@
  * NOT cite any constant here as validated.
  */
 import { tax } from './money-math.js';
-import { BIG_TICKET_GP } from './quotecore.js';   // RF6 — the ONE big-ticket threshold (10m), reused for isThinBigTicket (never reinvented)
+import { isBigTicketUnit } from './quotecore.js';   // RF6 — the ONE big-ticket threshold (BIG_TICKET_GP), reused for isThinBigTicket (never reinvented)
 
 const num = x => (typeof x === 'number' && Number.isFinite(x)) ? x : null;
 
@@ -209,7 +209,7 @@ export const SPREAD_RARE_FRAC = 0.30;
 export function isThinBigTicket(row) {
   if (!row) return false;
   const guide = num(row.guide);
-  if (guide == null || guide < BIG_TICKET_GP) return false;   // not big-ticket → never "thin big-ticket"
+  if (!isBigTicketUnit(guide)) return false;   // not big-ticket → never "thin big-ticket"
   const vol = num(row.volDay);
   return vol != null && vol < THIN_VOL_FLOOR;
 }

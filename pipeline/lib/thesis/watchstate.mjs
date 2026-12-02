@@ -31,7 +31,6 @@
 import fs from 'node:fs';
 import { dirname } from 'node:path';
 import { thesisExpired } from './holdthesis.mjs';
-import { BIG_TICKET_GP } from '../../../js/quotecore.js';   // BT1 — the ONE expiry test (Gate-2 CUT cover)
 
 // --- named tunables (NOT magic numbers) ----------------------------------------------------
 // A position is considered a NEW episode (counters reset) when the gap since its last observed
@@ -209,8 +208,6 @@ export function marginBudgetNote(state) {
   return `margin budget: given back ${pctTxt}% of the original ask (${from != null ? from : '?'} → ${to != null ? to : '?'}) across ${streak} straight step-down${streak === 1 ? '' : 's'} — consider stopping the chase (cut/hold) instead of another reprice. PLACEHOLDER threshold, n≈0.`;
 }
 
-// The per-unit big-ticket class (unit cost ≥ BIG_TICKET_GP): the BT3 undeclared prompt and verify-pick's base token.
-export const isBigTicketUnit = avgCost => avgCost != null && avgCost >= BIG_TICKET_GP;
 
 // undeclaredPrompt — BT3: once per holding episode; the caller persists promptedEp on the entry every pass.
 export function undeclaredPrompt(prior, { bigUnit, declared, episodeTs }) {

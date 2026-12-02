@@ -18,7 +18,10 @@
  *   - quoteOrdered invariant untouched by the new fields
  */
 import assert from 'node:assert/strict';
-import { computeQuote, momVerdict, quoteOrdered, diurnalRead, moveShape, breakEven, maxBuyForExit, BIG_TICKET_GP, FRESH_HOURS } from '../../js/quotecore.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { computeQuote, momVerdict, quoteOrdered, diurnalRead, moveShape, breakEven, maxBuyForExit, BIG_TICKET_GP, isBigTicketUnit, isBigTicketLot, FRESH_HOURS } from '../../js/quotecore.js';
 import { isOvernightNow, overnightStaleRisk, OVERNIGHT_START_HOUR, OVERNIGHT_END_HOUR } from '../../js/quotecore.js';   // S2 posture helpers
 import { regimeLabel, regimeCellText, momCell, MOM_STRONG_PCT } from '../../js/quotecore.js';   // TD3 derivation/display helpers
 import { phase, regimeDrift } from '../../js/quotecore.js';   // trajectory-phase classifier + regime regression guard
@@ -890,5 +893,71 @@ ok('fractional net (multi-price cumulative partial) inverts the rounded value �
   assert.equal(grossFromNet(342.6), grossFromNet(343));
   assert.equal(grossFromNet(NaN), null);
 });
+
+// ── ARCHITECTURE E8: tax / break-even math has ONE home ──────────────────────────────────────────
+// Structural, source-level: no non-test file under js/ or pipeline/ other than the two homes may DEFINE
+// a tax function, or carry the plain "/ 0.98" inverse in code (wrong in breakEven's two flat regions).
+// Limit: it sees a definition by NAME and that one literal; a formula spelled another way is invisible.
+{
+  const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const HOMES = new Set(['js/money-math.js', 'js/quotecore.js']);
+  const NAMES = ['tax', 'netMargin', 'netMarginQty', 'breakEven', 'maxBuyForExit', 'grossFromNet'];
+  const DEF = new RegExp('(?:function\\s+|(?:const|let|var)\\s+)(' + NAMES.join('|') + ')\\b\\s*[=(]');
+  const PLAIN_INVERSE = /\/\s*0\.98\b/;
+  const walk = (dir, out = []) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (e.name === 'node_modules' || e.name.startsWith('.') || e.name === 'test') continue;
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p, out);
+      else if (/\.(js|mjs)$/.test(e.name) && !/\.test\.mjs$/.test(e.name)) out.push(p);
+    }
+    return out;
+  };
+  // Comments are dropped so a comment that EXPLAINS the rule is not read as breaking it.
+  const code = src => src.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, '')).split('\n').map(l => l.replace(/\/\/.*$/, ''));
+  const rel = p => path.relative(ROOT, p).split(path.sep).join('/');
+  const files = [...walk(path.join(ROOT, 'js')), ...walk(path.join(ROOT, 'pipeline'))];
+
+  ok('E8: the scan reads a non-empty file set and can see every guarded name defined in a home', () => {
+    assert.ok(files.length > 0, 'no source files found');
+    const seen = new Set();
+    for (const f of files) if (HOMES.has(rel(f))) for (const l of code(fs.readFileSync(f, 'utf8'))) { const m = DEF.exec(l); if (m) seen.add(m[1]); }
+    assert.deepEqual([...seen].sort(), [...NAMES].sort());
+  });
+  ok('E8: no tax function is defined, and no plain /0.98 inverse appears, outside the two homes', () => {
+    const bad = [];
+    for (const f of files) {
+      if (HOMES.has(rel(f))) continue;
+      code(fs.readFileSync(f, 'utf8')).forEach((l, i) => {
+        const m = DEF.exec(l);
+        if (m) bad.push(rel(f) + ':' + (i + 1) + ' defines ' + m[1]);
+        if (PLAIN_INVERSE.test(l)) bad.push(rel(f) + ':' + (i + 1) + ' plain /0.98 inverse');
+      });
+    }
+    assert.deepEqual(bad, [], 'import from js/money-math.js / js/quotecore.js instead');
+  });
+  // SEP9a: a big-ticket test goes through isBigTicketUnit / isBigTicketLot, so unit and lot never blur.
+  const BARE_BIG = /(?:[<>]=?\s*BIG_TICKET_GP\b|\bBIG_TICKET_GP\s*[<>]=?)/;
+  ok('no bare BIG_TICKET_GP comparison outside js/quotecore.js', () => {
+    const bad = [];
+    for (const f of files) {
+      if (rel(f) === 'js/quotecore.js') continue;
+      code(fs.readFileSync(f, 'utf8')).forEach((l, i) => { if (BARE_BIG.test(l)) bad.push(rel(f) + ':' + (i + 1)); });
+    }
+    assert.deepEqual(bad, [], 'use isBigTicketUnit(price) or isBigTicketLot(value)');
+    assert.ok(BARE_BIG.test('if (x >= BIG_TICKET_GP) {') && BARE_BIG.test('BIG_TICKET_GP <= x') && !BARE_BIG.test('valueFloor = BIG_TICKET_GP'));
+    assert.equal(isBigTicketUnit(BIG_TICKET_GP), true);
+    assert.equal(isBigTicketLot(BIG_TICKET_GP - 1), false);
+    assert.equal(isBigTicketUnit(null), false);
+    assert.equal(isBigTicketLot(undefined), false);
+  });
+  ok('E8: the patterns catch a planted violation and ignore a call or a comment', () => {
+    assert.ok(DEF.test('const breakEven = b => Math.ceil(b / 0.98);'));
+    assert.ok(DEF.test('export function tax(p) {'));
+    assert.ok(PLAIN_INVERSE.test('const be = Math.ceil(buy/0.98);'));
+    assert.ok(!DEF.test('const taxAmt = tax(p);'));
+    assert.equal(code('x; // ceil(buy/0.98)\n/* a / 0.98 */ y').some(l => PLAIN_INVERSE.test(l)), false);
+  });
+}
 
 console.log(`\nAll ${pass} acceptance checks passed.`);

@@ -6,11 +6,11 @@
    the two fetchTs/fetchTimeseries copies existed; this module removes the duplication.
    The cache is a module-local Map — never reassigned, so the STATE-object rule (see the header
    comment in js/state.js) doesn't apply; a plain module const is correct here. */
-import { API } from './state.js';
+import { API, APP_VERSION } from './state.js';
 
 // User-Agent is a forbidden header in browsers (silently dropped); set for parity with the
 // node scripts so both fetch layers read the same. 15s abort ceiling on every request.
-const UA='TheCoffer/0.30 (bensumm; github.com/bensumm/The-Ledger)';
+const UA='TheCoffer/'+APP_VERSION+' (bensumm; github.com/bensumm/The-Ledger)';
 export async function jget(url){
   const ctrl=new AbortController(), to=setTimeout(()=>ctrl.abort(),15000);
   try{ const r=await fetch(url,{signal:ctrl.signal, headers:{'User-Agent':UA}}); if(!r.ok) throw new Error('http '+r.status); return await r.json(); }

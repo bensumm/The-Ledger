@@ -61,7 +61,7 @@
  *
  * ALL quote/tax/regime math is js/quotecore.js (imported); rating math is rating.mjs. This file only fetches, gates, rates and renders.
  */
-import { breakEven, computeQuote, isOvernightNow, phase, OVERNIGHT_SPAN_H, askHeadroomText, BIG_TICKET_GP } from '../../js/quotecore.js';   // BIG_TICKET_GP (PLAN-CAPITAL-EFFICIENCY-AND-DIGEST): the ONE big-ticket threshold, reused for the weak-deploy flag's per-unit-mid analogue (never reinvented)
+import { breakEven, computeQuote, isOvernightNow, phase, OVERNIGHT_SPAN_H, askHeadroomText, isBigTicketUnit } from '../../js/quotecore.js';   // BIG_TICKET_GP (PLAN-CAPITAL-EFFICIENCY-AND-DIGEST): the ONE big-ticket threshold, reused for the weak-deploy flag's per-unit-mid analogue (never reinvented)
 import { tax } from '../../js/money-math.js';
 import { loadWatchlistEntries, loadWatchlistIds } from '../lib/config/watchlist.mjs';
 import { fmt, fmtP, fmtHour } from '../../js/money-format.js';
@@ -72,7 +72,7 @@ import { askReachDecay, fadeEntryRead } from '../lib/market/hourly-lmh.mjs';   /
 // the spec's declared price-basis; rank = net × P(fill) ÷ TTF is the new displayed/graded metric.
 import { estimateRank, rankScore, ESTIMATORS, estSampleN, fmtTtf, asymEstimate, estimatePair, estPairCells, estConfLean, EST_HEADERS, dayHighFrom5m, SELL_TOP_MODELS, MIRAGE_PLACEMENT, DEADBID_PFILL_FLOOR, reachFraction } from '../lib/signal/estimators.mjs';   // reachFraction (RB-5, PLAN-RECENCY-BASIS) = the ONE recency-basis rule; MIRAGE_PLACEMENT (EF1, PLAN-ESTIMATOR-FIDELITY) also bounds the churn ask-reach exemption; DEADBID_PFILL_FLOOR = the dead-bid reprice trigger the ↻ note names; dayHighFrom5m (PLAN-LIQUIDITY-REACH) = the observed 24h high off the in-hand 5m series; SELL_TOP_MODELS (PC3) = the named sell-top registry (--est-sell).
 import { anchorNudge } from '../probes/anchor.mjs';   // PLAN-OUTPUT-TABLE: the ⚓ round-number nudge, injected into estimatePair (final step — nudge, never override)
-import { loadMapping, loadGuide, loadAll24h, loadAll24hRolling, rolling24FromTs1h, loadAllLatest, loadBands, loadDaily, loadDailyRangeBulk, fetchTsCached, pruneCache } from '../lib/market/marketfetch.mjs';   // loadDailyRangeBulk (PLAN-LANE-ADMISSION Chunk A) — zero-fetch per-item daily intraday range powering Path-A's console sort. No `sleep` import (SP1): the two worker-pool bounds ARE the throttle.
+import { loadMapping, loadGuide, loadAll24h, loadAll24hRolling, rolling24FromTs1h, loadAllLatest, loadBands, loadDaily, loadDailyRangeBulk, fetchTsCached, TS_TTL_1H, pruneCache } from '../lib/market/marketfetch.mjs';   // loadDailyRangeBulk (PLAN-LANE-ADMISSION Chunk A) — zero-fetch per-item daily intraday range powering Path-A's console sort. No `sleep` import (SP1): the two worker-pool bounds ARE the throttle.
 import { parseArgs, parseGp, mdTable, stdCells, writeLastReport, RANK_TABLE_HEADERS } from '../lib/render/cli.mjs';   // writeLastReport — AO1 agent-readable dump
 import { resolve, loadPipelineConfig, refusePublishIfNonNeutral, shadowModelsOf } from '../lib/market/compose.mjs';   // PC1 — the flag>config>default precedence resolver + the ONE publish-refusal guard; PC3 — shadowModelsOf pools the default-shadow sell models
 import { open as openArchive } from '../lib/market/archive.mjs';   // AF5b — READONLY handle for --archive-regime's 6h read (open() runs schema DDL unless readonly; never take that path on the live DB)
@@ -108,7 +108,8 @@ import { loadDerivedCash } from '../lib/capital/derive-cash-tiers.mjs';   // val
 import { readOffersSnapshot, loadSuspectBidEscrow, suspectBidNote } from '../lib/reconstruct/offers.mjs';   // resting-bid item ids for the deployablePool marketRef (deep-vs-committed classification); L2 suspect-bid flag
 import { readOpenPositions } from '../lib/reconstruct/positions.mjs';   // held-item ids — the code-enforced "always show a held item" exception
 import { runValidators, flags, informFlags, leanValidators, worstStatus, durableFloorRead, FLOOR_CAUTION_RANGES, FLOOR_REJECT_RANGES } from '../../js/validate.mjs';   // P2 — validator registry: DROP reject, FLAG caution, INFORM = annotate-only
-import { buysByItem, limitWindow, LIMIT_WINDOW_SEC } from '../lib/capital/limits.mjs';   // LM1 — per-item 4h buy-limit window (limitValidator BUY-side); LIMIT_WINDOW_SEC = the churn laps/day ceiling source (PLAN-CAPITAL-EFFICIENCY-AND-DIGEST capEff)
+import { buysByItem, limitWindow } from '../lib/capital/limits.mjs';   // LM1 — per-item 4h buy-limit window (limitValidator BUY-side)
+import { REFILL_WINDOWS_PER_DAY } from '../../js/desk-cadence.mjs';   // the churn laps/day ceiling
 import { termStructure, basePosition, BASEPOS_LOOKBACK_DAYS } from '../../js/termstructure.mjs';   // P3 — term structure / durable floor for floorValidator (fed the loadDaily proxy series); DT6 — the light multi-week base-position read off the SAME `ts`, never a second structure computation
 // COD-4: richFrom1h/trajectoryFrom1h live in lib/warm-term-structure.mjs so quote-items.mjs's budgeted-ts1h
 // read shares the IDENTICAL warm-term-structure aggregation and the two surfaces can't drift. The loadDaily
@@ -443,7 +444,7 @@ const N_WIN = Math.max(1, Math.ceil(BAND_HOURS * 3600 / 300));   // 5m windows i
 const DAILY_DAYS = IS_VALUE ? 28 : 17, DAILY_STEP_H = 6;
 const DAILY_COLD = 10 * 24 / DAILY_STEP_H;                       // < this many windows ⇒ cold archive, degraded proxy
 const TS_TTL_5M = 3 * 60 * 1000, TS_TTL_6H = 30 * 60 * 1000;     // per-item series cache TTLs (screen re-fetch avoidance)
-const TS_TTL_1H = 15 * 60 * 1000;                                // Leg B: the 1h series reachValidator scores — fetched for SURVIVORS only
+// TS_TTL_1H (marketfetch): Leg B, the 1h series reachValidator scores — fetched for SURVIVORS only
 // --- AF5b: the ONE 6h read for the whole screen (survivor pool, watchlist pool, reverse-flip pool).
 // `read6h(id)` is `sixHourReader`'s closure: with no archive handle it pass-throughs to the identical
 // `fetchTsCached(id, '6h', TS_TTL_6H)` call the THREE sites made individually before, so a bare scan is
@@ -608,8 +609,8 @@ function rotationNote(excluded) {
 const WEAK_DEPLOY_ROI_PCT = 0.5;   // PLACEHOLDER (n≈0) — Magus (~0.3%, flagged) vs blowpipe (~1.1%, clears
                                    // on margin alone) anchor; a real bar needs the big-ticket single-turn
                                    // retro-join (§9). Per-TURN %, deliberately NOT capEff's per-day %.
-const LAPS_PER_DAY_CEIL = Math.floor(86400 / LIMIT_WINDOW_SEC);   // = 6 — the 4h buy-limit refill ceiling; a
-                                   // churn lane can re-lap at most this many times/day (LIMIT_WINDOW_SEC is the SoT).
+const LAPS_PER_DAY_CEIL = REFILL_WINDOWS_PER_DAY;   // the 4h buy-limit refill ceiling: a churn lane can re-lap at
+                                   // most this many times/day (js/desk-cadence.mjs is the one home).
 // MIRAGE_PLACEMENT (the "mirage top" ask-side placement bar, PLACEHOLDER n≈0) MOVED to
 // js/estimators/families.mjs (EF1(b), PLAN-ESTIMATOR-FIDELITY) — it now also bounds the churn
 // ask-reach exemption there, so the digest rule and the rank/fold bound share ONE constant (imported above).
@@ -658,8 +659,6 @@ export function capEfficiency(spec, er, { lapsCap = null } = {}) {
   const hd = holdDays(spec, er, lapsCap);
   return hd > 0 ? roi / hd : null;
 }
-// isBigTicket(row): the pre-buy per-unit analogue of BIG_TICKET_GP (the lot-value threshold momVerdict uses).
-const isBigTicket = row => !!(row && row.mid != null && row.mid >= BIG_TICKET_GP);
 // weakDeploy(spec, row, er): a BIG-TICKET single-turn (non-churn) pick whose per-TURN margin barely clears the
 // risk of parking that much capital in ONE item — flags at roiPct < WEAK_DEPLOY_ROI_PCT. Fires for ALL
 // non-churn families ALIKE (band/scalp/value) — churn is the ONLY exempt lane (its recycling is
@@ -667,7 +666,7 @@ const isBigTicket = row => !!(row && row.mid != null && row.mid >= BIG_TICKET_GP
 // deliberately NOT capEff (per-day). INFORM-only: a lean suggestions field + a digest token, never a gate.
 export function weakDeploy(spec, row, er) {
   const roi = roiPct(er);
-  return !!(isBigTicket(row) && spec && spec.estimator !== 'churn' && roi != null && roi < WEAK_DEPLOY_ROI_PCT);
+  return !!(row && isBigTicketUnit(row.mid) && spec && spec.estimator !== 'churn' && roi != null && roi < WEAK_DEPLOY_ROI_PCT);
 }
 // gradeAtLeast(grade, floor): grade is at least as good as `floor` on the GRADE_CUTOFFS scale (lower index = better).
 function gradeAtLeast(grade, floor) {
@@ -807,7 +806,7 @@ function collectDigestRow({ id, name, shown = null, expGpDay = null, spec, row, 
     phase: ph,
     softBuy: digestSoftBuy(ts1h, row, fc, durable, lap),   // inform-only n≈0 dip window (DT4-gated, DT4b-fitted) + live-vs-floor marker + floor-aware cue (stdout-only)
     grade,
-    bigTicket: isBigTicket(row),
+    bigTicket: !!(row && isBigTicketUnit(row.mid)),
     verdict: digestVerdict({ spec, row, er, grade, reachFrac, askPlacement, marginTrend, placementDiverges, phase: ph }),
   });
 }
@@ -2429,7 +2428,7 @@ async function main() {
 
   // PLAN-DAEMON-SUBSYSTEM Chunk 5 — opportunistic cache-warm hook. Same "before the read" seam as the
   // sync above, but IN-PROCESS (not subprocessed): manager.ensure() is cheap/local/self-throttling — it
-  // runs the fleet's cheap healthChecks every call and only the expensive /1h backfill when the archive is
+  // runs the fleet's cheap healthChecks every call and only the expensive backfill when the archive is
   // actually stale AND past MIN_CHECK_INTERVAL_MS, so it adds NO fetch/latency on the fresh-cache common
   // case. ensure() never throws; the try/catch is belt-and-suspenders so a manager hiccup can't abort the
   // screen. log:() => {} keeps it silent (console.log is already no-op'd here unless --verbose).
@@ -2579,7 +2578,7 @@ async function main() {
   for (const m of RUN_MODES) {
     const g = gated[m], ex = excludedShadow(g.excluded), tr2 = g.thinReserve != null;
     const displaced = tr2 ? g.displaced.map(c => c.id) : [];
-    const big10m = tr2 ? g.survivors.filter(c => c.mid != null && c.mid >= BIG_TICKET_GP).length : 0;
+    const big10m = tr2 ? g.survivors.filter(c => isBigTicketUnit(c.mid)).length : 0;
     if (ex || displaced.length || big10m || (tr2 && g.thinRanked.length)) logSuggestions('screen', { mode: m, params: SCREEN_PARAMS }, [{ excluded: ex || [], prePool: g.cand.length,
       ...(tr2 ? { thinReserve: g.thinReserve, thinIds: g.thinRanked, displacedVs: THIN_RESERVE_BASELINE, displaced, big10m } : {}) }]);
   }

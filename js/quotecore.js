@@ -110,6 +110,10 @@ export const grossFromNet = (net) => {
 // tunable; lives here (the shared node+browser module) so reviewPositions and quote-items.mjs --positions
 // use ONE constant and can never drift.
 export const BIG_TICKET_GP = 10_000_000;
+// The two big-ticket predicates (SEP9a). Same threshold, two different quantities: a per-UNIT price
+// (guide, mid, bid, unit cost) or a whole-LOT value (qty × cost). Compare through these, never bare.
+export const isBigTicketUnit = price => price != null && price >= BIG_TICKET_GP;
+export const isBigTicketLot = value => value != null && value >= BIG_TICKET_GP;
 // V3 lot-context softening of the Gate-D clean-momentum CUT-CANDIDATE (see momVerdict). A lot
 // bought less than FRESH_HOURS ago is DEFINITIONALLY underwater on the instant-clear price — a
 // patient fill hasn't had its thesis window to work yet — so the "a genuine trough would have
@@ -686,7 +690,7 @@ export function momVerdict(row, breakEvenPrice, lotValue, ts5m, now, lotCtx){
     // shape: a small-lot one-off shock (a seller exhausting) on an intact regime earns ONE more
     // cycle; a bleed, a big-ticket lot, or an ambiguous shape falls straight through to the
     // cut matrix (positive-evidence rule — only a matched shock defers).
-    const big = lotValue!=null && lotValue>=BIG_TICKET_GP;
+    const big = isBigTicketLot(lotValue);
     if(ts5m && !big && !row.falling && moveShape(ts5m)==='shock'){
       return {action:'SHOCK_WATCH', verdict:'SHOCK-WATCH', listAt:underwater?breakEvenPrice:instabuy, cls:'gold', gate:2,
         why:'2h breakdown, but the shape is a one-off shock (a volume-spike gap that then stabilized) on a sub-'+(BIG_TICKET_GP/1e6)+'m lot with an intact regime — likely a single seller exhausting. Hold one more cycle'+(underwater?' at break-even ('+fmtP(breakEvenPrice)+')':'')+'; a fresh low next tick makes it a bleed → cut.'};

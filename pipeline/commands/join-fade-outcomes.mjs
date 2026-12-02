@@ -30,7 +30,7 @@ import { parseArgs } from '../lib/render/cli.mjs';
 import { loadMapping } from '../lib/market/marketfetch.mjs';
 import { hoursUnderProfile, fadeMinGp, askReachDecay } from '../lib/market/hourly-lmh.mjs';
 import { windowStats, hourProfile, reachMargin, reachMarginTrigger, quantHigh } from '../../js/windowread.mjs';
-import { BIG_TICKET_GP, MIN_BAND_WINDOWS } from '../../js/quotecore.js';
+import { isBigTicketUnit, MIN_BAND_WINDOWS } from '../../js/quotecore.js';
 
 // The pre-registered spec (see header). K_GRID/COST_RATIOS/ORIGIN_HOURS are the locked grids.
 export const OUTCOME_HORIZON_H = 4;
@@ -224,7 +224,7 @@ export function scoreItem(rows1h, rows5m, itemId) {
           }
         } catch { sMargin = null; }
       }
-      scored.push({ itemId, ts: t, big: h0 >= BIG_TICKET_GP, y: h4row.avgHighPrice < h0 - minGp,
+      scored.push({ itemId, ts: t, big: isBigTicketUnit(h0), y: h4row.avgHighPrice < h0 - minGp,
                     fadeHours: hup.hours, brk: brk.fired, sDecay, sMargin });
     }
   }

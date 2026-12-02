@@ -43,7 +43,7 @@ export { touchedAt, reachedWithin, covers };
 import { readSuggestionLines } from '../lib/render/suggestlog.mjs';
 import { parseArgs } from '../lib/render/cli.mjs';
 import { loadMapping } from '../lib/market/marketfetch.mjs';
-import { BIG_TICKET_GP } from '../../js/quotecore.js';
+import { isBigTicketUnit } from '../../js/quotecore.js';
 
 // The decisive spec — LOCKED BEFORE THE FIRST RUN so a favourable subset cannot become the
 // headline. Everything else is a sensitivity row.
@@ -218,8 +218,8 @@ async function main() {
              roundTrip: s?.roundTrip ?? null, askOnly: s?.askOnly ?? null, n: s?.nResolved ?? 0 };
   });
   // The DT1 generalisation question (PLAN §7): does the big-ticket class behave like the pooled one?
-  const priceStrata = [['big-ticket', s => s.row.ask >= BIG_TICKET_GP],
-                       ['sub-big-ticket', s => s.row.ask < BIG_TICKET_GP]]
+  const priceStrata = [['big-ticket', s => isBigTicketUnit(s.row.ask)],
+                       ['sub-big-ticket', s => s.row.ask !== undefined && !isBigTicketUnit(s.row.ask)]]
     .map(([label, f]) => ({ label, ...(summarize(scored.filter(f)) ?? {}) }));
   // The §2d question: a guarded row's PRICE is not the level its probability was measured at.
   const guardStrata = [['ask-guarded', s => s.row.askGuarded === true],
