@@ -8,6 +8,14 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## docs 2026-12-02 — PLAN-LEAN LN7, folded: README Files to one line per file (no APP_VERSION bump)
+
+README's `## Files` section went from 364 KB to 78 KB: one line per file, the history and measured results left
+to git, module headers and test headers. Every removed claim's fate (DUPLICATE with its home, HISTORY, ENCODED)
+is in `pipeline/experiments/LN7-FATES.md`. Headers that named README as the home of a command's limits now name
+their own header. A review caught carried-over wrong one-liners (`termstructure.mjs` is app-imported) and fixed
+them. LEAN is folded: LN1–LN8 shipped; its unmeasured success check is one BACKLOG Ideas line.
+
 ## pipeline 2026-12-02 — PLAN-ADAPTIVE-LOOP AL2/AL3/AL5, folded: the loop paces itself and stops (no APP_VERSION bump)
 
 The monitoring loop was a fixed-interval cron: it fired every 15 minutes into an empty book, and into a book of
