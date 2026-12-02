@@ -246,8 +246,8 @@ digest-only). Its note lines (the top-X ask-reach decay `↕` + the WK4 dislocat
 decision surface, and per-kind sections split one item's context across blocks); note BODY texts
 unchanged — the item name moved to a group header and each line gained its kind sigil; zero notes →
 no section. The
-`verdict` word is deterministic, first-match-wins over a rule table (`spread closed now` /
-`mirage top` / `weak deploy` / `starter · hold-to-next-peak` / `fill-now` / `low-conviction`) — deterministic is not
+`verdict` word is deterministic, first-match-wins over a rule table
+(`mirage top` / `weak deploy` / `starter · hold-to-next-peak` / `fill-now` / `low-conviction`) — deterministic is not
 calibrated. There is deliberately NO reach-only word: `sell unreliable` was DELETED (owner ruling
 2026-08-25) after `join-reach-basis.mjs` measured that tag losing to not-gating-at-all below a cost ratio
 of ~1.29 while it fired at priority 1. The `reach` column now prints the FRACTION and the window it was
@@ -257,19 +257,6 @@ only when BOTH the recent-vs-full placement DIVERGENCE (`placementDiverges` — 
 of RC1's recencySplit: recent-3 days abandoned the top by ≥ `RECENCY_DIVERGE`) AND a `fading` ask cushion
 trend hold; either alone stays the base word, and the base placement/reach condition still gates (the
 escalation sharpens confidence within the existing rule, it never widens what fires mirage top).
-
-**W3-1 (PLAN-OSCILLATION-CYCLE) — live-crossability demotion (the biggest single denoiser).** The pure helper
-`liveCrossable(row)` reads whether the LIVE spread is profitably crossable NOW: `row.quickRoi > 0` (the
-tax-inclusive live-spread margin `computeQuote` already sets — reused, not re-derived) → `true`; `<= 0` →
-`false`; no live print → `null` (UNKNOWN, never punished). When `crossable === false`, `buildDigestBlock`'s
-comparator FLOORS the row's sort key to `-Infinity` (comparator ONLY — the displayed `capEff` column keeps its
-true number, and the row STILL renders, never silently dropped), and `digestVerdict` returns a TOP-priority
-`spread closed now` (ahead of the soft `mirage top` — an uncrossable live spread is a harder fact). This kills
-the cheap-high-% ghost-spread tier (Jade necklace, Ironwood plank — live instasell ≈ instabuy) that polluted
-the top. **Naming caution:** `liveCrossable`/`crossable` is a DISTINCT concept from the existing "ghost spread"
-term (a ONE-SIDED book, `hpv<=0||lpv<=0`, caught upstream by the two-sided-liquidity gate in
-`gatecandidates.mjs`): a book can be two-sided yet have an uncrossable live spread — `crossable` catches THAT,
-in the digest sort only. W3-1 is INFORM/DIGEST-ONLY (n≈0 placeholder), never gating and never touching `screen.json`.
 
 **capEff** + the **weak-deploy** flag (a big-ticket single-turn pick under ~0.5%/turn — churn
 exempt) live inline in `screen-flip-niches.mjs` (`capEfficiency`/`weakDeploy`/`digestVerdict`,

@@ -1,6 +1,6 @@
 ---
 name: scan
-version: 4.8
+version: 4.9
 description: Screen the GE market for flip opportunities and apply Ben's judgment layer over the rated output. Triggers — "find me flips", "any opportunities", "what should I buy", "screen the market", "anything in <flip-niche>", "scan".
 ---
 
@@ -54,7 +54,7 @@ node pipeline/commands/screen-flip-niches.mjs --digest --mode all [--capital <gp
 | `reach` | Recent ask-reach fraction and its basis (`r3`, `14d`, `sg`). `—` = not scored for this lane, not zero. |
 | `phase` | Sell-cycle clock. `post-peak` = the peak closed today: smaller entry, labelled hold-to-next-peak (blowpipe 8/8 bought into a closing peak, 5 stranded ~16h). |
 | `soft-buy` | Buy-side clock. `@floor` / `+X%` = where live sits against the dip floor, **not an instruction to delay**: a resting bid goes in at the floor level now; dip hours are for an attended take. `▲ favorable` is a prompt. Any `▽ caution` on an `@floor` row means it is not a discount until you have read why (floor breaking = knife; exit side fading = floor of a fading day). |
-| `verdict` | A triage word (`fill-now`, `mirage top`, `weak deploy`, `starter / hold-to-next-peak`, `spread closed now`, `low-conviction`), never an order and never a verification. |
+| `verdict` | A triage word (`fill-now`, `mirage top`, `weak deploy`, `starter / hold-to-next-peak`, `low-conviction`), never an order and never a verification. |
 | `per-item notes` | `↕` ask-reach decay, `◇` dislocation. Relay an item's notes with its row. A `◇` measured-yield line stands even on a falling-labelled item. `◇ elevated` is a caution, never a credit. |
 | `size per 4h window` | The buy size: units and gp for ONE window, what binds (`limit` / `capital`), `xNw` windows to fill the deploy column, `~N clear` = a price-quality knee (bigger predicts a worse net, not a stuck offer). `limit unknown` and `PLACEHOLDER capital` are printed when true: say so. |
 | `<lane>: N shown · N rejected · N crowded out` | A `⚠ X beats digest row Y (… never fetched)` tail is a real edge that lost its fetch slot: name X on that lane's line and quote it if capital needs a home. |

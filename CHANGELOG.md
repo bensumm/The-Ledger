@@ -8,6 +8,16 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## pipeline 2026-12-02 — W3-1 live-crossability demotion deleted (no APP_VERSION bump)
+
+The digest no longer sinks a row whose live spread is uncrossable (`quickRoi <= 0`), and `spread closed now`
+no longer pre-empts `fill-now`. Replayed from the ledger against the 1h archive, real offers and closed lots:
+at equal logged pair margin uncrossable rows completed and earned as well as crossable ones, the state
+usually flipped back within the day, and the planned Phase 2 drop would have removed a large share of band,
+watchlist and churn rows. Result recorded in BACKLOG "Measured: do not rebuild"; the ghost-band Decisions line
+is gone. Also: lint-budget `--raise` (owner allowances), twelve-month archive retention pruned daily by a
+chore, and the ledger stops logging `trancheComfort`/`trancheCeiling`.
+
 ## docs 2026-12-02 — PLAN-LEAN LN7, folded: README Files to one line per file (no APP_VERSION bump)
 
 README's `## Files` section is one line per file, the history and measured results left

@@ -602,11 +602,8 @@ function rotationNote(excluded) {
 // the per-niche table's `rank` sort is untouched); weakDeploy is a lean suggestions.jsonl flag + a
 // digest token; the verdict strings are a deterministic (NOT calibrated) triage word. None of these
 // thresholds may graduate to a gate without a retro-join measurement first (§7). CONSOLE-ONLY.
-// NAMING (W3-1, PLAN-OSCILLATION-CYCLE): the digest-only `liveCrossable`/`crossable` signal below (live
-// spread not profitably crossable — `quickRoi <= 0` after tax) is a DIFFERENT concept from the existing
-// "ghost spread" (a ONE-SIDED book, `hpv<=0||lpv<=0`, caught upstream by the two-sided-liquidity gate in
-// gatecandidates.mjs). A book can be two-sided (real volume both legs) yet have an uncrossable live spread;
-// crossable catches THAT, in the digest sort only. Do not conflate the two.
+// No live-crossability demotion: an uncrossable live spread (quickRoi <= 0) measures no worse at equal
+// pair margin (docs/BACKLOG.md "Measured: do not rebuild").
 // -----------------------------------------------------------------------------------------------------
 const WEAK_DEPLOY_ROI_PCT = 0.5;   // PLACEHOLDER (n≈0) — Magus (~0.3%, flagged) vs blowpipe (~1.1%, clears
                                    // on margin alone) anchor; a real bar needs the big-ticket single-turn
@@ -678,28 +675,13 @@ function gradeAtLeast(grade, floor) {
   const gi = order.indexOf(grade), fi = order.indexOf(floor);
   return gi >= 0 && fi >= 0 && gi <= fi;
 }
-// liveCrossable(row) (W3-1, PLAN-OSCILLATION-CYCLE): is the LIVE spread profitably crossable RIGHT NOW —
-// i.e. does the tax-inclusive live-spread margin (row.quickRoi = quickNet ÷ quickBuy, the ONE tax/margin
-// home in js/quotecore.js) clear tax-breakeven? This is the digest's biggest single denoiser: cheap high-%
-// "spreads" (Jade necklace, Ironwood plank) whose live instasell ≈ instabuy top the capEff leaderboard yet
-// are uncrossable. Returns true (crossable) / false (spread closed now) / null (no live print → UNKNOWN,
-// treated as unknown-neutral: NOT demoted, NOT flagged — a missing read is never a punishment). DISTINCT
-// from the one-sided-book "ghost spread" (see the header note above). DIGEST-ONLY, inform, never a gate.
-const LIVE_CROSSABLE_MIN_ROI = 0;   // n≈0 PLACEHOLDER — anchored to tax-breakeven (quickRoi>0 after tax) for the first cut, NOT an arbitrary bar
-export function liveCrossable(row) {
-  if (!row || row.quickRoi == null) return null;   // no live print → UNKNOWN, do not punish a missing read
-  return row.quickRoi > LIVE_CROSSABLE_MIN_ROI;
-}
 // digestVerdict(...): the ONE new computed digest field — a deterministic triage WORD, evaluated top-to-bottom,
 // first match wins (§3.2 rule table). All thresholds PLACEHOLDER (n≈0), inform-only — the shape of the
 // judgment, not a calibrated cutoff. `reachFrac` is the RECENT ask-reach fraction (null for a reach-exempt
 // symmetric niche or a no-read row); `askPlacement` is the quoted ask's percentile in the 14-day daily-HIGH
 // distribution (null when no read); `phase` is the diurnalPhase phase string (null when no diurnal profile).
 // `low-conviction` is the honest fallback — "nothing cleared a positive signal," NOT "bad."
-export function digestVerdict({ spec, row, er, grade, reachFrac, askPlacement, marginTrend = null, placementDiverges = false, phase, crossable = null } = {}) {
-  // 1: an uncrossable live spread is a HARDER fact than the soft 'mirage top'. Only `false` fires;
-  // `null` (no live read) is unknown-neutral.
-  if (crossable === false) return 'spread closed now';
+export function digestVerdict({ spec, row, er, grade, reachFrac, askPlacement, marginTrend = null, placementDiverges = false, phase } = {}) {
   const reachExists = reachFrac != null;
   // NO reach-only rule: 'sell unreliable' fired at priority 1 while measured to lose to not gating at
   // all below cost ratio ~1.29, and rows were dismissed on it unread. The reach FRACTION and its basis
@@ -806,7 +788,6 @@ function collectDigestRow({ id, name, shown = null, expGpDay = null, spec, row, 
   // position is large vs the limit; a small (big-ticket) position keeps its ttf-driven rate. Null → no bound.
   const lapsCap = (row && row.limit != null && units != null && units > 0) ? (row.limit * LAPS_PER_DAY_CEIL) / units : null;
   const capEff = capEfficiency(spec, er, { lapsCap });
-  const crossable = liveCrossable(row);   // W3-1: is the live spread profitably crossable now? true/false/null(unknown)
   DIGEST_ROWS.push({
     id,                                    // HT3 (PLAN-HOURLY-3DAY-TREND) — the top-X hourly-drift enrichment keys off this
     nicheKey: spec ? spec.key : null,      // HT3 — which strategy this pick belongs to (band/churn/scalp/value); drives the strategy-aware relabel
@@ -827,8 +808,7 @@ function collectDigestRow({ id, name, shown = null, expGpDay = null, spec, row, 
     softBuy: digestSoftBuy(ts1h, row, fc, durable, lap),   // inform-only n≈0 dip window (DT4-gated, DT4b-fitted) + live-vs-floor marker + floor-aware cue (stdout-only)
     grade,
     bigTicket: isBigTicket(row),
-    crossable,   // W3-1: FLOORS the sort key when === false (uncrossable), NEVER mutates the displayed capEff; null = unknown-neutral
-    verdict: digestVerdict({ spec, row, er, grade, reachFrac, askPlacement, marginTrend, placementDiverges, phase: ph, crossable }),
+    verdict: digestVerdict({ spec, row, er, grade, reachFrac, askPlacement, marginTrend, placementDiverges, phase: ph }),
   });
 }
 // buildDigestBlock(): the rendered digest string. The MAIN block = top ~8 across ALL niches this pass, ranked
@@ -901,10 +881,6 @@ function enrichDigestAskDecay(rows, series1h, noteMap) {
 }
 
 export function selectDigestRows(pool = DIGEST_ROWS) {
-  // W3-1: an uncrossable live spread (crossable === false) is FLOORED to -Infinity in the comparator ONLY so it
-  // sinks to the bottom — the stored/displayed `capEff` is NEVER mutated (the column still shows the true number)
-  // and the row STILL RENDERS (never silently dropped, mirroring the subFloorLabel doctrine). null (unknown) is
-  // unknown-neutral → keeps its natural key.
   // AF1 (PLAN-ARCHIVE-FIRST-FUNNEL) — sort on `rank` (net × P(fill) ÷ TTF), NOT on `rankKey`
   // (capEff × deployable). Two defects made the old key unusable: (1) at deployable ≈ 0 EVERY row's
   // rankKey is 0, so the ordering collapsed into the capEff tie-break — and capEff is SCALE-FREE, which
@@ -915,7 +891,7 @@ export function selectDigestRows(pool = DIGEST_ROWS) {
   // `rank` is already computed per row, is scale-AWARE (gp, not %), and needs no capital — the property
   // being ranked is the opportunity's quality, which does not change with the size of the wallet.
   // capEff and deploy both REMAIN as displayed columns; only the sort basis changed.
-  const key = r => (r.crossable === false ? -Infinity : (r.rank != null ? r.rank : -Infinity));
+  const key = r => (r.rank != null ? r.rank : -Infinity);
   // Collapse duplicate ids, keeping the higher-ranked row. One item CAN be collected twice: band<->churn
   // partitioning (partitionChurn) is ROI-only and runs only under --mode all, and a watchlisted item holds a reserved fetch slot in EVERY niche pool — so an item surviving both renders
   // is pushed from both sites. Two rows for one item burn two of DIGEST_TOP's slots, evict a real
@@ -2724,7 +2700,7 @@ async function main() {
     const lane = (label, m, want = () => true) => {
       if (!RUN_MODES.includes(m)) return { label, n: null };
       const rs = DIGEST_ROWS.filter(r => r.nicheKey === m && want(r));
-      const top = rs.filter(r => r.crossable !== false).sort((a, b) => (b.rank ?? -Infinity) - (a.rank ?? -Infinity))[0];
+      const top = [...rs].sort((a, b) => (b.rank ?? -Infinity) - (a.rank ?? -Infinity))[0];
       return { label, n: rs.length, top: top?.name };
     };
     return [...RUN_MODES.map(m => nicheLine(stat(m))), coverageLine([

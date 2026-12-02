@@ -17,7 +17,6 @@
 
 - F1 calibration: sample gate is met; refresh outcomes first. Candidates: thin-class buy percentile, `TTF_INTRADAY_PRIOR_SEC`. Then reconcile the four clearability constants (0.5%/1% display against 10% gating); no falling buy cell or thin cell yet.
 - AF6: promote `--archive-regime` (archive depth gate met). Then AF7/AF8 retire the fetch reserves; AF3/AF3b (owner: keep, conditional on an archive pool) and AF9 wait on it.
-- Wave-3 ghost-band drop: gate on durable crossability, never the instant tick. Measure first: rebuild `crossable` from the ledger's `quickBuy`/`quickSell` against outcomes.
 - Do not merge `renderValueMode`/`renderMode` or `valueScore`/`estimateRank` until the value lane survives its trial. The trial has no `provisional.json` entry: pick its decide-by date.
 - N1 alert delivery mechanism (MONITORING); `pnl.mjs` realised/open P&L by item and period; alert basis (mid or instant side); whether held-lot tables carry Est. columns plus the asym note.
 
@@ -79,4 +78,5 @@ FIFO pairs by offer PLACEMENT time (FILLS-PIPELINE §5.1). A true fill clock was
 - Guide steps since 2026-09-30: direction predictable, price barely moves.
 - Crash entry (one-item dumps): no rule beats no buy.
 - Amplitude lane deleted 2026-11-30: completion-ranked absolute p50/p50 pair with no bail; every forward EV negative (DT1, WEEKLY-CYCLE §3); its question is EPL2's big-ticket multi-day cell.
+- Live-crossability (W3-1) deleted 2026-12-02: at equal pair margin an uncrossable live spread completes and earns as well, and flips back within the day. No floor, no drop.
 - DL2 flush dip-buy deleted 2026-11-30 (`dl-flush-replay.mjs`): under 250k gp/day except every-trigger market-wide. A dip rule needs a notional gp test, asks ≥ BE.
