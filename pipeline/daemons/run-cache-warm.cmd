@@ -9,10 +9,11 @@ REM sync-fills.mjs and never touches git — provably (pipeline\ci\check-daemon-
 REM This is the read-only cousin of the ELIMINATED CofferFillsSync job, NOT a revival of it.
 REM
 REM This file lives in pipeline\daemons\ ; "%~dp0..\.." is the repo root. `cd /d` also switches drive.
-REM Runs the ENSURE-THEN-WARM path (--warm): cheap check of the newest /1h bucket age; warm ONLY if
-REM stale (newest /1h bucket older than WARM_THRESHOLD_HOURS = 3h — deliberately BELOW this job's 4h
-REM tick so the lag stays bounded; the two numbers are coupled, so retune the threshold if you change
-REM the interval here). (NOT --check-only, which reports health but warms nothing.)
+REM Runs the ENSURE-THEN-WARM path (--warm): cheap check of the newest /1h and /5m bucket ages; warm
+REM ONLY if either is stale (WARM_THRESHOLD_HOURS / WARM_THRESHOLD_5M_HOURS in cache-warm.mjs). Both
+REM thresholds are coupled to this job's tick interval: retune them if the interval changes. The /5m
+REM term only keeps the 2h bands window whole when the tick is under 2h; the installer registers 4h.
+REM (NOT --check-only, which reports health but warms nothing.)
 REM Repairing holes ALREADY in the archive is a separate, deliberate job — this guard only keeps the
 REM leading edge current: node pipeline\commands\backfill-archive.mjs --days 60
 cd /d "%~dp0..\.."

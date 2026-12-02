@@ -27,7 +27,7 @@ const MAP_CACHE = path.join(CACHE_DIR, 'mapping.cache.json'); // under pipeline/
 export const API = 'https://prices.runescape.wiki/api/v1/osrs';
 const MAP_URL = API + '/mapping';
 const GUIDE_DUMP = 'https://chisel.weirdgloop.org/gazproj/gazbot/os_dump.json';
-export const UA = 'TheCoffer-analysis/0.28 (bensumm; github.com/bensumm/The-Ledger)';
+export const UA = 'TheCoffer-analysis (bensumm; github.com/bensumm/The-Ledger)';   // no version token: one here only ever lagged APP_VERSION
 
 const DAY = 24 * 3600 * 1000;
 
@@ -183,20 +183,23 @@ export async function fetchItemInputs(id, { ts1h = false } = {}) {
   return out;
 }
 
-/* --- fetchTsCached(id, step, ttlMs): fetchTs with a short-TTL per-item disk cache under
-   .cache/ts/. Used ONLY by the screen (a discovery read where a few-minutes-stale series is
-   fine and re-running the screen shouldn't re-hammer the API — the "avoid needless re-fetches"
-   rule). quote-items.mjs --positions deliberately keeps the UNcached fetchTs (position management wants
-   live). Files are overwritten per (id,step); prune old ones with pruneCache('ts', …). --- */
+/* --- fetchTsCached(id, step, ttlMs): fetchTs with a short-TTL per-item disk cache under .cache/ts/,
+   for reads where a few-minutes-stale BUCKETED series is fine. The live book (/latest, and the series
+   behind a position verdict) stays on the uncached fetchTs. Prune with pruneCache('ts', …).
+   fetchTsCachedAged returns { data, cachedAgeMs }: the served copy's age on a hit, null on a live
+   fetch, so a surface can SHOW the staleness (owner ruling: cached is fine if its age is surfaced). --- */
+export const TS_TTL_1H = 15 * 60 * 1000;   // the one TTL for a cached 1h series
 let tsDirEnsured = false;   // PERF: the TS_DIR mkdir is idempotent — do it ONCE per process, not per call.
-export async function fetchTsCached(id, step, ttlMs) {
+export async function fetchTsCachedAged(id, step, ttlMs) {
   if (!tsDirEnsured) { ensureCacheDir(); try { fs.mkdirSync(TS_DIR, { recursive: true }); } catch {} tsDirEnsured = true; }
   const p = path.join(TS_DIR, id + '-' + step + '.json');
-  try { const o = JSON.parse(fs.readFileSync(p, 'utf8')); if (o && Date.now() - o.ts < ttlMs) return o.data; } catch {}
+  try { const o = JSON.parse(fs.readFileSync(p, 'utf8')); const age = o ? Date.now() - o.ts : NaN; if (age < ttlMs) return { data: o.data, cachedAgeMs: Math.max(0, age) }; } catch {}
   const data = await fetchTs(id, step);
   try { fs.writeFileSync(p, JSON.stringify({ ts: Date.now(), data })); } catch {}
-  return data;
+  return { data, cachedAgeMs: null };
 }
+export async function fetchTsCached(id, step, ttlMs) { return (await fetchTsCachedAged(id, step, ttlMs)).data; }
+export function cachedAgeToken(cachedAgeMs) { return cachedAgeMs == null ? '' : `1h series cached ${Math.floor(cachedAgeMs / 60000)}m ago`; }
 /* delete files in a .cache subdir older than maxAgeMs (bounds the ts cache growth) */
 export function pruneCache(subdir, maxAgeMs) {
   const dir = path.join(CACHE_DIR, subdir);
@@ -423,11 +426,13 @@ export function loadDailyRangeBulk(days = 14, { db, ids } = {}) {
    honestly: null on a cold archive (the guard reads null as "cold"), never throws.
    `db`: reuse an already-open handle; else opened + closed here. --- */
 // @provisional-api: /1h archive-freshness probe; consumed by the cache-warm module at PLAN-DAEMON-SUBSYSTEM Chunk 4.
-export function newest1hAgeHours({ db, now = Date.now() } = {}) {
+export function newest1hAgeHours({ db, now = Date.now() } = {}) { return newestBucketAgeHours('1h', { db, now }); }
+export function newest5mAgeHours({ db, now = Date.now() } = {}) { return newestBucketAgeHours('5m', { db, now }); }
+function newestBucketAgeHours(grain, { db, now }) {
   const archive = db || openArchive();
   const ownArchive = !db;
   try {
-    const ts = archive.newestBucket('1h');
+    const ts = archive.newestBucket(grain);
     if (ts == null) return null;
     return (now - ts * 1000) / 3_600_000;
   } finally {

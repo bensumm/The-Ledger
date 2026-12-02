@@ -33,7 +33,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { loadMapping, fetchTs, fetchLatest } from '../lib/market/marketfetch.mjs';   // fetchLatest (2026-08-10): the live leg the dip-not-below-live guard needs — without it deriveDiurnalRange's reprice cannot fire
+import { loadMapping, fetchTsCachedAged, TS_TTL_1H, cachedAgeToken, fetchLatest } from '../lib/market/marketfetch.mjs';   // fetchLatest (2026-08-10): the live leg the dip-not-below-live guard needs — without it deriveDiurnalRange's reprice cannot fire
 import { loadWatchlistNames, loadWatchlistEntries } from '../lib/config/watchlist.mjs';
 import { readOpenPositions } from '../lib/reconstruct/positions.mjs';
 import { readOffersSnapshot } from '../lib/reconstruct/offers.mjs';
@@ -303,11 +303,11 @@ function currentIds(repoRoot) {
 }
 
 // ── the fetch-backed agenda builder (imported in-process by run-loop.mjs) ─────────────────────────
-// buildAgenda({ scope, now, repoRoot }) -> { rows, warnings, itemCount }
+// buildAgenda({ scope, now, repoRoot }) -> { rows, warnings, itemCount, seriesCachedAgeMs }
 //   scope: array subset of ['c','w'] (default ['c']). rows are the sorted agenda; warnings are the
 //   per-name resolve failures (skip-not-abort). Fetches ts1h + hourProfile per selected id, pooled at
-//   FETCH_CONCURRENCY. NOT cached: `fetchTs` routes through `cachedJget`, a passthrough unless
-//   COFFER_FETCH_CACHE=1 (nothing sets it), so each id costs a real /timeseries fetch per run.
+//   FETCH_CONCURRENCY. The 1h series is TTL-cached (SP2); `seriesCachedAgeMs` is the OLDEST served
+//   copy's age (null when all were fetched live) so the caller can show it. /latest stays uncached.
 export async function buildAgenda({ scope = ['c'], now = new Date(), repoRoot = REPO } = {}) {
   const mapping = await loadMapping();
   const selected = new Map();   // id -> { name, tags:Set<'C'|'W'> }
@@ -335,6 +335,7 @@ export async function buildAgenda({ scope = ['c'], now = new Date(), repoRoot = 
   //  windowReliability calls now folded into the single displayFitNights call below. Write-only = dead.)
   const live = new Map();     // LEVEL-GUARD fix (2026-08-10): the live instasell/instabuy per item.
   const reliable = new Map(); // DT4b: windowReliability's tri-state, computed once with the fit window.
+  let seriesCachedAgeMs = null;
   const queue = [...ids];
   const worker = async () => {
     for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
@@ -344,7 +345,8 @@ export async function buildAgenda({ scope = ['c'], now = new Date(), repoRoot = 
       // point is that it stays correct if the gate window ever moves. windowReliability runs ONCE here
       // and its verdict is reused below — it used to be recomputed per row from the retained series.
       try {
-        const ts = await fetchTs(id, '1h');
+        const { data: ts, cachedAgeMs } = await fetchTsCachedAged(id, '1h', TS_TTL_1H);
+        if (cachedAgeMs != null) seriesCachedAgeMs = Math.max(seriesCachedAgeMs ?? 0, cachedAgeMs);
         const { reliability, fitNights } = displayFitNights(ts, { nights: PROFILE_NIGHTS });
         reliable.set(id, reliability.reliable);
         profiles.set(id, hourProfile(ts, { nights: fitNights }));
@@ -397,7 +399,7 @@ export async function buildAgenda({ scope = ['c'], now = new Date(), repoRoot = 
     for (const e of rfState) { if (e && e.id != null && reliable.has(e.id)) rfReliable[e.id] = reliable.get(e.id); }
     rows.push(...reverseFlipRows(rfState, { profileByItem, reliableByItem: rfReliable, now }));
   }
-  return { rows: sortRows(rows), warnings, itemCount: ids.length, reverseFlipCount: rfState.length };
+  return { rows: sortRows(rows), warnings, itemCount: ids.length, reverseFlipCount: rfState.length, seriesCachedAgeMs };
 }
 
 // ── CLI ───────────────────────────────────────────────────────────────────────────────────────────
@@ -425,10 +427,11 @@ async function main() {
   if (wantW) scope.push('w');
   if (!scope.length) scope.push('c');   // default = -c
 
-  const { rows, warnings, itemCount } = await buildAgenda({ scope, now: new Date(), repoRoot: REPO });
+  const { rows, warnings, itemCount, seriesCachedAgeMs } = await buildAgenda({ scope, now: new Date(), repoRoot: REPO });
+  const cacheTok = cachedAgeToken(seriesCachedAgeMs);
   for (const w of warnings) console.log(`⚠ ${w}`);
   const scopeLabel = scope.map(s => s === 'c' ? 'current positions' : 'watchlist').join(' ∪ ');
-  console.log(`# Window agenda — ${scopeLabel} (${itemCount} item${itemCount === 1 ? '' : 's'}; hourProfile medians, INFORM-ONLY n≈0)\n`);
+  console.log(`# Window agenda — ${scopeLabel} (${itemCount} item${itemCount === 1 ? '' : 's'}; hourProfile medians, INFORM-ONLY n≈0${cacheTok ? '; oldest ' + cacheTok : ''})\n`);
   if (!rows.length) {
     console.log('(nothing to schedule — no items with a profileable dip/peak clock in this scope)');
     return;

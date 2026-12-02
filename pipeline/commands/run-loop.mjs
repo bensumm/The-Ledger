@@ -100,7 +100,7 @@ const scanDue = due('scan', scanMin);
 // PLAN-DAEMON-SUBSYSTEM Chunk 5 — opportunistic cache-warm hook, at the top of the per-tick action
 // dispatch so an active /loop session drives cache-warm on its own cadence (no separate Task Scheduler
 // tick needed during active hours). IN-PROCESS: manager.ensure() is cheap/local/self-throttling — cheap
-// healthCheck every tick, expensive /1h backfill only when the archive is stale AND past
+// healthCheck every tick, expensive backfill only when the archive is stale AND past
 // MIN_CHECK_INTERVAL_MS, so it adds no fetch/latency on the fresh-cache common case — and never throws;
 // the try/catch is belt-and-suspenders so a manager hiccup can't abort the tick.
 try { await ensureDaemons(); } catch { /* opportunistic warm — never blocks the loop tick */ }
@@ -157,16 +157,10 @@ console.log(`# this tick: ${plan.length ? plan.join(', ') : 'nothing due'}${idle
 
 // ⏭ next-window banner (PLAN-SCHEDULE Chunk 2) — the single soonest buy/sell window across CURRENT
 // positions (-c scope: open lots ∪ open offers), the actionable set mid-loop. Gated on a watch-due tick.
-// COST — the "cheap" claim was FALSE and is corrected here (2026-08-09). It used to read: read-schedule's
-// per-item fetchTs('1h') is served by marketfetch's 15-min disk cache, kept warm by watch-positions —
-// "keep the two in sync". There is no such cache to keep warm. `fetchTs` (marketfetch.mjs:169) routes
-// through `cachedJget`, which is a straight PASSTHROUGH unless COFFER_FETCH_CACHE=1, and nothing in the
-// repo sets it; `FETCH_TTL.tsSlow` is declared but inert. (The genuinely-unconditional memo is
-// `fetchTsCached`, whose own docstring says it is used ONLY by the screen — read-schedule doesn't import
-// it.) So this banner pays a REAL 1h fetch per held item on every watch-due tick. That is affordable at a
-// handful of held lots and is why it stays gated on the watch tick rather than every loop pass — but it
-// is a real cost, not a free ride, and the old note told a future agent to preserve a coupling that
-// never existed. Best-effort: a failure never breaks the tick.
+// COST: read-schedule's per-item 1h series is TTL-cached (SP2, marketfetch `fetchTsCachedAged`), so a
+// tick inside the TTL re-reads the disk copy; past it, one 1h fetch per held item. /latest is always
+// live. Nothing keeps that cache warm: watch-positions reads the uncached `fetchTs`. Gated on the watch
+// tick. Best-effort: a failure never breaks the tick.
 if (watchDue) {
   try {
     const { rows } = await buildAgenda({ scope: ['c'], repoRoot: REPO });

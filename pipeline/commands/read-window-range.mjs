@@ -46,7 +46,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadMapping, fetchTs, fetchLatest, rolling24FromTs1h } from '../lib/market/marketfetch.mjs';   // rolling24FromTs1h: the TRUE trailing-24h units/d composed from the IN-HAND 1h series (never the broken /24h) — feeds the avg-bound deep/thin split at zero new fetch
+import { loadMapping, fetchTsCachedAged, TS_TTL_1H, cachedAgeToken, fetchLatest, rolling24FromTs1h } from '../lib/market/marketfetch.mjs';   // rolling24FromTs1h: the TRUE trailing-24h units/d composed from the IN-HAND 1h series (never the broken /24h) — feeds the avg-bound deep/thin split at zero new fetch
 import { parseArgs, parseGp } from '../lib/render/cli.mjs';
 import { windowStats, trajectoryRead, floorCeilingTrack, formatFloorCeiling, fmtHoldHorizon, quantLow, quantHigh, touchedDays, reachedDays, placement, recencySplit, recentQuant, RECENT_NIGHTS, hourProfile, deriveDiurnalRange, demandPressure, reachableBand, askExitRead, reachMargin, reachMarginTrigger, realityClause, computeReality, avgBoundRead, formatAvgBound, MARGIN_MIN_DAYS, FIVE_MIN_MIN_DAYS } from '../../js/windowread.mjs';   // PLAN-DRIFT-VS-CRASH — floorCeilingTrack/formatFloorCeiling: the phase-aligned floor+ceiling slope-asymmetry read printed under the --profile trajectory block; PB2: --pressure reads the demand-balance band; AC4a: placement = price→percentile for --ask/--bid; PLAN-POSITIONS-WINDOW-READ: askExitRead = the shared ask-side typical-exit assembly (this CLI + quote-items --positions render from ONE definition); reachMargin = the fade check (cushion trend + today's pace), symmetric ask/bid; FIVE_MIN_MIN_DAYS moved into windowread as its one home 
 import { maxBuyForExit, breakEven, QUICK_FRESH_MIN, phase } from '../../js/quotecore.js';   // #9 (PLAN-WINDOW-CLEAR B3): --exit back-solves the max profitable buy from an intended exit ask; QUICK_FRESH_MIN gates the stale-live pace guard; `phase` feeds diurnalForecast's post-shock-shape REFUSAL through driftExitFrom's ctx — see the FORECAST-GUARD note below
@@ -175,7 +175,9 @@ const map = await loadMapping();
 for (const want of positionals) {
   const r = map.resolve(want);
   if (!r) { log(`\n"${want}": not found in the item mapping — check spelling or pass an id.`); results.push({ item: want, error: 'not-found' }); continue; }
-  const [series, latest] = await Promise.all([fetchTs(r.id, '1h'), fetchLatest(r.id)]);
+  // SP2: the bucketed 1h series is TTL-cached and its age is SHOWN on a hit; /latest stays live.
+  const [{ data: series, cachedAgeMs }, latest] = await Promise.all([fetchTsCachedAged(r.id, '1h', TS_TTL_1H), fetchLatest(r.id)]);
+  const SERIES_TAG = cachedAgeToken(cachedAgeMs) || '1h series';
   // ONE hourProfile per item, shared by the T1 --window peak|dip resolution, the --profile block, and
   // the reachMargin pace read (previously computed twice per item). Pure — no fetch.
   const prof = hourProfile(series, { nights: NIGHTS });
@@ -202,7 +204,7 @@ for (const want of positionals) {
     if (w) { W_START = w.startH; W_END = w.endH; wResolvedFrom = W_MODE; }
     else log(`\n  ⚠ --window ${W_MODE}: too thin to derive a diurnal ${W_MODE} window — falling back to ${pad2(W_FIXED_START)}:00–${pad2(W_FIXED_END)}:00 local`);
   }
-  const result = { item: r.name, id: r.id, window: { start: W_START, end: W_END, mode: W_MODE, resolvedFrom: wResolvedFrom } };
+  const result = { item: r.name, id: r.id, seriesCachedAgeMs: cachedAgeMs, window: { start: W_START, end: W_END, mode: W_MODE, resolvedFrom: wResolvedFrom } };
   results.push(result);
   // live-now line: each side's /latest print carries its AGE, always — `(Nm ago)` when fresh, escalating
   // to `⚠ Nm old` past QUICK_FRESH_MIN (a stale print is an old tick, not the current price — the 64-min
@@ -219,7 +221,7 @@ for (const want of positionals) {
   // derives a stale-guarded bid/ask, instead of scoring one hand-picked --window. Same 1h series.
   if (A.profile !== undefined) {
     result.mode = 'profile';
-    log(`\n## ${r.name} — diurnal profile, last ${prof ? prof.nights : 0} day(s) (local hour-of-day, 1h series)`);
+    log(`\n## ${r.name} — diurnal profile, last ${prof ? prof.nights : 0} day(s) (local hour-of-day, ${SERIES_TAG})`);
     if (!prof) {
       log('  too thin to profile — need ≥4 traded days of hourly history.');
       result.profile = null;
@@ -353,7 +355,7 @@ for (const want of positionals) {
     const deep = LOOKBACK != null ? history1h(archive, r.id, series, { days: LOOKBACK + 1 }) : null;
     const deepStats = deep ? windowStats(deep.series, { nights: LOOKBACK, wStart: 0, wEnd: 0 }) : null;
     const rows = deepStats && Array.isArray(deepStats.days) && deepStats.days.length ? deepStats.days : tdays;
-    log(`\n## ${r.name} — trajectory, last ${rows.length} day(s) (full-day window low/high, 1h series)`);
+    log(`\n## ${r.name} — trajectory, last ${rows.length} day(s) (full-day window low/high, ${SERIES_TAG})`);
     if (deep) {
       const b = deep.basis;
       const dk = ts => { if (ts == null) return '—'; const d = new Date(ts * 1000); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
@@ -424,7 +426,7 @@ for (const want of positionals) {
   if (HOURLY) {
     const hl = hourlyLMH(series, { days: HOURLY_DAYS });
     result.mode = result.mode || 'hourly';
-    log(`\n## ${r.name} — hourly LOW/MID/HIGH detail (local hour-of-day, 1h series)`);
+    log(`\n## ${r.name} — hourly LOW/MID/HIGH detail (local hour-of-day, ${SERIES_TAG})`);
     if (!hl) {
       log('  too thin — no traded hourly history to break out.');
       result.hourly = null;
@@ -462,7 +464,7 @@ for (const want of positionals) {
   const winLabel = `${spansAllDay ? 'ALL-DAY ' : ''}${pad2(W_START)}:00–${pad2(W_END)}:00 local${wResolvedFrom ? ` (via --window ${wResolvedFrom})` : ''}`;
   result.winLabel = winLabel;
   result.spansAllDay = spansAllDay;
-  log(`\n## ${r.name} — window range, last ${stats ? stats.days.length : 0} day(s) (${winLabel}, 1h series)`);
+  log(`\n## ${r.name} — window range, last ${stats ? stats.days.length : 0} day(s) (${winLabel}, ${SERIES_TAG})`);
   // T0 item 4 — --window and the diurnal profile are two INDEPENDENT computations rendering into one
   // stdout stream, so without this cross-check a peak-window pitch can be verified against all-day (or
   // any other) hours and read as coherent. When both ran and they disagree, say so plainly: everything

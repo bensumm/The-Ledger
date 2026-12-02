@@ -13,7 +13,8 @@
  * Requirements pinned:
  *   1. healthCheck: a COLD archive (no /1h buckets) reads as ok:false ("needs warming"), never a crash.
  *   2. healthCheck: a STALE archive (newest /1h bucket > WARM_THRESHOLD_HOURS old) → ok:false;
- *      a FRESH one (≤ threshold) → ok:true.
+ *      a FRESH one (≤ threshold on BOTH grains) → ok:true. A fresh /1h with a missing or stale /5m
+ *      (> WARM_THRESHOLD_5M_HOURS) → ok:false (SP5).
  *   3. start(): calls BOTH backfills, stamps daemon-state.json's lastRan for 'cache-warm', and once a
  *      backfill actually appends a fresh bucket, healthCheck flips ok:true (age resets). Idempotent.
  *   4. Through the manager's ensure() guard: the STALE case calls start() (spy === 1); the FRESH case
@@ -30,7 +31,7 @@ import path from 'node:path';
 import { open } from '../lib/market/archive.mjs';
 import { loadState } from '../daemons/manager.mjs';
 import { ensure } from '../daemons/manager.mjs';
-import { healthCheck, start, WARM_THRESHOLD_HOURS } from '../daemons/cache-warm.mjs';
+import { healthCheck, start, WARM_THRESHOLD_HOURS, WARM_THRESHOLD_5M_HOURS } from '../daemons/cache-warm.mjs';
 
 let n = 0;
 function ok(name, fn) { fn(); n++; console.log('  ✓ ' + name); }
@@ -65,9 +66,31 @@ ok('healthCheck: STALE newest /1h bucket (> threshold) → ok:false', () => {
 ok('healthCheck: FRESH newest /1h bucket (≤ threshold) → ok:true', () => {
   const h = open(':memory:');
   h.append('1h', nowSec - 3600, oneBucket());                   // 1h old → fresh
+  h.append('5m', nowSec - 600, oneBucket());                    // 10m old → fresh
   const r = healthCheck({ now: NOW, db: h });
   assert.equal(r.ok, true, 'a recent bucket is fresh');
   assert.match(r.detail, /fresh/i);
+  h.close();
+});
+
+ok('healthCheck: fresh /1h but NO /5m buckets → ok:false', () => {
+  const h = open(':memory:');
+  h.append('1h', nowSec - 3600, oneBucket());
+  const r = healthCheck({ now: NOW, db: h });
+  assert.equal(r.ok, false);
+  assert.match(r.detail, /\/5m/);
+  h.close();
+});
+
+ok('healthCheck: fresh /1h but STALE /5m (> 5m threshold) → ok:false; just inside it → ok:true', () => {
+  const h = open(':memory:');
+  h.append('1h', nowSec - 3600, oneBucket());
+  h.append('5m', nowSec - Math.round((WARM_THRESHOLD_5M_HOURS + 0.25) * 3600), oneBucket());
+  const r = healthCheck({ now: NOW, db: h });
+  assert.equal(r.ok, false, 'a /5m bucket past its threshold needs warming');
+  assert.match(r.detail, /\/5m bucket .* needs warming/);
+  h.append('5m', nowSec - Math.round((WARM_THRESHOLD_5M_HOURS - 0.25) * 3600), oneBucket());
+  assert.equal(healthCheck({ now: NOW, db: h }).ok, true, 'inside the /5m threshold reads fresh');
   h.close();
 });
 
@@ -81,7 +104,7 @@ await okAsync('start(): calls both backfills, stamps lastRan, resets newestBucke
   const statePath = freshStatePath();
   let n24 = 0, nBands = 0;
   const warm24h = async () => { n24++; h.append('1h', nowSec - 3600, oneBucket(101)); };  // append a FRESH bucket
-  const warmBands = async () => { nBands++; };
+  const warmBands = async () => { nBands++; h.append('5m', nowSec - 600, oneBucket(101)); };
 
   const res = await start({ now: NOW, statePath, warm24h, warmBands });
   assert.equal(res.ok, true);
@@ -122,6 +145,7 @@ await okAsync('ensure(): STALE guard → start() called once (counter === 1)', a
 await okAsync('ensure(): FRESH guard → start() NOT called (counter === 0, not merely no-error)', async () => {
   const h = open(':memory:');
   h.append('1h', nowSec - 3600, oneBucket());                                // fresh
+  h.append('5m', nowSec - 600, oneBucket());
   let starts = 0;
   const entry = {
     name: 'cache-warm', kind: 'guard', local: true,

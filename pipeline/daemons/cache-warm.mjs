@@ -46,7 +46,7 @@
  * Node-only, no APP_VERSION bump.
  */
 import { pathToFileURL } from 'node:url';
-import { newest1hAgeHours, loadAll24hRolling as realLoadAll24hRolling, loadBands as realLoadBands }
+import { newest1hAgeHours, newest5mAgeHours, loadAll24hRolling as realLoadAll24hRolling, loadBands as realLoadBands }
   from '../lib/market/marketfetch.mjs';
 import { loadState, saveState, STATE_PATH } from './manager.mjs';   // reuse Chunk 2/3's heartbeat helpers
 
@@ -56,19 +56,12 @@ const DAEMON_NAME = 'cache-warm';
 /**
  * WARM_THRESHOLD_HOURS — warm when the newest /1h bucket is older than this.
  *
- * 3h, chosen to KEEP PACE WITH THE TICK (was 23h; retuned 2026-07-27 after an audit found the archive
- * sitting 12.6h behind the wiki with the guard still reporting "fresh", trailing-24h coverage 13/24).
+ * Chosen to KEEP PACE WITH THE TICK of the Task Scheduler job (run-cache-warm.cmd). A threshold near
+ * loadAll24hRolling's 24h walk cap loses buckets: a check that just skips is followed a tick later by
+ * one past the cap, and no routine path fetches those hours again. It must be below the installer's
+ * tick interval to bound the lag at all, which also keeps the whole trailing-24h window in reach.
  *
- * WHY THE OLD 23h COULD NOT WORK. The Task Scheduler job (run-cache-warm.cmd, "TheCofferCacheWarm")
- * ticks every 4h. Pairing a 23h threshold with a 4h tick leaves ~1h of margin against the 24h cap on
- * loadAll24hRolling's backfill walk, so the arithmetic loses: a check landing at 22.9h skips, and the
- * NEXT one is 4h later at 26.9h — by which point the hours between 24h and 26.9h have fallen outside
- * the walk and no routine path fetches them again. It also meant the guard did nothing for a 22h lag,
- * which is the read-side deflation described in the header. A threshold must be < the tick interval to
- * bound the lag at all; 3h keeps worst-case lag at roughly tick + threshold ≈ 7h and always leaves the
- * whole trailing-24h window inside the walk's reach.
- *
- * STILL A JUDGMENT NUMBER, not a measured optimum (Rule 4). It is bounded above by the 4h tick and
+ * STILL A JUDGMENT NUMBER, not a measured optimum (Rule 4). It is bounded above by that tick and
  * below by fetch cost: each warm that fires re-walks up to 24 bulk windows at ~70ms apart, so driving
  * it toward 0 buys fresher data at the cost of near-continuous refetching. What would VALIDATE it:
  * observed lag distribution per tick, and whether any read surface actually moved a decision on a
@@ -79,14 +72,20 @@ const DAEMON_NAME = 'cache-warm';
  */
 export const WARM_THRESHOLD_HOURS = 3;
 
+// Warm when the newest /5m bucket is older than this (SP5). loadBands walks only the trailing 2h of 5m
+// buckets, so a tick the /1h term skips loses them on the routine path. Must sit BELOW the tick interval
+// and that 2h window. A judgment number coupled to the tick: retune it if the interval changes.
+export const WARM_THRESHOLD_5M_HOURS = 1.5;
+
 /**
  * healthCheck({ now, db, ageHours }) → { ok, detail, lastRan? }
  *
- * Reads the newest /1h bucket age (opens + closes its OWN archive handle via newest1hAgeHours) and
- * classifies:
+ * Reads the newest /1h and /5m bucket ages (each probe opens + closes its OWN archive handle unless
+ * `db` is passed) and classifies:
  *   - COLD archive (newest1hAgeHours returns null — no /1h data yet, e.g. a fresh clone / :memory: CI):
  *     treat "no data yet" as "needs warming" → ok:false. Never a crash.
- *   - age > WARM_THRESHOLD_HOURS → ok:false (about to lose a bucket; warm).
+ *   - /1h age > WARM_THRESHOLD_HOURS → ok:false (about to lose a bucket; warm).
+ *   - /5m missing, or age > WARM_THRESHOLD_5M_HOURS → ok:false (the 2h bands window is ageing out).
  *   - else → ok:true (fresh).
  * Never throws: any unexpected error is caught and reported as ok:false (needs-warming), consistent
  * with "cold reads as stale" — the fail-safe direction for a zero-git guard is to warm, never to skip.
@@ -95,8 +94,9 @@ export const WARM_THRESHOLD_HOURS = 3;
  * @param {number}   [opts.now]       injectable clock (ms) for tests
  * @param {object}   [opts.db]        an already-open archive handle to reuse (tests pass a temp :memory: one)
  * @param {Function} [opts.ageHours]  injectable age probe (default newest1hAgeHours) — tests may stub it
+ * @param {Function} [opts.ageHours5m] injectable /5m age probe (default newest5mAgeHours)
  */
-export function healthCheck({ now = Date.now(), db, ageHours = newest1hAgeHours } = {}) {
+export function healthCheck({ now = Date.now(), db, ageHours = newest1hAgeHours, ageHours5m = newest5mAgeHours } = {}) {
   try {
     const age = ageHours({ db, now });                 // hours since newest /1h bucket, or null if cold
     if (age == null) {
@@ -105,7 +105,14 @@ export function healthCheck({ now = Date.now(), db, ageHours = newest1hAgeHours 
     if (age > WARM_THRESHOLD_HOURS) {
       return { ok: false, detail: `newest /1h bucket ${age.toFixed(1)}h old (> ${WARM_THRESHOLD_HOURS}h threshold) — needs warming`, lastRan: null };
     }
-    return { ok: true, detail: `newest /1h bucket ${age.toFixed(1)}h old (≤ ${WARM_THRESHOLD_HOURS}h) — fresh` };
+    const age5m = ageHours5m({ db, now });             // hours since newest /5m bucket, or null if none
+    if (age5m == null) {
+      return { ok: false, detail: 'no /5m buckets yet — needs warming', lastRan: null };
+    }
+    if (age5m > WARM_THRESHOLD_5M_HOURS) {
+      return { ok: false, detail: `newest /5m bucket ${age5m.toFixed(1)}h old (> ${WARM_THRESHOLD_5M_HOURS}h threshold) — needs warming`, lastRan: null };
+    }
+    return { ok: true, detail: `newest /1h bucket ${age.toFixed(1)}h old (≤ ${WARM_THRESHOLD_HOURS}h), /5m ${age5m.toFixed(1)}h (≤ ${WARM_THRESHOLD_5M_HOURS}h) — fresh` };
   } catch (e) {
     // Never crash the caller; fail toward "needs warming" (a zero-git warm is always safe).
     return { ok: false, detail: `healthCheck error (${(e && e.message) || e}) — treating as cold/needs-warming`, lastRan: null };
