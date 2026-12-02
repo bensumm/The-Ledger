@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @does Registered BT6 test: hold vs cut when a fresh big-ticket fill draws a Gate-2 CUT
 /* join-cut-outcomes.mjs — BT6 (plans/PLAN-BIG-TICKET.md), read-only over the 1h + 5m archive, on EPL2's grid.
- * FROZEN-AT: <to be filled>. A real-archive run refuses until this holds a sha and this file and DEPS match it; run it
+ * FROZEN-AT: 8c0a2b5a9b85. A real-archive run refuses until this holds a sha and this file and DEPS match it; run it
  *   from a worktree at that commit, --power first (PLAN-ENTRY-PLACEMENT build rules).
  * PRE-REGISTERED RULE (BT6; decides whether BT9 reopens, ruling 1):
  *   Cell 1. Origins: EPL2's grid (01/07/13/19 fixed UTC−8, 72h steps anchored at `2026-09-30`). Universe at the origin:
