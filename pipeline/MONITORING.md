@@ -160,9 +160,44 @@ Print-only — it never writes trade data. Each run emits:
 
 ## Cadence
 
-Cron-style loop (session-only) at ~5 min is comfortable; GE offers fill over minutes to
-hours. Tighten to ~2 min during active flipping, widen when idle. Nothing here writes — it's
-safe to poll as often as you like; the only cost is API calls in step 3–4.
+**The loop paces itself off the book.** Run `run-loop.mjs` under `/loop` with NO interval:
+
+```
+/loop node pipeline/commands/run-loop.mjs --watch 30 --scan 15
+```
+
+Every tick ends with `# pace: <TIER> → next wake ~Nm (why)`. The driver schedules the next wake N
+minutes out (`ScheduleWakeup`); on `# pace: IDLE → STOP` it ends the loop and relays the printed
+restart line. `--watch`/`--scan` are the fastest the loop goes, not its cadence. Under a fixed
+`/loop 15m …` the pace line is information only.
+
+| Tier | Book | Wake |
+|---|---|---|
+| `ACTIVE` | an alert, a fill, a new offer or lot, or a class cadence of 5m or tighter | the tightest class cadence |
+| `GLANCE` | a held lot, a resting ask, or a near-live bid | 15m |
+| `DEEP` | only deep or `BID-BEHIND` bids | 60m |
+| `DRY` | empty | the scan interval |
+| `IDLE` | empty two ticks running | STOP |
+
+Tightening is instant; loosening steps one tier per quiet tick. The values are placeholders in `pipeline/lib/loop/pace.mjs`: they price
+attention, never P(fill). STOP and the wake are recommendations: Ben saying "keep it running"
+wins, and so does an action of your own still pending (a pick awaiting its verify, a window you named).
+
+**Auto-start.** After any read that refreshed the book, run `run-loop.mjs --status`. On `START`
+(loop presumed dead, not muted, exposure on the book) run one tick in the same turn, enter the
+loop at its wake, and report one line (`loop started: GLANCE ~15m`). A first tick that reads
+`DRY` does not start a loop.
+
+| Seen inside a turn | Start? |
+|---|---|
+| Ben says he placed offers, or "watch this" | yes, same turn |
+| a synced read (`/scan`, `/positions`, a bare sync) shows an offer or a lot | on `START` |
+| `/morning` ends with a non-empty book | on `START` |
+| `/scan` ends with picks and nothing placed | no: offer it in one line, start when Ben says "placed" |
+| `/overnight` | no: nobody is awake to act on it, and `/morning` catches up |
+| Ben says stop, or keep it off | `run-loop.mjs --mute`: `--status` stays off until a NEW offer appears (`--unmute` re-arms) |
+
+The loop stopping itself never mutes.
 
 **Thesis-appropriate cadence (VN-0, Ben 2026-07-11).** The class cadences below are for the
 HAZARD cases (falling, thin big-ticket). A parked-at-break-even hold with a DECLARED exit
@@ -180,9 +215,8 @@ thesis horizon, not to the tightest class on the board.
 thin big-ticket volatile item and a liquid ranging scalp candidate demand **different**
 attention and **different** playbooks. `watch-positions.mjs` classifies each held/target item by TYPE
 and adapts cadence + playbook + alert thresholds to it. It's the driver for an active,
-human-executed flipping session on a 3/5/15-minute cadence (Ben, 2026-07-16 — re-scaled from the
-original 1/2/3; GE fills take minutes→hours, and "tight" should mean actively managing a live
-situation, not just anything held).
+human-executed flipping session on a 3/5/15-minute cadence ("tight" means actively managing a
+live situation, not just anything held).
 
 ```
 node pipeline/commands/watch-positions.mjs                        # every position: held lots + active GE offers
@@ -312,43 +346,24 @@ attach to a trending item:
 | `THIN_OTHER` | thin, not big-ticket | **5m** | caution; small size; adverse-selection warning |
 | `UNKNOWN` | liquid but regime unconfirmed / vol unknown | **5m** | caution until regime confirms |
 
-(Re-scaled 2026-07-16, was 1m/2m/3m — Ben's call: even the old "tight" tier wasn't tight relative to
-GE fill dynamics, and 3-minute-cadence "tight" should mean actively managing a live situation, not
-just anything held.)
-
-The loop runs at **one** interval; `watch-positions.mjs` recommends the **tightest** cadence across
-everything you're monitoring (so the most urgent item is polled often enough) and prints the
-ready-to-paste `/loop` command:
+`watch-positions.mjs` recommends the **tightest** cadence across everything it monitors. Under
+`run-loop.mjs` that number feeds the `ACTIVE` tier (§Cadence). For a watch-only session on named
+items it prints the paste line, a fixed-interval loop:
 
 ```
 /loop 3m node pipeline/commands/watch-positions.mjs "Crystal seed"
 ```
 
-`/loop <interval> <command>` (the `/loop` skill) re-runs on that fixed interval; report only
-what changed vs the prior tick. 3–15 min matches GE fill dynamics — offers fill over minutes to
-hours, so a sub-minute loop just burns API calls. **Operating default cadence is 5m** (Ben,
-2026-07-10 — originally justified as "bounds the git churn `--sync` adds"; that rationale is DEAD,
-since the per-pass sync is zero-git and adds no churn. The cadence stands on GE fill dynamics and API
-politeness alone); use a
-looser 15m for a book of only patient standing offers, tighter 3m only for actively managing a
-live situation (a real breakdown/cut candidate you're watching resolve).
+Report only what changed vs the prior tick.
 
-**Sync each pass — UNCONDITIONAL and ZERO-GIT since 2026-07-16 (supersedes the `--sync` flag).**
+**Sync each pass — unconditional and zero-git.**
 `watch-positions.mjs` runs `sync-fills.mjs` before every pass on its own, so the booked view
-(positions.json + realised P&L) is current every tick — offers already read live off the log, so this
-refreshes the *held* basis and kills the stale-book banner mid-session. It NEVER blocks the pass on a
-sync failure (`sync · ⚠ skipped`, watch still runs off the current book). **`--sync` still parses but is
-a harmless NO-OP** (`watch-positions.mjs:55`), kept only for external callers that still pass it.
+(positions.json + realised P&L) is current every tick. It NEVER blocks the pass on a
+sync failure (`sync · ⚠ skipped`, watch still runs off the current book). `--sync` still parses as a NO-OP.
 
-**The old "ATTENDED-ONLY by contract" warning here was WRONG and has been deleted.** It stated that the
-sync "pushes to `main` on every filled pass" and that such a loop "must not be left running unattended".
-Neither is true: the local sync is zero-git and pushes nothing — publishing is exclusively the on-request
-`sync-fills.mjs --publish`. The mechanism is `runLocalSync`
-(`pipeline/lib/reconstruct/sync-invoke.mjs`), which never passes `--publish`. (`check-daemon-safety.mjs`
-is NOT the guard here — it scans `pipeline/daemons/` only, and `watch-positions.mjs` is a command, so it
-is unscanned; citing it would be right-for-the-wrong-reason.) The stale warning was actively harmful: it would make an agent
-refuse a perfectly safe unattended `/loop` in order to prevent `main` churn that cannot occur. (The
-separate, still-valid reason not to leave near-live offers unwatched is a TRADING judgment, not a git one.)
+An unattended `/loop` is git-safe: the mechanism is `runLocalSync`
+(`pipeline/lib/reconstruct/sync-invoke.mjs`), which never passes `--publish`. Leaving near-live
+offers unwatched is a TRADING judgment, not a git one.
 
 ### `--cycle` — the adaptive cycle-expectation loop (PLAN-OSCILLATION-CYCLE Chunk 4)
 

@@ -1061,5 +1061,5 @@ response an agent needs). Current per-script behavior (facts, not doctrine):
 - **`read-trajectory.mjs`** — one-word PRESET over `read-window-range.mjs --trajectory` (all flags
   forwarded); answers "how's `<item>` trending / where's it likely to be tomorrow" (PLAN-SIGNAL-RECENCY R1).
 - **`read-buy-limits.mjs`** — the rolling-4h buy-limit read per item (no args → every item bought in
-  the last 4h). **`run-loop.mjs`** — the multi-action `/loop` multiplexer (watch + screen on
-  independent cadences, scan-gated on deployable capital, a local book-refresh each watch pass).
+  the last 4h). **`run-loop.mjs`** — the self-pacing `/loop` tick (watch + screen,
+  scan-gated on deployable capital, a local sync each watch pass; `pipeline/MONITORING.md` §Cadence).

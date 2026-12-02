@@ -220,9 +220,9 @@ this table is the flow view, not a second inventory.
 - **Ben's plain-language asks route to ONE command** via skill triggers, else the generated `CLAUDE.md` table,
   most wrapped in a **skill** (`/scan`, `/positions`, `/overnight`, `/morning`, `/analyze`) that
   adds the judgment layer the script can't encode.
-- **`run-loop.mjs`** is the multiplexer: one loop runs `watch-positions.mjs` + `screen-flip-niches.mjs
-  --mode all` on independent cadences, gated on deployable capital, with a local book-refresh
-  each watch pass. Driven by `/loop`.
+- **`run-loop.mjs`** is the loop tick: `watch-positions.mjs` + `screen-flip-niches.mjs --mode all`,
+  scan gated on deployable capital, a sync per watch pass. A no-interval `/loop` drives
+  it: `# pace:` sets the next wake or STOP.
 - **`dev-server.mjs`** (LW4, localhost) serves the static app AND exposes `POST /api/scan`, so the
   app's Scan-tab "Refresh scan" runs a REAL local `screen-flip-niches.mjs --publish` (zero git).
 - **CI** (`.github/workflows/checks.yml`) runs the `pipeline/ci/` guards on every push/PR: the
