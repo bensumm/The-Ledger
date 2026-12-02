@@ -62,7 +62,7 @@ import { loadWatchlistIds } from '../lib/config/watchlist.mjs';
 import { loadMapping, loadGuide, fetchItemInputs, loadSnapshot, vol24FromInputs } from '../lib/market/marketfetch.mjs';   // vol24FromInputs (PLAN-VOL24) — corrected per-item rolling-24h volume off the in-hand ts1h
 import { readOpenPositions } from '../lib/reconstruct/positions.mjs';
 import { readExchangeLog, activeOffers, restartBlindSuspects, restingAge } from '../lib/reconstruct/offers.mjs';
-import { logSuggestions, suggestionEntry, reachableShadow, asymShadow, windowExitShadow } from '../lib/render/suggestlog.mjs';
+import { logSuggestions, suggestionEntry, reachableShadow, asymShadow, windowExitShadow, bandPopOf } from '../lib/render/suggestlog.mjs';
 import { windowStats, quantLow, quantHigh, touchedDays, reachedDays, recencySplit, RECENT_NIGHTS, hourProfile, deriveDiurnalRange, diurnalTimedLap, reachableBand, asymPair, askExitRead, askReachDecayNote, reachMarginTrigger } from '../../js/windowread.mjs';
 import { estimatePair, asymEstimate, estConfLean, dayHighFrom5m, SELL_TOP_MODELS } from '../lib/signal/estimators.mjs';   // RC-S1 (PLAN-REACHABILITY-CONSOLIDATION): the reachRelief-family estSell + asym pair, co-logged beside depthExit/reachable for the head-to-head; PC3 — SELL_TOP_MODELS validates --est-sell
 import { FLIP_NICHES } from '../../js/flip-niches.mjs';   // RC-S1: the neutral band thesis for the held-lot est/asym shadow (same convention as quote-items --positions)
@@ -904,6 +904,7 @@ async function main() {
   // (bid/band) · estSell (reachRelief) · asym (fixed-quantile); reach rides estConfidence.
   logSuggestions('watch', { mode: null, params: { targetsOnly: TARGETS_ONLY } }, [
     ...held.map(it => suggestionEntry(it.row, { itemId: it.id, cls: it.cls, verdict: heldVerdict(it), posture: wPosture,
+      bandPop: bandPopOf(it.ts5m), breakEven: it.be, lotValue: it.lotValue,
       reachable: reachableShadow(it._reachable),
       estBuy: it._estShadow ? it._estShadow.estBuy : null,
       estSell: it._estShadow ? it._estShadow.estSell : null,

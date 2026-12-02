@@ -133,8 +133,8 @@
   },
   {
     "id": "cut-trigger-level",
-    "decideBy": "2027-02-28",
-    "passTest": "BT6 cell 3 (join-cut-outcomes.mjs, PLAN-BIG-TICKET): after a breach of the production cut-trigger on a >=10m item, forward 24-72h return is lower than matched unbreached origins with the interval excluding zero (date and item clustering); null or not run by the date -> DELETE cutTrigger and the structural escalation, keep support as description",
+    "decideBy": "2027-03-30",
+    "passTest": "BT6 cell 3 (join-cut-outcomes.mjs, PLAN-BIG-TICKET): after a breach of the production cut-trigger on a >=10m item, forward 72h return is lower than matched unbreached origins with the interval wholly below zero (wider of date and item clustering; 24h/48h are context); null or not run by the date -> DELETE cutTrigger and the structural escalation, keep support as description; INSUFFICIENT -> extend the decide-by and re-run; never DELETE on INSUFFICIENT",
     "files": [
       "pipeline/lib/signal/levels.mjs",
       "pipeline/lib/thesis/watchstate.mjs"
@@ -143,7 +143,7 @@
   {
     "id": "bigticket-base-token",
     "decideBy": "2027-02-28",
-    "passTest": "BT6's pre-registered base-position stratum (join-cut-outcomes.mjs, PLAN-BIG-TICKET): top vs bottom tercile of base position at the fill differ on the arm-b outcome with the interval excluding zero; otherwise DELETE the verify-pick base token",
+    "passTest": "BT6's pre-registered base-position stratum (join-cut-outcomes.mjs, PLAN-BIG-TICKET): top vs bottom tercile of base position at the fill (in-base fills) differ on the arm-b outcome with the interval excluding zero; otherwise DELETE the verify-pick base token",
     "files": [
       "pipeline/commands/verify-pick.mjs"
     ]
@@ -170,6 +170,14 @@
     "passTest": "on logged rows carrying ownFill:true (raw mom kept): how often it fired, whether the next market print went lower, and cut-at-the-logged-price vs hold over 24-72h after tax; n will be small and is reported as such. Pre-ship rows carry no marker: join held-position rows (2026-12-01) by quickBuy == a fill price within FRESH_HOURS. Null or worse -> delete ownFillRow",
     "files": [
       "pipeline/lib/thesis/ownfill.mjs"
+    ]
+  },
+  {
+    "id": "join-cut-outcomes",
+    "decideBy": "2027-03-30",
+    "passTest": "BT6 (join-cut-outcomes.mjs, PLAN-BIG-TICKET) is frozen, --power run, then run from a worktree at its FROZEN-AT; its cell-1 VERDICT line acts: PASS -> BT9a/BT9b build the passing arm; NULL -> one BACKLOG line, BT9 closed; UNDERPOWERED -> move decideBy to the printed re-run date, BT9 closed meanwhile; INCONCLUSIVE, INSUFFICIENT or not run by the date -> BT9 closed; delete the script once every cell it decides (cell 1, cell 3 cut-trigger-level, the bigticket-base-token stratum) has a PASS/NULL result or its entry has been resolved",
+    "files": [
+      "pipeline/commands/join-cut-outcomes.mjs"
     ]
   }
 ]

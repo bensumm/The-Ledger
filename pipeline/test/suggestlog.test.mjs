@@ -20,7 +20,8 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
-import { LEDGER, suggestionEntry, liqClassOf, liquidityAtPlacement, LIQ_CLASSES, rotateLedger, readSuggestionLines, currentMonthKey, reachableShadow, windowExitShadow, excludedShadow } from '../lib/render/suggestlog.mjs';
+import { LEDGER, suggestionEntry, liqClassOf, liquidityAtPlacement, LIQ_CLASSES, rotateLedger, readSuggestionLines, currentMonthKey, reachableShadow, windowExitShadow, excludedShadow, bandPopOf } from '../lib/render/suggestlog.mjs';
+import { ownFillRow } from '../lib/thesis/ownfill.mjs';
 
 let n = 0;
 function ok(name, fn) { fn(); n++; console.log('  ✓ ' + name); }
@@ -375,6 +376,19 @@ ok('falling-excluded rows are read only on request; every other row is untouched
 ok('currentMonthKey is UTC YYYY-MM', () => {
   assert.equal(currentMonthKey(NOW), '2026-07');
   assert.equal(currentMonthKey(Date.parse('2026-01-01T00:00:00Z')), '2026-01');
+});
+
+ok('BT6 fields: momPct only when non-zero (the raw size on an own-fill row), bandPop/breakEven/lotValue when supplied', () => {
+  const plain = suggestionEntry({ mom: 'clean', momPct: 0 }, { itemId: 1 });
+  assert.ok(!('momPct' in plain) && !('bandPop' in plain) && !('breakEven' in plain) && !('lotValue' in plain));
+  const brk = { quickBuy: 100, mom: 'breakdown', momPct: 0.0123456 };
+  assert.equal(suggestionEntry(brk, { itemId: 1 }).momPct, 0.01235);
+  const own = ownFillRow(brk, [{ buyEach: 100, fillTs: 1000 }], 1000_000 + 60_000);
+  const e = suggestionEntry(own, { itemId: 1, bandPop: 20, breakEven: 102.4, lotValue: 3e7 });
+  assert.equal(e.mom, 'breakdown'); assert.equal(e.momPct, 0.01235); assert.equal(e.ownFill, true);
+  assert.deepEqual([e.bandPop, e.breakEven, e.lotValue], [20, 102, 3e7]);
+  const pts = Array.from({ length: 30 }, (_, i) => ({ avgLowPrice: i % 3 ? 5 : null, avgHighPrice: null }));
+  assert.equal(bandPopOf(pts), 16); assert.equal(bandPopOf(null), null);
 });
 
 console.log(`All ${n} checks passed.`);

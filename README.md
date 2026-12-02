@@ -60,6 +60,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
 - `f1-calibrate.mjs` — F1 calibration proposals off outcomes.json; changes nothing
 - `join-asym-outcomes.mjs` — Forward-scores the patient (asym) pair's two legs
 - `join-crash-entry.mjs` — Replays the crash-entry rules on archived dump events
+- `join-cut-outcomes.mjs` — Registered BT6 test: hold vs cut when a fresh big-ticket fill draws a Gate-2 CUT
 - `join-entry-placement.mjs` — Registered EPL2 test: does a bid deeper in the daily-low range beat the screen's band bid
 - `join-exit-ev.mjs` — Realised-gp backtest of every exit estimator
 - `join-exit-placement.mjs` — Registered EPL2b test: today's hard exit gate vs a replayed expected-net policy on archive-replayed pairs
@@ -1870,14 +1871,14 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     fill and reach is an upper bound; block R (re-run 2026-11-25): every rule's mean is negative, one cluster. Pure core
     `scoreEvent`/`contrast`/`holm`/`primaryVerdict`/`caseSeries`/`versusNothing`/`report` pinned by
     `pipeline/test/join-crash-entry.test.mjs`. `--json`, `--items N`. Inform-only, gates nothing),
-    `join-entry-placement.mjs` (EPL2 — the pre-registered entry-placement test, read-only on `placement.mjs`:
-    verdict lines for the primary (p25-of-14-daily-lows bid, capped at the band-proxy bid, vs that bid), the
-    big-ticket and below-guide registrations; the rule, FROZEN-AT sha and plan-silent readings are its header. It
-    refuses the real archive while FROZEN-AT is unfilled. `--selftest`, `--json <path>`, `--db`/`--items`),
+    `join-entry-placement.mjs` (EPL2 — the pre-registered entry-placement test, read-only on `placement.mjs`: the
+    primary, big-ticket and below-guide verdict lines; rule, sha and readings in its header),
+    `join-cut-outcomes.mjs` (BT6 — the pre-registered cut test, also reading `positions.json`, `fills.json`, the
+    ledger; rule and run order in its header),
     `join-exit-placement.mjs` (EPL2b — the pre-registered exit-gate test; rule in its header; run from a worktree),
     `join-fill-model.mjs` (EPL2d — the pre-registered fill-model validation; rule in its header),
     `join-reverse-placement.mjs` (EPL2c — the pre-registered reverse-flip test on `placement.mjs`, REL vs the lane's
-    own rule, basket-adjusted; rule and readings in its header; refuses the real archive until frozen),
+    own rule, basket-adjusted; rule and readings in its header),
     `join-window-clears.mjs` (WC2, PLAN-WINDOW-CLEAR-OUTCOMES — the window-clear ask-RUNG fill-attribution
     join, read-only. PRODUCER: the WC1 `windowExit` shadow rows on `suggestions.jsonl` (the surfaced list
     level + peak window + the daily-HIGH vs 5m-grain reach pair, logged on `quote-items.mjs --positions` /
@@ -3234,8 +3235,8 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     assignment (only big/1–10m in P or R, block R never feeding the primary), block R never getting an
     interval, and the all-conditions "beats" verdict),
     `placement.test.mjs` (EPL2a — the plan's fixtures plus a real item-day from `fixtures/placement-item-day.json`),
-    `join-entry-placement.test.mjs` (that command's `--selftest`; never the real archive),
-    `join-reverse-placement.test.mjs` (EPL2c's `--selftest`), `join-fill-model.test.mjs`, `join-exit-placement.test.mjs`, `expectedfill.test.mjs`
+    `join-entry-placement.test.mjs` (EPL2's `--selftest`),
+    `join-reverse-placement.test.mjs` (EPL2c's `--selftest`), `join-fill-model.test.mjs`, `join-exit-placement.test.mjs`, `join-cut-outcomes.test.mjs`, `expectedfill.test.mjs`
     — all auto-discovered by
     `run-tests.mjs` (below), which CI runs once
   - `pipeline/test/fixtures/replay/snapshot.json` + `golden.json` (**tracked**, P1) — the committed inputs +

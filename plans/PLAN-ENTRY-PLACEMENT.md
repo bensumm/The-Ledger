@@ -249,7 +249,7 @@ EPL3b, which needs EPL2b's verdict and Ben. Sequence: EF1 → EPL2b → review r
 - **Never edit or export from a file in EPL2c's or EPL2d's DEPS** (`placement.mjs`, `frozen.mjs`, `fillmodel.mjs`,
   `cluster-ci.mjs`, `windowread.mjs`, `quotecore.js`, …): copy private helpers (the moving-block bootstrap,
   `assertLevel`) instead. `join-entry-placement.mjs` is not edited or deleted before EPL2b's verdict.
-- **Frozen runs execute from a worktree:** `git worktree add <tmp> <FROZEN-AT>`, then the script there with `--db
+- **Frozen runs execute from a worktree:** `git worktree add <tmp> <the commit that writes the FROZEN-AT sha>` (the FROZEN-AT commit itself still holds the placeholder and refuses), then the script there with `--db
   <main checkout>/pipeline/.market-archive.sqlite` (EPL2b also `--model <main checkout>/pipeline/.cache/fill-model.json`),
   so later edits to shared modules cannot block or change a frozen test. The printed FROZEN-AT line is the proof and
   must read "matches" with no changed dependencies. Applies to EPL2c too. A refusal for changed dependencies prints

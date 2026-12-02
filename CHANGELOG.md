@@ -8,6 +8,22 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## pipeline 2026-12-01 — PLAN-BIG-TICKET BT6: the registered cut study, built, not run (no APP_VERSION bump)
+
+`pipeline/commands/join-cut-outcomes.mjs` is the measurement BT9 waits on (ruling 1). On EPL2's grid, a ≥10m item (priced
+at the origin) whose band-proxy bid fills and draws a production Gate-2 CUT within the hour scores four arms after tax:
+cut at the instabuy, hold to the 45-day base floor with an ask at the every-day rung (marked to market at the horizon),
+cut only if the Gate-2 CUT persists 30 minutes, or only if any CUT reads at `FRESH_HOURS` (Gate D included). The ask leg is weighted by the EPL2d
+fill model (sha pinned); touch-as-fill is a sensitivity. `--power` prints the arm-blind MDE first. It also prints the
+`cut-trigger-level`, `bigticket-base-token` and `own-fill-not-break` lines their provisional entries name, and cell 2
+(Ben's own ≥10m lots). FROZEN-AT is the placeholder, so a real-archive run refuses; nothing has been run on real data.
+`suggestions.jsonl` held rows gain `momPct` (raw, kept through BT18's suppression), `bandPop`, `breakEven` and
+`lotValue`. Tests: `join-cut-outcomes.test.mjs`, `suggestlog.test.mjs`.
+Ben's pre-freeze rulings: arms execute at the next 5m print; fills at or under the base floor are their own stratum;
+the tripwire reads the instabuy at or under the floor, as production does; a pass is any arm clearing every condition in
+both eras, touch-as-fill sign included. The plan gains BT19 (a rank that does not favour churn and scales with capital),
+which absorbs BACKLOG #12.
+
 ## pipeline 2026-12-01 — PLAN-BIG-TICKET BT18: the lot's own fill is not a breakdown print (no APP_VERSION bump)
 
 Ruling 8, provisional. On 11-30 the boots CUT fired on Ben's own fill: a deep bid that fills becomes the latest instasell,

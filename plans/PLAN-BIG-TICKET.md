@@ -1,6 +1,6 @@
 # PLAN-BIG-TICKET — stop the tool ordering panic cuts on big-ticket lots, then measure what to relax
 
-Status: **DRAFT v2 (2026-12-01): Ben's rulings recorded, one adversarial review folded in. BT1 shipped e54c604; BT2 shipped 84ed0d0; BT3 shipped 6833dfb; BT7 shipped 6e84a20 + 9af350c; BT4 shipped 343d9d4; BT17 shipped dc6dc46; BT5 built 2026-12-01 (local 682db41); BT18 built 2026-12-01 (sha on landing).**
+Status: **DRAFT v2 (2026-12-01): Ben's rulings recorded, one adversarial review folded in. BT1 shipped e54c604; BT2 shipped 84ed0d0; BT3 shipped 6833dfb; BT7 shipped 6e84a20 + 9af350c; BT4 shipped 343d9d4; BT17 shipped dc6dc46; BT5 built 2026-12-01 (local 682db41); BT18 built 2026-12-01 (sha on landing); BT6 built 2026-12-01, not frozen (freeze, `--power`, then a worktree run).**
 Chunk prefix `BT`. Plan slot: this is the fourth open plan (target five, `lint-budget.mjs` `PLAN_TARGET`). The first
 executor commit adds the README entry for this file (rule 8); the drafting session could create only the plan.
 
@@ -140,8 +140,8 @@ BT3 base token is description only, and no abort level defaults to the base floo
   its numbers with FROZEN-AT still reading "matches". **Wave 0 touches none of them.**
 - `join-entry-placement.mjs` is itself inside EPL2b's closure: it is not edited or moved before EPL2b's verdict.
 - **After 12-02** (ruling 5) EPL2c, EPL2b and EPL2d check DEPS and refuse from a changed main checkout. They run from
-  `git worktree add <tmp> <FROZEN-AT>` with `--db`/`--model` pointing at the main checkout, so wave 1 neither blocks
-  nor alters them. **Any EPL2 re-run after wave 1 also runs from a worktree at its FROZEN-AT**; BT8's first commit
+  `git worktree add <tmp> <the commit writing FROZEN-AT>` with `--db`/`--model` pointing at the main checkout, so wave 1 neither blocks
+  nor alters them. **Any EPL2 re-run after wave 1 also runs from a worktree at the commit writing its FROZEN-AT**; BT8's first commit
   writes that sentence into PLAN-ENTRY-PLACEMENT's build rules (it has no dependency check to refuse).
 - New study scripts import DEPS modules; they never edit or add exports to them.
 - `js/validate.mjs` is in no frozen closure, so BT17 is wave 0.
@@ -169,8 +169,9 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
 
 **BT2 — cut-trigger is context until it earns more (B). DELETE the order. SHIPPED 84ed0d0.**
 - Remove the structural-support escalation from headline alerts for lots ≥10m per unit; keep the note.
-- `provisional.json` `cut-trigger-level`, with a test of *this* level: BT6 cell 3 (below). If cell 3 is null or not
-  run by the decide-by date, DELETE `cutTrigger` and keep support as description.
+- `provisional.json` `cut-trigger-level` (decide-by 2027-03-30), with a test of *this* level: BT6 cell 3 (below).
+  Null or not run by the decide-by → DELETE `cutTrigger`, keep support as description. INSUFFICIENT → extend the decide-by and re-run;
+  never DELETE on INSUFFICIENT (ruling 4).
 - Files: `watch-positions.mjs`, `provisional.json`, `positions/SKILL.md`, `MONITORING.md`. Test: a pump-then-retrace
   daily-low fixture asserts no headline; mutation: restoring the escalation fails it.
 
@@ -249,9 +250,9 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
 - **Touch ≠ fill is asymmetric here** (arm a is a market sell, arm b a resting ask), which favours (b). Primary
   scoring weights arm b's ask leg by the EPL2d fill model through `expectedfill.mjs`; touch-as-fill is a labelled
   sensitivity. The model's sha is frozen in the header as EPL2b does.
-- **Pass bar (written before the run):** (b) − (a), or the best of (c)/(d) − (a), mean after-tax return per fill,
-  interval lower bound above zero in the pre era AND the post-09-30 era, wider of date and item cluster, 72h
-  primary, 24h and 48h as sign checks. NULL: an interval inside ±MDE → BT9 closed, BACKLOG line.
+- **Pass bar (written before the run):** any of (b), (c), (d) − (a) clearing every condition (three tries; the passing
+  arm is named and only it reopens BT9), mean after-tax return per fill, interval lower bound above zero in the pre
+  era AND the post-09-30 era, wider of date and item cluster, 72h primary, 24h and 48h as sign checks. NULL: every contrast's 72h interval inside ±MDE and spanning zero in both eras (pre-era MDE under the bar) → BT9 closed, BACKLOG line.
 - **Power.** A `--power` mode runs first and sees no arm difference: from the arm-blind variance of per-fill returns
   and the count of independent 72h blocks (about 60 post-era days gives about 20), it prints the minimum
   detectable effect. If the post-era MDE exceeds 1% of the bid, the post era prints UNDERPOWERED, the re-run date
@@ -264,6 +265,11 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
 - **Cell 3 (tests BT2's level).** After a breach of the production cut-trigger on a ≥10m item, forward 24–72h return
   against matched unbreached origins; same clustering. Decides `cut-trigger-level` only.
 - **Stratum for BT3's token:** base position at the fill, terciles, pre-registered as above.
+- **Ben's rulings, 2026-12-01 (before the freeze):** arms a, c and d decide on the read at their time and execute at
+  the next 5m avgHigh (else the next 1h avgHigh); fills with the bid at or under the 45-day base floor leave cell 1's
+  primary, pass bar and power check for a descriptive stratum; a PASS also needs the arm's touch-as-fill 72h point above
+  zero in both eras; cell 3 decides on its 72h interval alone (24h/48h are context) and prints INSUFFICIENT, never
+  DELETE, without one.
 - Also: `suggestlog` rows gain `momPct`, `bandPop`, break-even and lot value.
 - Files: the new command and test, `pipeline/lib/render/suggestlog.mjs`, README, `provisional.json`
   (`join-cut-outcomes`). Read-only against the archive.
@@ -304,6 +310,19 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
 - Test: a new string test over `momVerdict` fixtures (rising and flat regime, one-bucket underwater) asserting the
   `why` text. `check-verdict-guards.mjs` pins only the sixth argument and proves nothing here.
 - The app's `js/watch.js` keeps its own older verdict text; the app is unused, LEAVE IT.
+
+**BT19 — a rank that does not favour churn and scales with deployable capital (Ben, 2026-12-01). MEASURE, then FIX.**
+- Why: the rank orders by gp per slot-time, so thirty small flips outrank one big ticket worth more in total
+  (Primordial boots, 11-30: a large share of the day's profit from one item). With idle capital and full slots, the
+  scarce inputs are slots and decisions, not time.
+- Absorbs BACKLOG #12 (capital enters three layers: `THROUGHPUT_CAP_GP`, Path-A gp/d, digest `rankKey`; pick ONE
+  owner; its defects: Path-A reads 0/d on a fully deployed book; capEff is unbounded for dust items; rankKey is now
+  only a tie-break) and the price-keyed big-ticket fetch reserve. Respect the "do not rebuild" lines: TOP,
+  `--max-price` and `--gear-reserve` only reshuffle, and grade/rank never filter.
+- Measure first: re-rank saved scans and closed lots under a key of net per decision (or per slot-day) weighted by
+  deployable capital; report which big tickets would have entered the picks and what churn they displace.
+- Ship as a visible side-by-side rank (gate-on-error-cost: visible and cheap), with a `provisional.json` entry;
+  swap the default only when the comparison holds. Files: `admission.mjs`, the digest, `screen-flip-niches.mjs`, tests.
 
 ## Simplification (ranked by payoff over cost; none sits ahead of the fix it serves)
 
