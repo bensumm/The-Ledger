@@ -22,13 +22,13 @@
 
 ## Chores
 
-- Owner-ruled, unbuilt (PIPELINE-SEPARATION): SEP16d/e watchlist roles and `extra` wiring; SEP2 console-mutation lint; SEP9; SEP10 `pipeline/measurements/`; SEP15 gate `lint-plan-lifecycle`; SEP11a verify ledger.
-- SP2: cache the 1h series in `read-window-range` and `read-schedule`, showing staleness (owner approved). SP5: `/5m` term in the cache-warm health check.
+- Owner-ruled, unbuilt (PIPELINE-SEPARATION): SEP16d/e watchlist roles and `extra` wiring; SEP2 console-mutation lint; SEP9b/c (`capEffIntrinsic` log field, `deploy` fallback mark); SEP10 `pipeline/measurements/`; SEP15 gate `lint-plan-lifecycle`; SEP11a verify ledger.
+- `install-cache-warm-task.cmd` and FILLS-PIPELINE §12.1 say every 4h; the live task ticks faster (set by hand). A re-install regresses it and the `/5m` health term.
 - SM2 surface `awaitingRebuy` on positions and schedule (the book has it); SM5 docs sweep.
-- SC5 delete `--admission legacy` (unified is the default). SM3 tombstone check and SM4 reconcile header. `fill-surface` `possible` must use the series' real grain before any consumer (AB7; AB4 flow check and AB5 spike guard come first).
-- Name the window in the reach reason; app-import manifest test (E9); tax one-home check (E8).
-- `join-reach-outcomes`: exclude pre-E2 rows where `estSell === breakEven(estBuy)`. Capital-conditioned fetch reserves (fixed slot counts bypass the capital-aware rank). Any first-ask baseline from before the `groupCampaigns` keying fix must be re-derived.
-- UA version tokens (`js/marketfetch.js`, pipeline `marketfetch.mjs`) lag `APP_VERSION`. The value spec declares `limit`/`floor` gates that never run (`renderValueMode` runs inform specs only): run or delete them. The Finder's strategy selector (`STRAT` damp) is inert since `RATE_W` went: delete it or give it a job.
+- SC5 delete `--admission legacy` (unified is the default). SM3 retire the two BANKED lines (cosmetic: realised is the same either way). SM4: delete `reconcile-reverse-flip.mjs` or keep it (it cannot fire for a keep). `fill-surface` `possible` must use the series' real grain before any consumer (AB7; AB4 flow check and AB5 spike guard come first).
+- Name the window in the reach reason; app-import manifest test (E9).
+- `join-reach-outcomes`: exclude pre-E2 rows where `estSell === breakEven(estBuy)`. Capital-conditioned fetch reserves (fixed slot counts bypass the capital-aware rank).
+- The value spec declares `limit`/`floor` gates that never run (`renderValueMode` runs inform specs only): run or delete them. The Finder's strategy selector (`STRAT` damp) is inert since `RATE_W` went: delete it or give it a job.
 - Guards derive scope from a registry, refuse a zero-length read, and report their own count.
 
 ## Ideas (each needs a decision it would change before it becomes a plan)

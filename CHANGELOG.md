@@ -8,6 +8,26 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 0.76.9 2026-12-02 — backlog chores: cached 1h series with its age shown, /5m warm term, tax one-home pin
+
+Small owner-ruled chores from BACKLOG, no change to any verdict, gate or rank.
+- SP2: `read-window-range` and `read-schedule` read the 1h series through the screen's TTL cache
+  (`fetchTsCachedAged`, one `TS_TTL_1H` in `marketfetch.mjs`). A cache hit prints
+  `1h series cached Nm ago` in the header; a live fetch prints nothing new. `/latest` stays live.
+- SP5: the cache-warm health check also reads the newest `/5m` bucket (`WARM_THRESHOLD_5M_HOURS`). The
+  `/1h` term alone let a tick skip, and the bands walk only reaches two hours back, so skipped 5m buckets
+  were lost on the routine path. The threshold is a judgment number tied to the task interval.
+- E8: `quotecore.test.mjs` fails if a tax function is defined, or the plain `/0.98` inverse appears,
+  outside `js/money-math.js` and `js/quotecore.js`. It matches names and that one literal only.
+- SEP9a/d: `isBigTicketUnit` / `isBigTicketLot` sit beside `BIG_TICKET_GP` and every comparison goes
+  through them (pinned by the same test); the screen's laps/day ceiling imports `REFILL_WINDOWS_PER_DAY`.
+  `join-asym-outcomes` output is byte-identical before and after.
+- The app's User-Agent derives from `APP_VERSION`; the pipeline's carries no version. SM4's header
+  says what SM1 changed. BACKLOG drops the moot first-ask re-derive line.
+- SM3 checked by replay: the two BANKED lines do not double-count; retiring them leaves realised unchanged.
+- Not run on live data: the held-lot lines in `watch-positions` and `quote-items --positions` that now
+  call the predicates (the book had no open lot).
+
 ## pipeline 2026-12-02 — W3-1 live-crossability demotion deleted (no APP_VERSION bump)
 
 The digest no longer sinks a row whose live spread is uncrossable (`quickRoi <= 0`), and `spread closed now`

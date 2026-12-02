@@ -260,7 +260,7 @@ escalation sharpens confidence within the existing rule, it never widens what fi
 
 **capEff** + the **weak-deploy** flag (a big-ticket single-turn pick under ~0.5%/turn — churn
 exempt) live inline in `screen-flip-niches.mjs` (`capEfficiency`/`weakDeploy`/`digestVerdict`,
-reusing `BIG_TICKET_GP` from `js/quotecore.js`, `LIMIT_WINDOW_SEC` from `pipeline/lib/capital/limits.mjs` for the 6
+reusing `BIG_TICKET_GP` from `js/quotecore.js`, `REFILL_WINDOWS_PER_DAY` from `js/desk-cadence.mjs` for the
 laps/day ceiling, and `placement`/`diurnalPhase` from `js/windowread.mjs` + `GRADE_CUTOFFS`/
 `REACH_GRADE_CAP_FRAC` from `js/rating.mjs`); a lean `capEff`/`weakDeploy` shadow rides `suggestions.jsonl`
 for the retro-join. Everything here is **INFORM-ONLY, PLACEHOLDER (n≈0), never gates**, and — critically —

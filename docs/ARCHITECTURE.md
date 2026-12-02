@@ -59,7 +59,7 @@ structurally prevented.
 | E5 | The browser app loads and paints with all external network stubbed | `pipeline/ci/smoke-test.mjs` (headless chromium) | any page/console error or empty pane |
 | E6 | The screen funnel is behaviour-stable across refactors | replay goldens (`pipeline/test/replay.test.mjs`, `@test-only` harness) | a gate/rank/render change that moves a pinned archetype |
 | E7 | Every module/guard/path **this doc** names resolves on disk | `pipeline/ci/lint-arch.mjs` (+ `pipeline/test/lint-arch.test.mjs`) | a `code-font` file path in ARCHITECTURE.md that doesn't exist |
-| E8 | Tax/break-even math has exactly ONE home | *(proposed — a `no-tax-math-outside-quotecore/money-math` check)* | a `breakEven`/`netMargin`/`maxBuyForExit` defined outside `js/quotecore.js`/`js/money-math.js` |
+| E8 | Tax/break-even math has exactly ONE home | `pipeline/test/quotecore.test.mjs` (E8 block) | a `breakEven`/`netMargin`/`maxBuyForExit` defined outside `js/quotecore.js`/`js/money-math.js` |
 | E9 | The app-imported module set is known and acknowledged (APP_VERSION blast radius) | *(proposed — the RC-C app-import manifest test, ships with the directory hierarchy)* | a new app import of a shared module without updating the manifest |
 
 | E10 | Every auto-discovered acceptance fixture passes | `pipeline/ci/run-tests.mjs` (discovers `pipeline/test/*.test.mjs`) | any suite exiting non-zero |
@@ -72,7 +72,7 @@ structurally prevented.
 | E17 | Docs and `plans/` only shrink; provisional features expire | `pipeline/ci/lint-budget.mjs` | a doc over its ceiling, an unregistered or expired provisional feature |
 | E18 | Command tags valid, ask table current | `pipeline/ci/build-registry.mjs` | an untagged command, a stale table |
 
-E8–E9 are *proposed*: their rule is real but the guard isn't built yet. Until then they're ⚖️ judgment.
+E9 is *proposed*: its rule is real but the guard isn't built yet. Until then it's ⚖️ judgment.
 E10–E16 were absent for the whole life of this table, so seven CI-ENFORCED rules read here as ⚖️
 judgment — backwards for exactly the rules most likely to be quietly loosened. This table is now
 governed by `lint-guard-lists.mjs`, so a guard added to `checks.yml` and not added here fails CI.
@@ -86,7 +86,7 @@ important structural rule — it's what prevents the app and pipeline from diver
 
 | Concept | Home | Notes |
 | --- | --- | --- |
-| Tax / break-even / bond math | `js/quotecore.js` (`breakEven`, `maxBuyForExit`) + `js/money-math.js` (`netMargin`, `bondFee`, `tax`) | the ONE tax home (quotecore = derived, money-math = primitives; `js/money-format.js` is display-only). *(E8 proposed)* |
+| Tax / break-even / bond math | `js/quotecore.js` (`breakEven`, `maxBuyForExit`) + `js/money-math.js` (`netMargin`, `bondFee`, `tax`) | the ONE tax home (quotecore = derived, money-math = primitives; `js/money-format.js` is display-only). E8 pins it by name. |
 | Quote computation | `js/quotecore.js` (`computeQuote`) | the app + `quote-items.mjs`/`screen-flip-niches.mjs` all call it |
 | Band/window/diurnal math | `js/windowread.mjs` (`windowStats`, `hourProfile`, `windowClear`, `asymPair`, `liveAgeTag`) | the pure window-range math. `robustBand` lives in `quotecore.js` and is **NOT** re-exported here — the former "via re-export" wording was self-contradicting in its own cell AND unbuildable: `js/quotecore.js:37` imports windowread, so re-exporting back would be an import CYCLE. windowread is a PURE LEAF (imports only `money-math`), which is exactly why shared constants reach it as PARAMETERS (`liveAgeTag`'s `freshMin`) instead of imports |
 | Verdict rendering (held lots) | `pipeline/lib/market/item-context.mjs` (`renderHeldVerdict`) | ended the quote↔watch verdict fork |
