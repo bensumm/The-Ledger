@@ -8,6 +8,41 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## pipeline 2026-12-02 — PLAN-ADAPTIVE-LOOP AL2/AL3/AL5, folded: the loop paces itself and stops (no APP_VERSION bump)
+
+The monitoring loop was a fixed-interval cron: it fired every 15 minutes into an empty book, and into a book of
+deep bids that touch their level a few days in fourteen. The cost was the agent turn per tick, not the script.
+AL1 (f2b81ec) built the pure `pace()` tier engine; this lands its consumer, the driver doctrine and the fold.
+
+- **AL2, `run-loop.mjs`.** Every tick ends with `# pace: <TIER> → next wake ~Nm (why)`, or
+  `# pace: IDLE → STOP the loop … Restart: /loop node …` once the book has been empty two ticks. The wake is the
+  tier's, never sooner than the next due action, so `--watch`/`--scan` are the fastest the loop goes. The
+  recommendation is stored as `loop-state.json` `recommend`; the script schedules nothing. New glue
+  `pipeline/lib/loop/tick.mjs`; `watch-positions.mjs` writes a `pace` block into `last-report/watch.json`
+  (its own post-filter lot and alert counts, the tightest class cadence, each offer's verdict and
+  deep|committed placement), which the tick reads when it postdates the loop's last watch pass. `--status`
+  answers "should the loop start"; `--mute` holds auto-start off until an offer outside its snapshot appears.
+  One row per tick goes to `.cache/loop-ticks.jsonl`.
+- **AL3, doctrine.** `pipeline/MONITORING.md` §Cadence: run the loop under `/loop` with no interval and
+  schedule each wake off the pace line. It holds the tier table and the auto-start trigger table.
+- **AL5, skills.** `/scan`, `/positions` and `/morning` close on `run-loop.mjs --status`; `/overnight`
+  states that it never starts the loop.
+
+Where the build departs from the plan as written:
+- The plan had run-loop cache each bid's deep|committed class in `loop-state.json`. `watch.json` had no
+  machine-readable verdicts to join it to, so the watch pass now emits the whole block and no second cache exists.
+- `DRY` does not switch the watch pass off: that pass is the sync, and the sync is how a new offer is seen.
+- A loop presumed dead diffs nothing against its old snapshot, so a restart on a deep-bid book reads `DEEP`,
+  not `ACTIVE` for one tick.
+- When the tier is slower than `--watch`/`--scan` the `# next due:` line gains a `paced TIER: next wake`
+  suffix. Every other pre-existing line is byte-identical.
+
+Honest limits: every cadence in `pace.mjs` is a placeholder that prices attention, not P(fill), and nothing has
+scored them. On a book holding a thin big-ticket lot the class cadence is 3m, so the tier is `ACTIVE` and the loop
+runs at its caps: it slows only for books that are quiet by the watch pass's own classes. The auto-start doctrine
+was not exercised in a live agent session. AL4 (a cheap fill poll between ticks) was not built: BACKLOG, Ideas.
+Plan text: `git show f1b8926:plans/PLAN-ADAPTIVE-LOOP.md`.
+
 ## 0.76.8 — 2026-12-02: backlog sweep, small fixes, dead code out
 
 An audit checked every `docs/BACKLOG.md` line against the code. Fixed:

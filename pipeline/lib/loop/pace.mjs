@@ -1,14 +1,14 @@
 /**
- * pace.mjs — the adaptive-loop pacing decision (PLAN-ADAPTIVE-LOOP AL1; input/tier spec in the
- * plan §4 + README entry). ONE pure function for both directions: pace(bookState) -> { tier,
- * nextWakeMin, stop, startable, reasons, idleTicks } picks the loop cadence, and the same tier is the
- * auto-start tier (R-AL-8). RECOMMENDS only (R-AL-2) — never sleeps, schedules, spawns, writes.
- * Zero imports by design (purity pinned in pace.test.mjs). HONESTY: every cadence constant is a
- * PLACEHOLDER pricing attention, never P(fill); validation path is AL2's recommend log.
+ * pace.mjs — the adaptive-loop pacing decision. ONE pure function for both directions:
+ * pace(bookState) -> { tier, nextWakeMin, stop, startable, reasons, idleTicks } picks the loop
+ * cadence, and the same tier is the tier a loop starts at. RECOMMENDS only: never sleeps, schedules,
+ * spawns, writes. Zero imports by design (pinned in pace.test.mjs). Callers: lib/loop/tick.mjs.
+ * HONESTY: every cadence constant is a PLACEHOLDER pricing attention, never P(fill); the rows
+ * run-loop appends to .cache/loop-ticks.jsonl are what would score them.
  * A missing/stale offer `placement` reads committed, and a malformed qty stays exposure — the
- * FAST side, staleness can only slow the loop's loosening, never suppress a wake. `startable`
+ * FAST side: staleness can only slow the loop's loosening, never suppress a wake. `startable`
  * (real exposure on the book) is the auto-start predicate — TIER is not: an empty book paces as
- * DRY but must never START a loop (R-AL-7).
+ * DRY but must never START a loop.
  */
 
 export const PACE_TIERS = ['ACTIVE', 'GLANCE', 'DEEP', 'DRY', 'IDLE'];
@@ -19,7 +19,7 @@ export const PACE_DRY_FALLBACK_MIN = 30;  // DRY wake when no --scan interval is
 export const PACE_ACTIVE_FALLBACK_MIN = 5;// ACTIVE wake when no class cadence is supplied (= CADENCE_MED)
 export const PACE_CLASS_ACTIVE_MAX = 5;   // a class cadence at/under this is itself an ACTIVE trigger
 export const PACE_IDLE_TICKS = 2;         // empty-book debounce before recommending STOP
-export const PACE_DEAD_FACTOR = 2;        // presumed dead after this many missed wakes (R-AL-7)
+export const PACE_DEAD_FACTOR = 2;        // presumed dead after this many missed wakes
 
 const idx = t => PACE_TIERS.indexOf(t);
 const n = v => (Number.isFinite(v) ? v : 0);
@@ -66,8 +66,8 @@ export function pace(input = {}) {
     reasons.push(`empty ${idleTicks} ticks`);
   }
 
-  // R-AL-6: tightening jumps; loosening moves ONE tier per tick. No prevTier (fresh start,
-  // R-AL-8) takes the computed tier directly — the IDLE debounce above already guards STOP.
+  // tightening jumps; loosening moves ONE tier per tick. No prevTier (a fresh start) takes the
+  // computed tier directly — the IDLE debounce above already guards STOP.
   const prev = PACE_TIERS.includes(input.prevTier) ? input.prevTier : null;
   if (prev != null && idx(tier) > idx(prev) + 1) {
     tier = PACE_TIERS[idx(prev) + 1];
@@ -88,12 +88,11 @@ export function pace(input = {}) {
 }
 
 /**
- * loopPresumedDead(recommend, nowMs) — is the loop running? (R-AL-7)
+ * loopPresumedDead(recommend, nowMs) — is the loop running?
  * DEAD ⇔ no recommend record, an explicit stop, or more than PACE_DEAD_FACTOR wakes elapsed since
  * the record was written. `recommend` is loop-state.json's { tier, nextWakeMin, stop, at } (at =
  * epoch ms). A record with no usable at/nextWakeMin is dead — an unreadable heartbeat is no heartbeat.
  */
-// @provisional-api: consumers land in AL2 (run-loop recommend record) + AL5 (the auto-start check) — PLAN-ADAPTIVE-LOOP.
 export function loopPresumedDead(recommend, nowMs = Date.now()) {
   if (!recommend || recommend.stop === true) return true;
   const at = Number(recommend.at), wake = Number(recommend.nextWakeMin);

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * pace.test.mjs — acceptance fixtures for AL1 (PLAN-ADAPTIVE-LOOP): the pure pace() tier engine
+ * pace.test.mjs — acceptance fixtures for the pure pace() tier engine
  * + loopPresumedDead(). Everything synthetic, no live data. Run: node pipeline/test/pace.test.mjs.
  *
- * Pins (plan §5 AL1 + §9): the tier ladder ordering; empty-book DRY→IDLE progression with the
+ * Pins: the tier ladder ordering; empty-book DRY→IDLE progression with the
  * PACE_IDLE_TICKS debounce; deep-bid-only → DEEP at PACE_DEEP_MIN; alert tightens instantly from
  * any tier; held lot / dip-armed never below GLANCE; loosening ONE tier per tick (a DEEP→IDLE
  * jump in one tick FAILS here by design); awaitingRebuy never holds the loop open (R-AL-4);

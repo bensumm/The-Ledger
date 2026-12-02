@@ -52,14 +52,6 @@
     ]
   },
   {
-    "id": "adaptive-loop-pace",
-    "decideBy": "2027-01-31",
-    "passTest": "AL2 wires pace() into run-loop; otherwise delete pace.mjs",
-    "files": [
-      "pipeline/lib/loop/pace.mjs"
-    ]
-  },
-  {
     "id": "fill-surface",
     "decideBy": "2027-01-31",
     "passTest": "AB7 ships a consumer; otherwise delete with build-fill-surface.mjs",
