@@ -22,7 +22,7 @@
  */
 import assert from 'node:assert/strict';
 import {
-  reachValidator, trajectoryValidator, valueAmplitudeValidator,
+  reachValidator, reachNote, trajectoryValidator, valueAmplitudeValidator,
   runValidators, worstStatus, flags, informFlags, leanValidators, worseOf,
   REACH_MIN_DAYS, VALAMP_NEAR_LOW,
 } from '../../js/validate.mjs';
@@ -100,6 +100,10 @@ ok('a well-reached ask → pass with reach evidence', () => {
   assert.equal(r.status, 'pass');
   assert.equal(r.evidence.hit, 8, 'all 8 nights top ≥ 300');
   assert.equal(r.evidence.days, 8);
+  // the Trends tab shows a scored pass (it once filtered on /d$/, which the hour suffix broke)
+  assert.equal(reachNote(r), r.reason);
+  assert.match(r.reason, /^ask 300 reached 8\/8d \d\d–\d\dh$/);
+  assert.equal(reachNote(reachValidator(ctxReach([], { side: 'ask', level: 300 }))), null, 'a non-answer shows nothing');
 });
 ok('a rarely-reached ask (well below the caution frac, not stale) → caution', () => {
   // one mid-window night reaches 300; the rest top out 288–295. reach 1/8 = 0.125 < 0.5, spread so

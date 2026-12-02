@@ -153,12 +153,16 @@ export function reachValidator(ctx) {
   // practice the pass branch never carries it — but if the cap is ever loosened, the marker must not
   // silently vanish with the severity (the reason only reaches stdout on a non-pass, so a stale row that
   // scores pass would warn nowhere). Belt and braces, deliberately.
-  const win = ` ${String(wStart).padStart(2, '0')}–${String(wEnd).padStart(2, '0')}h`;   // local clock hours scored
+  const win = windowHours >= 24 ? ' full day' : ` ${String(wStart).padStart(2, '0')}–${String(wEnd).padStart(2, '0')}h`;   // local clock hours scored
   const reason = (status === 'pass'
     ? `${side} ${level} ${verb} ${hit}/${n}d${win}`
     : `${side} ${level} ${verb} only ${hit}/${n}d${win}`) + staleTail;
   return { key, status, reason, evidence };
 }
+
+/* reachNote(r): the reach reason worth showing — every non-pass, and a SCORED pass; a pass-shaped
+   non-answer (abstain: no series, thin sample) shows nothing. */
+export const reachNote = r => (r && r.reason && (r.status !== 'pass' || !r.abstain)) ? r.reason : null;
 
 // --- floorValidator ---------------------------------------------------------------------------
 // The floor + typical-swing math itself lives in js/termstructure.mjs (its own PLACEHOLDERs); these

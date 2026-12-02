@@ -85,13 +85,13 @@ export const DAEMONS = [
     description: 'cache-warm guard — keeps the /1h SQLite market archive full so PLAN-LANE-ADMISSION ' +
       "Path-A's margin doesn't degrade. Cheap check (newest /1h bucket age) on every ensure(); expensive " +
       'backfill (loadAll24hRolling + loadBands) only when the newest bucket is older than ' +
-      'WARM_THRESHOLD_HOURS (3h — kept BELOW the 4h Task Scheduler tick so the lag stays bounded). Keeps ' +
+      'WARM_THRESHOLD_HOURS (3h — above the 105-min Task Scheduler tick, so one missed tick still triggers). Keeps ' +
       'the LEADING EDGE current only; repairing holes already in the archive is the separate deliberate ' +
       'job pipeline/commands/backfill-archive.mjs. ZERO-GIT by construction (archive/marketfetch reads + ' +
       'backfills only; never imports sync-fills.mjs).',
     kind: 'guard',
     local: true,
-    trigger: 'Opportunistic ensure() at the top of scan/positions/loop + one Windows Task Scheduler tick every ~4h (deduped via the heartbeat).',
+    trigger: 'Opportunistic ensure() at the top of scan/positions/loop + one Windows Task Scheduler tick every 105 min (deduped via the heartbeat).',
     // Tolerant of the Chunk-4 module not existing yet: dynamic-import inside try/catch so this
     // registry lands and is import-safe BEFORE cache-warm.mjs is written. Once Chunk 4 ships
     // pipeline/daemons/cache-warm.mjs (exporting healthCheck()/start()), these delegate to it with

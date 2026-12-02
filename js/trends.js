@@ -5,7 +5,7 @@ import { fmt, fmtP, pad2, fmtHour, sgn } from './money-format.js';
 import { svgLine, svgBars } from './charts-static.js';
 import { createChart } from './charts-interactive.js';                                  // CL: interactive chart (diurnal viz)
 import { hourProfile, deriveDiurnalRange, windowStats, windowReliability, fitWindowMismatchNote, displayFitNights, WINDOW_RELIABLE_NIGHTS } from './windowread.mjs';   // shared diurnal peak-timing math (same module the console uses); windowStats → the daily series driftExitFrom's slopes read (Chunk 5); windowReliability (DT4b) → the split-half gate on the ★ badge, the SAME verdict the console gates hour-display on (hourConcentration was dropped here 2026-08-10 — measured non-discriminator, see renderDiurnal)
-import { reachValidator, floorValidator, trajectoryValidator } from './validate.mjs';   // TV: validator notes split across their viz (inform-only)
+import { reachValidator, reachNote, floorValidator, trajectoryValidator } from './validate.mjs';   // TV: validator notes split across their viz (inform-only)
 import { termStructure } from './termstructure.mjs';                         // TV: durable multi-week floor/ceiling/typical-swing + trajectory shape (shared)
 import { diurnalForecast, fmtEta, driftExitFrom } from './forecast.mjs';                    // TV: forward 24h projection off the daily rhythm (shared, provisional n≈0); driftExitFrom (PLAN-OSCILLATION-CYCLE Chunk 5) — the drift-adjusted exit LEVEL beside the forecast readout
 import { fetchGuideSeries, resolveItem, resolveId, searchCatalog, rebuildDatalist, coarseTrend, refineTrend, vol24Of } from './market.js';   // vol24Of (0.74.2) — the ONE home for STATE.VOL24 → daily volume, so the head can't fork the absent-means-zero rule
@@ -414,8 +414,7 @@ function renderDiurnal(profSeries, qrow, it, showAnalysis){
         const level=side==='bid'?dr.bid:dr.ask; if(level==null) continue;
         try{
           const r=reachValidator({intraday:{ts1h:profSeries, reach:{side, level}}});
-          if(r && r.reason && r.status!=='pass') notes.push(r.reason);
-          else if(r && r.reason && /d$/.test(r.reason)) notes.push(r.reason);   // a scored pass ("ask N reached X/Yd")
+          const note=reachNote(r); if(note) notes.push(note);
         }catch(_){ }
       }
       if(notes.length) reachEl.innerHTML='<b>Reach</b> <span class="mini">(inform-only)</span> — '+notes.map(n=>'<span class="mini">'+n+'</span>').join(' · ');
