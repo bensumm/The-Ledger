@@ -21,7 +21,6 @@
  * mode TWICE: reading two of the declaration forms hid a three-way clash on `AC1`, and scanning only
  * `plans/` hid five more (incl. `O1`) by skipping the corpus's biggest declarer. Widen the reader
  * before trusting a clean run — the count is a floor, never a total.
- * Full design + limits: README's `lint-plan-refs.mjs` entry, the ONE home.
  *
  * CLI:
  *   node pipeline/ci/lint-plan-refs.mjs                   every reference resolves (CI mode)

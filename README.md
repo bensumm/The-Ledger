@@ -104,7 +104,7 @@ One line per file; `git ls-files` is the truth, this is the purpose index. A mod
 - `js/state.js` — the one exported `STATE` object (all shared mutable state), constants, persistence, diagnostics, `APP_VERSION`
 - `js/money-math.js` — the tax/margin/bond math: `tax()`, `netMargin`, `netMarginQty`, the one bond exception (`BOND_ID`/`isBond`/`bondFee`: tax-free, 10%-of-guide retrade fee), `clamp`, `now`; node and app import it
 - `js/money-format.js` — gp/number display formatting (`fmt*`, `parseGp`, `grade`), plus `fmtHourRange`, which labels a window in both local and UK hours
-- `js/charts-static.js` — fixed-size inline SVG `svgLine`/`svgBars` (Trends seasonality charts, quote sparkline)
+- `js/charts-static.js` — fixed-size inline SVG `svgLine`/`svgBars` (Trends seasonality charts)
 - `js/charts-interactive.js` — `createChart(container, opts)`: the reusable pan/zoom/hover SVG chart; consumed by `trends.js` (recent movement, price history, diurnal timing, forecast cone)
 - `js/marketfetch.js` — the browser fetch layer: one timeout-guarded `jget` and one cached series/24h store
 - `js/market.js` — price/guide fetch and Finder scoring (bond-aware margin); `vol24Of(id)` is the ONE reader of `STATE.VOL24` (absent id in a present `/24h` map = traded zero; null = map unusable)
@@ -115,10 +115,10 @@ One line per file; `git ls-files` is the truth, this is the purpose index. A mod
 - `js/reach-surface.mjs` — `buildReachSurface`/`surfaceProb`/`surfaceShape`: the empirical p(ask, H) surface for one item from its 1h archive; reach bounds fill from above as a working bound, never a theorem
 - `js/exit-ev.mjs` — turns a reach surface into a price: `evCurve`, `askStar` (argmax over a plateau, shown as a band), `askForHorizon` (test-only), `horizonForAsk`; `askStar` LOST the realized-gp backtest (`join-exit-ev.mjs`), so never price an offer off it; consumed by `read-exit-surface.mjs`
 - `js/windowread.mjs` — pure window-range/reach math shared by the CLIs and the app: `windowStats`, `hourProfile`/`deriveDiurnalRange`, `diurnalTimedLap`, `windowReliability`, `askExitRead`/`reachMargin`/`reachMarginTrigger`, `avgBoundRead`, `softBuyRead`, `floorCeilingTrack`, `trajectoryRead`, `computeReality`, `asymPair`, `demandPressure`/`reachableBand`; dependency-free leaf (callers inject formatters)
-- `js/forecast.mjs` — the pure 12h/24h diurnal+trend forecast over an `hourProfile`, plus `driftAdjustedExit`, `driftExitFrom` and `oscillationVsKnife` (no production caller; its leg-count label depends on window length, see its header)
+- `js/forecast.mjs` — the pure 12h/24h diurnal+trend forecast over an `hourProfile`, plus `driftAdjustedExit`, `driftExitFrom` and `oscillationVsKnife` (the last has no production caller; its leg-count label depends on window length, see its header)
 - `js/validate.mjs` — validator registry `(ctx) -> {status: pass|caution|reject}` (`reachValidator`, `floorValidator`/`durableFloorRead`, `trajectoryValidator`, `limitValidator`, `dipPostureValidator`, `runValidators` gate vs inform); app-imported via `trends.js`, so a change needs the smoke test and the `APP_VERSION` rule
-- `js/termstructure.mjs` — pure multi-day term structure over a daily-mid series (`termStructure`, durable floor/ceiling, `classifyTrajectory`, `basePosition`); not app-imported
-- `js/valuescreen.mjs` — gate/rank/tier math for the `--mode value` flip-niche (`valueRanges`/`valueScore`/`deployUnits`/`valueGate`/`valueTier`); imports only `tax`
+- `js/termstructure.mjs` — pure multi-day term structure over a daily-mid series (`termStructure`, durable floor/ceiling, `classifyTrajectory`, `basePosition`); app-imported via `trends.js` (smoke + `APP_VERSION`)
+- `js/valuescreen.mjs` — gate/rank/tier math for the `--mode value` flip-niche (`valueRanges`/`valueScore`/`deployUnits`/`valueGate`/`valueTier`); imports `tax` and `ACTIONABLE_WINDOWS_PER_DAY`
 - `js/desk-cadence.mjs` — the one home of `REFILL_WINDOWS_PER_DAY` (6) and `ACTIONABLE_WINDOWS_PER_DAY` (2); a zero-import leaf; moving the second invalidates `MIN_GPD`'s calibration
 - `js/reverseflip.mjs` — gate/edge math for `--mode reverse` (`invertedRegimeGate`, `reverseFlipEdge`, `reverseFlipGate`, thin-big-ticket guards, cycle-state notes); no fetch/fs
 - `js/held-item-strategy.mjs` — pure path engine for held items (`enumeratePaths`, `weighPaths`); decision support, never an alert input
@@ -228,7 +228,7 @@ One line per file; `git ls-files` is the truth, this is the purpose index. A mod
 - `pipeline/lib/capital/freed-capital.mjs` — pure freed-capital detector for the watch loop (surface-only)
 - `pipeline/lib/capital/limits.mjs` — pure GE buy-limit window math (`read-buy-limits.mjs` is its CLI)
 - `pipeline/lib/capital/ownedledger.mjs` — owned-item registry store and the pure owned-qty fold (`computeOwnedQty`, `keepIds`, `keepMisclassificationRisks`)
-- `pipeline/lib/config/chores.mjs` — `dueChores`/`runChores`: recurring upkeep the tool tracks itself (runs `backup-data.mjs` when due, announces stale outcomes after a local sync); `COFFER_NO_CHORES` opts out
+- `pipeline/lib/config/chores.mjs` — `dueChores`/`runChores`: recurring upkeep the tool tracks itself (runs `backup-data.mjs` when due, announces stale outcomes after a local sync); `COFFER_NO_CHORES` opts out; skipped under `CI` and in a linked worktree
 - `pipeline/lib/config/watchlist.mjs` — the ONE reader of `watchlist.json` + `watchlist-meta.json` (`loadWatchlistIds`/`Entries`/`Names`, options `{map, root, tolerant}`); a bad file degrades to empty, an object entry throws `WatchlistFormatError` unless `tolerant` (then one stdout banner per process)
 - `pipeline/lib/ignored.mjs` — the merch-book quarantine reader/matcher for `ignored-items.json` (a view filter, never a deletion)
 - `pipeline/lib/loop/pace.mjs` — the adaptive-loop pacing decision: pure `pace(bookState)` over the ACTIVE/GLANCE/DEEP/DRY/IDLE ladder and `loopPresumedDead`; recommends only, imports nothing, `startable` (real exposure) is the auto-start predicate; consumed by `run-loop.mjs` via `tick.mjs`
@@ -249,7 +249,7 @@ One line per file; `git ls-files` is the truth, this is the purpose index. A mod
 - `pipeline/lib/market/printed-at.mjs` — AB1 atom of the ask-fill surface (`printedAt`, tristate); its own walk, separate from `js/forward-reach.mjs`
 - `pipeline/lib/market/probes.mjs` — probe-module loader and stage-keyed runner (PM1)
 - `pipeline/lib/market/warm-term-structure.mjs` — builds a warm multi-week term structure from a fresh 1h `/timeseries`
-- `pipeline/lib/paths.mjs` — `REPO_DIR` (a worktree resolves to itself, so a bare sync never writes another checkout's book) and shared path constants
+- `pipeline/lib/paths.mjs` — `REPO_DIR` (a worktree resolves to itself, so a bare sync never writes another checkout's book) (`--repo-dir` overrides)
 - `pipeline/lib/reconstruct/campaigns.mjs` — shared sell/buy campaign reconstruction (WC2), used by `join-outcomes.mjs` and `join-window-clears.mjs`
 - `pipeline/lib/reconstruct/fill-placement.mjs` — pure calibration core of `analyze-fill-placement.mjs`
 - `pipeline/lib/reconstruct/logblind.mjs` — restart-blindness detector for the monitor and watch headers (LH2)
@@ -302,7 +302,7 @@ One line per file; `git ls-files` is the truth, this is the purpose index. A mod
 - `pipeline/ci/lint-skills.mjs` — heuristic linter over every `SKILL.md`
 - `pipeline/ci/lint-comments.mjs`, `comment-budget.json` — the comment-doctrine ratchet (comment volume only falls)
 - `pipeline/ci/lint-budget.mjs`, `doc-budget.json`, `provisional.json` — doc-size and plan-count ceilings that only come down (`--bless` after trimming) and expiry dates for inform-only features; gating
-- `pipeline/ci/lint-guard-lists.mjs` — every `pipeline/ci/*.mjs` the `checks` job runs is named in each doc that enumerates that job
+- `pipeline/ci/lint-guard-lists.mjs` — every `pipeline/ci/*.mjs` the `checks` job runs is named in each doc that enumerates that job, and named `pipeline/ci/` paths exist
 - `pipeline/ci/lint-plan-refs.mjs`, `plan-folded.json` — plan-reference gate: every `PLAN-<NAME>` token in scanned source/docs must resolve to `plans/` or the grandfathered baseline (a ratchet over deletions; skips `CHANGELOG.md`, `docs/LORE.md`, `pipeline/{test,experiments}`); `--refs X` BEFORE deleting a plan, `--unused`, `--bless` (refuses new names without `--force`), `--collisions` (non-gating chunk-id reuse); a bare family stem reads as a plan name and fails
 - `pipeline/ci/build-registry.mjs` — generates the CLAUDE.md ask table and the `## Commands` list below from each command's `@does`/`@ask`/`@read` tags; fails when stale
 - `pipeline/ci/lint-plan-lifecycle.mjs`, `report-branches.mjs` — NON-GATING reports the `/cleanup` skill reads (plans past fold-in; branch and worktree facts); never wired into `checks.yml`
@@ -315,58 +315,8 @@ One line per file; `git ls-files` is the truth, this is the purpose index. A mod
 - `pipeline/experiments/`: `flow-crossover-study.mjs`, `volume-vs-band-study.mjs`, `edge-map-study.mjs` (+ `edge-map-lib.mjs`), `floor-strategy-study.mjs`, `range-persistence-study.mjs`, `dt4-window-gate-study.mjs`, `exit-pace-study.mjs` — read-only archive studies, each with `FLOW-CROSSOVER-`/`VOLUME-VS-BAND-`/`EDGE-MAP-`/`FLOOR-STRATEGY-`/`RANGE-PERSISTENCE-`/`DT4-WINDOW-GATE-`/`EXIT-PACE-FINDINGS.md` beside it (flow crossover: clean null; "at its N-day low" is not a buy signal; read the RANGE-PERSISTENCE correction first); edge-map caches `.cache/edge-map-panel.jsonl`
 - `pipeline/experiments/`: `avghigh-bias-study.mjs`, `break-size-study.mjs`, `falling-exclusion-study.mjs`, `hold-duration-lane-study.mjs`, `reverse-flip-window-study.mjs`, `reverse-gate-study.mjs`, `weekday-phase-confound-study.mjs`, `wpc-label-study.mjs`, `dl-flush-replay.mjs`, `wk1-weekday-split-study.mjs`, `wk2-period-phase-universe.mjs`, `wk3-class-cycle-study.mjs`, `amp-cycle-reproduction.mjs` — single-question studies, each header names its question (`wk1`/`amp` need `git checkout 09cbdbc`)
 - `pipeline/experiments/frozen-market.mjs` — preload that records or replays every fetch and pins the clock (PLAN-LEAN LN0 snapshot tooling)
-- `pipeline/test/*.test.mjs` — fixture-pinned suites auto-discovered by `run-tests.mjs`; each pins the module of the same name (add `.test.mjs`): `admission`, `analyze`, `archive-series`, `archive`, `backfill-archive`, `book-model`, `build-registry`, `cache-warm`, `campaigns`, `capital-utilization`, `check-dead-exports`, `cli`, `compose`, `crash-entry`, `cyclewatch`, `derive-cash-tiers`, `digest-extras`, `dislocation`, `emit`, `estimators`, `exit-ev`, `expectedfill`, `f1-calibrate`, `fill-placement`, `fill-surface`, `flip-niches`, `forecast`, `freed-capital`, `gatecandidates`, `guideanchor`, `held-item-strategy`, `holdthesis`, `hourly-lmh`, `ignored`, `item-context`, `join-crash-entry`, `join-entry-placement`, `join-exit-ev`, `join-exit-placement`, `join-fill-model`, `join-reverse-placement`, `joinreachbasis`, `joinwindowclears`, `ledgercore`, `levels`, `limits`, `lint-arch`, `lint-comments`, `lint-docs`, `lint-plan-lifecycle`, `lint-plan-refs`, `lint-skills`, `logblind`, `money-math`, `move-lib-cluster`, `offers`, `ownedledger`, `ownfill`, `pace`, `patha`, `placement`, `plan`, `printed-at`, `probes`, `quotecore`, `range-position`, `rating`, `reach-surface`, `reachability`, `read-exit-surface`, `read-rows`, `reconcile-reverse-flip`, `reconstruct`, `recovery`, `render`, `replay`, `report-branches`, `retrojoin`, `reverseflip`, `reverseflipstate`, `sessionthesis`, `stalebid`, `staleexit`, `statetransition`, `structural-admission`, `suggestlog`, `sync-fills`, `table`, `termstructure`, `trendcore`, `trigger-alerts`, `validate`, `valuescreen`, `velocity`, `velocitytag`, `verify-pick`, `watchcore`, `watchlist-report`, `watchstate`, `windowread`
-- `pipeline/test/admit-min-net.test.mjs` — the per-niche displayed-net
-- `pipeline/test/admit-skip-asym.test.mjs` — the `admitSkip` ledger row
-- `pipeline/test/alert-cause.test.mjs` — one cause per held alert, the
-- `pipeline/test/archive-6h-pin.test.mjs` — pins AF5b's 6h read
-- `pipeline/test/askexitread.test.mjs` — pins askExitRead
-- `pipeline/test/bandedge.test.mjs` — pins the Bar E ROBUST BAND
-- `pipeline/test/bigticket-base.test.mjs` — verify-pick's base token
-- `pipeline/test/cache-warm-hook.test.mjs` — the opportunistic cache-warm
-- `pipeline/test/capeff-digest.test.mjs` — business requirements pinned
-- `pipeline/test/check-imports-scanner.test.mjs` — pins the UNBOUND-CONSTANT
-- `pipeline/test/daemon-safety.test.mjs` — fail-path proofs for
-- `pipeline/test/daemons.test.mjs` — the daemon subsystem
-- `pipeline/test/dipposture.test.mjs` — pins DP1 (dip DIRECTION, not
-- `pipeline/test/diurnal-recency-replay.test.mjs` — Layer B (retrospective replay)
-- `pipeline/test/drop-accounting.test.mjs` — : the drop-accounting
-- `pipeline/test/dt4-timedlap-coverage.test.mjs` — DT4, the §7 DATA-guarantee CI
-- `pipeline/test/dwell.test.mjs` — pins formatDwell (emit.mjs)
-- `pipeline/test/estimator-orientation.test.mjs` — the LIVE-PAIR ORIENTATION
-- `pipeline/test/expunitsovernight.test.mjs` — pins expUnitsOvernight
-- `pipeline/test/fade-alert.test.mjs` — pins watch-positions.mjs's
-- `pipeline/test/fade-outcomes.test.mjs` — pins join-fade-outcomes.mjs's
-- `pipeline/test/fetchcache.test.mjs` — pins FC1, the opt-in
-- `pipeline/test/guard-lists.test.mjs` — acceptance tests for
-- `pipeline/test/lint-skills-scope.test.mjs` — fail-path proofs for
-- `pipeline/test/loadbands.test.mjs` — PERF-1 (2026-07-19)
-- `pipeline/test/lookback-guard.test.mjs` — read-window-range.mjs
-- `pipeline/test/monitor.test.mjs` — pins the ARCH-1 tombstone
-- `pipeline/test/oscillation-cycle.test.mjs` — pins Chunk 1: the
-- `pipeline/test/oscillation-render.test.mjs` — pins Chunk 5: the
-- `pipeline/test/oscillation-thesis.test.mjs` — pins Chunk 6: the per-thesis
-- `pipeline/test/pathpersist.test.mjs` — the V2-P4b path-dominance
-- `pipeline/test/patient-cell.test.mjs` — PP2 : the PATIENT alternative
-- `pipeline/test/process-guards.test.mjs` — the self-checking chores, the
-- `pipeline/test/projecttrajectory.test.mjs` — pins the shared
-- `pipeline/test/reality-render-coverage.test.mjs` — Chunk 2b coverage guard
-- `pipeline/test/rebid.test.mjs` — pins the COD-3 cut-and-rebid
-- `pipeline/test/retired-flag.test.mjs` — the retired `the retired
-- `pipeline/test/reverse-flip-cli.test.mjs` — round-trip the two declare-*
-- `pipeline/test/reverseflip-surfacing.test.mjs` — pins RF4 : the reverse-flip
-- `pipeline/test/run-tests-silence.test.mjs` — the runner must not pass a
-- `pipeline/test/schedule.test.mjs` — pins read-schedule.mjs
-- `pipeline/test/sf3-volsrc.test.mjs` — pins SF-3 (the
-- `pipeline/test/subfloor.test.mjs` — pins the P6c EMPTY-RESULT
-- `pipeline/test/survivemode.test.mjs` — pins surviveMode (P1).
-- `pipeline/test/symmetric-matching.test.mjs` — : matchTrades pairs sell->buy
-- `pipeline/test/thesisframe.test.mjs` — acceptance fixtures (TF1
-- `pipeline/test/validateslots.test.mjs` — pins LH1's slot-state
-- `pipeline/test/verdictpersist.test.mjs` — : the persistence-gated
-- `pipeline/test/vol24.test.mjs` — pins the rolling-24h volume
-- `pipeline/test/watch-reserve.test.mjs` — the BAND stack's watchlist
-- `pipeline/test/watchlist-permission.test.mjs` — the standing pin on
+- `pipeline/test/*.test.mjs` — fixture-pinned suites auto-discovered by `run-tests.mjs`; each pins the module it is named for (add `.test.mjs`): `admission`, `analyze`, `archive-series`, `archive`, `backfill-archive`, `book-model`, `build-registry`, `cache-warm`, `campaigns`, `capital-utilization`, `check-dead-exports`, `cli`, `compose`, `crash-entry`, `cyclewatch`, `derive-cash-tiers`, `digest-extras`, `dislocation`, `emit`, `estimators`, `exit-ev`, `expectedfill`, `f1-calibrate`, `fill-placement`, `fill-surface`, `flip-niches`, `forecast`, `freed-capital`, `gatecandidates`, `guideanchor`, `held-item-strategy`, `holdthesis`, `hourly-lmh`, `ignored`, `item-context`, `join-crash-entry`, `join-entry-placement`, `join-exit-ev`, `join-exit-placement`, `join-fill-model`, `join-reverse-placement`, `joinreachbasis`, `joinwindowclears`, `ledgercore`, `levels`, `limits`, `lint-arch`, `lint-comments`, `lint-docs`, `lint-plan-lifecycle`, `lint-plan-refs`, `lint-skills`, `logblind`, `money-math`, `move-lib-cluster`, `offers`, `ownedledger`, `ownfill`, `pace`, `patha`, `placement`, `plan`, `printed-at`, `probes`, `quotecore`, `range-position`, `rating`, `reach-surface`, `reachability`, `read-exit-surface`, `read-rows`, `reconcile-reverse-flip`, `reconstruct`, `recovery`, `render`, `replay`, `report-branches`, `retrojoin`, `reverseflip`, `reverseflipstate`, `sessionthesis`, `stalebid`, `staleexit`, `statetransition`, `structural-admission`, `suggestlog`, `sync-fills`, `table`, `termstructure`, `trendcore`, `trigger-alerts`, `validate`, `valuescreen`, `velocity`, `velocitytag`, `verify-pick`, `watchcore`, `watchlist-report`, `watchstate`, `windowread`
+- `pipeline/test/<name>.test.mjs`, cross-module suites (each header states what it pins): `admit-min-net`, `admit-skip-asym`, `alert-cause`, `archive-6h-pin`, `askexitread`, `bandedge`, `bigticket-base`, `cache-warm-hook`, `capeff-digest`, `check-imports-scanner`, `daemon-safety`, `daemons`, `dipposture`, `diurnal-recency-replay`, `drop-accounting`, `dt4-timedlap-coverage`, `dwell`, `estimator-orientation`, `expunitsovernight`, `fade-alert`, `fade-outcomes`, `fetchcache`, `guard-lists`, `lint-skills-scope`, `loadbands`, `lookback-guard`, `monitor`, `oscillation-cycle`, `oscillation-render`, `oscillation-thesis`, `pathpersist`, `patient-cell`, `process-guards`, `projecttrajectory`, `reality-render-coverage`, `rebid`, `retired-flag`, `reverse-flip-cli`, `reverseflip-surfacing`, `run-tests-silence`, `schedule`, `sf3-volsrc`, `subfloor`, `survivemode`, `symmetric-matching`, `thesisframe`, `validateslots`, `verdictpersist`, `vol24`, `watch-reserve`, `watchlist-permission`
 
 ## Map of the repo
 

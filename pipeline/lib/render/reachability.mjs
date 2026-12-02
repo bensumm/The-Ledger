@@ -1,7 +1,7 @@
 /* reachability.mjs — the reachability head-to-head SCORER (RC, PLAN-REACHABILITY-CONSOLIDATION).
  *
  * Scores each co-logged exit estimator's predicted ASK forward against the 1h archive: was it reached,
- * and how far above it did the market go. Result + limits: README's join-reach-outcomes.mjs entry.
+ * and how far above it did the market go. Result + limits: the join-reach-outcomes.mjs header.
  *
  * ⚠ DO NOT re-target this at the realized sell, which is what the plan specified. A GE sell executes AT
  * the ask you typed and you type the tool's suggestion, so the executed price largely reproduces the last

@@ -1,8 +1,8 @@
 {
   "plans": 5,
   "docs": {
-    "CLAUDE.md": 18450,
-    "README.md": 79914,
+    "CLAUDE.md": 18433,
+    "README.md": 77446,
     "PLAN.md": 6081,
     "pipeline/MONITORING.md": 62884,
     "pipeline/FILLS-PIPELINE.md": 74678,
@@ -10,7 +10,7 @@
     "docs/FLOW.md": 15502,
     "docs/GLOSSARY.md": 13001,
     "docs/LORE.md": 11935,
-    "docs/MARKET-ANALYSIS.md": 101953,
+    "docs/MARKET-ANALYSIS.md": 101949,
     "docs/PLANNING.md": 6651,
     "docs/SIGNAL-AUDIT.md": 44867,
     "docs/SKILL-TRIAGE.md": 18533,

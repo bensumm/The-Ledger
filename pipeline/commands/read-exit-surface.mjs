@@ -16,7 +16,7 @@
  * deployed estimator sees inputs this surface does not build.
  *
  * Inform-only. Gates nothing, writes nothing but its report dump. Every parameter is operator-owned
- * and printed beside the number it moved. Limits + what the gate measured: README's entry.
+ * and printed beside the number it moved. Limits + what the gate measured: this header.
  *
  * Usage:
  *   node pipeline/commands/read-exit-surface.mjs "<item or id>" [...more]

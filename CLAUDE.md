@@ -67,7 +67,7 @@ import `js/quotecore.js`, so their numbers match the app's.
 1. **A skill first.** `/scan`, `/positions`, `/overnight`, `/morning`, `/book`, `/schedule`, `/analyze` and `/cleanup`
    list their trigger phrases in their descriptions; a matching ask runs the skill, never its bare script.
 2. **Otherwise this table**, generated from the `@ask` lines in `pipeline/commands/` by `build-registry.mjs --write`
-   (edit the tag, never the table). A command's limits: its header and README entry. Read a caveat here before
+   (edit the tag, never the table). A command's limits: its header. Read a caveat here before
    quoting the number.
 
 <!-- registry:asks -->

@@ -6,7 +6,7 @@
 // from the ONE shared builder in lib/signal/watchlist-report.mjs.
 //
 // TWO KNOWN DIVERGENCES from the scan's watchlist pass, both deliberate: no `--archive-regime` seam
-// (6h is always live) and no `--vol-source`/config resolution (always rolling). Full note: README.
+// (6h is always live) and no `--vol-source`/config resolution (always rolling).
 //
 // Usage: node pipeline/commands/read-watchlist.mjs
 //          [--verbose] [--json] [--band-hours N]

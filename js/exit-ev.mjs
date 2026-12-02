@@ -7,7 +7,7 @@
  * charged to the MISS branch ONLY (on both it is a constant at fixed H and moves nothing); the miss
  * payoff is per-cell, which prices at or ABOVE the unconditional form rather than below; and a
  * maximum on the last SCORED z is a refusal, not a price. Why, and the measured directions:
- * README's `exit-ev.mjs` entry.
+ * the `exit-ev.test.mjs` header.
  */
 import { tax } from './money-math.js';
 import { surfaceProb } from './reach-surface.mjs';

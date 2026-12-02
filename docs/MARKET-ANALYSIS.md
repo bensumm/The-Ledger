@@ -776,7 +776,7 @@ reads it — and chunk 4's backtest (`join-exit-ev.mjs`) measured that EV-maximi
 net gp and found it BEATEN by a deployed incumbent, so treat the surface as a description of where a
 level sits, never as a price to quote. Two rules carry out of its gate (the folded PLAN-REACH-SURFACE §1c — `git show bdea911:plans/PLAN-REACH-SURFACE.md`, the ONE home for the
 numbers): a probability target answers "how long", never "how much", so a p≥pTarget level is not a price;
-and the argmax sits on a plateau, so it is quoted as a band. Its behaviour and limits: README's entry.
+and the argmax sits on a plateau, so it is quoted as a band. Its behaviour and limits: its header.
 
 **"Reached" is the 1h bucket AVERAGE crossing a level — not a ceiling on a resting order; read the
 PERCENTILE PLACEMENT alongside it (Finding 3, 2026-07-17; AC4a shipped the placement read).**
