@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-/* lint-budget.mjs — size ceilings that only come DOWN, and expiry dates on provisional features.
+/* lint-budget.mjs — size ceilings that come DOWN by default, and expiry dates on provisional features.
  *
  *   node pipeline/ci/lint-budget.mjs           check (CI)
  *   node pipeline/ci/lint-budget.mjs --bless   lower ceilings to current size (never raises one)
+ *   node pipeline/ci/lint-budget.mjs --raise <file> --reason "<why>"   owner-approved allowance:
+ *     lifts that ceiling to the file's current size and records it in doc-budget.json `allowances`
  *
  * (1) Every doc in `docs` has a byte ceiling: adding a line means removing one.
  * (2) `plans` caps the number of files in plans/; --bless never lowers it below PLAN_TARGET (CLAUDE.md 13d).
@@ -29,7 +31,7 @@ export function checkDocs(budget, sizeOf, planCount) {
   const bad = [];
   for (const [f, cap] of Object.entries(budget.docs)) {
     const n = sizeOf(f);
-    if (n != null && n > cap) bad.push(`${f}: ${n} bytes, ceiling ${cap} — remove ${n - cap} bytes (encode it or cut it)`);
+    if (n != null && n > cap) bad.push(`${f}: ${n} bytes, ceiling ${cap} — cut ${n - cap} bytes of real content, or ask the owner for an allowance (--raise ${f} --reason "...")`);
   }
   if (planCount > budget.plans) bad.push(`plans/: ${planCount} files, ceiling ${budget.plans} — finish or delete one first`);
   return bad;
@@ -50,6 +52,16 @@ export function checkProvisional(entries, markedFiles, existing, todayMs) {
   return bad;
 }
 
+export function raiseCeiling(budget, file, size, reason, date) {
+  if (!reason || !reason.trim()) throw new Error('--raise needs --reason "<owner-approved why>"');
+  if (budget.docs[file] == null) throw new Error(`${file}: no ceiling in doc-budget.json`);
+  const from = budget.docs[file];
+  if (size == null || size <= from) throw new Error(`${file}: ${size} bytes is within its ceiling ${from}; nothing to raise`);
+  budget.docs[file] = size;
+  budget.allowances = [...(budget.allowances || []), { file, from, to: size, reason: reason.trim(), date }];
+  return budget;
+}
+
 function walk(dir, out = []) {
   for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
     if (e.name.startsWith('.') || e.name === 'node_modules') continue;
@@ -64,6 +76,15 @@ function main() {
   const sizeOf = f => { const t = read(f); return t == null ? null : docBytes(t); };
   const budget = JSON.parse(fs.readFileSync(BUDGET, 'utf8'));
   const planCount = fs.existsSync(path.join(ROOT, 'plans')) ? fs.readdirSync(path.join(ROOT, 'plans')).filter(f => f.endsWith('.md')).length : 0;
+  const ri = process.argv.indexOf('--raise');
+  if (ri > 0) {
+    const file = process.argv[ri + 1], qi = process.argv.indexOf('--reason');
+    try { raiseCeiling(budget, file, sizeOf(file), qi > 0 ? process.argv[qi + 1] : '', new Date().toISOString().slice(0, 10)); }
+    catch (e) { console.error('✗ ' + e.message); process.exit(1); }
+    fs.writeFileSync(BUDGET, JSON.stringify(budget, null, 2) + '\n');
+    console.log(`ceiling raised: ${file} → ${budget.docs[file]} (allowance recorded)`);
+    return;
+  }
   if (process.argv.includes('--bless')) {
     for (const f of Object.keys(budget.docs)) {
       const n = sizeOf(f);

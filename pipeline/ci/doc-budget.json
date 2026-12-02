@@ -1,8 +1,8 @@
 {
   "plans": 5,
   "docs": {
-    "CLAUDE.md": 18432,
-    "README.md": 77437,
+    "CLAUDE.md": 18517,
+    "README.md": 77482,
     "PLAN.md": 6064,
     "pipeline/MONITORING.md": 62869,
     "pipeline/FILLS-PIPELINE.md": 74678,
@@ -23,6 +23,29 @@
     ".claude/skills/scan/SKILL.md": 28988,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
-    "docs/BACKLOG.md": 11480
-  }
+    "docs/BACKLOG.md": 12063
+  },
+  "allowances": [
+    {
+      "file": "docs/BACKLOG.md",
+      "from": 11480,
+      "to": 12063,
+      "reason": "Ben 2026-12-02: one-sided-staleness idea + bug 23",
+      "date": "2026-12-02"
+    },
+    {
+      "file": "CLAUDE.md",
+      "from": 18432,
+      "to": 18517,
+      "reason": "Ben 2026-12-02: rule 13a states the allowance rule",
+      "date": "2026-12-02"
+    },
+    {
+      "file": "README.md",
+      "from": 77437,
+      "to": 77482,
+      "reason": "Ben 2026-12-02: --raise in the guard entry, lint-budget test registered",
+      "date": "2026-12-02"
+    }
+  ]
 }

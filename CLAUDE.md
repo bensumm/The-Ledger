@@ -175,8 +175,8 @@ leak.
       drift. **Derived numbers (counts, timings, call-site tallies) never go in
       prose**: delete the number or encode the check; do not re-derive it.
 13. **Prevent, don't accumulate.** (a) A lesson becomes a test, script output, or nothing; prose only for
-    real judgment, and doc ceilings (`pipeline/ci/doc-budget.json`) only come down — after trimming run
-    `lint-budget.mjs --bless`. (b) Anything inform-only or unproven ships with a `pipeline/ci/provisional.json`
+    real judgment. Doc ceilings (`pipeline/ci/doc-budget.json`) come down by default (`lint-budget.mjs --bless`
+    after a trim). Never reword existing text just to fit: a raise is a per-case owner allowance (`--raise`). (b) Anything inform-only or unproven ships with a `pipeline/ci/provisional.json`
     entry: a decide-by date and a pass test. Past the date CI fails until it is promoted or deleted; a null
     result deletes the live feature in the same change. (c) Recurring upkeep goes in `chores.mjs`, never in a
     skill step. (d) Finish or delete a plan before opening one; target five open.
