@@ -9,7 +9,7 @@
  *    hand-built map. Only the four RAW fields are stored (no derived values).
  * 4. exportFixture emits a deterministic, sorted, RAW-only fixture that ROUND-TRIPS: re-appending it
  *    into a fresh DB reproduces the same seriesFor/marketAt reads.
- * 5. pruneBefore (the shipped-unused utility) deletes strictly-older rows/buckets and nothing newer.
+ * 5. pruneBefore (run daily by chores.mjs) deletes strictly-older rows/buckets and nothing newer.
  * 6. append REFUSES a non-bucketed grain (guards the "never /latest" invariant).
  * 7. The daily-proxy backing (dailyMidsAt) derives mid1h from raw rows AND unions the one-time
  *    daily_seed mids — the byte-identical bridge for loadDaily's re-point.

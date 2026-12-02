@@ -1,6 +1,6 @@
 /* archive.mjs — the Tier-1 SQLite market archive (Pipeline v2, chunk D0).
    A thin, DOM-free wrapper over node:sqlite (`DatabaseSync`, verified on Node v22.16). It is the
-   append-forever home for the RAW bulk bucketed market snapshots — the broad intraday history that
+   home (ARCHIVE_RETAIN_DAYS kept) for the RAW bulk bucketed market snapshots — the broad intraday history that
    the wiki API only serves ~30h/item live (so accrual is the ONLY route to it) and that P3's term
    structure + P6's walk-forward backtests read.
 
@@ -36,7 +36,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 
 const HERE = pathMod.dirname(fileURLToPath(import.meta.url));
-// Append-forever, gitignored, and deliberately OUTSIDE pipeline/.cache/ (that tree is disposable /
+// Retained ARCHIVE_RETAIN_DAYS, gitignored, and deliberately OUTSIDE pipeline/.cache/ (that tree is disposable /
 // pruned; the archive must survive). Sidecars .sqlite-wal / .sqlite-shm are gitignored too.
 export const DEFAULT_DB = pathMod.join(HERE, '..', '..', '.market-archive.sqlite');
 
