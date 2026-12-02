@@ -10,7 +10,7 @@ For anything older or not captured here, the commit history + `git show <sha>` i
 
 ## docs 2026-12-02 — PLAN-LEAN LN7, folded: README Files to one line per file (no APP_VERSION bump)
 
-README's `## Files` section went from 364 KB to 78 KB: one line per file, the history and measured results left
+README's `## Files` section is one line per file, the history and measured results left
 to git, module headers and test headers. Every removed claim's fate (DUPLICATE with its home, HISTORY, ENCODED)
 is in `pipeline/experiments/LN7-FATES.md`. Headers that named README as the home of a command's limits now name
 their own header. A review caught carried-over wrong one-liners (`termstructure.mjs` is app-imported) and fixed
