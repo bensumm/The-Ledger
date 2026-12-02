@@ -133,11 +133,9 @@ BT3 base token is description only, and no abort level defaults to the base floo
 
 ## Sequencing against the frozen studies
 
-- **EPL2 (`join-entry-placement.mjs`) runs 2026-12-02 from the main checkout and checks only its own file**
-  (`frozenCheck` at `:429`). Its import closure: `js/quotecore.js`, `js/windowread.mjs`, `js/forward-reach.mjs`,
-  `js/money-math.js`, `js/money-format.js`, `pipeline/lib/market/placement.mjs`, `archive.mjs`, `archive-series.mjs`,
-  `pipeline/lib/signal/cluster-ci.mjs`, `pipeline/lib/render/cli.mjs`. An edit to any of them before the run changes
-  its numbers with FROZEN-AT still reading "matches". **Wave 0 touches none of them.**
+- **EPL2 ran 2026-12-02 from a worktree at cb957b6 (the commit writing its FROZEN-AT); the null verdict is recorded in
+  PLAN-ENTRY-PLACEMENT.** Wave 1 may edit its closure: EPL2b/EPL2c/EPL2d run from worktrees (the "After 12-02" bullet below), so
+  wave-1 edits cannot change them. Only `join-entry-placement.mjs` stays untouched (next bullet).
 - `join-entry-placement.mjs` is itself inside EPL2b's closure: it is not edited or moved before EPL2b's verdict.
 - **After 12-02** (ruling 5) EPL2c, EPL2b and EPL2d check DEPS and refuse from a changed main checkout. They run from
   `git worktree add <tmp> <the commit writing FROZEN-AT>` with `--db`/`--model` pointing at the main checkout, so wave 1 neither blocks

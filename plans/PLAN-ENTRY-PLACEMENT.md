@@ -1,13 +1,15 @@
 # PLAN-ENTRY-PLACEMENT — should a pick's bid sit lower in the daily-low range?
 
-Status: **v3 (2026-11-30): EPL2 is the priority and is now one shared placement harness (EPL2a) with lane cells
+Status: **v3 (2026-11-30): one shared placement harness (EPL2a) with lane cells
 (EPL2 entry, EPL2b exit, EPL2c reverse-flip mirror); the spec was adversarially reviewed before any build.** EPL1 is
-information only (Ben 2026-11-25). EPL2 is frozen (first run from 2026-12-02); EPL2c is frozen; EPL2d won; EF1 is built and EPL2b is
+information only (Ben 2026-11-25). **EPL2 ran 2026-12-02: null on all three registrations (result under EPL2); EPL3
+is closed and EPL1's placement line is dropped; EPL1b goes too (Ben 2026-12-02; EPL2 did not test it, but p25 filled 21% against
+the band bid's 69%).** EPL2c is frozen; EPL2d won; EF1 is built and EPL2b is
 frozen (first run at an archive end ≥ 2026-12-30 09h UTC). Chunk prefix `EPL`.
 
 **Decision it changes:** which bid `/scan` quotes, and whether a pick with a high bid is pitched at all.
-**If the answer is "no effect":** EPL1's printed placement is deleted (it is provisional), EPL3 never opens, and one line
-goes to the `docs/BACKLOG.md` do-not-rebuild list. EPL2's script moves to `pipeline/experiments/` either way.
+**Answer (EPL2): no effect.** The quoted bid stays the band bid. EPL2's script moves to `pipeline/experiments/`, and
+its `@ask` is reworded to point at the result, only after EPL2b's verdict: EPL2b imports it.
 
 ## Context / diagnosis
 
@@ -77,35 +79,14 @@ Open. Proposed defaults, flagged for veto:
 
 ## Staged chunks
 
-### EPL1 — say it on the line (small, shippable alone)
+### EPL1 — the dip-premium WARN only (placement line dropped by EPL2's null 2026-12-02; EPL1b dropped, see Status; never built)
 
-- `verify-pick.mjs`: compute `placement()` on the all-day lows inside `dayLeg` and print "bid above N% of daily lows"
-  on every line. Not `result.bid.placement`: the trio runs with `--window peak`, so that number is against peak-hour lows.
 - Carry the EC3 "premium ≥ whole net" fact to `verify-pick.mjs` from the same `dipRef` source, as a WARN.
-  Refuse to recompute it: if the trio does not expose `dipRef`, expose it once.
-- `/scan` §2 B warnings list gains one line each (bump `version:`).
-- **Verification:** fixture tests, mutation-checked (the printed share is right at p79 and p36; the dip WARN fires at
-  premium = net, silent below). `PASS` status unchanged on every existing fixture.
-- `provisional.json`: id `bid-placement-note`, decide by 2027-01-31, passes only if EPL2 supports it.
-
-### EPL1b — how far must it fall from here? (added 2026-11-25, Ben approved)
-
-Placement alone misses this. Anchor: **White berries at 759**, pitched 2026-11-25 as "7/14 lows at or below" with
-live at 805. From a 01:00 start a drop that large came within 8h on 4 of 178 nights and within 24h on 17 of 178
-(scratch, one item, hourly averages). `verify-pick.mjs` passed it with only `bidPullingAway`.
-
-- `verify-pick.mjs`: print the gap from live to the bid (%), and the share of past starts at this local hour from
-  which the 1h low fell that far within the stated horizon (8h and 24h), with n. A WARN, never a status.
-  Cutoff is a placeholder (proposed: under 20% at 24h), open to veto.
-- The count is over the item's own hourly archive series via the shared `forward-reach.mjs` primitives
-  (`js/forward-reach.mjs`), never a new reader. Too few starts prints "too thin", not a rate.
-- Why it is not `bidNotTouched` or `bidPullingAway`: those score absolute levels against recent days or today's
-  pace; neither asks how often a move of this size happens from the current price.
-- Touched is not filled, so the share is an upper bound; say so on the line.
-- **Verification:** fixture series with a known drop rate; the White berries pair warns; a bid 0.5% under live
-  does not. `PASS` and status unchanged on every existing fixture.
-- Same `provisional.json` entry as EPL1. EPL2 also reports the drop-from-live share beside each bid depth,
-  so the two checks can be told apart.
+  Refuse to recompute it: if the trio does not expose `dipRef`, expose it once. EPL2 did not test this.
+- `/scan` §2 B warnings list gains one line (bump `version:`).
+- **Verification:** fixture tests, mutation-checked (the dip WARN fires at premium = net, silent below). `PASS`
+  status unchanged on every existing fixture.
+- Its own `provisional.json` entry when built (the shared `bid-placement-note` was never created).
 
 ### EPL2a — one placement harness (mechanical extraction; Ben 2026-11-30: EPL2 is the priority)
 
@@ -159,6 +140,21 @@ A read-only `pipeline/commands/join-entry-placement.mjs` on the EPL2a harness ov
   origins every 5 days at 13:00; bid at p50 of the prior 14 daily lows, resting 24h; ask at p50 of the prior 14
   daily highs, admitted only if ≥ BE(bid); exit within 96h, robust bail. Win: EV per setup > 0 with the interval
   excluding zero in both eras → a plan to reopen a big-ticket lane; null → the amplitude BACKLOG line stands.
+
+**Result (run 2026-12-02 from a worktree at cb957b6; archive end 13:00Z; review found the verdicts mechanical).**
+- **Primary: no detectable edge.** p25 − control, 24h: pre +0.22% [−0.13, +0.64], post −0.21% [−1.00, +0.52]
+  (post days 21, over the 20 floor). EPL3 does not open; EPL1's placement line is dropped (never built).
+- **Big-ticket: printed "null", but both intervals lie below zero** (EV per setup pre −1.96% [−2.58, −1.40], post
+  −3.87% [−7.37, −1.24]): the patient pair loses in both eras. The amplitude BACKLOG line stands, sharpened.
+- **Below-guide: null** (half 1 −0.33% [−0.60, −0.08], half 2 +0.03% [−0.29, +0.35]). Guide cache: 380 items,
+  fetched 2026-11-30 (gitignored, nothing re-fetches it).
+- The p50 secondary (+0.64% pre p .002, +0.67% post p .08) decides nothing; a new registration would need archive
+  data after 2026-12-02. Descriptive: p90 +1.16% / +0.72%, p10 −0.53% / −1.29%; the 96h post sign check has p25
+  losing (−0.92% [−1.96, −0.05]). A shallow-deep bid, not p25, is the candidate for any new registration.
+- Disclosed: an unregistered main-checkout run on 2026-12-01 22:33 PT gave identical intervals and verdicts; two
+  stray `--help` invocations (not a flag) started real runs, output unseen; the first registered run lacked the guide
+  cache in the worktree, so it was re-run with the cache copied in, every other line byte-identical. The 2026-12-02
+  183-day prune left 1h data from 06-02 23:00Z; pre-era n matched the pre-prune run
 
 ### EPL2b — the exit side, relative and conditional (Ben 2026-11-30; runs whatever EPL2 finds)
 
@@ -245,7 +241,7 @@ beyond the hour's average.
 
 **Where it sits.** Pipeline only: no `js/`, scan, verify-pick or app change, no APP_VERSION. Nothing live changes until
 EPL3b, which needs EPL2b's verdict and Ben. Sequence: EF1 → EPL2b → review rounds → freeze → the run at POWERED_FROM
-(about 2026-12-31). EPL2 still runs on 2026-12-02 as frozen (on the Pacific-time machine); EPL2c in 2027-02.
+(about 2026-12-31). EPL2 ran 2026-12-02 (result above); EPL2c in 2027-02.
 - **Never edit or export from a file in EPL2c's or EPL2d's DEPS** (`placement.mjs`, `frozen.mjs`, `fillmodel.mjs`,
   `cluster-ci.mjs`, `windowread.mjs`, `quotecore.js`, …): copy private helpers (the moving-block bootstrap,
   `assertLevel`) instead. `join-entry-placement.mjs` is not edited or deleted before EPL2b's verdict.
@@ -334,7 +330,7 @@ from July. So the cell scores timing relative to the class, not the market.
 - **Verification:** fixtures for an oscillation longer than the 7-day median (the Masori ~5-week cycle) and a
   trending series; the Masori pair hand-checked.
 
-### EPL3 — change the quoted bid (only if EPL2 wins)
+### EPL3 — change the quoted bid (CLOSED: EPL2 null, 2026-12-02)
 
 - One bid convention for patient picks, derived in one place, used by the screen and the quote.
 - Resolve the conflict with `fadingBidAboveTodaysLow` explicitly (a deep bid under today's low on a fading
@@ -343,8 +339,8 @@ from July. So the cell scores timing relative to the class, not the market.
 
 ## Encoding boundary
 
-Encode: placement and the dip premium on the PASS line. Stays judgment: how many small bids to run, sizing, and
-whether to skip a warned pick. Retire: nothing until EPL3.
+Encode: the dip premium on the PASS line (placement dropped by EPL2). Stays judgment: how many small bids to run, sizing, and
+whether to skip a warned pick. Retire: nothing (EPL3 closed).
 
 ## Bookkeeping
 
@@ -358,5 +354,5 @@ scratch numbers above were tried two ways and are a reason to register a test, n
 
 ## Verification of the whole
 
-EPL1 changes no PASS or FAIL. EPL2 produces one verdict line or the null. Ben decides EPL3 from that line. EPL2b likewise
+EPL1 changes no PASS or FAIL. EPL2 produced the null; EPL3 is closed. EPL2b likewise
 produces its own line; Ben decides EPL3b from it. EPL2c decides the reverse lane at its decide-by.

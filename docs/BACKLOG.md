@@ -74,6 +74,7 @@ FIFO pairs by offer PLACEMENT time (FILLS-PIPELINE §5.1). A true fill clock was
 - Digest reach filter (DS4): a 0/3 recent-reach ask still printed within 24h more often than not; a tilt, never a gate.
 - Guide steps since 2026-09-30: direction predictable, price barely moves.
 - Crash entry (one-item dumps): no rule beats no buy.
-- Amplitude lane deleted 2026-11-30: completion-ranked absolute p50/p50 pair with no bail; every forward EV negative (DT1, WEEKLY-CYCLE §3); its question is EPL2's big-ticket multi-day cell.
+- Big-ticket patient pair: the no-bail amplitude lane (absolute p50/p50) was deleted 2026-11-30, every forward EV negative (DT1, WEEKLY-CYCLE §3); EPL2's p50/p50 cell with a robust bail and a 96h exit lost in both eras (2026-12-02).
+- Entry depth (EPL2, 2026-12-02): a bid at p25 of the prior 14 daily lows has no edge over the band bid; p10 did worse and p50 better (descriptive and secondary, non-binding). Below-guide (≥1m, >1% under guide) held in one half only.
 - Live-crossability (W3-1) deleted 2026-12-02: at equal pair margin an uncrossable live spread completes and earns as well, and flips back within the day. No floor, no drop.
 - DL2 flush dip-buy deleted 2026-11-30 (`dl-flush-replay.mjs`): under 250k gp/day except every-trigger market-wide. A dip rule needs a notional gp test, asks ≥ BE.

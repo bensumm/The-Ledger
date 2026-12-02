@@ -39,6 +39,15 @@ Small owner-ruled chores from BACKLOG, no change to any verdict, gate or rank.
 - Not run on live data: the held-lot lines in `watch-positions` and `quote-items --positions` that now
   call the predicates (the book had no open lot).
 
+## plans 2026-12-02 — EPL2 recorded: null on all three registrations (no APP_VERSION bump)
+
+EPL2 ran as frozen from a worktree at cb957b6. A deeper default bid (p25 of the prior 14 daily lows) did not beat
+the band bid in either era, so EPL3 is closed and the quoted bid stays the band bid. EPL1's placement line (never built) is
+dropped, and EPL1b with it (Ben 2026-12-02); EPL1's dip-premium WARN, which EPL2 did not test, stays open. The big-ticket patient pair
+lost in both eras, and the below-guide caution held in one half only. Full result, intervals and disclosures:
+`plans/PLAN-ENTRY-PLACEMENT.md` under EPL2. Wave 1 of PLAN-BIG-TICKET and PX1 of PLAN-EXIT-PACE are unblocked.
+`join-entry-placement.mjs` stays untouched until EPL2b's verdict (EPL2b imports it).
+
 ## pipeline 2026-12-02 — W3-1 live-crossability demotion deleted (no APP_VERSION bump)
 
 The digest no longer sinks a row whose live spread is uncrossable (`quickRoi <= 0`), and `spread closed now`

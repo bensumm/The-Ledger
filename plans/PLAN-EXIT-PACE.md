@@ -1,7 +1,7 @@
 # PLAN-EXIT-PACE — tell Ben when a held ask is off pace, and what a missed ask means overnight
 
 Drafted 2026-12-02. Chunk prefix `PX*` (checked free with `lint-plan-refs.mjs --collisions`).
-**Status: ACTIVE** — reviewed with Ben 2026-12-02 (R-PX-7 ruled in). Next: PX1, after EPL2's verdict lands. Evidence: `pipeline/experiments/EXIT-PACE-FINDINGS.md`
+**Status: ACTIVE** — reviewed with Ben 2026-12-02 (R-PX-7 ruled in). Next: PX1 (EPL2's verdict landed 2026-12-02). Evidence: `pipeline/experiments/EXIT-PACE-FINDINGS.md`
 (numbers live there, never here).
 
 ## 1. Context / diagnosis
@@ -33,8 +33,8 @@ PX2 module, its watch line and the provisional entry.
 - R-PX-4: the step target is `askExitRead().askSide.everyDay` (`js/windowread.mjs:712`, the min daily high
   over the window; `q75` as the softer rung), never below BE; a sub-BE exit stays with the CUT machinery.
 - R-PX-5: an item failing coverage prints "insufficient hourly data", never a verdict (orb class).
-- R-PX-6: nothing builds until EPL2's verdict has landed in a commit (it was due to run 2026-12-02 from
-  `main`; unconfirmed at drafting). PX1 is pre-registered and labelled post-hoc relative to EPL2b.
+- R-PX-6: nothing builds until EPL2's verdict has landed in a commit (landed 2026-12-02: null on all three
+  registrations, PLAN-ENTRY-PLACEMENT). PX1 is pre-registered and labelled post-hoc relative to EPL2b.
 - R-PX-7 (**RULED IN, Ben 2026-12-02: "Let's accept the doctrine"**): a pre-declared
   intraday step-down is still "anchor at the tail and step down later" (`/positions` SKILL), differs from the
   ruled sell-velocity ladder, and applies certain-clear beyond falling/cooling big-ticket. The nearest

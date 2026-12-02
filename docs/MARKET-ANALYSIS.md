@@ -299,7 +299,7 @@ survives: **gate → validate → rank/grade → render** (reverse is the except
 high, capture the swing minus tax — at two cycle periods (2h / multi-week); churn (a buy-limit-throttled
 volume×spread lap) and scalp (a falling-regime directional bet) sit OFF that axis. The multi-day **amplitude**
 lane between them was DELETED 2026-11-30: every forward measurement of it was negative (history: `docs/LORE.md`;
-its question is PLAN-ENTRY-PLACEMENT EPL2's big-ticket multi-day cell).
+EPL2's big-ticket cell re-tested it with a bail on 2026-12-02: it lost in both eras).
 
 PP-R extended the watchlist reserve to the BAND stack (band/churn/scalp), which had none — a
 watchlisted-but-unheld item ranking below the fetch cutoff never reached a flip-niche TABLE, and its
@@ -719,7 +719,7 @@ split — ammo, herb, bones-ashes, midvalue-lowlimit) quotes the **lag-entry** 4
 next day — the honest actionable magnitude, ~half the same-day figure) beside the **at-volume**
 figure, because the deep edge is VOLUME-FRAGILE (on ≥own-median-volume days most beyond-lane classes
 collapse — executability is the binding constraint, and the line always shows both); **big-ticket**
-deep reads claim no edge (lane-owned: the question is PLAN-ENTRY-PLACEMENT EPL2's big-ticket cell);
+deep reads claim no edge (EPL2's unconditioned big-ticket patient pair lost in both eras);
 **elevated** (≥+4%) is the sell-side/wait mirror — the measured class-conditional mean 4d net is
 negative nearly everywhere, rendered as "waiting ~4d ≈ X gp/u cheaper" (descriptive cells, not
 BH-registered). potion-dose/bulk-commodity deep cells are deliberately ABSENT (magnitudes held,
