@@ -1,7 +1,6 @@
 # BACKLOG — every open item that has no plan, one line each
 
-`PLAN.md`'s open items were folded here (old text: `git show a3e08de:PLAN.md`). Bug numbers are stable ids. "verified" = the code was read when this was written; "reported" = a reader agent's
-claim, so re-check before building. Finish or delete a line; do not grow it into prose.
+`PLAN.md`'s open items were folded here (old text: `git show a3e08de:PLAN.md`). Bug numbers are stable ids. "verified" = code read when written; "reported" = an agent's claim: re-check before building. Finish or delete a line; do not grow it into prose.
 
 ## Bugs
 
@@ -9,21 +8,22 @@ claim, so re-check before building. Finish or delete a line; do not grow it into
 14. verified — `quote-items --positions` logs no estimator fields (ledger only). S
 15. reported — mobile-cancel phantom deflates deployable capital; `add-manual-fill` has no cancel mode. M
 16. verified — `market.js` labels a short series with no p7/p30 as reversion (app only); `askFromSnapshot`/`bidFromSnapshot` take the first match when an item has two offers on one side (decide how `positionStage` treats two asks). S each
-17. verified — `dedupeSnapshots` drops an identical repeat manual entry (two events on slot 8 today); people work round it by bumping the slot. Exempting manual slots double-counts those two until they are tombstoned. S
-20. reported — `logblind.mjs` header misses the false-EMPTY restart snapshot; `restartBlindSuspects` already flags the slots. Re-check now that 16g's wall-clock walk has landed, then delete. S
+17. verified — `dedupeSnapshots` drops an identical repeat manual entry (worked round by bumping the slot); exempting manual slots double-counts existing repeats until tombstoned. S
+20. reported — `logblind.mjs` header misses the false-EMPTY restart snapshot; `restartBlindSuspects` already flags the slots. Re-check after 16g's wall-clock walk, then delete. S
+21. verified — flat 15m `QUICK_FRESH_MIN` blanks the pace so `verify-pick` is UNKNOWN on thin big tickets (Masori chaps (f), 25m at 98/d). Scale by print gap (`STALE_INTERVAL_MULT`); keep the 64m godsword miss caught. S
 
 ## Decisions waiting on the owner
 
 - F1 calibration: sample gate is met; refresh outcomes first. Candidates: thin-class buy percentile, `TTF_INTRADAY_PRIOR_SEC`.
 - AF6: promote `--archive-regime` (archive depth gate met). Then AF7/AF8 retire the fetch reserves; AF3/AF3b (owner: keep, conditional on an archive pool) and AF9 wait on it.
-- DS9 archive retention (5m 30d / 1h 90d): the DB is 2.6 GB. The fade, crash and reach scorers read deeper 1h history; check each first.
+- DS9 archive retention (5m 30d / 1h 90d). Fade, crash and reach scorers read deeper 1h history: check each.
 - Hybrid review composition (broad agent + seam finders + strong verify); costs: `git show 8ab30e2`.
 - Unify the two thesis stores (ARCH-2). FloorValidator relax direction (R3b). Wave-3 ghost-band drop: gate on durable crossability, never the instant tick.
 - Registered, never run: the WPC §7b forward test; the holds interpretation layer (§9). Sampled validator pass-logging (owner picks N).
 - FIFO clock is offer PLACEMENT time (FILLS-PIPELINE §5.1); a fill-time clock moves booked realised P/L. Change it?
 - F1 evidence is lopsided (no falling cell; the rising cell is mostly one item): direction only, never magnitudes. Reconcile the four clearability constants (0.5%/1% display against 10% gating) there; nothing reads `trancheComfort` back.
 - Do not merge `renderValueMode`/`renderMode` or `valueScore`/`estimateRank` until the value lane survives its trial. The trial has no `provisional.json` entry: pick its decide-by date.
-- N1 alert delivery mechanism (MONITORING); `pnl.mjs` realised/open P&L by item and period; alert basis (mid or instant side); whether held-lot tables carry Est. columns plus the asym note (an earlier build printed a net under break-even and a footer under the wrong item).
+- N1 alert delivery mechanism (MONITORING); `pnl.mjs` realised/open P&L by item and period; alert basis (mid or instant side); whether held-lot tables carry Est. columns plus the asym note.
 
 ## Chores
 
@@ -32,9 +32,9 @@ claim, so re-check before building. Finish or delete a line; do not grow it into
 - SM2 surface `awaitingRebuy` on positions and schedule (the book has it); SM5 docs sweep.
 - SC5 delete `--admission legacy` (unified is the default). SM3 tombstone check and SM4 reconcile header. `fill-surface` `possible` must use the series' real grain before any consumer (AB7; AB4 flow check and AB5 spike guard come first).
 - Name the window in the reach reason; app-import manifest test (E9); tax one-home check (E8).
-- `join-reach-outcomes`: exclude pre-E2 rows where `estSell === breakEven(estBuy)`. Capital-conditioned fetch reserves (the fixed slot counts bypass the capital-aware rank). Any first-ask baseline from before the `groupCampaigns` keying fix must be re-derived.
+- `join-reach-outcomes`: exclude pre-E2 rows where `estSell === breakEven(estBuy)`. Capital-conditioned fetch reserves (fixed slot counts bypass the capital-aware rank). Any first-ask baseline from before the `groupCampaigns` keying fix must be re-derived.
 - UA version tokens (`js/marketfetch.js`, pipeline `marketfetch.mjs`) lag `APP_VERSION`. The value spec declares `limit`/`floor` gates that never run (`renderValueMode` runs inform specs only): run or delete them. The Finder's strategy selector (`STRAT` damp) is inert since `RATE_W` went: delete it or give it a job.
-- Guards derive scope from a registry, refuse a zero-length read, and report their own count (nine silent under-reports).
+- Guards derive scope from a registry, refuse a zero-length read, and report their own count.
 
 ## Ideas (each needs a decision it would change before it becomes a plan)
 
