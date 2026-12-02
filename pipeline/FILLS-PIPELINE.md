@@ -776,10 +776,10 @@ pipeline\daemons\install-cache-warm-task.cmd
 which executes the exact command (deriving the absolute path from `%~dp0`):
 
 ```
-schtasks /create /tn "TheCofferCacheWarm" /tr "C:\dev\The-Ledger\pipeline\daemons\run-cache-warm.cmd" /sc hourly /mo 4 /rl limited /f
+schtasks /create /tn "TheCofferCacheWarm" /tr "C:\dev\The-Ledger\pipeline\daemons\run-cache-warm.cmd" /sc minute /mo 105 /rl limited /f
 ```
 
-— every 4h, `limited` (non-admin) run level, since it only touches gitignored local files. Undo any time
+— every 105 min, `limited` (non-admin) run level, since it only touches gitignored local files. Undo any time
 with `pipeline\daemons\uninstall-cache-warm-task.cmd` (`schtasks /delete /tn "TheCofferCacheWarm" /f`).
 The external tick is belt-and-suspenders: during active use the opportunistic `manager.ensure()` hook
 already warms the archive, so removing the schedule only loses the away-from-desk coverage insurance.

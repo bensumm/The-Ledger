@@ -8,6 +8,16 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 0.76.10 2026-12-02 — backlog rulings: reach reason names its hours, inert Finder strategy selector deleted
+
+Owner rulings on the chores queue. The reach validator's reason now ends with the local hour window it scored
+(`ask 210 reached 3/7d 14–22h`). The Finder's Conservative/Balanced/Aggressive selector is gone: nothing read
+its damp since `RATE_W` went, and backups stop carrying `strategy`. The value spec drops its `floor`/`limit`
+gate entries, which `renderValueMode` never ran. `reconcile-reverse-flip.mjs` is deleted: since symmetric
+matching a sold keep never lands in `unmatched`, so its advisory could not fire; "I sold a keep first" maps to
+a sync. The cache-warm installer registers the 105-minute tick the live task already runs, so a reinstall no
+longer regresses 5m capture. BACKLOG: drops and moves to Ideas as ruled.
+
 ## 0.76.9 2026-12-02 — backlog chores: cached 1h series with its age shown, /5m warm term, tax one-home pin
 
 Small owner-ruled chores from BACKLOG, no change to any verdict, gate or rank.

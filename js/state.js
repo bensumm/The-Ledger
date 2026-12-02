@@ -20,7 +20,7 @@ import { pad2 } from './money-format.js';
  */
 
 export const API='https://prices.runescape.wiki/api/v1/osrs';
-export const APP_VERSION='0.76.9';
+export const APP_VERSION='0.76.10';
 // LW2: true only when the app is served from a local dev host (serve.cmd → localhost). Used to
 // gate the local live-refresh poll + freshness stamp; on the deployed origin (bensumm.github.io)
 // it's false and every LW2 behavior stays off (M1 banner + Refresh button remain the mechanism).
@@ -30,7 +30,6 @@ export const MAXPART=0.15;          // market-impact guardrail: capture ≤15% o
 export const DIV_FULL=0.08;         // divergence (8%) that maps trend intensity → 1.0
 export const Z_BAND=1.0;            // |z| under this = within normal noise (no edge)
 export const MIN_PRICE=1000, MIN_VOL=30;
-export const STRAT={conservative:{damp:0.85}, balanced:{damp:0.6}, aggressive:{damp:0.35}};
 export const MARKET_TTL=180;          // s · reuse stored /latest+/1h snapshot if newer (cold-start throttle)
 export const VOL24_TTL=3600;          // s · /24h is a UTC-DAY aggregate that only rolls at 00:00Z, so MARKET_TTL's 180s would re-pull 381 KB for nothing
 export const VOL24_STALE_MAX=86400*3;  // s · a cached /24h map older than this degrades to null (every grade capped) rather than being served as if current — the fail-closed counterpart to the stale-beats-null fallback
@@ -47,7 +46,7 @@ export const STATE = {
   // two scorers genuinely want different units; do not collapse them.
   MAP: null, LATEST: null, VOL: null, VOL24: null, ITEMS: [], byId: {}, byName: {},
   GUIDE: {},
-  watchlist: [], trades: [], pinned: [], bankroll: 300_000_000, slots: 6, strategy: 'balanced',
+  watchlist: [], trades: [], pinned: [], bankroll: 300_000_000, slots: 6,
   ignored: [], ignoredMeta: { _doc: null, greenlisted: [] },   // MERCH-book quarantine editor: {id,name,reason}[]; meta preserves the file's _doc + greenlisted on write-back (pipeline applies the filter)
   fillsHidden: [], fillsUnmatched: [], fillsTs: 0,   // auto-populated ledger from positions.json (RuneLite fills)
   offers: [], offersTs: 0,   // LW2: live GE offer snapshot from offers.json (localhost poll) — data home for the future Watch tab

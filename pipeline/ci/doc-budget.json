@@ -1,16 +1,16 @@
 {
   "plans": 5,
   "docs": {
-    "CLAUDE.md": 18517,
-    "README.md": 77514,
+    "CLAUDE.md": 18455,
+    "README.md": 77151,
     "PLAN.md": 6064,
     "pipeline/MONITORING.md": 62869,
-    "pipeline/FILLS-PIPELINE.md": 74678,
+    "pipeline/FILLS-PIPELINE.md": 74685,
     "docs/ARCHITECTURE.md": 18712,
     "docs/FLOW.md": 15499,
     "docs/GLOSSARY.md": 13001,
     "docs/LORE.md": 11935,
-    "docs/MARKET-ANALYSIS.md": 100599,
+    "docs/MARKET-ANALYSIS.md": 100596,
     "docs/PLANNING.md": 6651,
     "docs/SIGNAL-AUDIT.md": 44774,
     "docs/SKILL-TRIAGE.md": 18533,
@@ -23,7 +23,7 @@
     ".claude/skills/scan/SKILL.md": 28967,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
-    "docs/BACKLOG.md": 11567
+    "docs/BACKLOG.md": 11087
   },
   "allowances": [
     {
@@ -52,6 +52,13 @@
       "from": 77482,
       "to": 77514,
       "reason": "Ben 2026-12-02: twelve-month archive retention in the archive and chores entries",
+      "date": "2026-12-02"
+    },
+    {
+      "file": "pipeline/FILLS-PIPELINE.md",
+      "from": 74678,
+      "to": 74685,
+      "reason": "owner 2026-12-02: cache-warm installer command corrected to the live 105-min tick",
       "date": "2026-12-02"
     }
   ]

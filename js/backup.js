@@ -1,4 +1,4 @@
-import { STRAT, STATE, mem, hasStore, idb, sGet, sSet, logEvent } from './state.js';
+import { STATE, mem, hasStore, idb, sGet, sSet, logEvent } from './state.js';
 import { clearTsCache } from './marketfetch.js';
 import { fmt } from './money-format.js';
 import { rebuildDatalist } from './market.js';
@@ -14,7 +14,7 @@ export async function listArchiveIds(){
 export async function buildBackup(){
   const archives={}; for(const k of await listArchiveIds()){ const v=await sGet(k); if(v) archives[k.slice(4)]=v; }
   return { app:'the-coffer', version:1, exportedAt:new Date().toISOString(),
-    data:{ watchlist:STATE.watchlist, trades:STATE.trades, pinned:STATE.pinned, bankroll:STATE.bankroll, slots:STATE.slots, strategy:STATE.strategy, archives } };
+    data:{ watchlist:STATE.watchlist, trades:STATE.trades, pinned:STATE.pinned, bankroll:STATE.bankroll, slots:STATE.slots, archives } };
 }
 export async function doExport(){
   try{
@@ -34,11 +34,9 @@ export async function applyBackup(obj){
   if(Array.isArray(d.trades)){ STATE.trades=d.trades; await sSet('trades',STATE.trades); }
   if(typeof d.bankroll==='number'){ STATE.bankroll=d.bankroll; await sSet('bankroll',STATE.bankroll); }
   if(typeof d.slots==='number'){ STATE.slots=d.slots; await sSet('slots',STATE.slots); }
-  if(d.strategy&&STRAT[d.strategy]){ STATE.strategy=d.strategy; await sSet('strategy',STATE.strategy); }
   if(d.archives&&typeof d.archives==='object'){ for(const id in d.archives){ await sSet('tsa:'+id,d.archives[id]); } }
   document.getElementById('bankInput').value=fmt(STATE.bankroll);
   document.getElementById('slotsInput').value=STATE.slots;
-  document.getElementById('stratSel').value=STATE.strategy;
   clearTsCache();
   rebuildDatalist();
 }

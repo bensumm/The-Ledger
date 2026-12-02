@@ -153,9 +153,10 @@ export function reachValidator(ctx) {
   // practice the pass branch never carries it — but if the cap is ever loosened, the marker must not
   // silently vanish with the severity (the reason only reaches stdout on a non-pass, so a stale row that
   // scores pass would warn nowhere). Belt and braces, deliberately.
+  const win = ` ${String(wStart).padStart(2, '0')}–${String(wEnd).padStart(2, '0')}h`;   // local clock hours scored
   const reason = (status === 'pass'
-    ? `${side} ${level} ${verb} ${hit}/${n}d`
-    : `${side} ${level} ${verb} only ${hit}/${n}d`) + staleTail;
+    ? `${side} ${level} ${verb} ${hit}/${n}d${win}`
+    : `${side} ${level} ${verb} only ${hit}/${n}d${win}`) + staleTail;
   return { key, status, reason, evidence };
 }
 

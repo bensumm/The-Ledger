@@ -1,4 +1,4 @@
-import { APP_VERSION, STRAT, STATE, applyCoffer, hasStore, ls, idb, sGet, sSet, logEvent, setHealth, clearLog, setLogFilter } from './state.js';
+import { APP_VERSION, STATE, applyCoffer, hasStore, ls, idb, sGet, sSet, logEvent, setHealth, clearLog, setLogFilter } from './state.js';
 import { fmt, parseGp } from './money-format.js';
 import { loadAll } from './market.js';
 import { renderFinder, renderCoffer, recompute, renderScan, refreshScan, loadRepoWatchlist, loadRepoIgnored, finderSort } from './ui.js';
@@ -39,7 +39,6 @@ document.querySelectorAll('#logFilter button').forEach(b=>b.onclick=()=>setLogFi
 document.getElementById('search').oninput=renderFinder;
 document.getElementById('priceTier').onchange=renderFinder;
 document.getElementById('sortSel').onchange=e=>{ finderSort.setSort(e.target.value,-1); renderFinder(); };
-document.getElementById('stratSel').onchange=async e=>{ STATE.strategy=e.target.value; logEvent('info','action','strategy → '+STATE.strategy); await sSet('strategy',STATE.strategy); recompute(); };
 document.getElementById('budgetToggle').onchange=e=>{ document.getElementById('budgetChip').classList.toggle('on',e.target.checked); renderFinder(); };
 // Finder header click-to-sort + the sort-select sync are owned by finderSort (js/table.js, TB1).
 const scanRef=document.getElementById('scanRefresh'); if(scanRef) scanRef.onclick=()=>{ logEvent('info','action','scan refresh'); refreshScan(scanRef); };
@@ -95,11 +94,10 @@ slotsI.onchange=async()=>{ let v=parseInt(slotsI.value,10); if(isNaN(v)||v<1)v=1
   const lfo=await sGet('ledgerFormOpen'); if(lfo===true){ const d=document.getElementById('ledgerFormD'); if(d) d.open=true; }  // LU1.4: restore expanded form (collapsed default)
   const bk=await sGet('bankroll'); if(typeof bk==='number') STATE.bankroll=bk;
   const sl=await sGet('slots'); if(typeof sl==='number') STATE.slots=sl;
-  const st=await sGet('strategy'); if(st&&STRAT[st]) STATE.strategy=st;
   const cc=await sGet('cofferCollapsed'); if(typeof cc==='boolean') STATE.cofferCollapsed=cc; applyCoffer();
   const av=document.getElementById('appVer'); if(av) av.textContent='v'+APP_VERSION;
   logEvent('info','app','The Coffer v'+APP_VERSION+' loaded');
-  bankI.value=fmt(STATE.bankroll); slotsI.value=STATE.slots; document.getElementById('stratSel').value=STATE.strategy;
+  bankI.value=fmt(STATE.bankroll); slotsI.value=STATE.slots;
   renderCoffer();
   renderFillsLogLink();
   renderGhSync();

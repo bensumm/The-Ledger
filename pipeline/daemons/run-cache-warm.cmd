@@ -1,6 +1,6 @@
 @echo off
 REM run-cache-warm.cmd — the stable, args-free Windows Task Scheduler TARGET for the cache-warm guard.
-REM (PLAN-DAEMON-SUBSYSTEM Phase-1 Chunk 6.) Registered as "TheCofferCacheWarm" (every 4h) by
+REM (PLAN-DAEMON-SUBSYSTEM Phase-1 Chunk 6.) Registered as "TheCofferCacheWarm" (every 105 min) by
 REM install-cache-warm-task.cmd; removed by uninstall-cache-warm-task.cmd.
 REM
 REM ZERO-GIT by construction: cache-warm.mjs only READS + FETCHES-INTO-THE-LOCAL-SQLITE-ARCHIVE

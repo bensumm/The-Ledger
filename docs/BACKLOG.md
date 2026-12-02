@@ -22,18 +22,15 @@
 
 ## Chores
 
-- Owner-ruled, unbuilt (PIPELINE-SEPARATION): SEP16d/e watchlist roles and `extra` wiring; SEP2 console-mutation lint; SEP9b/c (`capEffIntrinsic` log field, `deploy` fallback mark); SEP10 `pipeline/measurements/`; SEP15 gate `lint-plan-lifecycle`; SEP11a verify ledger.
-- `install-cache-warm-task.cmd` and FILLS-PIPELINE §12.1 say every 4h; the live task ticks faster (set by hand). A re-install regresses it and the `/5m` health term.
+- Owner-ruled, unbuilt (PIPELINE-SEPARATION): SEP16d watchlist roles.
 - SM2 surface `awaitingRebuy` on positions and schedule (the book has it); SM5 docs sweep.
-- SC5 delete `--admission legacy` (unified is the default). SM3 retire the two BANKED lines (cosmetic: realised is the same either way). SM4: delete `reconcile-reverse-flip.mjs` or keep it (it cannot fire for a keep). `fill-surface` `possible` must use the series' real grain before any consumer (AB7; AB4 flow check and AB5 spike guard come first).
-- Name the window in the reach reason; app-import manifest test (E9).
-- `join-reach-outcomes`: exclude pre-E2 rows where `estSell === breakEven(estBuy)`. Capital-conditioned fetch reserves (fixed slot counts bypass the capital-aware rank).
-- The value spec declares `limit`/`floor` gates that never run (`renderValueMode` runs inform specs only): run or delete them. The Finder's strategy selector (`STRAT` damp) is inert since `RATE_W` went: delete it or give it a job.
+- SC5 delete `--admission legacy` (unified is the default).
+- Capital-conditioned fetch reserves (fixed slot counts bypass the capital-aware rank).
 - Guards derive scope from a registry, refuse a zero-length read, and report their own count.
 
 ## Ideas (each needs a decision it would change before it becomes a plan)
 
-- AB7 `--fill-rate` on window reads · EF0 fold-versus-raw report (also gates Ring-3 and AC4) · `join-patha-outcomes` (LANE-ADMISSION F) · serve survivor 1h series from the archive (now indexed) · peak/dip window-divergence guard · recovering-item `stalePessimistic` flag · suppress a drilled-and-rejected pick for the session · stale-anchor 24h refusal · DS6 exit-pool share instead of `deploy` · offer-keyed fill curves · relief=0 counterfactual co-log · bid depth against live, shown beside guide (BD2) · first-ask/reprice study · wiki game-context note · per-item price-adjustment button on Trends · sampled validator pass-logging (1 in N, full evidence on a pass) · AL4 fill poll (only if `loop-ticks.jsonl` shows a `DEEP` fill seen late).
+- AB7 `--fill-rate` on window reads · EF0 fold-versus-raw report (also gates Ring-3 and AC4) · `join-patha-outcomes` (LANE-ADMISSION F) · serve survivor 1h series from the archive (now indexed) · peak/dip window-divergence guard · recovering-item `stalePessimistic` flag · suppress a drilled-and-rejected pick for the session · stale-anchor 24h refusal · DS6 exit-pool share instead of `deploy` · offer-keyed fill curves · relief=0 counterfactual co-log · bid depth against live, shown beside guide (BD2) · first-ask/reprice study · wiki game-context note · per-item price-adjustment button on Trends · sampled validator pass-logging (1 in N, full evidence on a pass) · AL4 fill poll (only if `loop-ticks.jsonl` shows a `DEEP` fill seen late) · SEP11a verify ledger · E9 app-import manifest test · AB7 `fill-surface` `possible` on the series' real grain, once a consumer exists (AB4 flow check and AB5 spike guard first).
 - Attention axis: gp per decision, since a band/amp trip spends both daily windows and churn one · tight-band mid-tier edge (Berserker helm, Dragon scimitar, Rune platebody fail the 1.5% MIN_ROI; needs a new edge treatment, never a looser MIN_ROI/CHURN_MIN_VOL, and a `--gate` flag first) · diurnal read on gate-excluded rows · wire probes into watch and score `pipeline/probes/*.log` · set-to-component ownership (pieces to Ancestral set ≈ +1.95m once) · post-update gear-dump event study · multi-week period detector (autocorrelation of daily mids, 18+ days) · N-day HIGH proximity, forward out of sample · buy 3% under mid and exit +0.5% against 1% under and +2%, gp/day · score P(deep bid touched in 24h) by floor slope · counterfactual join for vetoed rows · annotated chart.
 - Falling-liquid appendix predicate: two-sided liquid, `BIG_TICKET_GP`, dropped ONLY on trend or knife.
 - One-sided staleness (scaling the bar: bug 21): read WHICH side is quiet. Stale instabuy on a live instasell = no buyers, maybe a below-market buy; stale instasell = no sellers, a bid will not fill. Decides whether a thin item with a quiet buy side is pitched instead of dropped.
@@ -41,7 +38,7 @@
 
 ## Dropped (owner veto window)
 
-Multi-user template · MCP bank server · APP-PARITY AP2/AP5/1.0.0 · ANALYZE AZ3 · ASK-BACKTEST AB6/8/9 · CAPITAL-OPCOST · CODE-REVIEW chunk 2 · DIURNAL-TRIAGE DT5/6 · ESTIMATOR-FIDELITY EF2/EF3 · FLOW-DIET FD5/6 · FORECAST PF6–8 · GRADE-REACH C · GRADE-REWORK G2/3/7 · GATE-NOISE GN-2 · LADDERED-STEPDOWN (c33dd66) · LANE-ADMISSION G–I · REACH-CALIBRATION AC3/AC4b · REACHABILITY RC1–3 · RECENCY-BASIS RB-0/4 · RECENCY-REACHABILITY 2/5/6 · PIPELINE-SEPARATION SEP1b/3/5–8/11b/13 (its cap is rule 10) · THIN-RESERVE TR3–5 · V2-P8 desk · HOLD, DIGEST DS0/1 (moot after SEP12), DS3/4/5/7, DS8 (shipped as monthly rotation).
+Multi-user template · MCP bank server · APP-PARITY AP2/AP5/1.0.0 · ANALYZE AZ3 · ASK-BACKTEST AB6/8/9 · CAPITAL-OPCOST · CODE-REVIEW chunk 2 · DIURNAL-TRIAGE DT5/6 · ESTIMATOR-FIDELITY EF2/EF3 · FLOW-DIET FD5/6 · FORECAST PF6–8 · GRADE-REACH C · GRADE-REWORK G2/3/7 · GATE-NOISE GN-2 · LADDERED-STEPDOWN (c33dd66) · LANE-ADMISSION G–I · REACH-CALIBRATION AC3/AC4b · REACHABILITY RC1–3 · RECENCY-BASIS RB-0/4 · RECENCY-REACHABILITY 2/5/6 · PIPELINE-SEPARATION SEP1b/2/3/5–8/9b/9c/10/11b/13/15/16e (its cap is rule 10) · SM3 BANKED-line retirement (P/L-neutral) · `join-reach-outcomes` pre-E2 filter (under its noise) · THIN-RESERVE TR3–5 · V2-P8 desk · HOLD, DIGEST DS0/1 (moot after SEP12), DS3/4/5/7, DS8 (shipped as monthly rotation).
 From PLAN.md: verdict V1–V6 Watch-tab lines · in-app re-scan and fill probability · `--niche` flag · mobile REMOVE editor · log-discovery dedup · SF-5 · reach-surface chunks 6/7/9 · PF1b peak floor (a floor off past highs lags a faller) · PP1 named patient section · P8 state writer.
 
 ## Standing ruling

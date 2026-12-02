@@ -310,8 +310,7 @@ export const FLIP_NICHE_LIST = Object.freeze([
     // value-amplitude is value's own recent-week cycle+proximity check. All inform in the n≈0 rollout.
     falling: 'knife-guard', gate: 'value',
     admitMinNet: null,   // renderValueMode is its OWN branch — never reaches the render-stage net gate, so a floor here would be dormant
-    validators: [
-      { key: 'floor', mode: 'gate' },
+    validators: [   // inform only: renderValueMode runs no gate validators
       { key: 'reach', mode: 'inform', window: { windowHours: 24, nights: 14 } },
       // trajectory: gate → INFORM (Ben 2026-08-08, MEASURED — was gate since 2026-07-09). The original
       // rule was "a KNIFE drops: value's thesis is buy the base never the knife, and a multi-week HOLD
@@ -340,7 +339,6 @@ export const FLIP_NICHE_LIST = Object.freeze([
       // nearly holds (P(ret ≤ −20%) 16.4% vs 10.1% at 28d) — the natural place to look if this is revisited.
       { key: 'trajectory', mode: 'inform' },
       { key: 'value-amplitude', mode: 'inform' },
-      { key: 'limit', mode: 'gate' },
     ],
     // PLAN-OSCILLATION-CYCLE Chunk 6 — informs the value-amplitude proximity read as a NUMBER (does the
     // drift-adjusted after-tax amplitude still clear the value economics against the buy-low?). EXPLICITLY
