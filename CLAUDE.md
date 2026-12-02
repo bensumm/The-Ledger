@@ -98,12 +98,13 @@ import `js/quotecore.js`, so their numbers match the app's.
 | "does this ask clear?", "price my exit" | `read-window-range.mjs "<item>" --ask <gp> --window peak` — caveat above |
 | "historically, how has X done?", "X Sunday vs Monday" | `read-window-range.mjs "<item>" --trajectory --lookback 120` — caveat above |
 | "reconcile my reverse-flip", "I sold a keep first", "backfill the banked basis" | `reconcile-reverse-flip.mjs ["<item>"]` |
-| "loop positions AND scan", "check positions every X and scan every Y" | `run-loop.mjs [--watch min] [--scan min] [--min-idle gp] [--no-sync]` — the scan runs only when deployable capital clears --min-idle; /loop at the gcd of the two cadences |
+| "loop positions AND scan", "positions every X, scan every Y" | `run-loop.mjs [--watch min] [--scan min]` — NO-interval /loop: wake at its `# pace:` line (pipeline/MONITORING.md §Cadence) |
+| "is the loop running?", "stop the loop" | `run-loop.mjs --status \| --mute` — caveat above |
 | "what can I reverse-flip?", "sell a keep into the peak", "harvest a held item" | `screen-flip-niches.mjs --mode reverse` — reverse: the regime read is INVERTED (rising is bad), inform-only, owned keeps only |
 | "sync", "refresh the book" (scan and positions already do it) | `sync-fills.mjs` — --publish pushes to main: only when Ben asks |
 | "verify X at bid/ask", "is this pick still good?", "re-check my picks" | `verify-pick.mjs "<item>@<bid>:<ask>[@<flip-niche>]" [...] [--why]` — run in the same turn as the rec; pitch only a PASS (no fill guarantee) |
 | "verify the whole scan", "does anything clear?" | `verify-pick.mjs --scan [N] [--all]` — caveat above |
-| "watch/monitor my positions", "run a flipping session", "keep an eye on X" (drive with /loop, pipeline/MONITORING.md) | `watch-positions.mjs ["<item>" ...]` |
+| "watch/monitor my positions", "run a flipping session", "keep an eye on X" | `watch-positions.mjs ["<item>" ...]` |
 <!-- /registry:asks -->
 
 ## Repo is public — no PII

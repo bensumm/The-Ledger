@@ -1147,18 +1147,19 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   archive, warm-term-structure, compose, guideanchor, item-context, probes, hourly-lmh);
   **`pipeline/lib/signal/`** = scoring/admission (estimators, rating, gatecandidates, admission,
   structural-admission, patha, recovery, range-position, levels, watchlist-report);
-  **`pipeline/lib/loop/`** = adaptive-loop pacing (PLAN-ADAPTIVE-LOOP AL1, 2026-09-19):
-  `pace.mjs`, the ONE pacing decision for the monitoring loop — pure `pace(bookState)` →
-  `{tier, nextWakeMin, stop, startable, reasons, idleTicks}` over the `ACTIVE/GLANCE/DEEP/DRY/IDLE` ladder
-  (tightening is instant, loosening moves one tier per quiet tick, and an empty book recommends
-  STOP only behind the `PACE_IDLE_TICKS` debounce; every cadence value is a NAMED PLACEHOLDER
-  pricing attention cost, never P(fill)), plus `loopPresumedDead` — the R-AL-7 "is the loop
-  running" test that auto-start reads. `startable` (real exposure on the book) is the auto-start
-  predicate, never the tier — an empty book paces `DRY` and may not start a loop. It RECOMMENDS only (R-AL-2: the script recommends, the
-  agent drives) and imports NOTHING by design; consumer is `run-loop.mjs` (AL2). Fixture-pinned
-  `pipeline/test/pace.test.mjs` (the tier ladder, the debounce, the one-tier-per-tick loosening,
-  R-AL-4 `awaitingRebuy` never holds the loop open, the dead-boundary ±ε, and the import-free
-  purity pin).
+  **`pipeline/lib/loop/`** = adaptive-loop pacing: `pace.mjs`, the ONE pacing decision for the
+  monitoring loop — pure, import-free `pace(bookState)` → `{tier, nextWakeMin, stop, startable,
+  reasons, idleTicks}` over the `ACTIVE/GLANCE/DEEP/DRY/IDLE` ladder (tightening is instant,
+  loosening moves one tier per quiet tick, an empty book recommends STOP only behind the
+  `PACE_IDLE_TICKS` debounce; every cadence value is a NAMED PLACEHOLDER pricing attention cost,
+  never P(fill)), plus `loopPresumedDead`. `startable` (real
+  exposure on the book) is the auto-start predicate, never the tier. `tick.mjs` is the glue
+  `run-loop.mjs` calls: `watchPaceBlock` (the `pace` block `watch-positions.mjs` writes into
+  `last-report/watch.json`: post-filter lot/alert counts, the tightest class cadence, each offer's
+  verdict and deep|committed placement), `paceTick` (book + that block + `loop-state.json` → the
+  recommendation, the next state and the `# pace:` line), `muteState` and `loopStatus` (the
+  auto-start check). Both RECOMMEND only: the agent schedules. Fixtures:
+  `pipeline/test/pace.test.mjs`, `pipeline/test/loop-tick.test.mjs`.
   `watchlist-report.mjs` (SEP16b) is the ONE watchlist row builder: `buildWatchlistReport` does the
   bounded prefetch + the per-entry quote→`estimateRank`→`rateItem`→cells/`suggestionEntry` loop and
   returns `{headers, rows, sugg}`; it COMPUTES only — rendering and `logSuggestions` stay with its
@@ -1320,16 +1321,16 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     so a corrected/mobile lot never reappears as a phantom hold. Also applies the shared `lib/ignored.mjs`
     MERCH-book quarantine BY DEFAULT (2026-07-12) — held/offers/fills skip non-greenlisted ignored items
     (farming/loot/personal-use) so `/morning` no longer reads them back as phantom positions; `--all` shows
-    the raw unfiltered log), `run-loop.mjs` (multi-action `/loop` driver — time-gated multiplexer that
+    the raw unfiltered log), `run-loop.mjs` (the `/loop` tick — time-gated multiplexer that
     execs `watch-positions.mjs` (positions) and `screen-flip-niches.mjs --mode all` (scan) on independent cadences from one loop;
     scan is gated on `loadDerivedCash` `deployablePool` ≥ `--min-idle` (free cash + reclaimable deep-bid
-    escrow — a small live fetch of the resting-bid ids classifies each bid deep-vs-committed); a **sync step rides with the watch pass
-    by default** (2026-07-12 — `sync-fills.mjs --local`: rebuilds fills/positions/offers.json from the
-    exchange logs so positions always reads a FRESH book, ZERO git like the watch-log daemon — the loop never
-    pushes to `main`, so publishing stays an attended, on-request job and cron-firing the loop can't
-    breach the no-unattended-writer invariant; `--no-sync` opts out); state in `.cache/loop-state.json`;
-    prints a `next due:` footer naming each action's next-due LOCAL time + the earliest; pure driver, streams
-    the sub-scripts' stdout, no fetch/writes of its own), `declare-thesis.mjs` (YT1 #4 — CLI to set/clear/list the SESSION
+    escrow); a **sync step rides with the watch pass
+    by default** (`sync-fills.mjs --local`: a zero-git rebuild so the watch pass reads a fresh book; the
+    loop never pushes to `main`; `--no-sync` opts out); prints a `next due:` footer, then LAST the
+    `# pace:` recommendation (tier + next wake, or STOP + the restart line) from `lib/loop/tick.mjs`;
+    `--status` is the auto-start check, `--mute`/`--unmute` hold auto-start off until a new offer;
+    gitignored `.cache/loop-state.json` holds the `watch`/`scan` stamps plus `recommend`, `idleTicks`,
+    the last book snapshot and the mute flag (an old or missing file is a fresh start); pure driver, streams the sub-scripts' stdout), `declare-thesis.mjs` (YT1 #4 — CLI to set/clear/list the SESSION
     THESIS per item, the sole writer of gitignored `.cache/session-thesis.json`; watch-positions.mjs reads it
     to print a per-held reminder. **P4a** — `set … --path <key> [--entered-under <key>]` ALSO declares
     the path-engine entry path into the TRACKED root `hold-thesis.json` via `holdthesis.upsertThesis`,

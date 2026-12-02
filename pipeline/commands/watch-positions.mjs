@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // @does Adaptive live monitor of positions and offers
-// @ask "watch/monitor my positions", "run a flipping session", "keep an eye on X" (drive with /loop, pipeline/MONITORING.md) => ["<item>" ...]
+// @ask "watch/monitor my positions", "run a flipping session", "keep an eye on X" => ["<item>" ...]
 /**
  * watch-positions.mjs — ADAPTIVE, item-type-aware live-session monitor (chunk 7).
  *
@@ -84,6 +84,7 @@ import { loadHoldThesis, pruneHoldThesis, thesisFor, episodeThesis } from '../li
 import { ownFillRow, ownFillNote } from '../lib/thesis/ownfill.mjs';   // BT18 — the lot's own fill is not a break
 import { loadBidThesis, pruneBidThesis } from '../lib/thesis/bidthesis.mjs';
 import { staleBidNotes } from '../lib/signal/stalebid.mjs';
+import { watchPaceBlock } from '../lib/loop/tick.mjs';
 import { loadGuideHistory, guideUpdates, guideAnchorModel, guideAnchorLine } from '../lib/market/guideanchor.mjs';   // YP1 (#2) advisory guide re-anchor line
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -648,6 +649,9 @@ async function main() {
     } catch (e) { offersInfo = { err: (e && e.message) || String(e) }; }
   }
 
+  const paceBlock = (items, lots, alerts, cadence) => (TARGETS_ONLY ? {}
+    : { pace: watchPaceBlock({ items, lots, alerts, cadence, bids, others: [...asks, ...suspectAsks, ...suspectBids] }) });
+
   // target items from CLI (buy-side watch)
   const targetSpecs = [];
   for (const t of tokens) {
@@ -676,7 +680,7 @@ async function main() {
       alerts: [], tableHeaders: [], tableRows: [], notes: [], summaryLines: [],
     });
     console.log(renderReport(report));
-    const rel = writeLastReport('watch', report);
+    const rel = writeLastReport('watch', report, paceBlock([], 0, 0, null));
     if (!VERBOSE) realLog(`${msg} → ${rel}`);
     return;
   }
@@ -1217,7 +1221,7 @@ async function main() {
     tableRows, notes, summaryLines,
   });
   console.log(renderReport(report));   // no-op unless --verbose
-  const rel = writeLastReport('watch', report);   // AO1: always dump the report object for an agent read
+  const rel = writeLastReport('watch', report, paceBlock(all, held.length, alerts.length, loopMin));   // AO1: always dump the report object for an agent read
   if (!VERBOSE) realLog(`# watch (quiet default; --verbose for the table) — ${tableRows.length} row(s) → ${rel}`);
 }
 

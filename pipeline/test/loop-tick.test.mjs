@@ -1,0 +1,144 @@
+#!/usr/bin/env node
+/**
+ * loop-tick.test.mjs — fixtures for run-loop's pace glue (pipeline/lib/loop/tick.mjs): what one
+ * tick recommends from a book + the watch pass's pace block + a loop-state.json of any vintage.
+ * Synthetic only. Run: node pipeline/test/loop-tick.test.mjs.
+ */
+import assert from 'node:assert/strict';
+import { paceTick, muteState, loopStatus, offerFills, watchPaceBlock } from '../lib/loop/tick.mjs';
+import { PACE_DEEP_MIN, PACE_GLANCE_MIN, PACE_DEAD_FACTOR } from '../lib/loop/pace.mjs';
+
+let pass = 0;
+const ok = (name, fn) => { fn(); pass++; console.log('  ✓ ' + name); };
+console.log('run-loop pace glue:');
+
+const T0 = 1_800_000_000_000, MIN = 60_000;
+const offer = (slot, side, extra = {}) => ({ slot, side, itemId: 100 + slot, price: 1000, qty: 10, filled: 0, placedTs: 5, ...extra });
+const book = (over = {}) => ({ open: 0, closed: 50, awaitingRebuy: 0, offers: [], ...over });
+const wOffer = (side, verdict, placement) => ({ side, qty: 10, filled: 0, verdict, placement });
+const watch = (over = {}) => ({ lots: 0, alerts: 0, classCadenceMin: 15, offers: [], ...over });
+// run consecutive ticks, each `gapMin` after the last, feeding the state forward
+const run = (steps, state = {}, gapMin = 15) => steps.map((s, i) => {
+  const r = paceTick({ state, now: T0 + i * gapMin * MIN, dueMin: 15, capMin: 15, scanMin: 15, restart: '--watch 30 --scan 15', ...s });
+  state = r.state;
+  return r;
+});
+
+ok('empty book: DRY, then IDLE → STOP on the second tick, restart line echoes the flags', () => {
+  const [a, b] = run([{ book: book(), watch: watch({ classCadenceMin: null }) }, { book: book(), watch: watch({ classCadenceMin: null }) }]);
+  assert.equal(a.rec.tier, 'DRY'); assert.equal(a.rec.stop, false); assert.equal(a.rec.nextWakeMin, 15);
+  assert.equal(a.rec.startable, false);
+  assert.equal(b.rec.tier, 'IDLE'); assert.equal(b.rec.stop, true); assert.equal(b.rec.nextWakeMin, null);
+  assert.match(b.line, /^# pace: IDLE → STOP the loop \(.*\)\. Restart: \/loop node pipeline\/commands\/run-loop\.mjs --watch 30 --scan 15$/);
+});
+
+ok('a stopped loop that keeps firing on an empty book keeps saying STOP', () => {
+  const [, b, c] = run([{ book: book() }, { book: book() }, { book: book() }]);
+  assert.equal(b.rec.stop, true); assert.equal(c.rec.stop, true);
+});
+
+ok(`one deep bid → DEEP ~${PACE_DEEP_MIN}m, and the next-due line is flagged slower`, () => {
+  const [a] = run([{ book: book({ offers: [offer(1, 'buy')] }), watch: watch({ offers: [wOffer('buy', 'BID-OK', 'deep')] }) }]);
+  assert.equal(a.rec.tier, 'DEEP'); assert.equal(a.rec.nextWakeMin, PACE_DEEP_MIN);
+  assert.equal(a.slower, true); assert.equal(a.rec.startable, true);
+  assert.match(a.line, /^# pace: DEEP → next wake ~60m \(/);
+});
+
+ok('a watch alert on the deep-bid book tightens to ACTIVE the same tick', () => {
+  const b1 = book({ offers: [offer(1, 'buy')] }), deep = [wOffer('buy', 'BID-OK', 'deep')];
+  const [a, b] = run([{ book: b1, watch: watch({ offers: deep }) }, { book: b1, watch: watch({ offers: deep, alerts: 1 }) }], {}, 60);
+  assert.equal(a.rec.tier, 'DEEP'); assert.equal(b.rec.tier, 'ACTIVE');
+});
+
+ok('a tier faster than the caps wakes at the next due action, never sooner', () => {
+  const [a] = run([{ book: book({ open: 1 }), watch: watch({ lots: 1, classCadenceMin: 3 }) }]);
+  assert.equal(a.rec.tier, 'ACTIVE'); assert.equal(a.rec.nextWakeMin, 15); assert.equal(a.slower, false);
+  assert.match(a.line, /tier 3m, next work due in 15m/);
+});
+
+ok('no watch block (watch off / stale report) falls back to the raw book: GLANCE, never DEEP', () => {
+  const [a] = run([{ book: book({ offers: [offer(1, 'buy')] }), watch: null }]);
+  assert.equal(a.rec.tier, 'GLANCE'); assert.equal(a.rec.nextWakeMin, PACE_GLANCE_MIN); assert.equal(a.slower, false);
+});
+
+ok('a new offer, a partial fill, a closed lot and a new lot each tighten a running loop', () => {
+  const held = { book: book({ open: 1, offers: [offer(1, 'sell')] }), watch: watch({ lots: 1, offers: [wOffer('sell')] }) };
+  const cases = {
+    'new offer': book({ open: 1, offers: [offer(1, 'sell'), offer(2, 'buy')] }),
+    'partial fill': book({ open: 1, offers: [offer(1, 'sell', { filled: 4 })] }),
+    'closed lot': book({ open: 1, closed: 51, offers: [offer(1, 'sell')] }),
+    'new lot': book({ open: 2, offers: [offer(1, 'sell')] }),
+  };
+  for (const [name, b] of Object.entries(cases)) {
+    const [a, c] = run([held, { book: b, watch: held.watch }]);
+    assert.equal(a.rec.tier, 'GLANCE', name); assert.equal(c.rec.tier, 'ACTIVE', name);
+  }
+});
+
+ok('an old or missing loop-state.json is a fresh start: computed tier, no phantom deltas', () => {
+  const b = book({ open: 2, offers: [offer(1, 'buy')] }), w = watch({ lots: 2, offers: [wOffer('buy', 'BID-OK', 'committed')] });
+  for (const state of [{}, { watch: 1, scan: 2 }, { recommend: 'garbage', lastOfferKeys: 7, idleTicks: 'x' }]) {
+    const r = paceTick({ state, book: b, watch: w, now: T0, dueMin: 15, scanMin: 15 });
+    assert.equal(r.rec.tier, 'GLANCE'); assert.deepEqual(r.state.lastOfferKeys, offerFills(b.offers));
+    assert.equal(r.state.idleTicks, 0); assert.equal(r.state.muted, false);
+  }
+  assert.equal(paceTick({ state: { watch: 1, scan: 2 }, book: b, watch: w, now: T0 }).state.scan, 2);
+});
+
+ok('a loop presumed dead restarts on the book as it stands: a deep bid goes straight to DEEP', () => {
+  const stale = { recommend: { tier: 'ACTIVE', nextWakeMin: 5, stop: false, at: T0 - (PACE_DEAD_FACTOR * 5 + 1) * MIN }, lastOfferKeys: {}, lastOpenCount: 0, lastClosedCount: 1 };
+  const r = paceTick({ state: stale, book: book({ offers: [offer(1, 'buy')] }), watch: watch({ offers: [wOffer('buy', 'BID-BEHIND', 'committed')] }), now: T0, dueMin: 15 });
+  assert.equal(r.rec.tier, 'DEEP');
+});
+
+ok('--mute holds over the snapshot, a reprice or new offer un-mutes, --unmute clears', () => {
+  const o1 = offer(1, 'buy');
+  let state = muteState({}, [o1, offer(9, 'sell', { filled: 10 })], true);
+  assert.deepEqual(state.mutedKeys, Object.keys(offerFills([o1])));
+  const same = paceTick({ state, book: book({ offers: [o1] }), now: T0 });
+  assert.equal(same.state.muted, true); assert.match(same.line, /auto-start MUTED$/);
+  const fewer = paceTick({ state: same.state, book: book(), now: T0 + MIN });
+  assert.equal(fewer.state.muted, true);
+  const fresh = paceTick({ state: fewer.state, book: book({ offers: [offer(2, 'buy')] }), now: T0 + 2 * MIN });
+  assert.equal(fresh.state.muted, false); assert.equal('mutedKeys' in fresh.state, false);
+  assert.match(fresh.line, /un-muted: new offer$/);
+  const repriced = paceTick({ state, book: book({ offers: [{ ...o1, price: 1001 }] }), now: T0 });
+  assert.equal(repriced.state.muted, false);
+  assert.equal(muteState(state, [], false).muted, false);
+});
+
+ok('loopStatus: START only when dead, armed and exposed; a tick makes the second check RUNNING', () => {
+  const exposed = book({ open: 1 });
+  assert.equal(loopStatus({ state: {}, book: exposed, now: T0 }).start, true);
+  assert.equal(loopStatus({ state: {}, book: book(), now: T0 }).start, false);
+  const muted = muteState({}, [], true);
+  assert.equal(loopStatus({ state: muted, book: exposed, now: T0 }).start, false);
+  assert.equal(loopStatus({ state: muted, book: book({ offers: [offer(3, 'buy')] }), now: T0 }).start, true);
+  const ticked = paceTick({ state: {}, book: exposed, watch: watch({ lots: 1 }), now: T0, dueMin: 15 }).state;
+  const again = loopStatus({ state: ticked, book: exposed, now: T0 + MIN });
+  assert.equal(again.start, false); assert.match(again.line, /^# loop: RUNNING \(last tick 1m ago at GLANCE\) · armed · book 1 lot, 0 offers → leave it$/);
+  const stopped = run([{ book: book() }, { book: book() }])[1].state;
+  assert.match(loopStatus({ state: stopped, book: exposed, now: T0 + 16 * MIN }).line, /presumed DEAD \(stopped itself, .*→ START/);
+});
+
+ok('watchPaceBlock: a bid takes the shared verdict + deep|committed placement off its item row; an ask and a rowless bid stay unclassified', () => {
+  const row = { quickBuy: 1000, optBuy: 980, band: { lo: 980 }, mom: 'flat', reliable: true, falling: false };
+  const bid = (item, offer) => ({ state: 'BUYING', item, qty: 2, max: 10, offer });
+  const blk = watchPaceBlock({
+    items: [{ id: 1, row }, { id: 2, row: { ...row, falling: true } }], lots: 1, alerts: 0, cadence: Infinity,
+    bids: [bid(1, 990), bid(1, 900), bid(1, 1000), bid(2, 990), bid(3, 990)],
+    others: [{ state: 'SELLING', item: 1, qty: 0, max: 5, offer: 1100 }, { state: 'BUYING', item: 4, qty: 0, max: 5, offer: 10 }],
+  });
+  assert.equal(blk.classCadenceMin, null);
+  assert.deepEqual(blk.offers.map(o => [o.side, o.verdict, o.placement]), [
+    ['sell', null, null], ['buy', null, null],
+    ['buy', 'BID-OK', 'committed'], ['buy', 'BID-BEHIND', 'deep'], ['buy', 'CROSSING', 'committed'],
+    ['buy', 'CANCEL-BID', 'committed'], ['buy', null, null],
+  ]);
+  assert.deepEqual(blk.offers[2], { side: 'buy', qty: 10, filled: 2, verdict: 'BID-OK', placement: 'committed' });
+  const deepOnly = watchPaceBlock({ items: [{ id: 1, row }], bids: [bid(1, 900)] });
+  const t = paceTick({ state: {}, book: book({ offers: [offer(1, 'buy')] }), watch: deepOnly, now: T0, dueMin: 15 });
+  assert.equal(t.rec.tier, 'DEEP');
+});
+
+console.log(`\n${pass} passed`);

@@ -1,49 +1,28 @@
 #!/usr/bin/env node
 // @does Multiplexes the watch pass and the scan from one /loop; refreshes the book locally, never pushes
-// @ask "loop positions AND scan", "check positions every X and scan every Y" => [--watch min] [--scan min] [--min-idle gp] [--no-sync]
-// @read the scan runs only when deployable capital clears --min-idle; /loop at the gcd of the two cadences
+// @ask "loop positions AND scan", "positions every X, scan every Y" => [--watch min] [--scan min]
+// @ask "is the loop running?", "stop the loop" => --status | --mute
+// @read NO-interval /loop: wake at its `# pace:` line (pipeline/MONITORING.md §Cadence)
 /**
- * run-loop.mjs — the MULTI-ACTION monitoring-loop driver (Ben, 2026-07-12).
- *
- * The `/loop` skill fires ONE command per tick. Historically that command was
- * `node pipeline/commands/watch-positions.mjs` — positions only. This driver multiplexes several actions onto a single
- * loop, each on its OWN cadence, so one `/loop` can both watch the book AND periodically re-scan for
- * fresh opportunities. Fire it at the GCD of the action intervals (see the printed recommendation);
- * the driver is TIME-GATED (not tick-counting), so it stays correct even if the cron jitters or the
- * intervals don't divide evenly.
+ * run-loop.mjs — the monitoring-loop tick: sync + watch pass every --watch min, scan every --scan min,
+ * then the pacing recommendation. Time-gated on loop-state.json, so any firing cadence is correct.
  *
  *   node pipeline/commands/run-loop.mjs [--watch <min>|off] [--scan <min>|off] [--min-idle <gp>] [--no-sync]
+ *   node pipeline/commands/run-loop.mjs --status | --mute | --unmute
  *
- * Defaults: --watch 30  --scan 15  --min-idle 20000000  (Ben's stated example: positions every 30m,
- * opportunity scan every 15m). Recommended cron interval = gcd(watch, scan).
+ *   sync  — sync-fills.mjs --local with the watch pass: a LOCAL rebuild, zero git. The loop never
+ *           publishes, so firing it unattended creates no writer to main (FILLS-PIPELINE §12).
+ *   watch — watch-positions.mjs.
+ *   scan  — screen-flip-niches.mjs --mode all, skipped while deployablePool (derive-cash-tiers.mjs)
+ *           is under --min-idle. A skipped scan still stamps its run: the cadence is "decide whether
+ *           to scan", not "retry until funded". Classifying resting bids costs one small live fetch
+ *           of their item ids; a failed fetch degrades to availableCash (never over-counts).
+ *   pace  — lib/loop/tick.mjs over the book and the watch pass's `pace` block; printed LAST and
+ *           stored as loop-state.json `recommend`. It RECOMMENDS: the agent schedules the wake.
  *
- * Actions (run in this order when due — refresh the book, then positions, then discovery):
- *   sync  — `node pipeline/commands/sync-fills.mjs --local` : rebuild fills/positions/offers.json from the exchange
- *           logs so the positions pass ALWAYS reads a fresh book (Ben, 2026-07-12: "syncing should be a
- *           package deal with positions"). Runs coupled to `watch` (same cadence), ON by default — this is
- *           THE sync the loop does. It is a LOCAL rebuild: it writes the working-tree files with ZERO git
- *           (no fetch/commit/push), exactly like the watch-log.mjs daemon. Publishing positions.json to
- *           `main`/Pages is a separate, PERIODIC act done by the overnight flow's on-demand sync-fills — NOT
- *           the loop's job (the desk is attended ~always, so the loop only needs the agent's read fresh; and
- *           because the loop never pushes, cron-firing it can't create an unattended writer to main —
- *           FILLS-PIPELINE §12 stays satisfied). Skip the refresh with `--no-sync`.
- *   watch — `node pipeline/commands/watch-positions.mjs`         : the position/offer deterioration pass (every --watch min).
- *   scan  — `node pipeline/commands/screen-flip-niches.mjs --mode all` : opportunity discovery (every --scan min), GATED on
- *           DEPLOYABLE capital — skipped when deployablePool < --min-idle (nothing to deploy → don't burn a
- *           scan or the agent's judgment pass). The gate uses the DERIVED deployablePool (derive-cash-tiers.mjs —
- *           the free coin stack PLUS the escrow of DEEP/reclaimable resting bids: bids priced far enough
- *           below the market that they're freely cancellable, unlike a near-live flip bid you expect to
- *           fill). To classify its resting bids the gate does a SMALL live fetch of just the item ids that
- *           have resting buy offers (usually 1–3, via fetchItemInputs); a failed fetch degrades to no-ref →
- *           deployablePool falls back to availableCash (conservative — never over-counts deployable). Same
- *           three-tier figure watch-positions.mjs footers.
- *
- * A skipped-for-capital scan STILL stamps its lastRun, so the cadence is "re-check whether to scan every
- * --scan min", not "retry every tick until capital appears". State: pipeline/.cache/loop-state.json.
- *
- * This is a pure DRIVER — it execs the existing scripts and streams their stdout (so the agent reads and
- * interprets each action's output exactly as before). It never fetches, writes trade data, or places an
- * offer. Node-only consumer → no APP_VERSION concern. Registry entry: README "Map of the repo".
+ * --status is the auto-start check (no sync, no fetch, no write). --mute syncs, then snapshots the
+ * live offer keys so auto-start stays off until an offer outside the snapshot appears.
+ * A pure driver: it execs the scripts and streams their stdout; it never places an offer.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -55,11 +34,13 @@ import { fetchItemInputs } from '../lib/market/marketfetch.mjs';
 import { computeQuote } from '../../js/quotecore.js';
 import { parseGp } from '../lib/render/cli.mjs';
 import { buildAgenda, loopHeaderLine } from './read-schedule.mjs';
-import { ensure as ensureDaemons } from '../daemons/manager.mjs';   // PLAN-DAEMON-SUBSYSTEM Chunk 5 — opportunistic cache-warm hook
+import { ensure as ensureDaemons } from '../daemons/manager.mjs';
+import { paceTick, muteState, loopStatus } from '../lib/loop/tick.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.join(HERE, '..', '..');
 const STATE = path.join(HERE, '..', '.cache', 'loop-state.json');
+const WATCH_REPORT = path.join(HERE, '..', '.cache', 'last-report', 'watch.json');
 const GRACE_MS = 60_000; // a tick firing up to 60s early still counts an action "due" (cron jitter)
 
 // --- parse args ---
@@ -79,11 +60,33 @@ const syncOn = watchMin != null && !argv.includes('--no-sync');
 
 const gcd = (a, b) => b ? gcd(b, a % b) : a;
 const cronMin = [watchMin, scanMin].filter(Boolean).reduce((a, b) => gcd(a, b), 0) || 15;
+const capMin = watchMin && scanMin ? Math.min(watchMin, scanMin) : (watchMin ?? scanMin);
 
 // --- load / init state ---
 let state = {};
-try { state = JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch { state = {}; }
+try { state = JSON.parse(fs.readFileSync(STATE, 'utf8')) || {}; } catch { state = {}; }
 const now = Date.now();
+const saveState = () => { try { fs.mkdirSync(path.dirname(STATE), { recursive: true }); fs.writeFileSync(STATE, JSON.stringify(state)); } catch {} };
+const readBook = () => {
+  let pos = {};
+  try { pos = JSON.parse(fs.readFileSync(path.join(REPO, 'positions.json'), 'utf8')) || {}; } catch {}
+  const len = k => (Array.isArray(pos[k]) ? pos[k].length : 0);
+  return { open: len('open'), closed: len('closed'), awaitingRebuy: len('awaitingRebuy'), offers: readOffersSnapshot(path.join(REPO, 'offers.json')) };
+};
+
+if (argv.includes('--status')) { console.log(loopStatus({ state, book: readBook(), now }).line); process.exit(0); }
+const muteOn = argv.includes('--mute');
+if (muteOn || argv.includes('--unmute')) {
+  if (muteOn && !argv.includes('--no-sync')) {
+    try { execFileSync('node', ['pipeline/commands/sync-fills.mjs', '--local'], { cwd: REPO, stdio: 'ignore' }); } catch {}
+  }
+  state = muteState(state, readBook().offers, muteOn);
+  saveState();
+  console.log(muteOn
+    ? `# loop: auto-start MUTED over ${state.mutedKeys.length} live offer(s); a new offer un-mutes it`
+    : '# loop: auto-start armed');
+  process.exit(0);
+}
 const due = (key, min) => min != null && (state[key] == null || (now - state[key]) >= min * 60_000 - GRACE_MS);
 
 const fmtGp = n => n == null ? 'n/a' : (Math.abs(n) >= 1e6 ? (n / 1e6).toFixed(2) + 'm' : Math.round(n).toLocaleString('en-US'));
@@ -193,7 +196,7 @@ if (scanDue) {
 }
 
 // --- persist state ---
-try { fs.mkdirSync(path.dirname(STATE), { recursive: true }); fs.writeFileSync(STATE, JSON.stringify(state)); } catch {}
+saveState();
 
 if (!watchDue && !scanDue) console.log('(nothing due this tick — next action within one interval)');
 
@@ -209,4 +212,18 @@ const parts = [];
 if (nextWatch != null) parts.push(`watch ~${localHM(nextWatch)} (${relMin(nextWatch)}m)`);
 if (nextScan != null) parts.push(`scan ~${localHM(nextScan)} (${relMin(nextScan)}m)`);
 const earliest = [nextWatch, nextScan].filter(v => v != null).sort((a, b) => a - b)[0];
-if (parts.length) console.log(`\n# next due: ${parts.join(' · ')}${earliest != null ? ` → next work ~${localHM(earliest)} local` : ''}`);
+// --- pace: the watch pass's own counts count only when that report postdates the loop's last watch pass
+let watchPace = null;
+try {
+  const w = JSON.parse(fs.readFileSync(WATCH_REPORT, 'utf8'));
+  if (w.pace && watchMin != null && state.watch != null && Date.parse(w.generatedAt) >= state.watch) watchPace = w.pace;
+} catch {}
+const restart = [`--watch ${watchMin ?? 'off'}`, `--scan ${scanMin ?? 'off'}`,
+  ...(argv.includes('--min-idle') ? [`--min-idle ${argOf('--min-idle')}`] : []), ...(argv.includes('--no-sync') ? ['--no-sync'] : [])].join(' ');
+const tick = paceTick({ state, book: readBook(), watch: watchPace, now, scanMin, restart,
+  dueMin: earliest != null ? relMin(earliest) : null, capMin });
+state = tick.state;
+saveState();
+const paced = tick.slower ? ` · paced ${tick.rec.tier}: next wake ~${localHM(now + tick.rec.nextWakeMin * 60_000)}` : '';
+if (parts.length) console.log(`\n# next due: ${parts.join(' · ')}${earliest != null ? ` → next work ~${localHM(earliest)} local` : ''}${paced}`);
+console.log(tick.line);
