@@ -423,7 +423,7 @@ and the STANDARD reads mislead on exactly that shape — a lone standing ask rea
 "the price"; the 3-day hourly slope whipsaws on a thin book; a point recommendation is false precision on
 an item that wobbles 54–58m intraday. RF6 adds INFORM-ONLY, THIN-ITEM-ONLY display guards, all gated on the
 ONE shared predicate `isThinBigTicket(row)` (big-ticket `guide ≥ BIG_TICKET_GP` (10m) AND liquidity-thin —
-a clearable tranche ≤ `THIN_TRANCHE_UNITS` (2), OR min-side `vol/d < THIN_VOL_FLOOR` (500)): (1) the
+min-side `vol/d < THIN_VOL_FLOOR` (500)): (1) the
 Sold-ref/Peak cell becomes a RANGE `~X–Y` off the pressure-reachable band (`reverseListBandCell`), not a
 false-precise point; (2) an ask-reach decay read on the sell-ref (`askReachDecay`/`askReachDecayNote` —
 DT3 2026-08-09; was a longer 7-day `THIN_DRIFT_DAYS` drift window until the slope was deleted, and the

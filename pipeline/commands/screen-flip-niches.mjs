@@ -1539,7 +1539,7 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
       v24all: v24, map,
       price: row.optSell != null ? { side: 'ask', proposed: row.optSell } : undefined,
     });
-    // PM2: record every firing to pipeline/modules/<module>.log (failure-safe, stdout-untouched).
+    // PM2: record every firing to pipeline/probes/<module>.log (failure-safe, stdout-untouched).
     logFirings(fired, { surface: 'screen', id: s.id, name, quickBuy: row.quickBuy, quickSell: row.quickSell, guide: row.guide, regimeLabel: row.regimeLabel, phase: ph?.phase ?? null });
     // B (the Snape grass entry): the durable-floor CAUTION rides the ROW, not just the footer.
     // It fired three passes running on Snape grass ("1.68× → 1.76× typical swing above the 28d floor 960 —
@@ -2416,7 +2416,7 @@ async function runReverseMode(realLog) {
     ];
   });
 
-  realLog(`## REVERSE-FLIP — ${surfaced.length} owned candidate(s) to harvest (${rejected.length} rejected: ${rejected.map(r => r.name).join(', ') || 'none'})`);
+  realLog(`## REVERSE-FLIP — ${surfaced.length} owned candidate(s) to harvest (${rejected.length} rejected: ${rejected.map(r => `${r.name}: ${(r.gate.reasons || []).join('/') || '?'}`).join('; ') || 'none'})`);
   realLog('Playbook: SELL into the peak (Sold-ref/Peak), then REBUY strictly below BE-rebuy for an after-tax gain; the swing must clear the tax. Regime is INVERTED — a rising/elevated item is BAD (you\'d rebuy higher); knife/oscillating is the wanted "sell high, rebuy low". The rebuy leg is the binding risk on a thin item (it can strand) — a bounded miss, never a deadline.');
   realLog(mdTable(REVERSE_HEADERS, rows));
   // RF6 — thin big-ticket read notes (inform-only, n≈0). Printed ONLY when a thin item surfaced one; on an
@@ -2647,7 +2647,7 @@ async function main() {
   // (printArchiveRegimeBanner's rule, applied at one site and missed at this one).
   if (coverageWindows < DAILY_COLD) realLog(`(⚠ regime-proxy archive is COLD — only ${coverageWindows}/${Math.round(DAILY_DAYS * 24 / DAILY_STEP_H)} windows; fetch-pool ordering is degraded until it warms up)`);
   console.log('');
-  await loadModules();   // PM1: discover pipeline/modules/*.mjs once (empty/absent dir → zero probes → byte-identical)
+  await loadModules();   // PM1: discover pipeline/probes/*.mjs once (empty/absent dir → zero probes → byte-identical)
   // Step 6a: churn is partitioned from band (drops the band-lane ROI ≥ MIN_ROI rows) ONLY when both
   // niches run together (--mode all) — so the two tables are disjoint. Standalone --mode churn is unpartitioned.
   const partitionChurn = RUN_MODES.includes('band') && RUN_MODES.includes('churn');

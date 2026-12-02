@@ -124,6 +124,13 @@ ok('PLAN-OSCILLATION-CYCLE Chunk 6: band/churn/scalp/value declare a driftInform
   assert.ok(validateNicheSpec({ ...FLIP_NICHES.band, driftInform: 'nope' }).some(e => /driftInform must be an object/.test(e)), 'non-object rejected');
 });
 
+ok('a validator window outside 1..24 hours is rejected (validate.mjs wraps it mod 24; bug 16a)', () => {
+  const withWin = wh => validateNicheSpec({ ...FLIP_NICHES.band, validators: [{ key: 'reach', window: { windowHours: wh } }] });
+  assert.ok(withWin(30).some(e => /windowHours must be 1\.\.24/.test(e)));
+  assert.ok(withWin(0).some(e => /windowHours must be 1\.\.24/.test(e)));
+  assert.equal(withWin(24).length, 0);
+});
+
 /* --- every registered spec is structurally conformant --------------------------------------------- */
 ok('every registered spec passes validateNicheSpec (no violations)', () => {
   for (const s of FLIP_NICHE_LIST) {

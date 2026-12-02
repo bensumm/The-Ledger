@@ -151,6 +151,22 @@ ok('a closed round-trip surfaces realisedNet / realisedPerUnit / holdSec', () =>
   assert.equal(rows[0].sellEach, 200, 'sellEach = realized gross sell price of the closing sells');
 });
 
+ok('two items opened in the same second keep their own round trips (bug 22)', () => {
+  const T0 = 1_000_000;
+  const buyTs = T0 + 100;
+  const suggestions = [sug(T0, 100, { optBuy: 100 }), sug(T0, 200, { optBuy: 100 })];
+  const events = [
+    ...buyOffer(1, 100, 90, 10, 10, buyTs, buyTs + 50),
+    ...buyOffer(2, 200, 90, 10, 10, buyTs, buyTs + 50),
+    ...sellOffer(1, 100, 200, 10, 10, T0 + 4000, T0 + 4050),
+  ];
+  const { rows } = retroJoin(suggestions, events);
+  const byItem = Object.fromEntries(rows.map(r => [r.itemId, r]));
+  assert.ok(byItem[100].realisedNet > 0);
+  assert.equal(byItem[200].realisedNet, null, 'the unsold item must not inherit the other item\'s round trip');
+  assert.equal(byItem[200].sellEach, null);
+});
+
 // --- 7b. sellEach degrades to null when no round-trip closed ----------------------------------
 ok('sellEach is null on a not-taken row and on a filled-but-unsold lot', () => {
   const T0 = 1_000_000;

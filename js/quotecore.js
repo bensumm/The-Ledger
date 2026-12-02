@@ -56,7 +56,7 @@ export { tax, netMargin } from './money-math.js';   // re-export so node consume
 // recovers the flip's cost is just buy + the 10%-of-guide retrade fee (shared bondFee). Non-bond callers
 // pass no opts → the legacy tax-capped piecewise below (byte-identical).
 export const breakEven = (buy, opts) => {
-  if (opts && opts.bond) return buy + bondFee(opts.guide);
+  if (opts && opts.bond) { const fee = bondFee(opts.guide); return fee == null ? null : buy + fee; }
   if (buy < 50) return buy;
   if (buy > TAXCAP/0.02 - TAXCAP) return buy + TAXCAP;
   return Math.ceil(buy/0.98);
@@ -84,7 +84,7 @@ export const breakEven = (buy, opts) => {
 // reachability so a rarely-printed, over-stated exit is flagged). Pinned by quotecore.test.mjs.
 export const maxBuyForExit = (sell, margin = 0, opts) => {
   const target = sell - margin;                                   // the largest break-even the exit can carry
-  if (opts && opts.bond) { const b = target - bondFee(opts.guide); return b >= 0 ? Math.floor(b) : null; }
+  if (opts && opts.bond) { const fee = bondFee(opts.guide); if (fee == null) return null; const b = target - fee; return b >= 0 ? Math.floor(b) : null; }
   if (target < 0) return null;
   if (target < 50) return Math.floor(target);                     // sub-50 tax-exempt: breakEven(buy) = buy
   if (target > TAXCAP/0.02) return Math.floor(target - TAXCAP);    // tax-capped region (target > 250m)

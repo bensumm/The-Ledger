@@ -20,26 +20,16 @@ import { pad2 } from './money-format.js';
  */
 
 export const API='https://prices.runescape.wiki/api/v1/osrs';
-export const APP_VERSION='0.76.7';
+export const APP_VERSION='0.76.8';
 // LW2: true only when the app is served from a local dev host (serve.cmd → localhost). Used to
 // gate the local live-refresh poll + freshness stamp; on the deployed origin (bensumm.github.io)
 // it's false and every LW2 behavior stays off (M1 banner + Refresh button remain the mechanism).
 // Guarded so importing state.js outside a browser (never today, but cheap) doesn't throw.
 export const IS_LOCALHOST=(typeof location!=='undefined' && (location.hostname==='localhost' || location.hostname==='127.0.0.1'));
-// Finder rating model — four transparent 0..1 sub-scores blended into a quality
-// multiplier that dampens the profit/hr magnitude anchor. Weights sum to 1.
-// (These become Settings-tab editable next pass.)
-export const RATE_W={roi:0.30, vol:0.25, stab:0.25, turn:0.20};
-export const RATE_ROI_MAX=6;        // % after-tax ROI that maxes the ROI factor
-export const RATE_VOL_MAX=20000;    // hourly volume that maxes the liquidity factor (log-scaled)
-export const RATE_TURN_FAST=0.25;   // h · turnaround at/under this = full marks
-export const RATE_TURN_SLOW=6;      // h · turnaround at/over this = zero
 export const MAXPART=0.15;          // market-impact guardrail: capture ≤15% of hourly volume per fill
 export const DIV_FULL=0.08;         // divergence (8%) that maps trend intensity → 1.0
 export const Z_BAND=1.0;            // |z| under this = within normal noise (no edge)
-export const UP_RISK=0.30;          // uptrend contributes less to risk than a downtrend (reversion only)
 export const MIN_PRICE=1000, MIN_VOL=30;
-export const FRESH_S=900, STALE_S=21600;
 export const STRAT={conservative:{damp:0.85}, balanced:{damp:0.6}, aggressive:{damp:0.35}};
 export const MARKET_TTL=180;          // s · reuse stored /latest+/1h snapshot if newer (cold-start throttle)
 export const VOL24_TTL=3600;          // s · /24h is a UTC-DAY aggregate that only rolls at 00:00Z, so MARKET_TTL's 180s would re-pull 381 KB for nothing
@@ -52,7 +42,7 @@ export const GUIDE_MODULE='https://oldschool.runescape.wiki/w/Module:GEPricesByI
 export const GUIDE_HIST='https://api.weirdgloop.org/exchange/history/osrs/last90d?id=';
 
 export const STATE = {
-  // VOL is the /1h map (HOURLY — the legacy scorer's RATE_VOL_MAX correctly wants it).
+  // VOL is the /1h map (HOURLY — the Finder's fill and turnaround read it).
   // VOL24 is the /24h map (DAILY two-sided) used by desirabilityOf's volDay. Two maps because the
   // two scorers genuinely want different units; do not collapse them.
   MAP: null, LATEST: null, VOL: null, VOL24: null, ITEMS: [], byId: {}, byName: {},

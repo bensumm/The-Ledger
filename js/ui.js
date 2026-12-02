@@ -95,7 +95,7 @@ export function renderFinder(){
       (off?'<td class="num mini" title="'+gTitle+'">—</td>'
           :'<td><span class="scorebar" title="'+gTitle+'"><span class="track"><span class="fillb" style="width:'+rel+'%"></span></span><span class="n">'+rel+'</span></span></td>')+
       '<td class="num">'+fmtP(it.low)+'</td><td class="num">'+fmtP(it.high)+'</td>'+
-      '<td class="num gain">'+fmtP(it.margin)+'</td><td class="num">'+it.roi.toFixed(1)+'%</td>'+
+      '<td class="num gain">'+fmtP(it.margin)+'</td><td class="num">'+(it.roi!=null?it.roi.toFixed(1)+'%':'—')+'</td>'+
       '<td class="num">'+(it.fill?it.fill.toLocaleString():'—')+'</td><td class="num mini">'+fmtTurn(it.turn)+'</td>'+
       '<td class="num gold">'+fmt(it.pph)+'</td>'+
       '<td><button class="act qbtn" data-quote="'+it.id+'" title="on-demand standard market table (Quick/Optimistic, regime)">quote</button> <button class="star '+(watched?'on':'')+'" data-id="'+it.id+'">'+(watched?'★':'☆')+'</button> <button class="ignbtn '+(isIgnored(it.id)?'on':'')+'" data-ign="'+it.id+'" title="'+(isIgnored(it.id)?'ignored — quarantined from merch views':'ignore — quarantine from merch views (farming/loot/personal-use)')+'">🚫</button></td></tr>';

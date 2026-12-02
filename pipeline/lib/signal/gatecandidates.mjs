@@ -366,6 +366,7 @@ function gateValueCandidates(ctx, t = DEFAULT_THRESHOLDS) {
   // A6: the two-sided / price-window / thin classification is the shared helper; value's own gate
   // (mid ≥ VALUE_MIN_PRICE, the term-structure amplitude floor + knife) is the fn body.
   return eachLiquidCandidate(ctx, { minPrice: Math.max(t.MIN_PRICE, VALUE_MIN_PRICE), maxPrice: t.MAX_PRICE, floorVol, gpFloor: t.GP_FLOOR }, ({ id, limitVol, mid, thin }) => {
+    if (isBond(id)) return null;                             // value ranges cost the 2% tax, not the bond's retrade fee
     const ts = termStructure(daily && daily[id]);            // 1/3/7/14/28d structure (no per-item fetch)
     const vr = valueRanges(ts, mid);                        // mid = live proxy pre-fetch
     const g = valueGate(vr, {});                            // amplitude floor + term-structure knife guard

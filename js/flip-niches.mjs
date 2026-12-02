@@ -452,6 +452,8 @@ function validatorEntryError(v) {
     if (typeof v.window !== 'object') return `validators[${key}].window must be an object`;
     for (const f of ['windowHours', 'nights'])
       if (v.window[f] != null && typeof v.window[f] !== 'number') return `validators[${key}].window.${f} must be a number`;
+    const wh = v.window.windowHours;   // validate.mjs reads the window clock-hours mod 24
+    if (wh != null && !(wh >= 1 && wh <= 24)) return `validators[${key}].window.windowHours must be 1..24`;
   }
   return null;
 }

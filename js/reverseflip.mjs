@@ -184,10 +184,8 @@ export function reverseFlipGate(ctx = {}) {
  * ============================================================================================= */
 
 // --- PLACEHOLDER constants (rule 4 — unvalidated; reverse-flip suggestions accrual would tune them) --
-// A clearable tranche at/under this many units is "thin" (the hat clears ~1/window). PLACEHOLDER (n≈0).
-export const THIN_TRANCHE_UNITS = 2;
-// Daily two-sided volume (min-side Vol/d) under this floor is "thin" — the OR fallback when no tranche is
-// in hand. Deliberately generous: big-ticket owned gear trades in the low hundreds/day (hat ~135/d) while
+// Daily two-sided volume (min-side Vol/d) under this floor is "thin".
+// Deliberately generous: big-ticket owned gear trades in the low hundreds/day (hat ~135/d) while
 // a liquid big-ticket clears thousands. PLACEHOLDER (n≈0) — a starting hypothesis, not a validated cut.
 export const THIN_VOL_FLOOR = 500;
 // DELETED 2026-08-09 (PLAN-DIURNAL-TRIAGE DT3): `THIN_DRIFT_DAYS = 7` — the longer drift window a THIN
@@ -202,21 +200,18 @@ export const SPREAD_MATERIAL_PCT = 0.03;
 // PLACEHOLDER (n≈0).
 export const SPREAD_RARE_FRAC = 0.30;
 
-/* isThinBigTicket(row, { tranche? }) → boolean. THE ONE thin-detection predicate every RF6 guard reads —
+/* isThinBigTicket(row) → boolean. THE ONE thin-detection predicate every RF6 guard reads —
    no per-surface re-derivation. TRUE when the item is BIG-TICKET (guide ≥ BIG_TICKET_GP, 10m — note this
-   is the 10m big-ticket line, NOT the 5m reverse-flip candidate cutoff) AND liquidity-THIN (a clearable
-   `tranche` ≤ THIN_TRANCHE_UNITS if one is handed in, OR min-side Vol/d < THIN_VOL_FLOOR). Pure, off
+   is the 10m big-ticket line, NOT the 5m reverse-flip candidate cutoff) AND liquidity-THIN (min-side
+   Vol/d < THIN_VOL_FLOOR). Pure, off
    fields already on a computeQuote `row` (guide, volDay). A null/unknown guide or volume degrades to
    FALSE (not thin ⇒ no guards ⇒ standard read) — conservative, never throws. */
-export function isThinBigTicket(row, { tranche = null } = {}) {
+export function isThinBigTicket(row) {
   if (!row) return false;
   const guide = num(row.guide);
   if (guide == null || guide < BIG_TICKET_GP) return false;   // not big-ticket → never "thin big-ticket"
   const vol = num(row.volDay);
-  const t = num(tranche);
-  const trancheThin = t != null && t <= THIN_TRANCHE_UNITS;
-  const volThin = vol != null && vol < THIN_VOL_FLOOR;
-  return trancheThin || volThin;
+  return vol != null && vol < THIN_VOL_FLOOR;
 }
 
 /* reverseListBand(sellRef, reachable) → { lo, hi, center } | null. RANGE-NOT-A-POINT support: a thin

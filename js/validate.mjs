@@ -454,7 +454,7 @@ export function limitValidator(ctx) {
 // it annotates the ENTRY POSTURE; it never auto-changes a recommended price (no graduation to
 // auto-repricing — a reverting-dip note says "cross or pass", it does not re-price the bid for you).
 export const DIPPOST_MIN_PCT = 1.0;   // PLACEHOLDER (n=2): dip DEPTH % below the 24h avg low to speak on.
-//   TWIN CONSTANT — deliberately mirrors pipeline/modules/dip.mjs's DIP_MIN_PCT (js/ cannot import
+//   TWIN CONSTANT — deliberately mirrors pipeline/probes/dip.mjs's DIP_MIN_PCT (js/ cannot import
 //   pipeline/, so this is REDEFINED here, not shared). Keep the two in sync: if the ⬇DIP probe's depth
 //   threshold moves, move this too. VALIDATE (retro-join, n=2): the depth+bounce combination that
 //   actually predicts a resting bid missing vs filling.

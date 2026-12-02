@@ -18,7 +18,7 @@ These are different things at different levels — kept as two words on purpose.
 - **flip-niche** — a *screen-level* style for finding & flipping items. band and invest are one operation —
   *buy the low of the N-period cycle, sell the high, capture the swing minus tax* — at two cycle periods
   (2h / multi-week); churn + scalp sit off that axis (a volume-throttled lap and a directional regime bet).
-  The multi-day amplitude niche was deleted 2026-11-30 (no forward edge; see LORE). The niches:
+  The niches:
   - **band** — flip the ~2h intraday price band: bid the band low, ask the band top on a liquid item
     with a stable regime. The default niche. (cycle period ~2h.)
   - **churn** — high-volume commodity flipping (runes, etc.): thin per-unit edge × huge volume ×
@@ -29,6 +29,7 @@ These are different things at different levels — kept as two words on purpose.
     Provisional; runnable via `--mode invest` / `--mode value`. Relabelled **Invest** (it IS a multi-week
     capital-commitment bet); the ledger key stays `value` so the retro history/goldens don't fork. Not in
     `--mode all`. (cycle period ~7d+.)
+  - **reverse** — sell a keep at peak, rebuy under `beRebuy`; regime INVERTED.
 - **held-item strategy** — a *position-level* approach for a lot you already hold, produced by the
   path engine (`held-item-strategy.mjs`, "compare strategies"). The options: **hold-recovery** (wait for the
   thesis to play out), **cut** (take the loss, redeploy), **be-escape** (get out at cost),

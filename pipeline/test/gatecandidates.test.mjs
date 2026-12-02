@@ -321,6 +321,12 @@ ok('value gate: a flat-floor two-sided item with ≥6% amplitude near the low PA
   assert.ok(cand[0].valueScore > 0 && cand[0].tier === 'buy-now', 'carries a score + a buy-now tier (live near the low)');
 });
 
+ok('value gate never admits the bond (its ranges would cost tax, not the retrade fee; bug 16f)', () => {
+  const v24 = { 13190: rec(1000, 1010, 200), 500: rec(1000, 1010, 200) };
+  const cand = gateCandidates('value', vctx(v24, { 13190: dseriesV(FLAT_V), 500: dseriesV(FLAT_V) }), baseT);
+  assert.deepEqual(cand.map(c => c.id), [500]);
+});
+
 ok('value gate keeps the two-sided liquidity gate (a one-sided book is dropped even with a great range)', () => {
   const v24 = { 500: rec(1000, 1010, 200, 0) };   // lpv=0 → one-sided
   const cand = gateCandidates('value', vctx(v24, { 500: dseriesV(FLAT_V) }), baseT);

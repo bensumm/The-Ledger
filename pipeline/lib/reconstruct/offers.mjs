@@ -200,9 +200,11 @@ export function restingAge(placedTs, nowMs = Date.now()) {
  *  caller merges in beside the confirmed-active ones. */
 export function restartBlindSuspects(rows, ignoredCfg = null) {
   const bySlotRows = new Map();
-  for (const r of rows) { if (!bySlotRows.has(r.slot)) bySlotRows.set(r.slot, []); bySlotRows.get(r.slot).push(r); }
+  rows.forEach((r, idx) => { if (!bySlotRows.has(r.slot)) bySlotRows.set(r.slot, []); bySlotRows.get(r.slot).push({ r, ep: offerEpoch(r), idx }); });
   const suspects = [];
-  for (const srows of bySlotRows.values()) {
+  for (const decorated of bySlotRows.values()) {
+    const rank = x => Number.isFinite(x.ep) ? 1 : 0;
+    const srows = decorated.sort((a, b) => (rank(a) - rank(b)) || (rank(a) ? a.ep - b.ep : 0) || (a.idx - b.idx)).map(x => x.r);
     if (!srows.length) continue;
     let i = srows.length - 1;
     if (srows[i].state !== 'EMPTY') continue;   // slot's current state isn't even EMPTY — not a suspect

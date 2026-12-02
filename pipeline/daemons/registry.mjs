@@ -42,7 +42,7 @@
  * `local` says "safe to auto-run at all" (git-safety). `autoRun` says "SHOULD the manager auto-run
  * it in ensure()". Only the cache-warm guard is auto-run (autoRun omitted → defaults true). Every
  * other entry is `autoRun:false` — VISIBLE in status() but never started by ensure():
- *   • sync-fills — already rides EVERY read via sync-invoke.runLocalSync; registering it adds
+ *   • sync-fills — the scan, `quote-items --positions`, read-book and watch run it via sync-invoke.runLocalSync; registering it adds
  *     freshness VISIBILITY to status(), NOT a second auto-trigger.
  *   • watch-log / dev-server — residents started ATTENDED via serve.cmd (or ensure-server.mjs at
  *     /morning); ensure() must never surprise-spawn an HTTP server on a routine scan/quote pass.
@@ -115,8 +115,8 @@ export const DAEMONS = [
     description: 'sync-fills.mjs --local — the ZERO-GIT book rebuild (RuneLite exchange logs → ' +
       'fills.json/positions.json/offers.json). This entry is the LOCAL form ONLY; the --publish git form ' +
       '(fetch/ff-pull + commit + PUSH to main) is the SEPARATE GIT_WRITER const above, never this entry. ' +
-      'Guard: health = book freshness (positions.json mtime). autoRun:false — it already rides EVERY read ' +
-      'via sync-invoke.runLocalSync, so registering it adds freshness VISIBILITY to status(), NOT a new ' +
+      'Guard: health = book freshness (positions.json mtime). autoRun:false — the scan, quote-items --positions, read-book and watch ' +
+      'already run it via sync-invoke.runLocalSync, so registering it adds freshness VISIBILITY to status(), NOT a new ' +
       'auto-trigger the manager would fire.',
     kind: 'guard',
     local: true,

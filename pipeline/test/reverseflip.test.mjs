@@ -202,9 +202,8 @@ ok('isThinBigTicket: a THIN CHEAP item (guide 1m, 50/d) → false (not big-ticke
   assert.equal(isThinBigTicket(rowOf(1_000_000, 50)), false);
 });
 
-ok('isThinBigTicket: the tranche override — a big-ticket item clearing ≤2 units is thin even if vol is unknown', () => {
-  assert.equal(isThinBigTicket(rowOf(30_000_000, null), { tranche: 1 }), true);
-  assert.equal(isThinBigTicket(rowOf(30_000_000, null)), false, 'no tranche, no vol ⇒ degrade to NOT thin (conservative)');
+ok('isThinBigTicket: unknown volume degrades to NOT thin (conservative)', () => {
+  assert.equal(isThinBigTicket(rowOf(30_000_000, null)), false);
 });
 
 ok('isThinBigTicket: null/garbage row → false, never throws', () => {

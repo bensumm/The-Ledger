@@ -340,7 +340,7 @@ async function runItems() {
   const heldQty = new Map();   // itemId → total open qty (PLAN-LIQUIDITY-REACH: real lot size feeds reachRelief, not the buy-limit proxy)
   const heldEpisodeTs = new Map();
   try { const { groups } = readOpenPositions(POSITIONS); for (const g of (groups || [])) { heldIds.add(g.itemId); heldQty.set(g.itemId, g.qty); heldEpisodeTs.set(g.itemId, g.episodeTs); } } catch { /* no positions.json → nothing held → no anchoring */ }
-  await loadModules();   // PM1: discover pipeline/modules/*.mjs once (empty/absent dir → zero probes → byte-identical)
+  await loadModules();   // PM1: discover pipeline/probes/*.mjs once (empty/absent dir → zero probes → byte-identical)
   // P3: read-only daily mids from whatever the Tier-1 archive already holds (noFetch → zero network,
   // no fetch-semantics change on this surface) → floorValidator's term structure. Cold archive → empty
   // series → floorValidator degrades to pass. Best-effort: any archive error leaves daily empty.
@@ -645,7 +645,7 @@ async function runItems() {
       series5m: inp.ts5m, series6h: inp.ts6h, map,
       price: row.optSell != null ? { side: 'ask', proposed: row.optSell } : undefined,
     });
-    // PM2: record every firing to pipeline/modules/<module>.log (failure-safe, stdout-untouched).
+    // PM2: record every firing to pipeline/probes/<module>.log (failure-safe, stdout-untouched).
     logFirings(fired, { surface: 'quote', id, name, quickBuy: row.quickBuy, quickSell: row.quickSell, guide: row.guide, regimeLabel: row.regimeLabel, phase: ph?.phase ?? null });
     probeStrs.push(fired.map(f => f.tag).join(' · '));
   }

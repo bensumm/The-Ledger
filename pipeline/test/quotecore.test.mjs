@@ -462,8 +462,9 @@ ok('breakEven BOND opts: buy + 10%-guide fee, tax-free (never the 2% inverse)', 
   // the bond branch is a genuine exception, not incidentally equal.
   assert.notEqual(breakEven(15_000_000, { bond: true, guide: 15_000_000 }), breakEven(15_000_000));
   assert.equal(breakEven(15_000_000), Math.ceil(15_000_000 / 0.98));   // default path unchanged
-  // no guide → fee 0 → bond BE is just buy (still tax-free, no phantom 2%).
-  assert.equal(breakEven(200, { bond: true, guide: 0 }), 200);
+  // no guide → refused (bug 21), never a fee-free break-even.
+  assert.equal(breakEven(200, { bond: true, guide: 0 }), null);
+  assert.equal(maxBuyForExit(1000, 0, { bond: true, guide: 0 }), null);
 });
 
 // --- 15. maxBuyForExit — the EXACT inverse of breakEven (PLAN-WINDOW-CLEAR B3) --------------

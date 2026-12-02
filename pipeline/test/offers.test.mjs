@@ -222,6 +222,25 @@ ok('suspectBidEscrow counts a restart-blind BUYING slot\'s unfilled remainder; e
   assert.equal(esc.gp, 800 * 5000, 'escrow is the UNFILLED remainder (max−qty)×offer, not the whole offer');
 });
 
+ok('restartBlindSuspects walks wall-clock order: a newer cancel read earlier is not a suspect (bug 16g)', () => {
+  const rows = [
+    row(3, 'CANCELLED_BUY', 'Rune scimitar', 0, { time: '12:05:00' }),   // manual log, read first
+    row(3, 'BUYING', 'Rune scimitar', 0, { time: '12:00:00' }),          // live log, later mtime
+    row(3, 'EMPTY', 'Rune scimitar', 0, { time: '12:06:00' }),
+  ];
+  assert.equal(restartBlindSuspects(rows).length, 0);
+});
+
+ok('restartBlindSuspects still flags BUYING → EMPTY when the rows are read out of order', () => {
+  const rows = [
+    row(3, 'EMPTY', 'Rune scimitar', 0, { time: '12:06:00' }),
+    row(3, 'BUYING', 'Rune scimitar', 0, { time: '12:00:00' }),
+  ];
+  const s = restartBlindSuspects(rows);
+  assert.equal(s.length, 1);
+  assert.equal(s[0].state, 'BUYING');
+});
+
 ok('a clean book (no restart-blind slots) yields zero escrow and an empty note (byte-identical to today)', () => {
   const rows = [rawRow(0, 'BUYING', 100, { max: 5, filled: 1, offer: 100, time: '10:00:00' })];
   const esc = suspectBidEscrow(rows);

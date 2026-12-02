@@ -8,6 +8,29 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 0.76.8 — 2026-12-02: backlog sweep, small fixes, dead code out
+
+An audit checked every `docs/BACKLOG.md` line against the code. Fixed:
+- **Bug 22:** `retrojoin` keyed realised round trips on buy time alone, so two items opened in the same second
+  shared one. Now keyed `itemId:buyTs`; a test pins it.
+- **Bug 19:** the `--mode reverse` header names each rejected item's gate reasons.
+- **Bug 21:** `bondFee` with no guide returns null, and the bond branches of `netMargin`, `breakEven` and
+  `maxBuyForExit` refuse instead of pricing the bond fee-free.
+- **16f:** the value lane never admits the bond (its ranges cost the 2% tax, not the retrade fee).
+- **Finder bond margin:** items are priced before the guide loads, so every fresh page load showed the bond with a
+  fee-free margin until a manual Refresh. The bond is re-priced when the guide lands; a null margin now shows a null ROI.
+- **16g:** `restartBlindSuspects` walks each slot in `supersedes()`' wall-clock order, so a newer cancel read from an
+  older file no longer leaves a phantom restart suspect.
+- **16a:** a validator window outside 1..24 hours fails the niche spec check (`validate.mjs` wraps it mod 24).
+- **Dead code:** the Finder's old `RATE_W`/`ratingParts` risk score (written, never read since AP4) and the unused
+  `tranche` option of `isThinBigTicket` are gone. The Finder's strategy selector is now inert (BACKLOG line).
+- **Docs:** GLOSSARY gains `reverse`; FILLS-PIPELINE's schema blocks list `withdraw`/`banked`, manual slots 8+ and the
+  closed-row flags, and §5.1 states the FIFO placement-time clock; the daemon registry names the commands that sync.
+  Test hygiene: `MIRAGE_PLACEMENT` imported instead of a bare 0.85; stale `pipeline/modules/` comments now say `probes`.
+BACKLOG lost the fixed lines plus the moot ones (SEP14, TR1, GN-1, RC-S3 text, backup UTC, 500k, bug 18 → BT8,
+the pressure ask → its provisional entry, 16b, 16d, 16h, and bug 11: still in `js/watch.js`, dropped because the app is
+unused). GLOSSARY drops its amplitude-niche history pointer (LORE keeps it).
+
 ## pipeline 2026-12-01 — BT6-R: BT6's pre-registered results land (no APP_VERSION bump)
 
 BT6 ran on the real archive, frozen at c6dad7e. Each provisional entry acted as its pass test said.

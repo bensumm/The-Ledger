@@ -120,10 +120,10 @@ Claude is **not** in the runtime loop. The pipeline is plugin → file → git �
     {
       "id": "a1b2c3d4e5f60718",   // sha1(ts|slot|itemId|type|state|filled|spent), 16 hex
       "ts": 1751400000,            // unix seconds
-      "type": "buy",               // "buy" | "sell"
+      "type": "buy",               // "buy" | "sell" | "withdraw" | "banked" (the last two from coffer-manual.log)
       "state": "complete",         // "placed" | "partial" | "complete" | "cancelled"
       "itemId": 1515,
-      "slot": 2,                   // GE slot 0-7 (-1 if unknown)
+      "slot": 2,                   // GE slot 0-7; 8+ = synthetic manual slots (add-manual-fill); -1 if unknown
       "price": 280,                // offer price per item
       "qty": 5000,                 // total offer quantity
       "filled": 5000,              // CUMULATIVE quantity filled as of this event
@@ -196,7 +196,8 @@ That is why bonds (13190) have 42 filled events in `fills.json` and zero rows an
 {
   "app": "the-coffer-positions", "version": 1,
   "generatedAt": "2026-07-02T08:16:01.586Z",
-  "closed":   [{ "itemId":31406, "qty":61, "buyEach":13540, "sellEach":14250, "tax":17385, "realised":25925, "buyTs":..., "sellTs":... }],
+  "closed":   [{ "itemId":31406, "qty":61, "buyEach":13540, "sellEach":14250, "tax":17385, "realised":25925, "banked":false, "buyTs":..., "sellTs":... }],
+              // + "withdrawn":true · "keepRoundTrip":true
   "open":     [{ "itemId":31406, "qty":1528, "buyEach":13540, "buyTs":... }],
   "unmatched":[{ "itemId":11237, "qty":33, "sellEach":3945, "tax":..., "sellTs":... }],
   "awaitingRebuy":[{ "itemId":..., "qty":..., "sellEach":..., "tax":..., "beRebuy":..., "sellTs":... }],
@@ -204,10 +205,7 @@ That is why bonds (13190) have 42 filled events in `fills.json` and zero rows an
   "pipeline":  { ... }
 }
 ```
-`awaitingRebuy` (SM1 — a `keep` sold and not yet rebought) and `pipeline` were MISSING from this schema
-block until 2026-08-09, with live rows on disk. That omission is the shape `sync-fills.mjs` warns about:
-a consumer written from this block silently reads "no change" for a key it never knew existed. The same
-gap existed in `docs/FLOW.md`'s copy.
+A consumer written from this block silently reads "no change" for a key it does not list: keep it complete.
 
 Reconstruction (in `reconstruct.mjs`, called by `sync-fills.mjs` and `monitor-offers.mjs`),
 deliberate — don't undo casually. **REMOVE tombstones apply on BOTH paths:** `sync-fills.mjs`
@@ -322,7 +320,7 @@ past a threshold (a mis-seeded keep — the registry was bulk-seeded as "this wa
 don't trade"). Intent is **not** discriminated and does not need to be: a deliberate reverse flip and a
 liquidation to free capital are byte-identical in the log, and the round-trip P/L is the meaningful
 number for both — hence the neutral `keepRoundTrip` row tag, never `reverseFlip`.
-- Cost basis is **FIFO**; itemId→name resolution is left to the app (it has the
+- Cost basis is **FIFO** by buy-offer PLACEMENT time (`tsOpen`), not fill time; itemId→name resolution is left to the app (it has the
   mapping), so `positions.json` stays name-free and stable across catalog changes.
 
 Manual-line vocabulary (0.27.0, PLAN.md chunk 1) — extra states valid in the manual source
@@ -375,7 +373,7 @@ Original roadmap — planned as the next tool feature, roughly in order:
    Reconcile with the manual Ledger (`trades`) — auto-match, don't double-count.
 4. **Intent capture**: extend the Watchlist "Log buy" action to snapshot context at
    decision time — `{ts, itemId, side, suggestedPrice, liveLow, liveHigh, volume,
-   riskIndex, trendState}` — persisted, then auto-matched to fills by item+side+nearest
+   trendState}` — persisted, then auto-matched to fills by item+side+nearest
    time. This yields predicted-vs-realized pairs, the core calibration dataset.
 5. **Calibration surfaces**: realized fill time vs. Turn estimate; realized price vs.
    quote (slippage); loss rate by Risk grade. Prose-honest, small-sample-aware.

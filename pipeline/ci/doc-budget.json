@@ -2,15 +2,15 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 18450,
-    "README.md": 364436,
+    "README.md": 364388,
     "PLAN.md": 6081,
     "pipeline/MONITORING.md": 62884,
-    "pipeline/FILLS-PIPELINE.md": 74696,
+    "pipeline/FILLS-PIPELINE.md": 74678,
     "docs/ARCHITECTURE.md": 18741,
     "docs/FLOW.md": 15502,
-    "docs/GLOSSARY.md": 13002,
+    "docs/GLOSSARY.md": 13001,
     "docs/LORE.md": 11935,
-    "docs/MARKET-ANALYSIS.md": 102006,
+    "docs/MARKET-ANALYSIS.md": 101953,
     "docs/PLANNING.md": 6651,
     "docs/SIGNAL-AUDIT.md": 44867,
     "docs/SKILL-TRIAGE.md": 18533,
@@ -23,6 +23,6 @@
     ".claude/skills/scan/SKILL.md": 28995,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
-    "docs/BACKLOG.md": 12586
+    "docs/BACKLOG.md": 11484
   }
 }

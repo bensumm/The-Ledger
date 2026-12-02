@@ -494,7 +494,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
   caution-not-reject (live demand clears the sell — the 2026-07-24 Ancestral-hat anchor), a thin REBUY leg is
   the binding risk → reject; degrade-to-caution, never throws). RF6 (2026-07-25) adds the THIN BIG-TICKET
   read handling — `isThinBigTicket(row)` (the ONE thin predicate: big-ticket `guide ≥ BIG_TICKET_GP` (10m) AND
-  liquidity-thin — a clearable tranche ≤ `THIN_TRANCHE_UNITS` OR min-side `vol/d < THIN_VOL_FLOOR`) + four
+  liquidity-thin — min-side `vol/d < THIN_VOL_FLOOR`) + four
   inform-only, THIN-ITEM-ONLY display-guard helpers reused across RF2/RF4: `reverseListBand`/`reverseListBandCell`
   (RANGE-not-a-point list price off the reachable band), `askSpreadFlag`/`askSpreadNote` (traded-mid vs a lone
   rarely-reached standing ask), `rebuyStrandNote` (the reverse-flip-specific rebuy-may-strand caution), and the

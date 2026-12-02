@@ -7,16 +7,11 @@ claim, so re-check before building. Finish or delete a line; do not grow it into
 ## Bugs
 
 10. reported — `collapseOffers` merges two offers when a terminal row is lost and the slot relists: wrong unit cost. Read FILLS-PIPELINE §5.1. M
-11. reported — `js/watch.js` shows UNDERWATER without the thesis silencing the console applies (AP3). M
 14. verified — `quote-items --positions` logs no estimator fields (ledger only). S
 15. reported — mobile-cancel phantom deflates deployable capital; `add-manual-fill` has no cancel mode. M
-16. reported — `validate.mjs` `windowHours` above 24 wraps (latent); `valuescreen.mjs` missing `knifeDelta` passes the gate (latent, 0 of 4,041 items); `market.js` labels a falling short series reversion; `eventId` omits price and qty; `askFromSnapshot`/`bidFromSnapshot` take the first match only; value lane ignores bonds; `restartBlindSuspects` uses read order; a Webweaver bow (u) row once printed twice on one board, undiagnosed. S each
+16. verified — `market.js` labels a short series with no p7/p30 as reversion (app only); `askFromSnapshot`/`bidFromSnapshot` take the first match when an item has two offers on one side (decide how `positionStage` treats two asks). S each
 17. verified — `dedupeSnapshots` drops an identical repeat manual entry (two events on slot 8 today); people work round it by bumping the slot. Exempting manual slots double-counts those two until they are tombstoned. S
-18. verified — regime floor tests are bare thresholds (`FC_FLAT_FRAC`): rounding flips falling to flat; PLAN-BIG-TICKET BT8. M
-19. verified — `--mode reverse` header names rejected items without `r.gate.reasons`. S
-22. reported — `retrojoin.mjs` `rtByBuyTs` keys on buy time alone: two items opened the same second share a round trip. S
-20. reported — `logblind.mjs` misses the false-EMPTY restart snapshot (fresh log, every slot EMPTY, FIFO holds), so NOT LISTED prints for listed offers. Display only. M
-21. verified — `bondFee(null)` is fee-free (a bond with no guide prices with no retrade fee); one refusal home in money-math. S
+20. reported — `logblind.mjs` header misses the false-EMPTY restart snapshot; `restartBlindSuspects` already flags the slots. Re-check now that 16g's wall-clock walk has landed, then delete. S
 
 ## Decisions waiting on the owner
 
@@ -24,23 +19,22 @@ claim, so re-check before building. Finish or delete a line; do not grow it into
 - AF6: promote `--archive-regime` (archive depth gate met). Then AF7/AF8 retire the fetch reserves; AF3/AF3b (owner: keep, conditional on an archive pool) and AF9 wait on it.
 - DS9 archive retention (5m 30d / 1h 90d): the DB is 2.6 GB. The fade, crash and reach scorers read deeper 1h history; check each first.
 - Hybrid review composition (broad agent + seam finders + strong verify). Waves 1–2: a load-bearing find cost about 45k tokens for the broad agent, about 154k for finders.
-- Unify the two thesis stores (ARCH-2). `reverseListBand` still folds the overshooting pressure ask. FloorValidator relax direction (R3b). Wave-3 ghost-band drop: gate on durable crossability, never the instant tick.
+- Unify the two thesis stores (ARCH-2). FloorValidator relax direction (R3b). Wave-3 ghost-band drop: gate on durable crossability, never the instant tick.
 - Registered, never run: the WPC §7b forward test; the holds interpretation layer (§9). Sampled validator pass-logging (owner picks N).
-- Multi-user template, MCP bank server: not planned.
-- FIFO clock is offer PLACEMENT time, undocumented in FILLS-PIPELINE §5.1; a fill-time clock moves realised 39.16m → 35.78m. Document or change.
+- FIFO clock is offer PLACEMENT time (FILLS-PIPELINE §5.1); a fill-time clock moves booked realised P/L. Change it?
 - F1 evidence is lopsided (no falling cell; the rising cell is mostly one item): direction only, never magnitudes. Reconcile the four clearability constants (0.5%/1% display against 10% gating) there; nothing reads `trancheComfort` back.
-- Do not merge `renderValueMode`/`renderMode` or `valueScore`/`estimateRank` until the value lane survives its trial.
+- Do not merge `renderValueMode`/`renderMode` or `valueScore`/`estimateRank` until the value lane survives its trial. The trial has no `provisional.json` entry: pick its decide-by date.
 - N1 alert delivery mechanism (MONITORING); `pnl.mjs` realised/open P&L by item and period; alert basis (mid or instant side); whether held-lot tables carry Est. columns plus the asym note (an earlier build printed a net under break-even and a footer under the wrong item).
 
 ## Chores
 
-- Owner-ruled, unbuilt (PIPELINE-SEPARATION): SEP14 decision-surface stdout plus a per-item note reader (PLAN-LEAN LN5 covers it); SEP16d/e watchlist roles and `extra` wiring; SEP2 console-mutation lint; SEP9; SEP10 `pipeline/measurements/`; SEP15 gate `lint-plan-lifecycle`; SEP11a verify ledger.
+- Owner-ruled, unbuilt (PIPELINE-SEPARATION): SEP16d/e watchlist roles and `extra` wiring; SEP2 console-mutation lint; SEP9; SEP10 `pipeline/measurements/`; SEP15 gate `lint-plan-lifecycle`; SEP11a verify ledger.
 - SP2: cache the 1h series in `read-window-range` and `read-schedule`, showing staleness (owner approved). SP5: `/5m` term in the cache-warm health check.
-- SM2 surface `awaitingRebuy` on positions, book and schedule; SM5 docs sweep. TR1 "do not widen" note in `admission.mjs`.
-- SC5 graduate `--admission unified` and delete `legacy`. `join-outcomes` RC-S3 gate text is stale. SM3 tombstone check and SM4 reconcile header. `fill-surface` `possible` must use the series' real grain before any consumer (AB7; AB4 flow check and AB5 spike guard come first). GN-1 momentum calibration logging ships with bug 4.
-- Name the window in the reach reason; app-import manifest test (E9); tax one-home check (E8); pin lines for the bare `0.85` in `capeff-digest.test.mjs`.
+- SM2 surface `awaitingRebuy` on positions and schedule (the book has it); SM5 docs sweep.
+- SC5 delete `--admission legacy` (unified is the default). SM3 tombstone check and SM4 reconcile header. `fill-surface` `possible` must use the series' real grain before any consumer (AB7; AB4 flow check and AB5 spike guard come first).
+- Name the window in the reach reason; app-import manifest test (E9); tax one-home check (E8).
 - `join-reach-outcomes`: exclude pre-E2 rows where `estSell === breakEven(estBuy)`. Capital-conditioned fetch reserves (the fixed slot counts bypass the capital-aware rank). Any first-ask baseline from before the `groupCampaigns` keying fix must be re-derived.
-- Doc drift: `daemons/registry.mjs` "rides EVERY read"; GLOSSARY lacks `reverse`; FILLS-PIPELINE schema blocks (`type`, `slot`, closed block); 500k floor in EDGE-MAP and VOLUME-VS-BAND findings; `backup.js` UTC date; UA version tokens. Delete `RATE_W`/`ratingParts` (AP4) and the dead `tranche` param of `isThinBigTicket`. Value lane has no `limitValidator`.
+- UA version tokens (`js/marketfetch.js`, pipeline `marketfetch.mjs`) lag `APP_VERSION`. The value spec declares `limit`/`floor` gates that never run (`renderValueMode` runs inform specs only): run or delete them. The Finder's strategy selector (`STRAT` damp) is inert since `RATE_W` went: delete it or give it a job.
 - Guards derive scope from a registry, refuse a zero-length read, and report their own count (nine silent under-reports).
 
 ## Ideas (each needs a decision it would change before it becomes a plan)
@@ -51,7 +45,7 @@ claim, so re-check before building. Finish or delete a line; do not grow it into
 
 ## Dropped (owner veto window)
 
-APP-PARITY AP2/AP5/1.0.0 · ANALYZE AZ3 · ASK-BACKTEST AB6/8/9 · CAPITAL-OPCOST · CODE-REVIEW chunk 2 · DIURNAL-TRIAGE DT5/6 · ESTIMATOR-FIDELITY EF2/EF3 · FLOW-DIET FD5/6 · FORECAST PF6–8 · GRADE-REACH C · GRADE-REWORK G2/3/7 · GATE-NOISE GN-2 · LADDERED-STEPDOWN (c33dd66) · LANE-ADMISSION G–I · REACH-CALIBRATION AC3/AC4b · REACHABILITY RC1–3 · RECENCY-BASIS RB-0/4 · RECENCY-REACHABILITY 2/5/6 · PIPELINE-SEPARATION SEP1b/3/5–8/11b/13 (its cap is rule 10) · THIN-RESERVE TR3–5 · V2-P8 desk · HOLD, DIGEST DS0/1 (moot after SEP12), DS3/4/5/7, DS8 (shipped as monthly rotation).
+Multi-user template · MCP bank server · APP-PARITY AP2/AP5/1.0.0 · ANALYZE AZ3 · ASK-BACKTEST AB6/8/9 · CAPITAL-OPCOST · CODE-REVIEW chunk 2 · DIURNAL-TRIAGE DT5/6 · ESTIMATOR-FIDELITY EF2/EF3 · FLOW-DIET FD5/6 · FORECAST PF6–8 · GRADE-REACH C · GRADE-REWORK G2/3/7 · GATE-NOISE GN-2 · LADDERED-STEPDOWN (c33dd66) · LANE-ADMISSION G–I · REACH-CALIBRATION AC3/AC4b · REACHABILITY RC1–3 · RECENCY-BASIS RB-0/4 · RECENCY-REACHABILITY 2/5/6 · PIPELINE-SEPARATION SEP1b/3/5–8/11b/13 (its cap is rule 10) · THIN-RESERVE TR3–5 · V2-P8 desk · HOLD, DIGEST DS0/1 (moot after SEP12), DS3/4/5/7, DS8 (shipped as monthly rotation).
 From PLAN.md: verdict V1–V6 Watch-tab lines · in-app re-scan and fill probability · `--niche` flag · mobile REMOVE editor · log-discovery dedup · SF-5 · reach-surface chunks 6/7/9 · PF1b peak floor (a floor off past highs lags a faller) · PP1 named patient section · P8 state writer.
 
 ## Standing ruling

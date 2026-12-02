@@ -20,6 +20,7 @@ import { capEfficiency, weakDeploy, digestVerdict, buildDigestBlock, liveCrossab
 import { digestReachAndPlacement } from '../lib/signal/digest.mjs';
 import { FLIP_NICHES } from '../../js/flip-niches.mjs';
 import { BIG_TICKET_GP } from '../../js/quotecore.js';
+import { MIRAGE_PLACEMENT } from '../../js/estimators/families.mjs';
 import { deployUnits } from '../../js/valuescreen.mjs';
 
 let n = 0;
@@ -300,7 +301,7 @@ ok('R4b: a symmetric niche INSIDE its daily-high distribution gets NO ask trend 
 });
 ok('EF1(b): a symmetric ask ABOVE its daily-high distribution loses the digest exemption — reach + trend read (the Sapphire shape)', () => {
   const r = digestReachAndPlacement({ spec: { fillShape: 'symmetric' }, row: { optSell: 100, quickStale: { sell: false }, quickBuy: 100 }, askReachExtra: REACH_23, his: HIS, days: mkDays(FADING_HIS) });
-  assert.ok(r.askPlacement > 0.85, `placement above the MIRAGE_PLACEMENT bound (got ${r.askPlacement})`);
+  assert.ok(r.askPlacement > MIRAGE_PLACEMENT, `placement above the MIRAGE_PLACEMENT bound (got ${r.askPlacement})`);
   assert.ok(approx(r.reachFrac, 2 / 3), 'the standard recent-3 reach read applies (no — exemption)');
   assert.equal(r.marginTrend, 'fading', 'the cushion trend reads too — the verdict rules can now name the mirage');
 });
@@ -327,7 +328,7 @@ ok('R4b: buildDigestBlock renders a `trend` column + the ↓ fade token', () => 
 // HIGH-confidence 'mirage top!' ONLY when BOTH extra confirmations hold: the recent-vs-full placement
 // divergence AND a `fading` ask cushion trend. Either alone keeps the base caution word; the base
 // placement/reach condition still gates (no wider blast radius).
-// mirage base: askPlacement > MIRAGE_PLACEMENT (0.85) AND REACH_GRADE_CAP_FRAC (0.5) ≤ reachFrac < MIRAGE_REACH_FRAC (0.70)
+// mirage base: askPlacement > MIRAGE_PLACEMENT AND REACH_GRADE_CAP_FRAC (0.5) ≤ reachFrac < MIRAGE_REACH_FRAC (0.70)
 const MIRAGE_BASE = { spec: ASYM_SPEC, grade: 'B', reachFrac: 0.6, askPlacement: 0.9 };
 ok('R5 mirage: placement-diverges AND fading → HIGH-confidence "mirage top!"', () => {
   assert.equal(digestVerdict({ ...MIRAGE_BASE, placementDiverges: true, marginTrend: 'fading' }), 'mirage top!');

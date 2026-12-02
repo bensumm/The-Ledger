@@ -112,19 +112,21 @@ export function retroJoin(suggestions, fillsEvents, { horizonByMode = HORIZON_BY
   const buyOffers = offers.filter(o => o.type === 'buy' && (o.filled || 0) > 0);
   stampFirstFills(deduped, buyOffers);
 
-  // FIFO closed lots → realized round-trip keyed by the BUY offer tsOpen (lot.ts). Never re-derived.
+  // FIFO closed lots → realized round-trip keyed by item + BUY offer tsOpen (lot.ts). Never re-derived.
   // sellGross accumulates qty×sellEach across the lot's closing sells so the row can carry the
   // qty-weighted REALIZED SELL PRICE (sellEach) — the field the Bar E "did the sell reach the raw
   // top?" join needs (analyze.mjs §5); before 2026-07-12 the row was buy-keyed only.
   const { closed } = matchTrades(offers);
-  const rtByBuyTs = new Map();   // buyTs -> { qty, realised, sellGross, sellTs (earliest) }
+  const rtKey = (itemId, buyTs) => `${itemId}:${buyTs}`;   // two items can open in the same second
+  const rtByBuyTs = new Map();   // itemId:buyTs -> { qty, realised, sellGross, sellTs (earliest) }
   for (const t of closed) {
     if (t.withdrawn || t.buyTs == null) continue;
-    const e = rtByBuyTs.get(t.buyTs) || { qty: 0, realised: 0, sellGross: 0, sellTs: null };
+    const k = rtKey(t.itemId, t.buyTs);
+    const e = rtByBuyTs.get(k) || { qty: 0, realised: 0, sellGross: 0, sellTs: null };
     e.qty += t.qty; e.realised += (t.realised || 0);
     e.sellGross += (t.sellEach || 0) * t.qty;
     e.sellTs = e.sellTs == null ? t.sellTs : Math.min(e.sellTs, t.sellTs);
-    rtByBuyTs.set(t.buyTs, e);
+    rtByBuyTs.set(k, e);
   }
 
   // suggestions indexed by item, ascending ts (carry original index for stable claim assignment)
@@ -168,7 +170,7 @@ export function retroJoin(suggestions, fillsEvents, { horizonByMode = HORIZON_BY
       return { ...base, outcome: 'ownPick', latencySec: null, fillEach: fillEach != null ? Math.round(fillEach) : null,
         priceKnown, partial: false, realisedNet: null, realisedPerUnit: null, sellEach: null, holdSec: null };
     }
-    const rt = rtByBuyTs.get(first.tsOpen) || null;
+    const rt = rtByBuyTs.get(rtKey(first.itemId, first.tsOpen)) || null;
     return {
       ...base,
       outcome,

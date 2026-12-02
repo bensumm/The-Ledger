@@ -1,4 +1,4 @@
-import { API, RATE_W, RATE_ROI_MAX, RATE_VOL_MAX, RATE_TURN_FAST, RATE_TURN_SLOW, MAXPART, DIV_FULL, Z_BAND, UP_RISK, MIN_PRICE, MIN_VOL, FRESH_S, STALE_S, STRAT, MARKET_TTL, VOL24_TTL, VOL24_MIN_ITEMS, VOL24_STALE_MAX, GUIDE_TTL, GUIDE_DUMP, GUIDE_MODULE, GUIDE_HIST, STATE, sGet, sSet, logEvent, setHealth } from './state.js';
+import { API, MAXPART, DIV_FULL, Z_BAND, MIN_PRICE, MIN_VOL, MARKET_TTL, VOL24_TTL, VOL24_MIN_ITEMS, VOL24_STALE_MAX, GUIDE_TTL, GUIDE_DUMP, GUIDE_MODULE, GUIDE_HIST, STATE, sGet, sSet, logEvent, setHealth } from './state.js';
 import { jget, cached } from './marketfetch.js';
 import { netMargin, clamp, now, isBond } from './money-math.js';
 import { estimateRank } from './estimators.mjs';   // AP4: the SAME per-thesis rank the console uses
@@ -20,6 +20,8 @@ export async function getMapping(force){
 // The Finder builds margin from live low/high, so hand netMargin the bond opts (guide from STATE.GUIDE)
 // for the bond ONLY; every other item gets undefined → the normal after-tax margin (byte-identical).
 const bondMarginOpts = id => isBond(id) ? { bond: true, guide: (STATE.GUIDE[id] && STATE.GUIDE[id].price) || 0 } : undefined;
+// the bond's margin needs the guide, which loads after the items: re-run once it lands
+const priceMargin = it => { it.margin=netMargin(it.low,it.high,bondMarginOpts(it.id)); it.roi=(it.margin!=null&&it.low)?it.margin/it.low*100:null; };
 
 /* DAILY two-sided volume for desirabilityOf. Its own cache/TTL because /24h is a UTC-DAY aggregate
    that only rolls at 00:00Z — MARKET_TTL's 180s would re-pull 381 KB for nothing.
@@ -137,7 +139,7 @@ export async function loadAll(forceMap, forceMarket){
     archiveWatchlist();
     setHealth('market','ok','');
     logEvent('info','market',(m.fresh?'live prices loaded':'served cached snapshot')+' · '+STATE.ITEMS.length+' items'+(STATE.ITEMS.filter(i=>i.liquid).length?' ('+STATE.ITEMS.filter(i=>i.liquid).length+' liquid)':''));
-    loadGuide(forceMarket).then(()=>{ if(STATE.ITEMS.length){ computeScores(); renderAll(); } }).catch(e=>logEvent('error','guide','unexpected: '+(((e&&e.message)||e))));
+    loadGuide(forceMarket).then(()=>{ if(STATE.ITEMS.length){ STATE.ITEMS.filter(i=>isBond(i.id)).forEach(priceMargin); computeScores(); renderAll(); } }).catch(e=>logEvent('error','guide','unexpected: '+(((e&&e.message)||e))));
   }catch(e){ document.getElementById('stamp').textContent='fetch failed'; setHealth('market','error','Live prices unavailable — tap Refresh to retry.'); showFinderError(); }
   finally{ btn.disabled=false; btn.textContent='Refresh prices'; }
 }
@@ -153,7 +155,7 @@ export function rawItem(m){
   const v=STATE.VOL[m.id]||{}; const vol=(v.highPriceVolume||0)+(v.lowPriceVolume||0);
   const it={id:m.id,name:m.name,members:m.members,limit:m.limit||null,low:l.low,high:l.high,
     lowTime:l.lowTime||0,highTime:l.highTime||0,volume:vol,liquid:vol>=MIN_VOL,offscreen:true};
-  it.margin=netMargin(it.low,it.high,bondMarginOpts(it.id)); it.roi=it.low?it.margin/it.low*100:null;
+  priceMargin(it);
   return it;
 }
 export function resolveItem(name){
@@ -184,7 +186,7 @@ export function buildItems(){
     const l=STATE.LATEST[m.id]; if(!l||!l.low||!l.high) continue; if(l.high<MIN_PRICE) continue;
     const v=STATE.VOL[m.id]||{}; const vol=(v.highPriceVolume||0)+(v.lowPriceVolume||0);
     const it={id:m.id,name:m.name,members:m.members,limit:m.limit,low:l.low,high:l.high,lowTime:l.lowTime||0,highTime:l.highTime||0,volume:vol,liquid:vol>=MIN_VOL};
-    it.margin=netMargin(it.low,it.high,bondMarginOpts(it.id)); it.roi=it.margin/it.low*100;
+    priceMargin(it);
     STATE.ITEMS.push(it); STATE.byId[it.id]=it; STATE.byName[it.name.toLowerCase()]=it;
   }
   rebuildDatalist();
@@ -200,29 +202,6 @@ export function coarseTrend(it){
   if(it.high<guide){ return {state:'down', intensity:clamp((guide-it.high)/guide/DIV_FULL,0,1), divPct, guide}; }
   if(it.low>guide){ return {state:'up', intensity:clamp((it.low-guide)/guide/DIV_FULL,0,1), divPct, guide}; }
   return {state:'straddle', intensity:0, divPct, guide};
-}
-/* Finder rating: four transparent 0..1 sub-scores (ROI, liquidity, stability,
-   turnaround) → a composite quality. Sort magnitude still comes from profit/hr;
-   quality is the dampener. NOTE on stability: the true regime-drift check needs a
-   per-item price SERIES (see trends.js regimeDrift), which the Finder can't afford
-   across the whole universe without a network call each — so here the stability
-   proxy is live-price-vs-guide divergence, a cheap always-available stand-in for
-   "has this dislocated from its lagging official price recently". */
-export function ratingParts(it, staleRisk){
-  const roiS=clamp((it.roi||0)/RATE_ROI_MAX,0,1);
-  const volS=clamp(Math.log10((it.volume||0)+1)/Math.log10(RATE_VOL_MAX+1),0,1);
-  const turnS=it.turn==null?0:clamp((RATE_TURN_SLOW-it.turn)/(RATE_TURN_SLOW-RATE_TURN_FAST),0,1);
-  const tr=it.trend||{state:'none',intensity:0,divPct:null};
-  let instab;
-  if(tr.state==='down') instab=tr.intensity;                                 // downtrend: full weight (buy then it keeps falling)
-  else if(tr.state==='up') instab=UP_RISK*2*tr.intensity;                    // uptrend: 0.6× — rising can still reverse under a flip
-  else if(tr.state==='thin') instab=0.5;                                     // thin volume → guide is noise, treat as uncertain
-  else if(tr.state==='none') instab=0.35;                                    // no guide reference → mild uncertainty
-  else instab=clamp(Math.abs(tr.divPct||0)/(DIV_FULL*100),0,1)*0.5;          // straddle: small, scales with divergence
-  instab=clamp(Math.max(instab,0.5*staleRisk),0,1);                          // stale live prices also erode trust
-  const stabS=1-instab;
-  const quality=RATE_W.roi*roiS + RATE_W.vol*volS + RATE_W.stab*stabS + RATE_W.turn*turnS;
-  return {roiS,volS,stabS,turnS,quality};
 }
 /* AP4 — the Finder's DESIRABILITY, computed with the SAME shared modules the console uses
    (js/estimators.mjs rank + js/rating.mjs grade), replacing the old profit/hr Risk grade. HONEST
@@ -309,22 +288,16 @@ export function desirabilityOf(it){
   return { rank:er.rank, grade:rt.grade, score:rt.score, thin, ttfSec:er.ttf&&er.ttf.value };
 }
 export function computeScores(){
-  const perSlot=STATE.bankroll/Math.max(STATE.slots,1), damp=STRAT[STATE.strategy].damp, t=now();
+  const perSlot=STATE.bankroll/Math.max(STATE.slots,1);
   for(const it of STATE.ITEMS){
     it.trend=coarseTrend(it);
-    if(it.margin<=0){ it.fill=0; it.turn=null; it.pph=0; it.rate=null; it.riskIndex=1; it.score=0; it.desir=null; continue; }
+    if(it.margin<=0){ it.fill=0; it.turn=null; it.pph=0; it.desir=null; continue; }
     const partCap=Math.max(1, Math.floor(MAXPART*it.volume));               // can't realistically grab more than this per fill
     const fill=Math.max(0, Math.min(it.limit, Math.floor(perSlot/it.low), partCap)); it.fill=fill;
-    if(fill<1){ it.turn=null; it.pph=0; it.rate=null; it.riskIndex=1; it.score=0; it.desir=null; continue; }
+    if(fill<1){ it.turn=null; it.pph=0; it.desir=null; continue; }
     const cycle=it.margin*fill;
     it.turn=clamp(2*fill/Math.max(it.volume,1),0.1,8); it.pph=cycle/it.turn;
-    const age=t-Math.min(it.highTime||t,it.lowTime||t);
-    const staleRisk=clamp((age-FRESH_S)/(STALE_S-FRESH_S),0,1);
-    it.rate=ratingParts(it, staleRisk);
-    it.riskIndex=1-it.rate.quality;
-    it.score=it.pph*(1-damp*it.riskIndex);   // VESTIGIAL: the old profit/hr Risk score — no longer rendered
-    // or sorted on (AP4 repointed Grade/Rating/sort to `desir`); kept only until RATE_W is fully torn out.
-    // `it.pph` still feeds the informational Profit/hr column.
+    // `it.pph` feeds the informational Profit/hr column.
     it.desir=desirabilityOf(it);                                            // AP4: shared rank + desirability grade
   }
 }
