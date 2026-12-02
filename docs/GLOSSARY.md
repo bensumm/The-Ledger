@@ -63,7 +63,7 @@ These are different things at different levels — kept as two words on purpose.
   is only a pre-filter).
 - **phase** — where in a move an item is: **spike** / **decay** / **basing**. Display-only.
 - **momentum** — the last-2h directional tell: the live price leaving its own 2h band (breaking
-  down / breaking up / ranging). Drives the position cut-trigger.
+  down / breaking up / ranging). Drives `momVerdict`.
 - **term structure** — the durable multi-week price shape: **floor** (where support prints),
   **ceiling**, **typical fluctuation**, and **trajectory** (knife / basing / oscillating / elevated).
 - **ask-reach decay** — for a candidate ask, the per-day *rate* of hours whose HIGH actually reached it,

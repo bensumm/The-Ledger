@@ -49,7 +49,7 @@ Every read is ONE table, the **table v2** column set:
   *pre-clamp* comparison: `quickBuy < optBuy` = breaking down / active pullback (don't buy in; on a
   held big-ticket it's a CUT trigger that fires before the multi-day regime confirms); `quickSell >
   optSell` = breaking up / fresh high; in-band = ranging. Strength-graded `–` · `↑/↓` · `↑↑/↓↓`
-  (≥ `MOM_STRONG_PCT`). Drives the position cut-trigger via `momVerdict`; NOT wired into the bulk
+  (≥ `MOM_STRONG_PCT`). Drives `momVerdict`; NOT wired into the bulk
   Finder rating.
 
 ### Console default — `Est. buy` / `Est. sell`

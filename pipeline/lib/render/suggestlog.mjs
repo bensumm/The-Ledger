@@ -25,7 +25,7 @@
  *
  * QUOTED PAIR + RANK · bid?, ask?, pFill?, ttfSec?, rank?, estBasis?, estN? (net × P ÷ TTF components)
  *   ownFill?   BT18: true when the live instasell was read as the held lot's own fill (mom stays the raw read)
- *   momPct? (raw, non-zero only) · bandPop? / breakEven? / lotValue? (watch held rows: 2h-band 5m slots, BE, qty × cost)  BT6
+ *   momPct?    the raw 2h-break size, non-zero only (provisional own-fill-not-break reads it beside ownFill)
  *   guide?     GE guide price at emit — the anchor the in-game −5%/+5% buttons compute off. NOT reconstructable
  *              later (no archive column; .cache/guide.json is a 10-min snapshot; .guide-history.jsonl holds only
  *              CHANGES), and load-bearing beside the live pair: guide sits above live ~72% of the time, and the
@@ -480,10 +480,7 @@ export function timedLapShadow(lap) {
 // the prediction is just the item's dominant class from buildVelocityIndex(outcomes.json), which the join
 // recomputes for free. The MEASURED velocityClass (velocity.mjs, off a real round-trip) is a different
 // thing and is still live.
-// computeQuote's bandPop (populated slots of the last 24 5m points); the row does not carry it.
-export const bandPopOf = ts5m => (Array.isArray(ts5m) ? ts5m.slice(-24).filter(p => p && (p.avgLowPrice || p.avgHighPrice)).length : null);
-
-export function suggestionEntry(row, { itemId, cls, verdict, volSrc, posture, dwell, tripwire, fillWindowHrs, thesis, validators, path, bid, ask, pFill, ttfSec, rank, estBasis, estN, subFloor, admitSkip, grade, asym, estBuy, estSell, estConfidence, volDay, volDayRolling, expGpDay, expGpDayLegacy, winClear, windowExit, reachable, capEff, weakDeploy, cappedBy, timedLap, pathA, via, preRank, prePool, askPlacement, repriced, exemptionBounded, rankPre, bandPop, breakEven, lotValue } = {}) {
+export function suggestionEntry(row, { itemId, cls, verdict, volSrc, posture, dwell, tripwire, fillWindowHrs, thesis, validators, path, bid, ask, pFill, ttfSec, rank, estBasis, estN, subFloor, admitSkip, grade, asym, estBuy, estSell, estConfidence, volDay, volDayRolling, expGpDay, expGpDayLegacy, winClear, windowExit, reachable, capEff, weakDeploy, cappedBy, timedLap, pathA, via, preRank, prePool, askPlacement, repriced, exemptionBounded, rankPre } = {}) {
   const e = {
     itemId,
     quickBuy:  row.quickBuy  ?? null,
@@ -502,9 +499,6 @@ export function suggestionEntry(row, { itemId, cls, verdict, volSrc, posture, dw
   if (row.ownFillPrint)      e.ownFill = true;   // BT18: this pass read the live instasell as the lot's own fill
   const momPct = row.ownFillPrint ? row.rawMomPct : row.momPct;
   if (momPct)                e.momPct = Math.round(momPct * 1e5) / 1e5;
-  if (bandPop != null)       e.bandPop = bandPop;
-  if (breakEven != null)     e.breakEven = Math.round(breakEven);
-  if (lotValue != null)      e.lotValue = Math.round(lotValue);
   // SF-3 — which volume source the `class` came from, so F1 can bucket/normalize the snapshot sources.
   // watch-positions.mjs supplies none (it passes its own classify() label instead).
   if (volSrc != null)        e.volSrc = volSrc;

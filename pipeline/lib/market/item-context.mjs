@@ -19,12 +19,12 @@
  *   history   { phase, termStructure }    multi-day trajectory; termStructure is a P3 extension point
  *   intraday  { ts5m, ts6h, ts1h, reach } Tier-2 per-item series (+ P2 reach candidate for validate)
  *   position  { held, qty, avgCost, be, lotValue, ask, bid, askFilling, lotCtx, mv,
- *               support, cutTrigger, deltas, gate, newStateEntry, thesis }
+ *               deltas, gate, newStateEntry, thesis }
  *
  * PURITY / IO BOUNDARY. NOTHING here fetches or touches fs. The CALLER loads the data (loadSnapshot /
  * fetchItemInputs for market+intraday, offers.json via lib/offers.mjs for the book, the watch-state
- * entry via lib/watchstate.mjs, the hold-thesis entry via lib/holdthesis.mjs, and the structural
- * support/cut-trigger from the already-fetched ts1h) and feeds it in. That keeps every stage
+ * entry via lib/watchstate.mjs, the hold-thesis entry via lib/holdthesis.mjs, and the descriptive
+ * support level from the already-fetched ts1h) and feeds it in. That keeps every stage
  * node-importable + fixture-tested with no network. The position stage's conviction math is the pure
  * computeDeltas / advanceState / convictionGate from watchstate.mjs — quote-items.mjs gains the same
  * arm-then-confirm read watch-positions.mjs has, off the SAME shared state file.
@@ -42,7 +42,7 @@
 import { computeQuote, momVerdict, breakEven, phase, askIsFilling, BIG_TICKET_GP, FRESH_HOURS } from '../../../js/quotecore.js';
 import { fmtP } from '../../../js/money-format.js';
 import { realityClause, diurnalTimedLap } from '../../../js/windowread.mjs';   // PLAN-DIURNAL-RECENCY-GUARD 2c — the ONE reality-flag renderer; '' on a clean/absent read, so a clean row stays byte-identical
-import { computeDeltas, advanceState, convictionGate, isBigTicketUnit, pathPersistence,
+import { computeDeltas, advanceState, convictionGate, pathPersistence,
   verdictPersistence, VERDICT_PERSIST_MS } from '../thesis/watchstate.mjs';
 import { parseHorizonDate, thesisExpired } from '../thesis/holdthesis.mjs';   // TF3 — the ONE shape test for a date-valued horizon
 import { ownFillRow } from '../thesis/ownfill.mjs';   // BT18
@@ -143,7 +143,7 @@ export function thesisUntil(thesis, nowMs = Date.now()) {
 }
 
 /* heldCause — the ONE firing-gate token for a fired verdict (PLAN-BIG-TICKET BT1); null for the
-   HOLD family. Callers with no mv name their own gate (support / underwater / falling). */
+   HOLD family. Callers with no mv name their own gate (underwater / falling). */
 export function heldCause(mv) {
   if (!mv) return null;
   return mv.action === 'NO_READ'       ? 'no-read'
@@ -300,22 +300,21 @@ export function heldDisplay({ row = null, be = null, mv = null, prior = null,
 }
 
 /* position — THE load-bearing stage. Reads ctx.market.row + ctx.intraday.ts5m and folds in the lot,
-   the live book (ask/bid), the structural support/cut-trigger, the watch-state prior + the declared
+   the live book (ask/bid), the watch-state prior + the declared
    hold thesis. Produces the ONE lotCtx + momVerdict `mv` both surfaces render, plus the conviction
    gate (arm-then-confirm) and the next-pass state entry (the caller persists it — watch does; quote
-   reads-only). Every conviction input is optional: absent a watch-state prior / support / nowMs the
+   reads-only). Every conviction input is optional: absent a watch-state prior / nowMs the
    gate degrades to no-escalation and the verdict is unchanged (the pre-P0 quote-items.mjs behavior).
 
    inputs:
      held, qty, avgCost, buyTs   the lot (buyTs = oldest lot's unix seconds; feeds the fresh-entry gate)
      ask, bid                    normalized live offers { price, filled, total } | null
-     support, cutTrigger         structuralSupport(dayLows) + its tripwire (from ts1h) | null
      watchStatePrior             the prior `held:<id>` watch-state entry | null (→ first-seen)
      nowMs                       ms clock for the conviction streak durations
      thesisEntry                 the declared hold-thesis entry { exitPrice, tripwire, horizon } | null */
 export function positionStage(ctx, {
   held = false, qty = null, avgCost = null, buyTs = null,
-  ask = null, bid = null, support = null, cutTrigger = null,
+  ask = null, bid = null,
   watchStatePrior = null, nowMs = Date.now(), thesisEntry = null, diurnalAsk = null,
   peakReality = null, ownLots = null,
 } = {}) {
@@ -337,16 +336,15 @@ export function positionStage(ctx, {
   if (held && row) {
     const cur = {
       identity: `hld:${qty}:${avgCost != null ? Math.round(avgCost) : ''}`,
-      instabuy: row.quickSell, mom: row.mom, bandTop: row.rawBandHi, breakEven: be, support,
+      instabuy: row.quickSell, mom: row.mom, bandTop: row.rawBandHi, breakEven: be,
     };
     deltas = computeDeltas(watchStatePrior, cur, nowMs);
     newStateEntry = advanceState(watchStatePrior, cur, nowMs);
     gate = convictionGate({
       verdict: mv && mv.verdict, gate: mv && mv.gate,
-      price: row.quickSell, support, cutTrigger,
-      underwaterMs: deltas.underwaterMs, belowSupportMs: deltas.belowSupportMs, breakdownMs: deltas.breakdownMs,
+      price: row.quickSell,
+      underwaterMs: deltas.underwaterMs, breakdownMs: deltas.breakdownMs,
       thesis: thesisEntry, underwater: deltas.underwater, nowMs,
-      bigTicketUnit: isBigTicketUnit(avgCost),
     });
   }
 
@@ -371,7 +369,7 @@ export function positionStage(ctx, {
   ctx.position = {
     held, qty, avgCost, buyTs: buyTs ?? null, be, lotValue,
     ask, bid, askFilling, lotCtx, mv, display,
-    support, cutTrigger, deltas, gate, newStateEntry, thesis: thesisEntry ?? null,
+    deltas, gate, newStateEntry, thesis: thesisEntry ?? null,
   };
   return ctx;
 }

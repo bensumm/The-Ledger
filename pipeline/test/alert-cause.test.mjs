@@ -56,7 +56,6 @@ ok('every heldAlert branch reachable without a 5m series ends with ONE cause tok
     [held(row({ reliable: false, reliableReason: 'stale' })), 'no-read'],
     [held(row({})), 'underwater'],
     [held(row({ quickSell: 1_150, falling: true, regime: { classification: 'falling', driftPct: -5 } })), 'falling'],
-    [held(row({ quickSell: 1_150 }), { gate: { escalate: true, reason: 'structural' }, _support: 1_200, _cutTrigger: 1_190 }), 'support'],
   ];
   for (const [it, want] of cases) {
     const a = heldAlert(it);
@@ -67,23 +66,29 @@ ok('every heldAlert branch reachable without a 5m series ends with ONE cause tok
   }
 });
 
-ok('a cut-trigger breach on a Gate-2 CUT prints no cut-trigger suffix on the alert', () => {
-  const it = held(row({ mom: 'breakdown' }), { _support: 1_050, _cutTrigger: 1_040 });   // live 1,000 is through it
-  const a = heldAlert(it);
-  assert.equal(a.cause, '2h-break');
-  assert.ok(!a.msg.includes('cut-trigger'), a.msg);
-  assert.ok(!cutGapClause(it).includes('cut-trigger'));
+ok('live below support raises no headline at any unit size (BT6-R deleted the support escalation)', () => {
+  for (const avgCost of [1_000, 12_000_000]) {
+    const live = avgCost * 1.15, be = avgCost * 1.02;   // above break-even, well under a support at 1.2×
+    const r = row({ quickSell: live, quickBuy: live * 0.99, optSell: live * 1.01, optBuy: live * 0.98, rawBandLo: live * 0.98, rawBandHi: live * 1.02 });
+    const ctx = { market: { row: r }, intraday: { ts5m: null } };
+    positionStage(ctx, { held: true, qty: 3, avgCost });
+    assert.equal(ctx.position.gate.reason, null, `unit ${avgCost}`);
+    assert.equal(heldAlert(held(r, { be, avgCost, gate: ctx.position.gate, _support: avgCost * 1.2 })), null, `unit ${avgCost}`);
+  }
+  const it = held(row({ mom: 'breakdown' }), { _support: 1_050 });
+  assert.equal(heldAlert(it).cause, '2h-break');
+  assert.ok(!/support|cut-trigger/.test(heldAlert(it).msg + cutGapClause(it)));
 });
 
-ok('the support level is its own context note, marked when live is through the trigger', () => {
+ok('the support level is its own context note, marked when live is below it', () => {
   const mid = new Date(); mid.setHours(0, 0, 0, 0);
   const ts1h = [];
   for (let d = 7; d >= 1; d--) for (let h = 0; h < 24; h++)
     ts1h.push({ timestamp: Math.floor((mid.getTime() - d * 86400000 + h * 3600000) / 1000),
       avgLowPrice: 1_000, avgHighPrice: 1_040, lowPriceVolume: 50, highPriceVolume: 50 });
   const above = supportLine(ts1h, 1_010), through = supportLine(ts1h, 900);
-  assert.match(above, /^support 1,000 · cut-trigger 995 \(context — not a verdict\)$/);
-  assert.match(through, /^support 1,000 · cut-trigger 995 · live through it \(context — not a verdict\)$/);
+  assert.match(above, /^support 1,000 \(context — not a verdict\)$/);
+  assert.match(through, /^support 1,000 · live below it \(context — not a verdict\)$/);
 });
 
 ok('a hold verdict (fresh entry / ask filling, both Gate D) never carries the Gate-D cut rationale', () => {

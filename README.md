@@ -60,7 +60,6 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
 - `f1-calibrate.mjs` — F1 calibration proposals off outcomes.json; changes nothing
 - `join-asym-outcomes.mjs` — Forward-scores the patient (asym) pair's two legs
 - `join-crash-entry.mjs` — Replays the crash-entry rules on archived dump events
-- `join-cut-outcomes.mjs` — Registered BT6 test: hold vs cut when a fresh big-ticket fill draws a Gate-2 CUT
 - `join-entry-placement.mjs` — Registered EPL2 test: does a bid deeper in the daily-low range beat the screen's band bid
 - `join-exit-ev.mjs` — Realised-gp backtest of every exit estimator
 - `join-exit-placement.mjs` — Registered EPL2b test: today's hard exit gate vs a replayed expected-net policy on archive-replayed pairs
@@ -1283,15 +1282,14 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     on EVERY exit path that renders an archive-sourced regime, including `--mode reverse`, which returns
     before `main()`'s header. Unpromoted — AF6 owns promotion),
     `watch-positions.mjs` (adaptive live position/offer monitor — the V1–V6 cross-pass memory surface: per-pass
-    Δ/structural-support lines (`lib/watchstate.mjs`/`levels.mjs`, persisting `.cache/watch-state.json`),
+    Δ/support lines (`lib/watchstate.mjs`/`levels.mjs`, persisting `.cache/watch-state.json`),
     the V5 EMIT-CONTRACT note block (`lib/emit.mjs`), and the shared held-verdict + dominant-path lines
     (`renderHeldVerdict`/`pathsStage`, `lib/item-context.mjs`). HF2/HF3 (PLAN-HOLD-FADE-ALERT,
     2026-09-22): the `FADE` alert — the reach-margin fade read PROMOTED from the per-held notes into
     `alerts[]` (level `'FADE'`, additive beside any CUT; fires on `reachMarginTrigger` where the
     big-ticket/watchlist reach read runs OR `hoursUnderProfile ≥ FADE_MIN_HOURS` on every held lot —
     the measured bar, see `join-fade-outcomes.mjs`) — and the CUT/CUT-CANDIDATE magnitude clause
-    (`cutGapClause`: signed quick-sell gap vs cost/BE, `[flicker]` at ≤ `FLICKER_GP`; the /positions override keys on it; BT1 adds `· cause:`, no
-    cut-trigger suffix). Both fixture-pinned
+    (`cutGapClause`: signed quick-sell gap vs cost/BE, `[flicker]` at ≤ `FLICKER_GP`; the /positions override keys on it; BT1 adds `· cause:`). Both fixture-pinned
     in `pipeline/test/fade-alert.test.mjs`; the app never reads `watch.json` (grep-verified). Each
     held lot computes the pressure band (`reachableBand`) and shadow-logs it as the lean `reachable`
     ledger field (inform-only; `reachable` is bid/band-only since the retirement). The DE3 two-lens render clause
@@ -1873,8 +1871,6 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     `pipeline/test/join-crash-entry.test.mjs`. `--json`, `--items N`. Inform-only, gates nothing),
     `join-entry-placement.mjs` (EPL2 — the pre-registered entry-placement test, read-only on `placement.mjs`: the
     primary, big-ticket and below-guide verdict lines; rule, sha and readings in its header),
-    `join-cut-outcomes.mjs` (BT6 — the pre-registered cut test, also reading `positions.json`, `fills.json`, the
-    ledger; rule and run order in its header),
     `join-exit-placement.mjs` (EPL2b — the pre-registered exit-gate test; rule in its header; run from a worktree),
     `join-fill-model.mjs` (EPL2d — the pre-registered fill-model validation; rule in its header),
     `join-reverse-placement.mjs` (EPL2c — the pre-registered reverse-flip test on `placement.mjs`, REL vs the lane's
@@ -2417,12 +2413,12 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     per-mode horizons; no fs/fetch — caller feeds parsed rows). **`windowread.mjs` MOVED to `js/`** (P2 — see the `js/`
     inventory above; consumed here by `read-window-range.mjs`/`watch-positions.mjs`),
     `watchstate.mjs` (V1/V4/V7 — PURE cross-pass temporal memory for the watch loop: `computeDeltas`/
-    `advanceState` compute Δ instabuy, mom transitions, `passesUnderwater`/`passesBelowSupport` counters
-    (display), the `underwaterSince`/`belowSupportSince`/`breakdownSince` streak timestamps, and band-top
+    `advanceState` compute Δ instabuy, mom transitions, `passesUnderwater` counter
+    (display), the `underwaterSince`/`breakdownSince` streak timestamps, and band-top
     drift, with a reset policy on identity change / `STALE_GAP_MS`; plus the `convictionGate()` — the pure
     arm-then-confirm ALERT-escalation decision, now **TIME-based (V7, `ALERT_PERSIST_MS`)** so alert
     sensitivity is independent of loop cadence (Gate-2 breakdown CUT exempt/immediate; Gate-D
-    CUT-CANDIDATE, structural break (not ≥10m units, BT2) and `LIST-TO-CLEAR` gated on persistence). **P4b** adds
+    CUT-CANDIDATE and `LIST-TO-CLEAR` gated on persistence; the support/cut-trigger escalation was deleted by BT6-R). **P4b** adds
     `pathPersistence()` — the SAME arm-then-confirm discipline applied to PATH DOMINANCE: a dominance
     flip must beat the incumbent by `PATH_HYSTERESIS_MARGIN` and hold for `PATH_PERSIST_MS` (both
     named placeholders) before the persisted `currentPath` changes; a flip-back disarms, so flapping
@@ -2435,10 +2431,10 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     a NO-READ against an incumbent demotes to an `unreliableThisPass` note; ADDITIVE state fields
     `displayVerdict`/`verdictArmedKey`/`verdictArmedSince` (pinned in `verdictpersist.test.mjs`).
     Thin `loadState`/`saveState` are the only fs surface — the raw `momVerdict` untouched), `levels.mjs`
-    (V2 — PURE `structuralSupport`/`cutTrigger`: recent higher-low support + a δ-below cut-trigger
-    tripwire off the per-day lows watch-positions.mjs already fetches — OUTPUT-ONLY context, no verdict),
+    (V2 — PURE `structuralSupport`: recent higher-low support off the per-day lows watch-positions.mjs already
+    fetches — description only, no verdict, no alert),
     `emit.mjs` (V5 — PURE `heldNoteBlock`/`heldListAt`: the watch loop's stable, consistently-ordered
-    per-HELD-lot note block — `verdict · conviction · Δ · tripwire · recovery-read (V6) · path (P4b) ·
+    per-HELD-lot note block — `verdict · conviction · Δ · support · recovery-read (V6) · path (P4b) ·
     sell/list-at (+ break-even) · fill-progress`, with the sell line GUARANTEED on every held lot;
     plus `reachRead` (rendered after the margin-budget line) — the list-at level's movement read, built
     from `formatReachMargin` + `askReachDecayNote`. `formatReachMargin(rm)` is the ONE home for the
@@ -3098,9 +3094,8 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     (`buildSnapshot()` still reproduces the fixture) + a GOLDEN guard (funnel output matches) + readable
     per-archetype path assertions; `--update` regenerates both fixtures for hand-review. Pins the CURRENT
     pre-amendment falling-exclusion, re-pinned at P5), `watchstate.test.mjs` (V1 — cross-pass deltas + the
-    consecutive-underwater/below-support counters' reset policy + V4 `convictionGate` arm-then-confirm
-    escalation incl. the breakdown-exempt invariant), `levels.test.mjs` (V2 — higher-low support /
-    cut-trigger + graceful degradation), `emit.test.mjs` (V5 — the per-held emit contract: the
+    consecutive-underwater counter's reset policy + V4 `convictionGate` arm-then-confirm
+    escalation incl. the breakdown-exempt invariant), `levels.test.mjs` (V2 — higher-low support + graceful degradation), `emit.test.mjs` (V5 — the per-held emit contract: the
     guaranteed sell line + fixed field order + `heldListAt` precedence), `campaigns.test.mjs` (the
     multi-chain `groupCampaigns` grouping: parallel listings never stitched, ladders recovered whole,
     place-then-cancel overlap kept, completion terminates, same-slot wins the join — the load-bearing cases name their mutant), `recovery.test.mjs` (V6 — the
@@ -3152,8 +3147,8 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     position), THE PIN (`HOLD — ask filling` renders the same verdict on compact + verbose off one
     `ctx.position.mv`), and the CONVICTION PIN (an armed-not-escalated Gate-D CUT-CANDIDATE is
     consistent on both surfaces, then escalates once the underwater streak persists ≥ `ALERT_PERSIST_MS`)),
-    `ownfill.test.mjs` (BT18), `alert-cause`, `cut-trigger-context`, `bigticket-base.test.mjs` (PLAN-BIG-TICKET BT1–BT3: `cause:`, ruling 7,
-    episodes; no structural headline on ≥10m units; the base token and the `undeclared` prompt),
+    `ownfill.test.mjs` (BT18), `alert-cause`, `bigticket-base.test.mjs` (PLAN-BIG-TICKET BT1–BT3: `cause:`, ruling 7,
+    episodes; no support headline at any size; the base token and the `undeclared` prompt),
     `subfloor.test.mjs` (P6c — the empty-result sub-floor fallback: `subFloorFallback`'s relaxation
     ladder identifies WHICH floor emptied the flip-niche (min-gpd vs liquidity), never relaxes the two-sided
     gate or the thesis edge (null when those emptied it), the honest `subFloorLabel` wording, the
@@ -3236,7 +3231,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     interval, and the all-conditions "beats" verdict),
     `placement.test.mjs` (EPL2a — the plan's fixtures plus a real item-day from `fixtures/placement-item-day.json`),
     `join-entry-placement.test.mjs` (EPL2's `--selftest`),
-    `join-reverse-placement.test.mjs` (EPL2c's `--selftest`), `join-fill-model.test.mjs`, `join-exit-placement.test.mjs`, `join-cut-outcomes.test.mjs`, `expectedfill.test.mjs`
+    `join-reverse-placement.test.mjs` (EPL2c's `--selftest`), `join-fill-model.test.mjs`, `join-exit-placement.test.mjs`, `expectedfill.test.mjs`
     — all auto-discovered by
     `run-tests.mjs` (below), which CI runs once
   - `pipeline/test/fixtures/replay/snapshot.json` + `golden.json` (**tracked**, P1) — the committed inputs +
@@ -3253,8 +3248,8 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     watch-positions.mjs reads), the COD-3 `last-weekly-report` stamp (an ISO timestamp `join-outcomes.mjs --report` writes
     and `--weekly-due` reads — the `/morning` weekly-read cadence memory), and
     `watch-state.json` (V1 — the watch loop's cross-pass memory: a keyed map
-    `held:<id>`/`bid:<id>:<offer>` → `{ts, identity, instabuy, mom, bandTop, breakEven, support,
-    underwater, passesUnderwater, belowSupport, passesBelowSupport, bandTopHist[]}`, rewritten fresh
+    `held:<id>`/`bid:<id>:<offer>` → `{ts, identity, instabuy, mom, bandTop, breakEven,
+    underwater, passesUnderwater, underwaterSince, breakdownSince, bandTopHist[]}`, rewritten fresh
     each pass by `watch-positions.mjs` so vanished positions drop out; counters reset on identity change or a
     gap > `STALE_GAP_MS`. Local, disposable —
     deleting it just loses one pass of delta history), `daemon-state.json` (PLAN-DAEMON-SUBSYSTEM Chunk 3 —

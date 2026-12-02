@@ -156,35 +156,6 @@ ok('advanceState does not mutate prior or cur', () => {
   assert.deepEqual(cur, curFrozen);
 });
 
-/* --- V4 passesBelowSupport counter (mirrors passesUnderwater; feeds the structural break) ---- */
-// a below-support observation: instabuy 90 prints under support 100 (independent of break-even).
-const below = (o = {}) => obs({ support: 100, instabuy: 90, ...o });
-
-ok('passesBelowSupport increments over consecutive below-support passes', () => {
-  let s = advanceState(undefined, below(), T0);
-  assert.equal(s.passesBelowSupport, 1);
-  s = advanceState(s, below({ instabuy: 88 }), T0 + 5 * MIN);
-  assert.equal(s.passesBelowSupport, 2);
-  const d = computeDeltas(s, below({ instabuy: 86 }), T0 + 10 * MIN);
-  assert.equal(d.passesBelowSupport, 3);            // the 3rd pass's delta reports 3 below-support
-  assert.equal(d.belowSupport, true);
-});
-
-ok('passesBelowSupport resets on surfacing above support, identity change, and a stale gap', () => {
-  // surface back above support → 0
-  let s = advanceState(advanceState(undefined, below(), T0), below({ instabuy: 88 }), T0 + 5 * MIN);
-  assert.equal(s.passesBelowSupport, 2);
-  s = advanceState(s, below({ instabuy: 120 }), T0 + 10 * MIN);   // 120 ≥ support 100
-  assert.equal(s.passesBelowSupport, 0);
-  // identity change re-counts from this episode
-  const prior = advanceState(advanceState(undefined, below(), T0), below({ instabuy: 88 }), T0 + 5 * MIN);
-  const idCur = below({ identity: 'hld:2:200', instabuy: 86 });
-  assert.equal(computeDeltas(prior, idCur, T0 + 10 * MIN).passesBelowSupport, 1);
-  // stale-gap re-counts from the resumed episode
-  const staleNow = prior.ts + STALE_GAP_MS + 1;
-  assert.equal(computeDeltas(prior, below({ instabuy: 86 }), staleNow).passesBelowSupport, 1);
-});
-
 /* --- V4/V7 convictionGate: TIME-based arm-then-confirm escalation --------------------------- */
 const PERSIST = 4 * MIN;   // explicit test threshold (real default = ALERT_PERSIST_MS)
 
@@ -217,24 +188,11 @@ ok('LIST-TO-CLEAR (V7): a single-pass breakdown flicker only ARMS; escalates onc
   assert.equal(held.reason, 'clear');
 });
 
-ok('price ≥δ below structural support (through the trigger) → IMMEDIATE structural escalation (no time gate)', () => {
-  const support = 20_000_000, trigger = support * (1 - 0.005);   // cut-trigger = support − 0.5%
-  const g = convictionGate({ verdict: 'HOLD', gate: null, price: trigger - 1, support, cutTrigger: trigger, belowSupportMs: 0, persistMs: PERSIST });
-  assert.equal(g.escalate, true);
-  assert.equal(g.armed, false);
-  assert.equal(g.reason, 'structural');
-});
-
-ok('a non-convincing graze of support arms; escalates once below support PERSISTS ≥ persist', () => {
-  const support = 20_000_000, trigger = support * (1 - 0.005);
-  const price = support - 10_000;                                 // below support but ABOVE cut-trigger
-  const g1 = convictionGate({ verdict: 'HOLD', gate: null, price, support, cutTrigger: trigger, belowSupportMs: 1 * MIN, persistMs: PERSIST });
-  assert.equal(g1.escalate, false);
-  assert.equal(g1.armed, true);
-  assert.equal(g1.reason, 'structural-armed');
-  const g2 = convictionGate({ verdict: 'HOLD', gate: null, price, support, cutTrigger: trigger, belowSupportMs: PERSIST, persistMs: PERSIST });
-  assert.equal(g2.escalate, true);
-  assert.equal(g2.reason, 'structural');
+ok('BT6-R: a HOLD verdict neither escalates nor arms (the support escalation is deleted)', () => {
+  const g = convictionGate({ verdict: 'HOLD', gate: null, price: 19_000_000, persistMs: PERSIST });
+  assert.deepEqual(g, { escalate: false, armed: false, reason: null });
+  const s = advanceState(undefined, obs({ support: 100, instabuy: 90 }), T0);
+  assert.ok(!('support' in s) && !('belowSupportSince' in s) && !('passesBelowSupport' in s), 'no support streak is tracked');
 });
 
 ok('a reset zeroes the underwater streak → elapsed 0 → back to armed', () => {
@@ -249,10 +207,10 @@ ok('a reset zeroes the underwater streak → elapsed 0 → back to armed', () =>
 });
 
 ok('INVARIANT: a Gate-2 breakdown CUT escalates IMMEDIATELY regardless of elapsed time / conviction', () => {
-  // no matter the elapsed durations or support levels, the breakdown CUT is never time-gated
+  // no matter the elapsed durations, the breakdown CUT is never time-gated
   for (const um of [0, 1 * MIN, 10 * MIN]) {
     const g = convictionGate({ verdict: 'CUT', gate: 2, underwaterMs: um,
-      price: 999, support: 1000, cutTrigger: 995, belowSupportMs: 0, breakdownMs: 0, persistMs: PERSIST });
+      price: 999, breakdownMs: 0, persistMs: PERSIST });
     assert.equal(g.escalate, true, `breakdown CUT must escalate at underwaterMs=${um}`);
     assert.equal(g.armed, false);
     assert.equal(g.reason, 'breakdown');

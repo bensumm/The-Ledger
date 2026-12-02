@@ -1,15 +1,13 @@
 #!/usr/bin/env node
 /**
- * levels.test.mjs — the watch loop's structural-support / cut-trigger levels (chunk V2).
+ * levels.test.mjs — the watch loop's structural-support level (chunk V2; description only).
  *
  * levels.mjs derives, from a recent per-day LOW series, the recent STRUCTURAL SUPPORT (the most
- * recent higher-low that held, else the N-day floor) and a cut-trigger δ below it. OUTPUT-ONLY in
- * V2 — this pins the level math so V4's eventual conviction gating builds on a proven tripwire.
+ * recent higher-low that held, else the N-day floor). This pins the level math.
  *
  * BUSINESS REQUIREMENTS (what must not break):
  *   - Support = the most recent HIGHER-LOW: the pivot low the following day held at/above.
  *   - A strictly declining series (no higher-low) degrades support to the N-day minimum low.
- *   - Cut-trigger = support × (1 − δ), strictly below support.
  *   - Graceful degradation: fewer than 2 usable lows → null (no crash, no fabricated level).
  *   - The lookback only considers the most recent SUPPORT_LOOKBACK_DAYS lows.
  *
@@ -17,8 +15,7 @@
  */
 import assert from 'node:assert/strict';
 import {
-  structuralSupport, cutTrigger,
-  SUPPORT_LOOKBACK_DAYS, CUT_TRIGGER_DELTA,
+  structuralSupport, SUPPORT_LOOKBACK_DAYS,
 } from '../lib/signal/levels.mjs';
 
 let pass = 0;
@@ -41,15 +38,6 @@ ok('support tracks the LATEST held pivot, not an older one', () => {
 ok('a strictly declining series degrades support to the recent floor (the min low)', () => {
   const lows = [130, 120, 110, 100, 90]; // no higher-low anywhere → floor = 90
   assert.equal(structuralSupport(lows), 90);
-});
-
-/* --- cut-trigger sits δ below support ------------------------------------------------------- */
-ok('cut-trigger = support × (1 − δ) and is strictly below support', () => {
-  const support = 18_250_000;
-  const trig = cutTrigger(support);
-  assert.equal(trig, support * (1 - CUT_TRIGGER_DELTA));
-  assert.ok(trig < support);
-  assert.equal(cutTrigger(null), null);            // null-safe
 });
 
 

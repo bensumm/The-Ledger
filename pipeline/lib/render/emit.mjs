@@ -2,7 +2,7 @@
  * emit.mjs — the watch-positions.mjs per-HELD-item EMIT CONTRACT (chunk V5). PURE, console-only.
  *
  * V1–V4 grew watch-positions.mjs's per-held note block organically (a verdict note, then a Δ line, a
- * support/cut-trigger line, armed-conviction notes). V5 makes it ONE stable, predictable,
+ * support line, armed-conviction notes). V5 makes it ONE stable, predictable,
  * consistently-ordered block so a reader (human or LLM) always gets the same fields in the same
  * order. The fields, in contract order:
  *
@@ -11,7 +11,7 @@
  *   2. conviction-state — the V4 arm-then-confirm note, when armed (confirmed escalations live in
  *                         the HEADLINE, not here — this block surfaces the ARMED state)
  *   3. Δ-since-last     — the V1 cross-pass delta line, when a signal is informative
- *   4. structural tripwire — the V2 `support X · cut-trigger Y` line, when computable
+ *   4. support          — the V2 `support X` description line, when computable
  *   4a. recovery-read   — the V6 ADVISORY recover-vs-drop lean, when the trigger surfaces it (a
  *                         non-clean position); distinct from the verdict — decision SUPPORT, not a
  *                         verdict/alert input
@@ -78,7 +78,7 @@ export function heldNoteBlock({
   if (conviction) lines.push(`    ${conviction}`);
   // 3. Δ-SINCE-LAST (V1) — when a cross-pass signal is informative.
   if (delta) lines.push(`    ${delta}`);
-  // 4. STRUCTURAL TRIPWIRE (V2) — support/cut-trigger, when computable.
+  // 4. SUPPORT (V2) — description only, when computable.
   if (tripwire) lines.push(`    ${tripwire}`);
   // 4a. RECOVERY-READ (V6) — the ADVISORY recover-vs-drop lean, when the trigger surfaces it.
   if (recovery) lines.push(`    ${recovery}`);

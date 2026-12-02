@@ -768,8 +768,7 @@ async function runPositions() {
       position: {
         held: true, qty, avgCost, buyTs: fillTs ?? buyTs,
         ask: askFromSnapshot(offers, itemId), bid: bidFromSnapshot(offers, itemId),
-        // support/cutTrigger need the 1h window series (not fetched on this booked-lots view) → null;
-        // conviction still covers underwater/breakdown/thesis persistence off the shared state.
+        // conviction covers underwater/breakdown/thesis persistence off the shared state.
         watchStatePrior: priorState['held:' + itemId] || null, nowMs, thesisEntry, ownLots: lots,
       },
       // P4b: the path stage — weigh the lot's thesis-paths + run the persistence gate off the SAME

@@ -1,6 +1,6 @@
 ---
 name: scan
-version: 4.6
+version: 4.7
 description: Screen the GE market for flip opportunities and apply Ben's judgment layer over the rated output. Triggers — "find me flips", "any opportunities", "what should I buy", "screen the market", "anything in <flip-niche>", "scan".
 ---
 
@@ -271,7 +271,7 @@ the fresh trio at your prices; `@churn` judges a churn lap with the churn fold. 
   Rising higher-lows on solid volume = a healthy reprice, holdable off the new base with a tripwire
   under it (webweaver). A spike with falling lows: never enter.
 - **Elevated is a caution, never a credit.** _(judgment: Ben 2026-07-23)_ An `elevated` trajectory
-  note, a base position at p90 or higher, or a `◇ elevated` line warns about the entry level. None
+  note, a high `base` position, or a `◇ elevated` line warns about the entry level. None
   of them says the item was bought well or will hold.
 - **Froth is classified, never predicted.** _(judgment: method, n≈0 own trades)_ The launch comes from
   outside the price history. Ride healthy moves already in motion, dodge the knives, keep a froth

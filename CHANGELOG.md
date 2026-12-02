@@ -8,6 +8,30 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## pipeline 2026-12-01 — BT6-R: BT6's pre-registered results land (no APP_VERSION bump)
+
+BT6 ran on the real archive, frozen at c6dad7e. Each provisional entry acted as its pass test said.
+- **Cell 3, `cut-trigger-level`: NULL → deleted.** `cutTrigger`/`CUT_TRIGGER_DELTA` (`levels.mjs`), the support
+  escalation and its armed graze (`convictionGate` #2/#5, the `cause: support` alert, the `approaching cut-trigger` note),
+  the below-support streak in `watchstate.mjs` and the gate's `bigTicketUnit` input are gone. Support stays as a
+  description line (`support X [· live below it]`) and a `recovery-read` driver. The printed +7.6% is an artifact of
+  control matching: most controls were the origin one 72h step earlier, so the control window is the fall into the
+  breach. Fair versions are about +0.5 to +1%: no sign that price keeps falling after a breach. The evidence covers ≥10m
+  items only; the delete also reaches sub-10m lots, as pre-registered.
+- **`bigticket-base-token`: PASS → promoted.** The verify-pick base token stays. It is a weak caution: a higher base
+  position did slightly worse, measured with tercile cuts at about p20/p41, not at the p90 extreme. The scan skill
+  calls it a caution, never a credit, with no calibrated level.
+- **Cell 1 (the BT9 gate): UNDERPOWERED in the post era.** The pre-era expected-fill contrasts are positive only
+  through the fill model's one-sided reach credit to arm b; touch-as-fill hold−cut is about 0 in the pre era. Pre rows are
+  fixed, so a June re-run could only print INCONCLUSIVE: BT9 (BT9a, BT9b) is closed now (ruling 1). `PLAN.md`'s
+  `momVerdict` out-of-scope line carries the measured reason; BACKLOG gains the do-not-rebuild line.
+- **Cell 2 (Ben's own lots) and own-fill:** anecdote, small n; they decide nothing. `own-fill-not-break` stays open and
+  keeps the logged raw `momPct`.
+Deleted: `join-cut-outcomes.mjs` + its test (every cell answered), the `bandPop`/`breakEven`/`lotValue` ledger fields
+and `bandPopOf` (no reader left), `cut-trigger-context.test.mjs`. Tests changed by design: `alert-cause` (no support
+cause; below support raises no headline at any size), `watchstate` (the structural cases replaced by a no-escalation pin),
+`levels`, `suggestlog`, `fade-alert`, `emit`. The BACKLOG "counterfactual join" idea keeps only its vetoed-rows half.
+
 ## pipeline 2026-12-01 — PLAN-BIG-TICKET BT6: the registered cut study, built, not run (no APP_VERSION bump)
 
 `pipeline/commands/join-cut-outcomes.mjs` is the measurement BT9 waits on (ruling 1). On EPL2's grid, a ≥10m item (priced

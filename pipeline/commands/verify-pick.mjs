@@ -163,8 +163,8 @@ export function judge(f) {
 }
 
 const reach = l => l && fin(l.hit) && l.n > 0 ? `${l.hit}/${l.n}` : '—';
-// BT3: the multi-week base (read-window-range --trajectory --lookback's deep range). Description only: no rule reads it,
-// and a low position is a caution at the extremes, never a credit.
+// BT3: the multi-week base (read-window-range --trajectory --lookback's deep range). Description only: no rule reads it.
+// A high position is a weak caution (BT6: tercile cuts, no calibrated level); a low one is never a credit.
 export const BASE_LOOKBACK_DAYS = 45;
 export function baseRange(deep, live) {
   if (!deep || deep.basis.archiveFrom == null) return null;

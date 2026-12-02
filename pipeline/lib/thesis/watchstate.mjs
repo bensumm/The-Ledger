@@ -16,20 +16,17 @@
 // guards every call and loadState degrades to {} rather than throw.
 //
 // State entry shape (one per position key, e.g. "held:27652" / "bid:27652:18000000"):
-//   { ts, identity, instabuy, mom, bandTop, breakEven, support,
-//     underwater, passesUnderwater, belowSupport, passesBelowSupport,
-//     underwaterSince, belowSupportSince, breakdownSince, bandTopHist:[] }
+//   { ts, identity, instabuy, mom, bandTop, breakEven,
+//     underwater, passesUnderwater, underwaterSince, breakdownSince, bandTopHist:[] }
 // The `*Since` fields are the WALL-CLOCK start of each currently-true condition streak (underwater /
-// below-support / 2h-momentum breakdown); they persist across passes so the next pass can measure
+// 2h-momentum breakdown); they persist across passes so the next pass can measure
 // how long the condition has HELD — that elapsed time (not a pass count) is what convictionGate uses
 // to escalate an alert, making sensitivity independent of the loop cadence (V7).
 // `identity` is a caller-chosen stable string for the position lot/offer (held: qty+avgCost; bid:
 // offer price+max). A changed identity, or a gap since the last pass exceeding STALE_GAP_MS, RESETS
-// the counters — so `passesUnderwater` (and `passesBelowSupport`) only ever reflect CONSECUTIVE,
+// the counters — so `passesUnderwater` only ever reflects CONSECUTIVE,
 // RECENT passes of the SAME position, never a stale count carried across a re-buy or an hours-long
-// loop pause. `passesBelowSupport` (V4) mirrors `passesUnderwater` but counts consecutive passes
-// whose live instabuy printed below the V2 structural support level — it feeds the arm-then-confirm
-// structural-break escalation (convictionGate below).
+// loop pause.
 
 import fs from 'node:fs';
 import { dirname } from 'node:path';
@@ -48,7 +45,7 @@ export const BANDTOP_HIST = 4;
 // Placeholder pending validation (same discipline as the rating.mjs / phase() cutoffs) — a display
 // threshold only, it drives no verdict.
 export const BANDTOP_FLAT_PCT = 0.003;   // ±0.3%
-// How long an alertable condition (underwater, below-support, 2h-momentum breakdown) must PERSIST
+// How long an alertable condition (underwater, 2h-momentum breakdown) must PERSIST
 // in WALL-CLOCK time before a held verdict escalates to a HEADLINE ⚠ alert (the arm-then-confirm
 // window). TIME-based, NOT pass-based, ON PURPOSE: a pass-count threshold means "checking twice as
 // often manufactures alerts twice as fast" — at a 1-min loop "2 consecutive passes" is 2 min of
@@ -68,11 +65,8 @@ export const MARGIN_BUDGET_STREAK = 3;
 
 // A position is underwater when its live instabuy (clear-now price) is below its break-even.
 const isUnderwater = o => o != null && o.instabuy != null && o.breakEven != null && o.instabuy < o.breakEven;
-// A position is below structural support (V4) when its live instabuy prints under the V2 support
-// level. Independent of underwater — a lot can break support while still above its own break-even.
-const isBelowSupport = o => o != null && o.instabuy != null && o.support != null && o.instabuy < o.support;
 // A position is in a 2h-momentum breakdown when its `mom` reads 'breakdown' — the driver of the
-// LIST-TO-CLEAR verdict. Tracked for the same time-based arm-then-confirm as underwater/below-support.
+// LIST-TO-CLEAR verdict. Tracked for the same time-based arm-then-confirm as underwater.
 const isBreakdown = o => o != null && o.mom === 'breakdown';
 
 // The wall-clock start of a currently-true condition streak: keep the prior streak's start if the
@@ -106,29 +100,25 @@ export function classifyBandTop(hist) {
 /* PURE. Compute the per-item deltas of `cur` (this pass's observation) against `prior` (the stored
    entry from last pass). Never mutates. `cur` = { identity, instabuy, mom, bandTop, breakEven }.
    Returns a flat deltas object:
-     { firstSeen, reset, underwater, passesUnderwater, belowSupport, passesBelowSupport,
+     { firstSeen, reset, underwater, passesUnderwater, underwaterMs, breakdownMs,
        instabuyDelta, instabuyDir, gapMs,
        momFrom, momTo, momTransition, momChanged,
        bandTopTrend, bandTopFrom, bandTopTo }
    On a first-sighting OR a reset the cross-pass deltas are null/absent (nothing consecutive to
-   compare) — but `passesUnderwater`/`passesBelowSupport` still initialise to 1 when the fresh
-   observation is already underwater / below support. */
+   compare) — but `passesUnderwater` still initialises to 1 when the fresh
+   observation is already underwater. */
 export function computeDeltas(prior, cur, now) {
   const firstSeen = !prior;
   const reset = shouldReset(prior, cur, now);
   const fresh = firstSeen || reset;
   const underwater = isUnderwater(cur);
   const passesUnderwater = underwater ? ((fresh ? 0 : (prior.passesUnderwater || 0)) + 1) : 0;
-  const belowSupport = isBelowSupport(cur);
-  const passesBelowSupport = belowSupport ? ((fresh ? 0 : (prior.passesBelowSupport || 0)) + 1) : 0;
   // Time-based streak durations (cadence-independent, for convictionGate). `*Since` carries forward
   // from the prior entry when the condition still holds; the elapsed ms is what the gate compares.
   const breakdown = isBreakdown(cur);
   const underwaterSince = sinceOf(underwater, prior && prior.underwaterSince, fresh, now);
-  const belowSupportSince = sinceOf(belowSupport, prior && prior.belowSupportSince, fresh, now);
   const breakdownSince = sinceOf(breakdown, prior && prior.breakdownSince, fresh, now);
   const underwaterMs = elapsed(underwaterSince, now);
-  const belowSupportMs = elapsed(belowSupportSince, now);
   const breakdownMs = elapsed(breakdownSince, now);
 
   let instabuyDelta = null, instabuyDir = null, gapMs = null;
@@ -151,8 +141,8 @@ export function computeDeltas(prior, cur, now) {
     if (bt) { bandTopTrend = bt.trend; bandTopFrom = bt.from; bandTopTo = bt.to; }
   }
 
-  return { firstSeen, reset, underwater, passesUnderwater, belowSupport, passesBelowSupport,
-    underwaterMs, belowSupportMs, breakdownMs,
+  return { firstSeen, reset, underwater, passesUnderwater,
+    underwaterMs, breakdownMs,
     instabuyDelta, instabuyDir, gapMs,
     momFrom, momTo, momTransition, momChanged,
     bandTopTrend, bandTopFrom, bandTopTo };
@@ -165,12 +155,9 @@ export function advanceState(prior, cur, now) {
   const fresh = !prior || shouldReset(prior, cur, now);
   const underwater = isUnderwater(cur);
   const passesUnderwater = underwater ? ((fresh ? 0 : (prior.passesUnderwater || 0)) + 1) : 0;
-  const belowSupport = isBelowSupport(cur);
-  const passesBelowSupport = belowSupport ? ((fresh ? 0 : (prior.passesBelowSupport || 0)) + 1) : 0;
   // Persist the streak starts so the next pass can measure elapsed persistence (time-based gating).
   const breakdown = isBreakdown(cur);
   const underwaterSince = sinceOf(underwater, prior && prior.underwaterSince, fresh, now);
-  const belowSupportSince = sinceOf(belowSupport, prior && prior.belowSupportSince, fresh, now);
   const breakdownSince = sinceOf(breakdown, prior && prior.breakdownSince, fresh, now);
   const priorHist = fresh ? [] : (prior.bandTopHist || []);
   const bandTopHist = (cur && cur.bandTop != null ? [...priorHist, cur.bandTop] : priorHist).slice(-BANDTOP_HIST);
@@ -196,13 +183,9 @@ export function advanceState(prior, cur, now) {
     mom: cur ? (cur.mom ?? null) : null,
     bandTop: cur ? (cur.bandTop ?? null) : null,
     breakEven: cur ? (cur.breakEven ?? null) : null,
-    support: cur ? (cur.support ?? null) : null,
     underwater,
     passesUnderwater,
-    belowSupport,
-    passesBelowSupport,
     underwaterSince,
-    belowSupportSince,
     breakdownSince,
     bandTopHist,
     initialAsk,
@@ -226,7 +209,7 @@ export function marginBudgetNote(state) {
   return `margin budget: given back ${pctTxt}% of the original ask (${from != null ? from : '?'} → ${to != null ? to : '?'}) across ${streak} straight step-down${streak === 1 ? '' : 's'} — consider stopping the chase (cut/hold) instead of another reprice. PLACEHOLDER threshold, n≈0.`;
 }
 
-// BT2: the per-unit big-ticket class (unit cost ≥ BIG_TICKET_GP); both convictionGate callers pass it.
+// The per-unit big-ticket class (unit cost ≥ BIG_TICKET_GP): the BT3 undeclared prompt and verify-pick's base token.
 export const isBigTicketUnit = avgCost => avgCost != null && avgCost >= BIG_TICKET_GP;
 
 // undeclaredPrompt — BT3: once per holding episode; the caller persists promptedEp on the entry every pass.
@@ -245,8 +228,6 @@ export function undeclaredPrompt(prior, { bigUnit, declared, episodeTs }) {
      verdict, gate          — momVerdict()'s verdict string + gate (e.g. 'CUT-CANDIDATE'/'D', 'CUT'/2)
      underwaterMs           — ELAPSED ms the lot has been underwater-liquid
      price                  — live instabuy (clear-now price)
-     support, cutTrigger    — V2 structural support + the (support−δ) tripwire
-     belowSupportMs         — ELAPSED ms price has been below support
      breakdownMs            — ELAPSED ms in a live 2h breakdown
      persistMs              — the confirm bar every elapsed field is compared against (ALERT_PERSIST_MS)
 
@@ -261,25 +242,17 @@ export function undeclaredPrompt(prior, { bigUnit, declared, episodeTs }) {
         thesis has live ABOVE its tripwire (PLAN-BIG-TICKET ruling 7): then #1b covers it.
      1b. THESIS silence (TG1; VN-2 widened; ruling 7) — a declared-thesis lot still ABOVE its tripwire
         → ARM, no headline, for underwater/CUT-CANDIDATE/LIST-TO-CLEAR and the Gate-2 CUT.
-        Below the tripwire → fall through, a LIST-TO-CLEAR resuming its own #4.
-     2. Structural break CONVINCINGLY broken — price ≥δ below support (below the cut-trigger) OR
-        below support for at least persistMs → escalate. The override-discipline "require conviction
-        (0.5% or persistence)"; fixes a tripwire that fired on a −0.9% graze that bounced at once.
-     3. Gate-D clean-momentum CUT-CANDIDATE — arm-then-confirm: must survive persistMs of
+        Below the tripwire → fall through, a LIST-TO-CLEAR resuming its own #3.
+     2. Gate-D clean-momentum CUT-CANDIDATE — arm-then-confirm: must survive persistMs of
         underwater-liquid time before escalating; before that it ARMS (visible note, not a headline).
-     4. A non-convincing graze of support (below support, not through the trigger, under persistMs)
-        → ARM the structural break (visible note), no headline.
-     #2 and #4 never fire with `bigTicketUnit` (unit cost ≥ BIG_TICKET_GP; PLAN-BIG-TICKET BT2).
-     5. LIST-TO-CLEAR (gate 2, verdict LIST-TO-CLEAR) is NOT the #1 exemption and IS gated here — #1b
-        cross-references this rule, which was missing from the list.
-   Anything else → neither escalate nor armed. */
+     3. LIST-TO-CLEAR (gate 2, verdict LIST-TO-CLEAR) is NOT the #1 exemption and IS gated here.
+   Anything else → neither escalate nor armed. The support/cut-trigger escalation is deleted (BT6-R, CHANGELOG). */
 export function convictionGate({ verdict, gate,
-  price = null, support = null, cutTrigger = null,
-  underwaterMs = 0, belowSupportMs = 0, breakdownMs = 0, persistMs = ALERT_PERSIST_MS,
-  thesis = null, underwater = false, nowMs = Date.now(), bigTicketUnit = false } = {}) {
+  price = null, underwaterMs = 0, breakdownMs = 0, persistMs = ALERT_PERSIST_MS,
+  thesis = null, underwater = false, nowMs = Date.now() } = {}) {
   const aboveTripwire = !!(thesis && thesis.tripwire != null && price != null && price > thesis.tripwire);
   const isGate2Cut = verdict === 'CUT' && gate === 2;
-  // 1. Gate-2 breakdown CUT — immediate. LIST-TO-CLEAR also carries gate:2 but is gated at #4.
+  // 1. Gate-2 breakdown CUT — immediate. LIST-TO-CLEAR also carries gate:2 but is gated at #3.
   //    Only an unexpired thesis above its tripwire covers it (ruling 7).
   if (isGate2Cut && !(aboveTripwire && !thesisExpired(thesis, nowMs)))
     return { escalate: true, armed: false, reason: 'breakdown' };
@@ -293,23 +266,14 @@ export function convictionGate({ verdict, gate,
   if (aboveTripwire && (underwater || isGate2Cut || verdict === 'CUT-CANDIDATE' || verdict === 'LIST-TO-CLEAR'))
     return { escalate: false, armed: true, reason: 'thesis-armed', thesis };
 
-  // BT2: on a lot ≥ BIG_TICKET_GP per unit the support level is context only (provisional cut-trigger-level).
-  const belowSupport = !bigTicketUnit && price != null && support != null && price < support;
-  const throughTrigger = belowSupport && cutTrigger != null && price < cutTrigger;
-
-  // 2. Structural break: CONVINCINGLY through the trigger (immediate) OR below support PERSISTED for
-  //    ≥ persistMs (time-based; was "2 consecutive passes"). Codifies require-conviction.
-  if (throughTrigger || (belowSupport && belowSupportMs >= persistMs))
-    return { escalate: true, armed: false, reason: 'structural' };
-
-  // 3. Gate-D clean-momentum CUT-CANDIDATE — arm-then-confirm on TIME: escalate once underwater has
+  // 2. Gate-D clean-momentum CUT-CANDIDATE — arm-then-confirm on TIME: escalate once underwater has
   //    persisted ≥ persistMs; before that it ARMS (visible note, not a headline).
   if (verdict === 'CUT-CANDIDATE' && gate === 'D') {
     if (underwaterMs >= persistMs) return { escalate: true, armed: false, reason: 'cut-candidate' };
     return { escalate: false, armed: true, reason: 'cut-candidate-armed' };
   }
 
-  // 4. LIST-TO-CLEAR (a 2h-momentum breakdown that is NOT the gate-2 underwater CUT) — arm-then-confirm
+  // 3. LIST-TO-CLEAR (a 2h-momentum breakdown that is NOT the gate-2 underwater CUT) — arm-then-confirm
   //    on TIME: escalate to a headline only once the breakdown has persisted ≥ persistMs; a single
   //    flicker only ARMS. This is the cadence-independent fix for the fast-loop flicker headlines
   //    (a momentum reading that flips clean↔breakdown each minute never reaches a headline).
@@ -317,9 +281,6 @@ export function convictionGate({ verdict, gate,
     if (breakdownMs >= persistMs) return { escalate: true, armed: false, reason: 'clear' };
     return { escalate: false, armed: true, reason: 'clear-armed' };
   }
-
-  // 5. A single non-convincing graze of support → arm (visible note), no headline.
-  if (belowSupport) return { escalate: false, armed: true, reason: 'structural-armed' };
 
   return { escalate: false, armed: false, reason: null };
 }
@@ -432,8 +393,7 @@ export function pathPersistence(prior, {
 // later calibration off the suggestions ledger.
 export const VERDICT_PERSIST_MS = ALERT_PERSIST_MS;
 
-// Severity rank of a display token. CUT (any CUT-headlined verdict incl. the structural-break
-// form) = 3; the escalated-but-softer CUT-CANDIDATE / LIST-TO-CLEAR = 2; everything else
+// Severity rank of a display token. CUT (any CUT-headlined verdict) = 3; the escalated-but-softer CUT-CANDIDATE / LIST-TO-CLEAR = 2; everything else
 // (HOLD / UNDERWATER / FALLING / NO-READ / DIURNAL-WATCH / SHOCK-WATCH / the HOLD—… family) = 0,
 // so those adopt immediately and today's rendering is unchanged for them.
 export function verdictSeverity(token) {

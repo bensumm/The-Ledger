@@ -62,7 +62,7 @@ ok('the sell line survives even when every optional field is present, and stays 
     window: 'ask 1.7b reached 3/7d', reliableReason: null,
     conviction: 'CUT-CANDIDATE armed — 1st underwater pass…',
     delta: 'Δ instabuy -12m (5m) · 2nd pass underwater',
-    tripwire: 'support 1.60b · cut-trigger 1.59b (context — not a verdict)',
+    tripwire: 'support 1.60b (context — not a verdict)',
     listAt: 1_670_000_000, breakEven: 1_640_000_000, fillProgress: 'ask 5/10 @ 1.7b',
   });
   // order: header, conviction, delta, tripwire, sell

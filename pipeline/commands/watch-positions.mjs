@@ -9,7 +9,7 @@
  * js/quotecore.js, classifies it by item TYPE, and drives a human-executed polling session (/loop, ~1–3 min):
  *   - per-item CLASS  → recommended attention cadence + which playbook applies
  *   - live re-quoted buy-at / list-at prices (list-at break-even-floored, bar the honest sub-BE CUT)
- *   - DROP / CUT alerts via the SHARED chunk-6 cut-trigger momVerdict()
+ *   - DROP / CUT alerts via the SHARED momVerdict() gate tree
  *   - a compact per-item RISK read (spread · two-sided liquidity · regime · ticket/exposure) with an
  *     adverse-selection warning, and the scalp/market-make playbook gated to ranging-wide-spread items ONLY.
  * Log discovery + open-offer semantics are SHARED via offers.mjs (one owner, both import it).
@@ -62,7 +62,7 @@ import { loadWatchlistIds } from '../lib/config/watchlist.mjs';
 import { loadMapping, loadGuide, fetchItemInputs, loadSnapshot, vol24FromInputs } from '../lib/market/marketfetch.mjs';   // vol24FromInputs (PLAN-VOL24) — corrected per-item rolling-24h volume off the in-hand ts1h
 import { readOpenPositions } from '../lib/reconstruct/positions.mjs';
 import { readExchangeLog, activeOffers, restartBlindSuspects, restingAge } from '../lib/reconstruct/offers.mjs';
-import { logSuggestions, suggestionEntry, reachableShadow, asymShadow, windowExitShadow, bandPopOf } from '../lib/render/suggestlog.mjs';
+import { logSuggestions, suggestionEntry, reachableShadow, asymShadow, windowExitShadow } from '../lib/render/suggestlog.mjs';
 import { windowStats, quantLow, quantHigh, touchedDays, reachedDays, recencySplit, RECENT_NIGHTS, hourProfile, deriveDiurnalRange, diurnalTimedLap, reachableBand, asymPair, askExitRead, askReachDecayNote, reachMarginTrigger } from '../../js/windowread.mjs';
 import { estimatePair, asymEstimate, estConfLean, dayHighFrom5m, SELL_TOP_MODELS } from '../lib/signal/estimators.mjs';   // RC-S1 (PLAN-REACHABILITY-CONSOLIDATION): the reachRelief-family estSell + asym pair, co-logged beside depthExit/reachable for the head-to-head; PC3 — SELL_TOP_MODELS validates --est-sell
 import { FLIP_NICHES } from '../../js/flip-niches.mjs';   // RC-S1: the neutral band thesis for the held-lot est/asym shadow (same convention as quote-items --positions)
@@ -72,7 +72,7 @@ import { resolve, loadPipelineConfig } from '../lib/market/compose.mjs';   // PC
 import { loadState, saveState, computeDeltas, advanceState, convictionGate, isBigTicketUnit, undeclaredPrompt, ALERT_PERSIST_MS, marginBudgetNote } from '../lib/thesis/watchstate.mjs'; // V1 cross-pass memory + V4/V7 conviction gating; PB-COPILOT-1 margin-reduction budget
 import { cycleTick, cycleNoteLines } from '../lib/timing/cyclewatch.mjs'; // PLAN-OSCILLATION-CYCLE Chunk 4 — the opt-in (--cycle) adaptive cycle-expectation loop (INFORM-ONLY, ALERTS-never-places)
 import { driftExitFrom } from '../../js/forecast.mjs'; // Chunk 1/2 — the drift-adjusted trough/peak prior the cycle loop tracks (REUSED, not forked)
-import { structuralSupport, cutTrigger, SUPPORT_LOOKBACK_DAYS } from '../lib/signal/levels.mjs';   // V2 support/cut-trigger
+import { structuralSupport, SUPPORT_LOOKBACK_DAYS } from '../lib/signal/levels.mjs';   // V2 support (description only)
 import { heldNoteBlock, heldListAt, frameListAt, formatReachMargin } from '../lib/render/emit.mjs';   // V5 standardized per-held emit contract
 import { askReachDecay, hoursUnderProfile, fadeMinGp, FADE_MIN_HOURS } from '../lib/market/hourly-lmh.mjs';   // HF2 (PLAN-HOLD-FADE-ALERT) — the hours-under-profile half of the FADE read
 import { recoveryRead, recoveryLine, recoveryTrigger } from '../lib/signal/recovery.mjs';   // V6 advisory recover-vs-drop forecast
@@ -286,9 +286,9 @@ function deltaLine(d) {
 }
 
 // --- V2 STRUCTURAL-SUPPORT line (OUTPUT-ONLY context) ---------------------------------------
-// Recent daily lows → structural support + a cut-trigger below it, off the SAME 1h series the
-// window line already uses (windowStats with a full-day window; no new fetch). Context on held
-// rows; it drives NO verdict and raises NO alert (conviction gating is V4).
+// Recent daily lows → structural support, off the SAME 1h series the window line already uses
+// (windowStats with a full-day window; no new fetch). Context on held rows; it drives NO verdict
+// and raises NO alert.
 function dayLowsFrom(ts1h) {
   if (!ts1h || !ts1h.length) return [];
   const stats = windowStats(ts1h, { nights: SUPPORT_LOOKBACK_DAYS, wStart: 0, wEnd: 0 }); // wStart==wEnd ⇒ full day
@@ -298,15 +298,14 @@ function dayLowsFrom(ts1h) {
 export function supportLine(ts1h, live = null) {
   const support = structuralSupport(dayLowsFrom(ts1h));
   if (support == null) return null;
-  const trig = Math.round(cutTrigger(support));
-  return `support ${fmtP(support)} · cut-trigger ${fmtP(trig)}${live != null && live < trig ? ' · live through it' : ''} (context — not a verdict)`;
+  return `support ${fmtP(support)}${live != null && live < support ? ' · live below it' : ''} (context — not a verdict)`;
 }
 
 // --- V6 RECOVERY-READ (ADVISORY, OUTPUT-ONLY — recover-vs-drop forecast) ---------------------
 // COMPOSES signals momVerdict already computed (diurnal seasonal · regime/phase trend · underwater
 // persistence · position vs the V2 support level) into a LEAN via the pure lib/recovery.mjs. It is
-// NEVER a verdict/alert input — it surfaces a forecast line for the human/LLM, and the cut-trigger
-// (V2/V4) stays the mechanical backstop. No new fetch (reuses each item's already-fetched series).
+// NEVER a verdict/alert input — it surfaces a forecast line for the human/LLM; momVerdict's gates stay
+// the mechanical backstop. No new fetch (reuses each item's already-fetched series).
 // Support prefers the item's already-computed it._support (held rows); else derived from ts1h.
 function recoveryReadFor(it) {
   const { row, be, ts5m, ts6h } = it;
@@ -402,10 +401,9 @@ async function buildItem({ id, name, qty, avgCost, buyTs, fillTs = null, episode
 // Pure read; every held momVerdict call routes through this so the app/console share one lotCtx.
 const lotCtxOf = it => ({ buyTs: it.fillTs ?? it.buyTs, askFilling: it.askFilling });   // momVerdict's FRESH_HOURS reads the fill time
 
-// A held item is an ALERT if the shared cut-trigger says CUT/CLEAR, or it's underwater
+// A held item is an ALERT if the shared momVerdict says CUT/CLEAR, or it's underwater
 // (instabuy < break-even), or its multi-day regime is falling. Reuses momVerdict — no
-// separate escalation logic. V4: the Gate-D clean-momentum CUT-CANDIDATE and a structural break
-// are ARM-THEN-CONFIRM (they become a headline alert only once convictionGate — computed in main
+// separate escalation logic. V4: the Gate-D clean-momentum CUT-CANDIDATE is ARM-THEN-CONFIRM (they become a headline alert only once convictionGate — computed in main
 // and stored on `it.gate` — says escalate; until then they are visible armed NOTES, not headlines).
 // The Gate-2 breakdown CUT is immediate on pass 1 unless a declared thesis covers it (PLAN-BIG-TICKET
 // ruling 7). BT1: every alert ends `· cause: <gate>`, its one firing gate; the support level is the
@@ -461,14 +459,14 @@ function heldAlertCore(it) {
         const um = Math.max(0, Math.round(((it._deltas && it._deltas.underwaterMs) || 0) / 60000));
         return { level: mv.verdict, cause, msg: `${mv.verdict} ${name} @ ${fmtP(mv.listAt)} — underwater through a liquid window, sustained ~${um}m${cutGapClause(it)}; free the capital.` };
       }
-      // armed Gate-D (or masked by a structural escalation handled just below) — no headline here.
+      // armed Gate-D — no headline here.
     } else {
       // LIST-TO-CLEAR — V7 arm-then-confirm on TIME: headline only once the 2h breakdown has PERSISTED
       // (gate.reason==='clear'). A single-pass momentum flicker only arms (no headline) — fall through
-      // (the armed note is emitted in the table loop; a genuine structural break below still fires).
+      // (the armed note is emitted in the table loop).
       if (mv.action === 'CLEAR' && gate && gate.escalate && gate.reason === 'clear')
         return { level: 'CLEAR', cause, msg: `LIST-TO-CLEAR ${name} @ ${fmtP(mv.listAt)} — 2h breakdown held; bank it, don't hold for the premium.` };
-      if (mv.action === 'CLEAR') { /* armed flicker or structural — no CLEAR headline; fall through */ }
+      if (mv.action === 'CLEAR') { /* armed flicker — no CLEAR headline; fall through */ }
       if (mv.action === 'NO_READ') {
         // VN-1 (RC3): a NO-READ against an established display incumbent is a feed artifact, not
         // news — demoted to the "(read unreliable this pass)" note on the label; no headline.
@@ -481,23 +479,8 @@ function heldAlertCore(it) {
         return { level: 'SHOCK', cause, msg: `SHOCK-WATCH ${name} @ ${fmtP(mv.listAt)} — one-off shock, not a bleed; hold one more cycle.` };
     }
   }
-  // Structural-break escalation (V4) — a CONVINCING break of the V2 tripwire (≥δ below support, or
-  // below support for ALERT_PERSIST_MS). Independent of the mom verdict; not gated by underwater.
-  // R9 (PLAN-VIZ-LAYER VZ2a): convictionGate (raw price vs. support/cut-trigger) and
-  // heldDisplay/momVerdict (the full persistence-gated judgment) are TWO SEPARATE state machines that
-  // can genuinely disagree, so this branch must NOT hardcode the headline word to CUT regardless of the
-  // table verdict — that is the mismatch bug watched live repeatedly (the Water orb anchor).
-  // heldDisplay stays authoritative for the verdict WORD (never overridden here); the
-  // structural break is real and must still surface, as an appended warning clause, not a contradicting
-  // verdict. `it._display` is set earlier this same pass (before `held.map(heldAlert)` runs), so the
-  // fallback to the raw mv token only matters if display computation itself failed.
-  if (gate && gate.escalate && gate.reason === 'structural') {
-    const label = (it._display && it._display.label) || (mv && mv.verdict) || 'WATCH';
-    return { level: label, cause: 'support', msg: `${label} ${name} @ ${fmtP(instabuy)} — ⚠ also broke structural support ${fmtP(it._support)} (cut-trigger ${fmtP(Math.round(it._cutTrigger))})${cutGapClause(it)}; verdict unchanged, watch closely.` };
-  }
   // An ARMED Gate-D candidate must NOT fall through to the immediate UNDERWATER alert — that would
-  // defeat arm-then-confirm (an armed CUT-CANDIDATE is by definition underwater). A structural-armed
-  // graze is purely additive and does NOT suppress the softer underwater/falling signals.
+  // defeat arm-then-confirm (an armed CUT-CANDIDATE is by definition underwater).
   // TG1: a thesis-armed lot is expected-underwater above its declared tripwire — same suppression as
   // the Gate-D armed case (else it would fall straight to the plain UNDERWATER headline TG1 silences).
   if (gate && gate.armed && (gate.reason === 'cut-candidate-armed' || gate.reason === 'thesis-armed')) return null;
@@ -728,7 +711,7 @@ async function main() {
   const wlWindow = loadWatchlistIds({ map, tolerant: true });   // WC1: big-ticket force-include (mirrors the incidental filter's watchlist test) for the window-clear rung shadow
   for (const it of held) {
     it.gate = { escalate: false, armed: false, reason: null };
-    it._deltas = null; it._support = null; it._cutTrigger = null; it._thesis = null; it._pathCtx = null; it._display = null; it._undeclared = null;
+    it._deltas = null; it._support = null; it._thesis = null; it._pathCtx = null; it._display = null; it._undeclared = null;
     it._reachable = null; it._estShadow = null; it._asymShadow = null; it._windowExit = null; it._reachRead = null;
     it._fade = null;   // HF2 (PLAN-HOLD-FADE-ALERT) — the per-lot FADE read {hours, maxDeficit, minGp, trigger, rm}
     it._cycle = null;   // Chunk 4 (--cycle): the per-item cycle-expectation tick result (null unless --cycle)
@@ -802,25 +785,23 @@ async function main() {
     try {
       const key = 'held:' + it.id;
       const support = structuralSupport(dayLowsFrom(it.ts1h));
-      const trig = support != null ? cutTrigger(support) : null;
       // PB-COPILOT-1: the resting ask price feeds the margin-reduction-budget tracker (advanceState) —
       // a restart-blind suspect ask counts too (it's still the price you're chasing down from).
       const restingAsk = (asks.find(a => a.item === it.id) || suspectAsks.find(a => a.item === it.id) || {}).offer ?? null;
       const cur = { identity: `hld:${it.qty}:${Math.round(it.avgCost)}`,
-        instabuy: it.row.quickSell, mom: it.row.mom, bandTop: it.row.rawBandHi, breakEven: it.be, support, restingAsk };
+        instabuy: it.row.quickSell, mom: it.row.mom, bandTop: it.row.rawBandHi, breakEven: it.be, restingAsk };
       const d = computeDeltas(priorState[key], cur, nowMs);
       newState[key] = advanceState(priorState[key], cur, nowMs);
-      it._deltas = d; it._support = support; it._cutTrigger = trig;
+      it._deltas = d; it._support = support;
       it._thesis = episodeThesis(holdThesisStore, it.id, it.episodeTs);   // TG1: this lot's declared hold plan (or null)
       const mv = momVerdict(it.row, it.be, it.lotValue, it.ts5m, undefined, lotCtxOf(it));
       it.gate = convictionGate({
         verdict: mv && mv.verdict, gate: mv && mv.gate,
-        price: it.row.quickSell, support, cutTrigger: trig,
+        price: it.row.quickSell,
         // V7: TIME-based arm-then-confirm — elapsed persistence, not pass count (cadence-independent).
-        underwaterMs: d.underwaterMs, belowSupportMs: d.belowSupportMs, breakdownMs: d.breakdownMs,
+        underwaterMs: d.underwaterMs, breakdownMs: d.breakdownMs,
         // TG1: the declared-hold-thesis silence (expected-underwater not news above the tripwire).
         thesis: it._thesis, underwater: d.underwater, nowMs,
-        bigTicketUnit: isBigTicketUnit(it.avgCost),
       });
       // VN-1: the persistence-gated DISPLAY read (shared heldDisplay, lib/item-context.mjs) — what the
       // table/brief/note render; the raw verdict stays what the ledger logs. Fields ride
@@ -904,7 +885,6 @@ async function main() {
   // (bid/band) · estSell (reachRelief) · asym (fixed-quantile); reach rides estConfidence.
   logSuggestions('watch', { mode: null, params: { targetsOnly: TARGETS_ONLY } }, [
     ...held.map(it => suggestionEntry(it.row, { itemId: it.id, cls: it.cls, verdict: heldVerdict(it), posture: wPosture,
-      bandPop: bandPopOf(it.ts5m), breakEven: it.be, lotValue: it.lotValue,
       reachable: reachableShadow(it._reachable),
       estBuy: it._estShadow ? it._estShadow.estBuy : null,
       estSell: it._estShadow ? it._estShadow.estSell : null,
@@ -1004,10 +984,10 @@ async function main() {
     tableRows.push([heldVer, name, heldPos,
       ...quoteCells(row), volCell(row), momArrow(row), regimeCell(row), fmtP(be)]);
     // V5 EMIT CONTRACT: one standard, consistently-ordered per-held block — verdict · conviction ·
-    // Δ-since-last · structural tripwire · sell/list-at (+ break-even) · fill-progress. The
+    // Δ-since-last · support · sell/list-at (+ break-even) · fill-progress. The
     // guaranteed pieces (verdict, list-at, break-even, fill-progress) are computed OUTSIDE the
     // try so a context-field failure never drops the load-bearing sell line; the optional context
-    // fields (V1 delta / V2 tripwire / V4 conviction) are computed inside, defaulting to null.
+    // fields (V1 delta / V2 support / V4 conviction) are computed inside, defaulting to null.
     const wl = windowLine(it.ts1h, { ask: ask ? ask.offer : null, compact: true, heldQty: it.qty, volDay: it.row.volDay });
     const mvHeld = momVerdict(row, be, lotValue, ts5m, undefined, lotCtxOf(it));
     const verdictText = firstSentence(heldAction(row, be, lotValue, ts5m, mvHeld, it._display, it._thesis));
@@ -1025,7 +1005,7 @@ async function main() {
       if (trig.surface) recovery = recoveryLine(read);
       // V4 arm-then-confirm: an armed-but-unconfirmed escalation is VISIBLE here as the conviction
       // field (never a headline ⚠ alert — that only fires once convictionGate escalates, in the
-      // headline block). Two armed shapes, distinct notes. Confirmed escalations live in the headline.
+      // headline block). Confirmed escalations live in the headline.
       const persistMin = Math.round(ALERT_PERSIST_MS / 60000);
       const heldMin = ms => Math.max(0, Math.round((ms || 0) / 60000));
       if (it.gate && it.gate.armed && it.gate.reason === 'thesis-armed') {
@@ -1040,8 +1020,6 @@ async function main() {
         conviction = `CUT-CANDIDATE armed — underwater ~${heldMin(it._deltas && it._deltas.underwaterMs)}m through a liquid window; headline only once it persists ~${persistMin}m (time-based, not per-pass).`;
       else if (it.gate && it.gate.armed && it.gate.reason === 'clear-armed')
         conviction = `LIST-TO-CLEAR armed — 2h breakdown ~${heldMin(it._deltas && it._deltas.breakdownMs)}m so far (a flicker at this cadence); headline only if the breakdown HOLDS ~${persistMin}m.`;
-      else if (it.gate && it.gate.armed && it.gate.reason === 'structural-armed')
-        conviction = `approaching cut-trigger — armed: live sell ${fmtP(row.quickSell)} below support ${fmtP(it._support)}; headline if it breaks the cut-trigger ${fmtP(Math.round(it._cutTrigger))} or holds below support ~${persistMin}m.`;
     } catch { /* state/levels are observability only — never block a watch pass */ }
     // PLAN-ESTIMATOR-HONEST-SELL E1: estSell is no longer BE-clamped in the shell — it stays the HONEST,
     // possibly-sub-BE number, and we show it AS-IS here (no BE floor). A sub-BE list-at is NOT a bug: it's

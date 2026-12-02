@@ -1,6 +1,6 @@
 ---
 name: positions
-version: 2.2
+version: 2.3
 description: Review Ben's held GE positions against the live market and produce a prioritized cut/list/hold action plan. Triggers — "how are my positions", "check the market against what I hold", "am I underwater", "should I cut/hold anything", "review my holds", "positions".
 ---
 
@@ -24,7 +24,7 @@ Run each command alone: no pipe, no redirect, no `;`, and never `node -e` over
   pending` block, and LAST the plan lines (one per lot, action-ordered).
 - **Call 2 whenever call 1 shows a held lot or the `sync ·` line an open offer.** _(judgment:
   procedure)_ It adds what call 1 cannot print: the alerts (`FADE`, the `[flicker]` tag, `cause:`,
-  `CANCEL-BID`), `listed n/m` or `NOT LISTED` per lot, `support` / `cut-trigger`,
+  `CANCEL-BID`), `listed n/m` or `NOT LISTED` per lot, `support`,
   `recovery-read`, a row per resting offer, and the capital `SUMMARY`.
 - **Details on demand, one command each.** A row of the last saved report: `read-rows.mjs` with
   `quote --item "<item>"` (its row and notes; or `watch`; re-run the read when it prints STALE). A lot's history:
@@ -81,7 +81,7 @@ one line, `overriding: <script's> → <yours> — <rule>`, then how the plan pla
   (`js/quotecore.js`, CUT-CANDIDATE only). A bare `UNDERWATER` on a just-filled patient buy is
   normal, not a cut signal. A CUT-CANDIDATE past that age is the gate working: overriding it is
   your judgment and is labelled as one. A Gate-2 CUT under 1h old: say fresh, state the entry
-  floor; it still stands.
+  floor; it still stands (BT6, BACKLOG).
 - **Filling ask.** `HOLD — ask filling` prints when the lot's own ask is transacting above the
   clear price (`js/quotecore.js`). Apply the same to a shallow `UNDERWATER`: an ask showing
   `listed n/m` progress above the clear beats repricing down.

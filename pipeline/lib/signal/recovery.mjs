@@ -3,7 +3,7 @@
 // ADVISORY, OUTPUT-ONLY. This module answers the one question every NON-clean position poses —
 // "recover above break-even, or keep dropping?" — by COMPOSING signals momVerdict already computes
 // (nothing new is fetched, nothing is decided). It is NEVER a verdict or an alert input: it emits a
-// surfaced LEAN line for the human/LLM to read, and the mechanical cut-trigger (V2/V4) stays the
+// surfaced LEAN line for the human/LLM to read, and momVerdict's gates stay the
 // backstop. momVerdict / offerVerdict / convictionGate are untouched — this decides nothing and
 // auto-cuts nothing (the byte-identical breakdown-cut invariant is preserved trivially: no verdict/
 // alert path calls this).

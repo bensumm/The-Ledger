@@ -31,7 +31,7 @@ Open work: `docs/BACKLOG.md` (no plan) and `plans/` (active plans). Process: `do
 - App-native offer polling loop — the agent-run `watch-positions.mjs` + `/loop` routine stays.
 - RuneLite-Android / mobile auto-capture — wrong client.
 - Cloud backend / PC-as-server — GitHub-as-backend chosen.
-- `momVerdict`/cut-trigger changes from T1 — momentum strength is display-only for now.
+- `momVerdict` changes (T1, BT9): strength display-only; BT6 measured hold vs cut ≈ 0.
 - Rating cutoff/weight calibration — placeholder values stay until the validation study.
 - Converting skills to subagents — scripts do the heavy lifting; skills encode judgment.
 

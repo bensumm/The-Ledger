@@ -418,7 +418,7 @@ field is a nested (4-space) sub-line. **Fixed field order:**
 2. **conviction-state** (V4/V7 + TG1) — the arm-then-confirm note, when armed (a TG1 thesis-armed
    lot shows the per-thesis line — `expected-underwater` or `CUT (2h-break) covered`). Omitted when not armed.
 3. **Δ-since-last** (V1) — cross-pass delta, when informative.
-4. **structural tripwire** (V2) — `support X · cut-trigger Y [· live through it]`, when computable.
+4. **support** (V2, description only) — `support X [· live below it]`, when computable.
 4a. **recovery-read** (V6, ADVISORY) — `recovery-read: likely recovers|drops|uncertain — <drivers>`;
    only on a non-clean lot. Decision SUPPORT, never a verdict/alert input.
 4b. **dominant path** (V2-P4b, decision SUPPORT) — the persistence-gated `path <current> 0.6 ·
@@ -438,7 +438,7 @@ Resting-bid and target rows keep their own single note line (buy-side; no held s
 of the numbered signals, in more detail:
 
 1. **DROP / CUT ALERTS** (held breakdowns + CANCEL-BID offers), in the headline block.
-   Escalation reuses the chunk-6 shared cut-trigger `momVerdict()`: a **2h breakdown on a held
+   Escalation reuses the shared `momVerdict()` gate tree: a **2h breakdown on a held
    lot escalates to CUT before the lagging multi-day regime confirms** (the bludgeon-exit
    lesson). An item also alerts if it's simply UNDERWATER (`instabuy < break-even`) or its
    multi-day regime is FALLING.
@@ -446,9 +446,9 @@ of the numbered signals, in more detail:
    carries the quick-sell's signed gap vs cost and vs BE (`cutGapClause`, watch-positions.mjs) and a
    `[flicker]` tag when |gap to BE| ≤ `FLICKER_GP` (the /positions small-lot override keys on it).
    **`cause:` (BT1):** every held-verdict alert (not FADE/bids) ends `· cause: <gate>` — `2h-break`, `persistence` (Gate D),
-   `support` (structural break), `underwater`, `falling`, `no-read`, `diurnal`, `shock` — its one
-   firing gate (`heldCause`, item-context.mjs). The support level never suffixes an alert: it is the
-   held note's own line (item 4), marked `live through it` when breached.
+   `underwater`, `falling`, `no-read`, `diurnal`, `shock` — its one
+   firing gate (`heldCause`, item-context.mjs). The support level never raises or suffixes an alert: it is the
+   held note's own line (item 4), marked `live below it` when live is under it.
    - **Conviction gating — arm-then-confirm, TIME-based (V4 + V7); the DISPLAYED label is gated
      too (VN-1).** Whether a verdict becomes a *headline* ⚠ ALERT is gated by the pure
      `convictionGate()` (`lib/watchstate.mjs`). The RAW verdict string (`momVerdict`, what the
@@ -469,8 +469,8 @@ of the numbered signals, in more detail:
      **As of V7 the confirmation is WALL-CLOCK TIME, not a pass count** (`ALERT_PERSIST_MS`, 4-min
      placeholder): a condition must PERSIST for the window before it headlines, so a faster loop no
      longer manufactures faster alerts — sensitivity is independent of the /loop cadence (the fix for
-     the 1-min-cadence flicker headlines). The persistence is measured from `underwaterSince` /
-     `belowSupportSince` / `breakdownSince` timestamps carried across passes.
+     the 1-min-cadence flicker headlines). The persistence is measured from the `underwaterSince` /
+     `breakdownSince` timestamps carried across passes.
      - the **Gate-2 breakdown `CUT` is EXEMPT** — it escalates IMMEDIATELY, never time-gated (a live
        2h breakdown while underwater is not a thing to sit on), unless a declared thesis covers it
        (thesis block below). Note `LIST-TO-CLEAR` also carries `gate:2` but its verdict string is
@@ -484,12 +484,9 @@ of the numbered signals, in more detail:
        (`LIST-TO-CLEAR armed — 2h breakdown ~Nm so far (a flicker at this cadence)…`); it headlines
        only once the breakdown HOLDS ≥ `ALERT_PERSIST_MS`. This is the direct fix for the momentum
        reading that flips clean↔breakdown each minute and used to headline every ↓ pass;
-     - a **structural-break `CUT`** fires when the live instabuy is **convincingly** below the V2
-       cut-trigger (`< cut-trigger`, i.e. ≥ `CUT_TRIGGER_DELTA` below support) OR below support for
-       **≥ `ALERT_PERSIST_MS`**; a single non-convincing graze **arms** (`approaching cut-trigger —
-       armed…`) rather than alerting (require conviction: a −0.9% graze once bounced within a pass).
-       **BT2:** neither fires on a lot whose unit cost is ≥ `BIG_TICKET_GP` — there the level is the
-       support note only (provisional `cut-trigger-level`, settled by BT6 cell 3).
+     - **no support escalation at any size.** The support/cut-trigger `CUT` and its armed graze were
+       deleted by BT6-R (CHANGELOG): BT6 found no continued fall after a breach (≥10m items only; the
+       delete also reaches sub-10m lots, as pre-registered).
      - **THESIS silence (TG1; VN-2 widened) — a declared hold plan silences the EXPECTED signals.** A
        patient/accumulation hold is *definitionally* underwater on the instant-clear from the moment
        its bid fills, so `UNDERWATER`/`CUT-CANDIDATE` cries wolf every pass on a lot where being
@@ -583,23 +580,19 @@ of the numbered signals, in more detail:
    signal is informative (a first-seen or reset pass, or an all-quiet one, prints nothing). It
    is **context, NOT a verdict input** — it changes no verdict and no row selection; the
    counters reset on a re-buy / re-priced offer or a gap > `STALE_GAP_MS` so they only ever
-   reflect consecutive, recent passes. The `passesUnderwater` / `passesBelowSupport` counts here
-   ALSO feed V4's arm-then-confirm alert gating (item 1) — the line itself still raises no alert.
-5. **STRUCTURAL-SUPPORT line** (V2, OUTPUT-ONLY — nested under a held note), e.g.
-   `support 17.59m · cut-trigger 17.50m [· live through it] (context — not a verdict)`. The recent higher-low that
-   held (or the N-day floor) and a placeholder δ-below cut-trigger tripwire, off the per-day
-   lows watch-positions.mjs already fetches for the window line (`lib/levels.mjs` — **no new fetch**).
-   The line itself is context (it names the level; `CUT_TRIGGER_DELTA` is an unvalidated
-   placeholder), but on units under 10m (BT2) a *convincing* break drives the arm-then-confirm
-   structural-break alert in item 1 (`< cut-trigger`, or below support for `ALERT_PERSIST_MS`).
-   The bar is elapsed time, never a pass count (faster polling must not alert faster; `watchstate.mjs`).
+   reflect consecutive, recent passes. The `underwaterSince` / `breakdownSince` streaks the same
+   module keeps feed V4's arm-then-confirm alert gating (item 1) — the line itself raises no alert.
+5. **SUPPORT line** (V2, description only — nested under a held note), e.g.
+   `support 17.59m [· live below it] (context — not a verdict)`. The recent higher-low that
+   held (or the N-day floor), off the per-day lows watch-positions.mjs already fetches for the window
+   line (`lib/levels.mjs` — **no new fetch**). It drives no verdict and no alert at any size (BT6-R).
 6. **RECOVERY-READ line** (V6, ADVISORY, OUTPUT-ONLY — nested under a held/bid note), e.g.
    `recovery-read: likely recovers — post-trough hour · flat regime · at support (a lean, not a
    probability)`. It answers the question every non-clean position poses — *recover above break-even,
    or keep dropping?* — by COMPOSING signals `momVerdict` already computes (`diurnalRead` seasonal ·
    `regimeLabel`/`phase` trend · `underwaterHours` persistence · position vs the V2 structural
    support), via the pure `lib/recovery.mjs`. **It decides NOTHING**: it changes no verdict, raises no
-   alert, and auto-cuts nothing — the momVerdict gates (and, under 10m, the cut-trigger) stay the backstop; this is
+   alert, and auto-cuts nothing — the momVerdict gates stay the backstop; this is
    decision SUPPORT the human/LLM reads. It's a LEAN, not a probability — it
    leans on the robust STRUCTURAL shape (UK day/night, the item's regime/phase/support), not a precise
    per-item-per-hour number (low-sample, the F1 cell-count problem), and it is BLIND to shocks /
