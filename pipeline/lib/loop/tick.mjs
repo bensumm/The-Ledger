@@ -8,7 +8,8 @@ import { offerVerdict } from '../../../js/quotecore.js';
 import { classifyBid } from '../capital/derive-cash-tiers.mjs';
 
 const num = v => (Number.isFinite(v) ? v : null);
-const live = o => o && ((o.qty || 0) - (o.filled || 0)) > 0;
+const NOISE_OFFER_GP = 100_000;   // = watch-positions.mjs NOISE_OFFER_GP: an offer the watch pass ignores
+const live = o => o && ((o.qty || 0) - (o.filled || 0)) > 0 && (o.qty || 0) * (o.price || 0) >= NOISE_OFFER_GP;
 const offerKey = o => [o.slot, o.side, o.itemId, o.price, o.placedTs].join('|');
 
 /** { offerKey: filled } for every live offer in an offers.json `offers` array. */
@@ -51,11 +52,12 @@ export function watchPaceBlock({ items = [], lots = 0, alerts = 0, cadence = nul
  *   dueMin  minutes to the next due action, null when --watch and --scan are both off
  *   capMin  the faster of --watch/--scan; `slower` flags a tier wake beyond it
  *   restart the CLI flags the STOP line echoes
+ *   watchMissed  a watch pass was expected but left no fresh block: an ACTIVE loop holds ACTIVE
  * -> { state, rec, line, slower, log }; rec.nextWakeMin is the wake actually recommended (tier wake,
  *    never sooner than the next due action). `log` is the row run-loop appends to loop-ticks.jsonl:
  *    what this tick found, for scoring the placeholder cadences later.
  */
-export function paceTick({ state = {}, book, watch = null, now, dueMin = null, capMin = null, scanMin = null, restart = '' }) {
+export function paceTick({ state = {}, book, watch = null, watchMissed = false, now, dueMin = null, capMin = null, scanMin = null, restart = '' }) {
   const prior = state.recommend && typeof state.recommend === 'object' ? state.recommend : null;
   const dead = loopPresumedDead(prior, now);
   const keys = offerFills(book.offers);
@@ -65,12 +67,13 @@ export function paceTick({ state = {}, book, watch = null, now, dueMin = null, c
   const fresh = prev ? Object.keys(keys).filter(k => !(k in prev)).length : 0;
   const partial = prev ? Object.keys(keys).filter(k => k in prev && keys[k] > prev[k]).length : 0;
 
+  const hold = !watch && watchMissed && !dead && prior.tier === 'ACTIVE';
   const fills = delta(book.closed, state.lastClosedCount) + partial;
   const added = fresh + delta(book.open, state.lastOpenCount);
   const p = pace({
     lots: watch ? watch.lots : book.open,
     offers: watch ? watch.offers : (book.offers || []).filter(live).map(o => ({ side: o.side, qty: o.qty, filled: o.filled })),
-    alerts: watch ? watch.alerts : 0,
+    alerts: watch ? watch.alerts : (hold ? 1 : 0),
     classCadenceMin: watch ? watch.classCadenceMin : null,
     fillsSince: fills,
     newExposure: added,
@@ -88,7 +91,7 @@ export function paceTick({ state = {}, book, watch = null, now, dueMin = null, c
     lastOpenCount: book.open, lastOfferKeys: keys, muted };
   if (!muted) delete next.mutedKeys;
 
-  const why = p.reasons.join('; ');
+  const why = (hold ? ['no fresh watch read, holding ACTIVE'] : p.reasons).join('; ');
   const flag = muted ? ' · auto-start MUTED' : (state.muted === true ? ' · un-muted: new offer' : '');
   const line = p.stop
     ? `# pace: IDLE → STOP the loop (${why}). Restart: /loop node pipeline/commands/run-loop.mjs${restart ? ' ' + restart : ''}${flag}`
@@ -113,7 +116,10 @@ export function loopStatus({ state = {}, book, now }) {
   const keys = offerFills(book.offers);
   const offers = Object.keys(keys).length;
   const muted = stillMuted(state, keys);
-  const startable = book.open > 0 || offers > 0;
+  // a tick already judged this exact book not worth a loop (incidental lots the watch pass drops)
+  const judged = rec && rec.startable === false && book.open === state.lastOpenCount
+    && Object.keys(keys).every(k => k in (state.lastOfferKeys || {}));
+  const startable = (book.open > 0 || offers > 0) && !judged;
   const start = dead && !muted && startable;
   const when = !rec ? 'no record' : `${rec.stop ? 'stopped itself, ' : ''}last tick ${Math.max(0, Math.round((now - rec.at) / 60000))}m ago at ${rec.tier}`;
   const line = `# loop: ${dead ? 'presumed DEAD' : 'RUNNING'} (${when})`

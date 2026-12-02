@@ -168,7 +168,7 @@ Print-only — it never writes trade data. Each run emits:
 
 Every tick ends with `# pace: <TIER> → next wake ~Nm (why)`. The driver schedules the next wake N
 minutes out (`ScheduleWakeup`); on `# pace: IDLE → STOP` it ends the loop and relays the printed
-restart line. `--watch`/`--scan` are the fastest the loop goes, not its cadence. Under a fixed
+restart line. `--watch`/`--scan` are the fastest it goes: an alert tightens the watch only as far as `--watch`. Under a fixed
 `/loop 15m …` the pace line is information only.
 
 | Tier | Book | Wake |

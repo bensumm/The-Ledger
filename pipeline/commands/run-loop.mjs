@@ -222,7 +222,8 @@ try {
 } catch {}
 const restart = [`--watch ${watchMin ?? 'off'}`, `--scan ${scanMin ?? 'off'}`,
   ...(argv.includes('--min-idle') ? [`--min-idle ${argOf('--min-idle')}`] : []), ...(argv.includes('--no-sync') ? ['--no-sync'] : [])].join(' ');
-const tick = paceTick({ state, book: readBook(), watch: watchPace, now, scanMin, restart,
+const tick = paceTick({ state, book: readBook(), watch: watchPace, now: Date.now(), scanMin, restart,
+  watchMissed: watchMin != null && state.watch != null && !watchPace,
   dueMin: earliest != null ? relMin(earliest) : null, capMin });
 state = tick.state;
 saveState();

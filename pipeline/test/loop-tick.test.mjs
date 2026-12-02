@@ -13,7 +13,7 @@ const ok = (name, fn) => { fn(); pass++; console.log('  ✓ ' + name); };
 console.log('run-loop pace glue:');
 
 const T0 = 1_800_000_000_000, MIN = 60_000;
-const offer = (slot, side, extra = {}) => ({ slot, side, itemId: 100 + slot, price: 1000, qty: 10, filled: 0, placedTs: 5, ...extra });
+const offer = (slot, side, extra = {}) => ({ slot, side, itemId: 100 + slot, price: 100_000, qty: 10, filled: 0, placedTs: 5, ...extra });
 const book = (over = {}) => ({ open: 0, closed: 50, awaitingRebuy: 0, offers: [], ...over });
 const wOffer = (side, verdict, placement) => ({ side, qty: 10, filled: 0, verdict, placement });
 const watch = (over = {}) => ({ lots: 0, alerts: 0, classCadenceMin: 15, offers: [], ...over });
@@ -105,7 +105,9 @@ ok('--mute holds over the snapshot, a reprice or new offer un-mutes, --unmute cl
   const fresh = paceTick({ state: fewer.state, book: book({ offers: [offer(2, 'buy')] }), now: T0 + 2 * MIN });
   assert.equal(fresh.state.muted, false); assert.equal('mutedKeys' in fresh.state, false);
   assert.match(fresh.line, /un-muted: new offer$/);
-  const repriced = paceTick({ state, book: book({ offers: [{ ...o1, price: 1001 }] }), now: T0 });
+  const repriced = paceTick({ state, book: book({ offers: [{ ...o1, price: 100_001 }] }), now: T0 });
+  const noise = paceTick({ state, book: book({ offers: [o1, offer(4, 'sell', { price: 50 })] }), now: T0 });
+  assert.equal(noise.state.muted, true);
   assert.equal(repriced.state.muted, false);
   assert.equal(muteState(state, [], false).muted, false);
 });
@@ -142,6 +144,27 @@ ok('watchPaceBlock: a bid takes the shared verdict + deep|committed placement of
   const deepOnly = watchPaceBlock({ items: [{ id: 1, row }], bids: [bid(1, 900)] });
   const t = paceTick({ state: {}, book: book({ offers: [offer(1, 'buy')] }), watch: deepOnly, now: T0, dueMin: 15 });
   assert.equal(t.rec.tier, 'DEEP');
+});
+
+ok('a watch pass that left no fresh block holds ACTIVE instead of loosening past the alert', () => {
+  const b1 = book({ open: 1 }), w = watch({ lots: 1, alerts: 1 });
+  const [, missed] = run([{ book: b1, watch: w }, { book: b1, watch: null, watchMissed: true }]);
+  assert.equal(missed.rec.tier, 'ACTIVE'); assert.match(missed.line, /no fresh watch read, holding ACTIVE/);
+  const [, off] = run([{ book: b1, watch: w }, { book: b1, watch: null }]);
+  assert.equal(off.rec.tier, 'GLANCE');
+});
+
+ok('loopStatus does not re-START a book a tick already judged empty; a new offer or lot re-arms it', () => {
+  const raw = book({ open: 1 }), empty = watch({ classCadenceMin: null });
+  const ticks = run([{ book: raw, watch: empty }, { book: raw, watch: empty }]);
+  for (const [i, t] of ticks.entries()) {
+    const st = loopStatus({ state: t.state, book: raw, now: T0 + (i * 15 + 500) * MIN });
+    assert.equal(st.start, false); assert.match(st.line, /book empty → leave it$/);
+  }
+  const s2 = ticks[1].state, later = T0 + 600 * MIN;
+  assert.equal(loopStatus({ state: s2, book: book({ open: 2 }), now: later }).start, true);
+  assert.equal(loopStatus({ state: s2, book: book({ open: 1, offers: [offer(1, 'buy')] }), now: later }).start, true);
+  assert.equal(loopStatus({ state: s2, book: book({ open: 1, offers: [offer(1, 'sell', { price: 50 })] }), now: later }).start, false);
 });
 
 console.log(`\n${pass} passed`);
