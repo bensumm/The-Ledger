@@ -321,7 +321,7 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
   scarce inputs are slots and decisions, not time.
 - Absorbs BACKLOG #12 (capital enters three layers: `THROUGHPUT_CAP_GP`, Path-A gp/d, digest `rankKey`; pick ONE
   owner; its defects: Path-A reads 0/d on a fully deployed book; capEff is unbounded for dust items; rankKey is now
-  only a tie-break) and the price-keyed big-ticket fetch reserve. Respect the "do not rebuild" lines: TOP,
+  only a tie-break) and the price-keyed big-ticket fetch reserve. Also absorbs the WPC §7b weekly-vs-rapid backtest as its measurement arm (W: Tuesday floor entry, Sunday mark; R: band floor, +12h mark, redeploy; scored per slot-day and per decision): `git show 8ab30e2^:plans/PLAN-WEEKDAY-PHASE-CONFOUND.md`. Respect the "do not rebuild" lines: TOP,
   `--max-price` and `--gear-reserve` only reshuffle, and grade/rank never filter.
 - Measure first: re-rank saved scans and closed lots under a key of net per decision (or per slot-day) weighted by
   deployable capital; report which big tickets would have entered the picks and what churn they displace.

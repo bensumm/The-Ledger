@@ -15,14 +15,10 @@
 
 ## Decisions waiting on the owner
 
-- F1 calibration: sample gate is met; refresh outcomes first. Candidates: thin-class buy percentile, `TTF_INTRADAY_PRIOR_SEC`.
+- F1 calibration: sample gate is met; refresh outcomes first. Candidates: thin-class buy percentile, `TTF_INTRADAY_PRIOR_SEC`. Then reconcile the four clearability constants (0.5%/1% display against 10% gating); no falling buy cell or thin cell yet.
 - AF6: promote `--archive-regime` (archive depth gate met). Then AF7/AF8 retire the fetch reserves; AF3/AF3b (owner: keep, conditional on an archive pool) and AF9 wait on it.
 - DS9 archive retention (5m 30d / 1h 90d). Fade, crash and reach scorers read deeper 1h history: check each.
-- Hybrid review composition (broad agent + seam finders + strong verify); costs: `git show 8ab30e2`.
-- Unify the two thesis stores (ARCH-2). FloorValidator relax direction (R3b). Wave-3 ghost-band drop: gate on durable crossability, never the instant tick.
-- Registered, never run: the WPC §7b forward test; the holds interpretation layer (§9). Sampled validator pass-logging (owner picks N).
-- FIFO clock is offer PLACEMENT time (FILLS-PIPELINE §5.1); a fill-time clock moves booked realised P/L. Change it?
-- F1 evidence is lopsided (no falling cell; the rising cell is mostly one item): direction only, never magnitudes. Reconcile the four clearability constants (0.5%/1% display against 10% gating) there; nothing reads `trancheComfort` back.
+- Wave-3 ghost-band drop: gate on durable crossability, never the instant tick. Measure first: rebuild `crossable` from the ledger's `quickBuy`/`quickSell` against outcomes.
 - Do not merge `renderValueMode`/`renderMode` or `valueScore`/`estimateRank` until the value lane survives its trial. The trial has no `provisional.json` entry: pick its decide-by date.
 - N1 alert delivery mechanism (MONITORING); `pnl.mjs` realised/open P&L by item and period; alert basis (mid or instant side); whether held-lot tables carry Est. columns plus the asym note.
 
@@ -39,7 +35,7 @@
 
 ## Ideas (each needs a decision it would change before it becomes a plan)
 
-- AB7 `--fill-rate` on window reads · EF0 fold-versus-raw report (also gates Ring-3 and AC4) · `join-patha-outcomes` (LANE-ADMISSION F) · serve survivor 1h series from the archive (now indexed) · peak/dip window-divergence guard · recovering-item `stalePessimistic` flag · suppress a drilled-and-rejected pick for the session · stale-anchor 24h refusal · DS6 exit-pool share instead of `deploy` · offer-keyed fill curves · relief=0 counterfactual co-log · bid depth against live, shown beside guide (BD2) · first-ask/reprice study · wiki game-context note · per-item price-adjustment button on Trends · AL4 fill poll (only if `loop-ticks.jsonl` shows a `DEEP` fill seen late).
+- AB7 `--fill-rate` on window reads · EF0 fold-versus-raw report (also gates Ring-3 and AC4) · `join-patha-outcomes` (LANE-ADMISSION F) · serve survivor 1h series from the archive (now indexed) · peak/dip window-divergence guard · recovering-item `stalePessimistic` flag · suppress a drilled-and-rejected pick for the session · stale-anchor 24h refusal · DS6 exit-pool share instead of `deploy` · offer-keyed fill curves · relief=0 counterfactual co-log · bid depth against live, shown beside guide (BD2) · first-ask/reprice study · wiki game-context note · per-item price-adjustment button on Trends · sampled validator pass-logging (1 in N, full evidence on a pass) · AL4 fill poll (only if `loop-ticks.jsonl` shows a `DEEP` fill seen late).
 - Attention axis: gp per decision, since a band/amp trip spends both daily windows and churn one · tight-band mid-tier edge (Berserker helm, Dragon scimitar, Rune platebody fail the 1.5% MIN_ROI; needs a new edge treatment, never a looser MIN_ROI/CHURN_MIN_VOL, and a `--gate` flag first) · diurnal read on gate-excluded rows · wire probes into watch and score `pipeline/probes/*.log` · set-to-component ownership (pieces to Ancestral set ≈ +1.95m once) · post-update gear-dump event study · multi-week period detector (autocorrelation of daily mids, 18+ days) · N-day HIGH proximity, forward out of sample · buy 3% under mid and exit +0.5% against 1% under and +2%, gp/day · score P(deep bid touched in 24h) by floor slope · counterfactual join for vetoed rows · annotated chart.
 - Falling-liquid appendix predicate: two-sided liquid, `BIG_TICKET_GP`, dropped ONLY on trend or knife.
 - One-sided staleness: the flat 15m `QUICK_FRESH_MIN` bar (verify-pick `staleLivePrint`, the pace blank) should scale per item and side to a multiple of that side's own print gap (as Gate 0 does, `quotecore.js:391`), and read WHICH side is quiet: stale instabuy on a live instasell = no buyers, maybe a below-market buy; stale instasell = no sellers, a bid will not fill. Decides whether a thin item with a quiet buy side is pitched instead of dropped.
@@ -54,6 +50,7 @@ From PLAN.md: verdict V1–V6 Watch-tab lines · in-app re-scan and fill probabi
 
 Falling is not auto-bad: the exclusion is per strategy (`docs/LORE.md`).
 Keep `--raw`: a placeholder-model Est. column must never be the only number available.
+FIFO pairs by offer PLACEMENT time (FILLS-PIPELINE §5.1). A true fill clock was replayed 2026-12-02: about 2% of realised, one July item, nil in the last 30 days. Kept.
 
 ## Measured: do not rebuild
 

@@ -100,7 +100,7 @@
  *   timedLap?  diurnal timed-lap off diurnalTimedLap: either { degraded:true, reason:'thin-history'|'no-window' }
  *              or { bid, ask, dipWindow:[startH,endH], peakWindow:[startH,endH], net, roi, instantNet,
  *              instantRoi, holdHrs, clean, reliable, r, rLow, rHi, relReason, relDays, fitNights, lowTrend,
- *              hiTrend, bidBasis, dipPool, peakPool, trancheComfort, trancheCeiling,
+ *              hiTrend, bidBasis, dipPool, peakPool,
  *              bidReach/askReach:{fullHit,fullN,recentHit,recentDays,diverges}, peakReality/dipReality:
  *              {spikeTop,staleOptimistic,typicalLevel,reachedDays,nDays,recentHit,recentDays,placement}|null }.
  *              ⚠ bidBasis ('patient-dip'|'live') and fitNights are REQUIRED to interpret dipReality and the
@@ -464,7 +464,6 @@ export function timedLapShadow(lap) {
     lowTrend: lap.lowTrend ? lap.lowTrend.dir : null, hiTrend: lap.hiTrend ? lap.hiTrend.dir : null,
     bidReach: reach(lap.bidReach), askReach: reach(lap.askReach),
     dipPool: lap.dipPool ?? null, peakPool: lap.peakPool ?? null,
-    trancheComfort: lap.trancheComfort ?? null, trancheCeiling: lap.trancheCeiling ?? null,
   };
 }
 
