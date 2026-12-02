@@ -17,8 +17,9 @@
  *           is under --min-idle. A skipped scan still stamps its run: the cadence is "decide whether
  *           to scan", not "retry until funded". Classifying resting bids costs one small live fetch
  *           of their item ids; a failed fetch degrades to availableCash (never over-counts).
- *   pace  — lib/loop/tick.mjs over the book and the watch pass's `pace` block; printed LAST and
- *           stored as loop-state.json `recommend`. It RECOMMENDS: the agent schedules the wake.
+ *   pace  — lib/loop/tick.mjs over the book and the watch pass's `pace` block; printed LAST,
+ *           stored as loop-state.json `recommend`, one row appended to .cache/loop-ticks.jsonl.
+ *           It RECOMMENDS: the agent schedules the wake.
  *
  * --status is the auto-start check (no sync, no fetch, no write). --mute syncs, then snapshots the
  * live offer keys so auto-start stays off until an offer outside the snapshot appears.
@@ -41,6 +42,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.join(HERE, '..', '..');
 const STATE = path.join(HERE, '..', '.cache', 'loop-state.json');
 const WATCH_REPORT = path.join(HERE, '..', '.cache', 'last-report', 'watch.json');
+const TICK_LOG = path.join(HERE, '..', '.cache', 'loop-ticks.jsonl');
 const GRACE_MS = 60_000; // a tick firing up to 60s early still counts an action "due" (cron jitter)
 
 // --- parse args ---
@@ -224,6 +226,7 @@ const tick = paceTick({ state, book: readBook(), watch: watchPace, now, scanMin,
   dueMin: earliest != null ? relMin(earliest) : null, capMin });
 state = tick.state;
 saveState();
+try { fs.appendFileSync(TICK_LOG, JSON.stringify(tick.log) + '\n'); } catch {}
 const paced = tick.slower ? ` · paced ${tick.rec.tier}: next wake ~${localHM(now + tick.rec.nextWakeMin * 60_000)}` : '';
 if (parts.length) console.log(`\n# next due: ${parts.join(' · ')}${earliest != null ? ` → next work ~${localHM(earliest)} local` : ''}${paced}`);
 console.log(tick.line);

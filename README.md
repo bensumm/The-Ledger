@@ -1327,10 +1327,10 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
     escrow); a **sync step rides with the watch pass
     by default** (`sync-fills.mjs --local`: a zero-git rebuild so the watch pass reads a fresh book; the
     loop never pushes to `main`; `--no-sync` opts out); prints a `next due:` footer, then LAST the
-    `# pace:` recommendation (tier + next wake, or STOP + the restart line) from `lib/loop/tick.mjs`;
-    `--status` is the auto-start check, `--mute`/`--unmute` hold auto-start off until a new offer;
+    `# pace:` recommendation (tier + next wake, or STOP + restart line) from `lib/loop/tick.mjs`;
+    `--status` = the auto-start check, `--mute`/`--unmute` hold it off until a new offer;
     gitignored `.cache/loop-state.json` holds the `watch`/`scan` stamps plus `recommend`, `idleTicks`,
-    the last book snapshot and the mute flag (an old or missing file is a fresh start); pure driver, streams the sub-scripts' stdout), `declare-thesis.mjs` (YT1 #4 — CLI to set/clear/list the SESSION
+    the book snapshot and the mute flag (old or missing = fresh start); `.cache/loop-ticks.jsonl` gets a row a tick; streams the sub-scripts' stdout), `declare-thesis.mjs` (YT1 #4 — CLI to set/clear/list the SESSION
     THESIS per item, the sole writer of gitignored `.cache/session-thesis.json`; watch-positions.mjs reads it
     to print a per-held reminder. **P4a** — `set … --path <key> [--entered-under <key>]` ALSO declares
     the path-engine entry path into the TRACKED root `hold-thesis.json` via `holdthesis.upsertThesis`,

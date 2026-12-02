@@ -51,8 +51,9 @@ export function watchPaceBlock({ items = [], lots = 0, alerts = 0, cadence = nul
  *   dueMin  minutes to the next due action, null when --watch and --scan are both off
  *   capMin  the faster of --watch/--scan; `slower` flags a tier wake beyond it
  *   restart the CLI flags the STOP line echoes
- * -> { state, rec, line, slower }; rec.nextWakeMin is the wake actually recommended (tier wake,
- *    never sooner than the next due action).
+ * -> { state, rec, line, slower, log }; rec.nextWakeMin is the wake actually recommended (tier wake,
+ *    never sooner than the next due action). `log` is the row run-loop appends to loop-ticks.jsonl:
+ *    what this tick found, for scoring the placeholder cadences later.
  */
 export function paceTick({ state = {}, book, watch = null, now, dueMin = null, capMin = null, scanMin = null, restart = '' }) {
   const prior = state.recommend && typeof state.recommend === 'object' ? state.recommend : null;
@@ -64,13 +65,15 @@ export function paceTick({ state = {}, book, watch = null, now, dueMin = null, c
   const fresh = prev ? Object.keys(keys).filter(k => !(k in prev)).length : 0;
   const partial = prev ? Object.keys(keys).filter(k => k in prev && keys[k] > prev[k]).length : 0;
 
+  const fills = delta(book.closed, state.lastClosedCount) + partial;
+  const added = fresh + delta(book.open, state.lastOpenCount);
   const p = pace({
     lots: watch ? watch.lots : book.open,
     offers: watch ? watch.offers : (book.offers || []).filter(live).map(o => ({ side: o.side, qty: o.qty, filled: o.filled })),
     alerts: watch ? watch.alerts : 0,
     classCadenceMin: watch ? watch.classCadenceMin : null,
-    fillsSince: delta(book.closed, state.lastClosedCount) + partial,
-    newExposure: fresh + delta(book.open, state.lastOpenCount),
+    fillsSince: fills,
+    newExposure: added,
     awaitingRebuy: book.awaitingRebuy,
     prevTier: dead ? null : prior.tier,
     idleTicks: dead && !(prior && prior.stop) ? 0 : state.idleTicks,
@@ -90,7 +93,9 @@ export function paceTick({ state = {}, book, watch = null, now, dueMin = null, c
   const line = p.stop
     ? `# pace: IDLE → STOP the loop (${why}). Restart: /loop node pipeline/commands/run-loop.mjs${restart ? ' ' + restart : ''}${flag}`
     : `# pace: ${p.tier} → next wake ~${wake}m (${why}${wake > p.nextWakeMin ? `; tier ${p.nextWakeMin}m, next work due in ${wake}m` : ''}) · tighten on: fill / new offer / alert${flag}`;
-  return { state: next, rec, line, slower };
+  const log = { at: now, tier: p.tier, wakeMin: wake, sinceMin: prior && num(Number(prior.at)) != null ? Math.round((now - prior.at) / 60000) : null,
+    fills, fresh: added, alerts: watch ? watch.alerts : null };
+  return { state: next, rec, line, slower, log };
 }
 
 /** muteState — `--mute` snapshots the live offer keys; `--unmute` clears. A later tick or status

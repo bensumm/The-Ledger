@@ -72,7 +72,10 @@ ok('a new offer, a partial fill, a closed lot and a new lot each tighten a runni
   for (const [name, b] of Object.entries(cases)) {
     const [a, c] = run([held, { book: b, watch: held.watch }]);
     assert.equal(a.rec.tier, 'GLANCE', name); assert.equal(c.rec.tier, 'ACTIVE', name);
+    assert.equal(c.log.fills + c.log.fresh > 0, true, name); assert.equal(c.log.sinceMin, 15, name);
   }
+  const [first] = run([held]);
+  assert.deepEqual(first.log, { at: T0, tier: 'GLANCE', wakeMin: 15, sinceMin: null, fills: 0, fresh: 0, alerts: 0 });
 });
 
 ok('an old or missing loop-state.json is a fresh start: computed tier, no phantom deltas', () => {
