@@ -47,9 +47,10 @@ bid's 69%, with no edge. One deep fill does not overturn a rate (brief item 4).
 
 ## 2. Rulings (proposed defaults, flagged for veto)
 
-- R-SCP-1: a pitched pick is scored on what the pair would have done: bid filled within 24h, then the ask filled
-  within 48h, net after tax; the fill rule is the EPL2d model through `expectedfill.mjs`, with touch as a labelled
-  sensitivity. The horizons are placeholders fixed at SCP2's freeze.
+- R-SCP-1 (horizons ruled by Ben 2026-12-03): a pitched pick is scored at 2h, 6h, 24h and 72h after the verdict:
+  did the bid fill by each, then did the ask, and the pair's net after tax. Ben's offers rarely stay up past 6h,
+  so the short horizons carry the bid read and 72h mostly serves big-ticket exits. The fill rule is the EPL2d model
+  through `expectedfill.mjs`, with touch as a labelled sensitivity. The 72h tail sets the last scorable row.
 - R-SCP-2: Ben writes "the owner's fail list" (SCP0); the seed is the current gating rules.
 - R-SCP-3: no new gate ships without a measured gain; a rule or note that separates nothing is deleted.
 - R-SCP-4: BT22 (own-offer prints) lands first; rows it flags are excluded from SCP2's scoring.
