@@ -4,7 +4,8 @@ Status: **v3 (2026-11-30): one shared placement harness (EPL2a) with lane cells
 (EPL2 entry, EPL2b exit, EPL2c reverse-flip mirror); the spec was adversarially reviewed before any build.** EPL1 is
 information only (Ben 2026-11-25). **EPL2 ran 2026-12-02: null on all three registrations (result under EPL2); EPL3
 is closed and EPL1's placement line is dropped; EPL1b goes too (Ben 2026-12-02; EPL2 did not test it, but p25 filled 21% against
-the band bid's 69%).** EPL2c is frozen; EPL2d won; EF1 is built and EPL2b is
+the band bid's 69%).** EPL2c is frozen and deferred (Ben 2026-12-02: parked with PLAN-BIG-TICKET's weekly and rapid
+arms, ruling 10; it runs from its worktree when resumed); EPL2d won; EF1 is built and EPL2b is
 frozen (first run at an archive end ≥ 2026-12-30 09h UTC). Chunk prefix `EPL`.
 
 **Decision it changes:** which bid `/scan` quotes, and whether a pick with a high bid is pitched at all.
@@ -241,14 +242,16 @@ beyond the hour's average.
 
 **Where it sits.** Pipeline only: no `js/`, scan, verify-pick or app change, no APP_VERSION. Nothing live changes until
 EPL3b, which needs EPL2b's verdict and Ben. Sequence: EF1 → EPL2b → review rounds → freeze → the run at POWERED_FROM
-(about 2026-12-31). EPL2 ran 2026-12-02 (result above); EPL2c in 2027-02.
-- **Never edit or export from a file in EPL2c's or EPL2d's DEPS** (`placement.mjs`, `frozen.mjs`, `fillmodel.mjs`,
-  `cluster-ci.mjs`, `windowread.mjs`, `quotecore.js`, …): copy private helpers (the moving-block bootstrap,
-  `assertLevel`) instead. `join-entry-placement.mjs` is not edited or deleted before EPL2b's verdict.
+(about 2026-12-31). EPL2 ran 2026-12-02 (result above); EPL2c deferred (status line).
+- **Files in EPL2b's, EPL2c's or EPL2d's DEPS** (`placement.mjs`, `frozen.mjs`, `fillmodel.mjs`, `cluster-ci.mjs`,
+  `windowread.mjs`, `quotecore.js`, …) **may change on main after 12-02** (PLAN-BIG-TICKET ruling 5) only because
+  those runs execute from a worktree (next bullet). `join-entry-placement.mjs` is not edited or deleted before EPL2b's
+  verdict.
 - **Frozen runs execute from a worktree:** `git worktree add <tmp> <the commit that writes the FROZEN-AT sha>` (the FROZEN-AT commit itself still holds the placeholder and refuses), then the script there with `--db
   <main checkout>/pipeline/.market-archive.sqlite` (EPL2b also `--model <main checkout>/pipeline/.cache/fill-model.json`),
   so later edits to shared modules cannot block or change a frozen test. The printed FROZEN-AT line is the proof and
-  must read "matches" with no changed dependencies. Applies to EPL2c too. A refusal for changed dependencies prints
+  must read "matches" with no changed dependencies. Applies to EPL2c too, and to any EPL2 re-run (its `frozenCheck`
+  sees only its own file, so nothing else would refuse). A refusal for changed dependencies prints
   this command.
 - A provisional entry `ask-never-reached` (verify-pick.mjs, decide-by 2027-01-31) carries the run: pass test = EPL2b's
   verdict line (B win → EPL3b; gate validity keep/delete; still underpowered after its one re-run → gate validity

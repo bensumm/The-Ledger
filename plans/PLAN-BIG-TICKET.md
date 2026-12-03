@@ -1,6 +1,7 @@
 # PLAN-BIG-TICKET — stop the tool ordering panic cuts on big-ticket lots, then measure what to relax
 
-Status: **DRAFT v2 (2026-12-01): Ben's rulings recorded, one adversarial review folded in. BT1 shipped e54c604; BT2 shipped 84ed0d0; BT3 shipped 6833dfb; BT7 shipped 6e84a20 + 9af350c; BT4 shipped 343d9d4; BT17 shipped dc6dc46; BT5 built 2026-12-01 (local 682db41); BT18 built 2026-12-01 (sha on landing); BT6 frozen c6dad7e and run 2026-12-01; results landed by BT6-R (BT2's cut-trigger deleted, BT3's token promoted, BT9a/BT9b CLOSED).**
+Status: **DRAFT v2 (2026-12-01): Ben's rulings recorded, one adversarial review folded in. BT1 shipped e54c604; BT2 shipped 84ed0d0; BT3 shipped 6833dfb; BT7 shipped 6e84a20 + 9af350c; BT4 shipped 343d9d4; BT17 shipped dc6dc46; BT5 built 2026-12-01 (local 682db41); BT18 built 2026-12-01 (sha on landing); BT6 frozen c6dad7e and run 2026-12-01; results landed by BT6-R (BT2's cut-trigger deleted, BT3's token promoted, BT9a/BT9b CLOSED). v3 (2026-12-02):
+sequenced with PLAN-EXIT-PACE after a pressure test (rulings 10–14; "Sequence" below).**
 Chunk prefix `BT`. Plan slot: this is the fourth open plan (target five, `lint-budget.mjs` `PLAN_TARGET`). The first
 executor commit adds the README entry for this file (rule 8); the drafting session could create only the plan.
 
@@ -114,6 +115,21 @@ Ben, 2026-12-01:
    window are ignored; any print below the fill still counts as a break.
 9. **BT16's base bounds and BT6's MDE bar keep the placeholders.** Retune them when BT6's power check reports.
 
+Ben, 2026-12-02:
+
+10. **The weekly and rapid arms (W, R: WPC §7b) are parked, and EPL2c is deferred with them.** EPL2's big-ticket cell
+    (a mechanical multi-day hold with a forced exit) lost in both eras, the weekly window does not clear tax, and the
+    pace read (PLAN-EXIT-PACE) is the stronger lead. The 2–5 day hold stays a lower-priority lane built on the pace
+    engine (R-PX-11). EPL2c stays frozen and runs from its worktree when the lane resumes; the `reverse-flip-gates`
+    decide-by (2027-02-28) stays as a check-in (Ben 2026-12-03): on that date Ben moves it or deletes the mode.
+11. **No gp-per-decision column.** Big-ticket lots take about the same few actions each, so it collapses to gp per
+    lot. (From the pressure test, not a ruling: BT19 scores raw gp with slot-days as a column and v*, the slot value
+    at which its ranking flips, so no assumed slot value enters a score; the BACKLOG opportunity-cost rule.)
+12. **BT19 is measured on the market archive, not on saved scans.** A saved scan holds only rows the screen admitted,
+    so a big ticket dropped at fetch-slot competition never appears in one.
+13. **Freshness scales per item, and the typical-gap formula is fixed** (BT20).
+14. **The stale-quote and sparse-band gates are measured on big tickets before any change** (BT21).
+
 Standing, from the draft (unchallenged): text and cause fixes ship before any relaxation; no breakdown size cutoff
 (BACKLOG "2h-breakdown size does not predict a further drop"); rating placeholders stay LEAVE IT under `PLAN.md`.
 
@@ -139,8 +155,8 @@ BT3 base token is description only, and no abort level defaults to the base floo
 - `join-entry-placement.mjs` is itself inside EPL2b's closure: it is not edited or moved before EPL2b's verdict.
 - **After 12-02** (ruling 5) EPL2c, EPL2b and EPL2d check DEPS and refuse from a changed main checkout. They run from
   `git worktree add <tmp> <the commit writing FROZEN-AT>` with `--db`/`--model` pointing at the main checkout, so wave 1 neither blocks
-  nor alters them. **Any EPL2 re-run after wave 1 also runs from a worktree at the commit writing its FROZEN-AT**; BT8's first commit
-  writes that sentence into PLAN-ENTRY-PLACEMENT's build rules (it has no dependency check to refuse).
+  nor alters them. **Any EPL2 re-run after wave 1 also runs from a worktree at the commit writing its FROZEN-AT**
+  (written into PLAN-ENTRY-PLACEMENT's build rules 2026-12-02; EPL2 has no dependency check to refuse).
 - New study scripts import DEPS modules; they never edit or add exports to them.
 - `js/validate.mjs` is in no frozen closure, so BT17 is wave 0.
 
@@ -297,9 +313,10 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
   beforehand, both eras, outcome = after-tax return of a base bid). Pass: `falling` on retraced-to-base days has no
   worse forward outcome than quiet base days. If passed: condition `cooling`/`crash-risk` on level against a longer
   floor, give floor-break a minimum gap (closes bug 18), settle 17 against 28 days and the `floor-reject-tier` entry.
-- Files: `js/windowread.mjs`, `js/quotecore.js`, `js/validate.mjs`, `screen-flip-niches.mjs`, PLAN-ENTRY-PLACEMENT
-  (the ruling-5 sentence), tests, docs. Null → BACKLOG line, no change.
+- Files: `js/windowread.mjs`, `js/quotecore.js`, `js/validate.mjs`, `screen-flip-niches.mjs`, tests, docs. Null → BACKLOG line, no change.
 - Widest blast radius in the plan: golden replay on the frozen snapshot before and after, every changed row explained.
+- Timing: the registered replay runs early, as measurement only (Sequence step 3; a power check first); the code
+  change lands after it passes and after EPL2b has run.
 
 **BT9b — Gate-2 inside `momVerdict` (C). CLOSED (ruling 1), same reason as BT9a. Not built.**
 - Only the arm BT6 passes: FRESH softening above a declared abort, or SHOCK/HOLD-watch restored to big lots.
@@ -316,15 +333,76 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
 **BT19 — a rank that does not favour churn and scales with deployable capital (Ben, 2026-12-01). MEASURE, then FIX.**
 - Why: the rank orders by gp per slot-time, so thirty small flips outrank one big ticket worth more in total
   (Primordial boots, 11-30: a large share of the day's profit from one item). With idle capital and full slots, the
-  scarce inputs are slots and decisions, not time.
+  scarce input is slots, not time.
 - Absorbs BACKLOG #12 (capital enters three layers: `THROUGHPUT_CAP_GP`, Path-A gp/d, digest `rankKey`; pick ONE
   owner; its defects: Path-A reads 0/d on a fully deployed book; capEff is unbounded for dust items; rankKey is now
-  only a tie-break) and the price-keyed big-ticket fetch reserve. Also absorbs the WPC §7b weekly-vs-rapid backtest as its measurement arm (W: Tuesday floor entry, Sunday mark; R: band floor, +12h mark, redeploy; scored per slot-day and per decision): `git show 8ab30e2^:plans/PLAN-WEEKDAY-PHASE-CONFOUND.md`. Respect the "do not rebuild" lines: TOP,
+  only a tie-break) and the price-keyed big-ticket fetch reserve. The WPC §7b weekly-vs-rapid arms are not absorbed
+  (ruling 10; `git show 8ab30e2^:plans/PLAN-WEEKDAY-PHASE-CONFOUND.md`). Respect the "do not rebuild" lines: TOP,
   `--max-price` and `--gear-reserve` only reshuffle, and grade/rank never filter.
-- Measure first: re-rank saved scans and closed lots under a key of net per decision (or per slot-day) weighted by
-  deployable capital; report which big tickets would have entered the picks and what churn they displace.
-- Ship as a visible side-by-side rank (gate-on-error-cost: visible and cheap), with a `provisional.json` entry;
-  swap the default only when the comparison holds. Files: `admission.mjs`, the digest, `screen-flip-niches.mjs`, tests.
+- Measure first (BT19-M, ruling 12): replay admission on the market archive; report which ≥10m items would have
+  entered the picks under a capital-aware key and what churn they displace, scored in raw gp with slot-days beside it
+  and v* printed (ruling 11). Read BT8's replay first: a retrace that reads `falling` drops the boots shape before
+  any rank sees it.
+- Ship as a visible side-by-side rank (gate-on-error-cost: visible and cheap), with a `provisional.json` entry; no
+  default swap before `thin-reserve-12` decides (2027-03-30), or the swap confounds that test.
+  Files: `admission.mjs`, the digest, `screen-flip-niches.mjs`, tests.
+
+**BT20 — freshness scales per item; the typical-gap formula is fixed (ruling 13). FIX + provisional.**
+- Defect: `typicalGapMin` (`js/quotecore.js:394`) divides the 5m series length by its populated points, but
+  `/timeseries` omits no-trade windows (stated for the 1h series at `marketfetch.mjs:332`; every cached 5m series
+  shows the same), so the ratio is always 1 and the gap always 5 min: the thin-item stale scaling has never fired, and
+  every item gets the flat 90-min bar. `QUICK_FRESH_MIN` (15 min) blanks the pace read for a side whose last print is
+  older, which on a thin big ticket is most hours.
+- Fix: the gap per side = the series' time span ÷ that side's prints (instabuy prints for the sell side, instasell
+  prints for the buy side), capped as now. Stale bar = max(90, 3 × side gap); quick-fresh bar = max(15, 3 × side gap).
+  The quick-fresh bar rises for most big tickets, not only thin ones (a godsword-class gap is well above 5 min): that
+  is the real relaxation. The stale bar moves only where a side's gap exceeds 30 min, rare on big tickets, so its
+  scaling is a bug fix that seldom fires. `computeQuote` returns each side's gap and bars on the row (PX5 logs the gap) and every caller uses
+  them, so an age tag never contradicts `quickStale` on the same line (`js/windowread.mjs:654-657`).
+  `verify-pick.mjs` and `read-window-range.mjs` hold no 5m series: a new read-only, never-fetch reader in
+  `marketfetch.mjs` (modelled on `readWarmAll24h`) returns the item's `pipeline/.cache/ts/<id>-5m.json` if present
+  and under 7 days old (written by the screen and watchlist; only a screen run prunes it), with its age in the label;
+  otherwise the flat bars stay, labelled. A gap is a stable per-item trait, so an older file is tolerable.
+  `fetchTsCachedAged` is not used there: it fetches on a miss, which the latency budget forbids.
+- Files: `js/quotecore.js`, `pipeline/lib/market/marketfetch.mjs` (the reader), the mirror `LIVE_FRESH_MIN_FALLBACK` (`js/windowread.mjs:643`); the callers that apply
+  the flat 15 themselves: `verify-pick.mjs` (its "stale live print" FAIL), `quote-items.mjs`, `read-book.mjs`,
+  `read-window-range.mjs`; tests, `js/state.js` (APP_VERSION), `docs/MARKET-ANALYSIS.md`. Browser pass. EPL2b's and
+  EPL2c's FROZEN-AT lines re-checked from their worktrees (both DEPS lists hold `quotecore.js`).
+- Proof: replay on the frozen snapshot; every changed `reliable` or `quickStale` flag listed in the commit.
+- `provisional.json` `fresh-gap-scaled`, decide-by 60 days after it ships: pace reads on prints aged between 15 min
+  and the scaled quick bar call the outcome no worse than reads under 15 min, on PX5's rows (PX1's if PX5 is not
+  built); with no rows by the decide-by, back to the flat 15. BT21 prints how many rows the stale-bar fix changes.
+- Tests: a gapped fixture gives a gap above 5 min per side (mutation back to length ÷ populated fails it); the
+  godsword anchor (a 64-min-old instabuy that drove a false "lagging pace" read, 2026-07-21) still reads stale.
+
+**BT21 — are the stale-quote and sparse-band gates costing big tickets? (ruling 14). MEASURE, then maybe FIX.**
+- A post-hoc archive replay (2026-12-02, outside the repo) suggested dense ≥10m items are rarely gated, the stale bar
+  bites the mid-thin items, and the thinnest class fails the scan's thin 2h band (`MIN_TRADED_THIN`, two-sided) most
+  hours. It assumed BT20's scaling worked and the 5m archive has market-wide gaps, so it is shape only: re-measure as
+  a script in `pipeline/experiments/`, scoring only origins whose prior window is fully archived, under both the
+  current and BT20's formula (so the baseline exists before BT20 lands; ruling 14).
+- If confirmed: widen the band window for thin ≥10m items (the width fixed before the run) rather than lower the
+  print counts, so a price still comes from real two-sided prints. It changes pricing: inform-only, own provisional
+  entry, own review. Files then: `js/quotecore.js`, `screen-flip-niches.mjs`.
+
+## Sequence (this plan and PLAN-EXIT-PACE; pressure-tested 2026-12-02)
+
+1. **BT10**, then prove from worktrees that EPL2b's and EPL2c's FROZEN-AT lines still read "matches". Separately, a
+   pass/delete decision on the three provisionals due 2026-12-31 (`pressure-band`, `probes`, `reach-surface-asks`);
+   they belong to neither plan, and CI fails from 01-01 without it.
+2. **BT21's measurement** (both formulas), then **BT20**, with **PX5** (the forward pace ledger) built
+   beside it: its rows accrue only from its build date.
+3. **BT19-M** on the archive, with **BT8's replay** (it also decides `falling-skip-log`, 2027-01-25).
+4. **PX1 frozen** (after BT20, which changes the freshness its reads use).
+5. **EPL2b runs** at an archive end ≥ 2026-12-30 09h UTC, from its worktree.
+6. **PX1 runs** after EPL2b's verdict, at its printed power date. Its verdict is the candidate pass test for
+   `fade-alert` (2027-02-28; the entry is amended when PX1 freezes).
+7. **BT19 side-by-side rank**, if step 3 shows big tickets entering.
+8. **BT16**, after step 7 if that ships (both edit `screen-flip-niches.mjs`), else after step 3.
+9. **BT8's code change** (after its replay passes and EPL2b has run); **BT21's fix** if its measurement holds.
+10. **PX2–PX4** only if PX1 passes; a null in both deciding cells deletes PLAN-EXIT-PACE (proposed, PX1).
+
+Parked (ruling 10): the W and R arms, EPL2c, and the 2–5 day hold lane on the pace engine.
 
 ## Simplification (ranked by payoff over cost; none sits ahead of the fix it serves)
 
@@ -368,6 +446,8 @@ three (cold runs spaced past the 30-minute series TTL) and replaces this table; 
 | BT6, BT8 study | 0 | offline | none in the flow | none |
 | BT8 fix | 0 | a 28-day floor adds whole-market daily reads (agent estimate, unmeasured) | measure; reject if cold screen exceeds budget | 0 |
 | BT15 | fewer or equal | 0 | target: lower | 0 |
+| BT20 | 0 (cached 5m series only) | 0 | measure in the chunk | 0 (age tags change wording only) |
+| BT21 study, PX5 | 0 | offline; PX5 appends inputs only (no archive read) | none in the flow | none |
 
 **Thin reserve, measured (same market, minutes apart, one run each):**
 
@@ -402,11 +482,12 @@ output stays winners-only, one line per item; no new always-on line.
 - README entries at creation: this plan, `join-cut-outcomes.mjs`, the BT18 helper, the BT8 experiment, the BT3 token.
 - `provisional.json`, each in the commit that ships its feature, each testing that feature: `cut-trigger-level`
   (BT6 cell 3), `bigticket-base-token` (BT6 stratum), `floor-reject-tier` (BT8), `own-fill-not-break` (BT6 stratum or a CUT-row replay),
-  `overnight-base-admit` (logged rows), `join-cut-outcomes` (its verdict line). A null deletes the feature.
+  `overnight-base-admit` (logged rows), `join-cut-outcomes` (its verdict line), `fresh-gap-scaled` (BT20; PX5 or PX1
+  rows), BT19's side-by-side rank (its comparison). A null deletes the feature.
 - Wave 0 except BT17: skill `version:` bumps, no APP_VERSION. BT17 and wave 1: APP_VERSION and a browser pass.
 - Skill and doc budgets only come down: every skill edit is net-negative in bytes, then `lint-budget.mjs --bless`.
 - `build-registry.mjs --write` after adding the `@ask` for `join-cut-outcomes.mjs`.
-- Chunk ids `BT1`–`BT18` are unused in `PLAN.md`'s list (`lint-plan-refs.mjs --collisions` shows none).
+- Chunk ids `BT1`–`BT21` are unused in `PLAN.md`'s list (`lint-plan-refs.mjs --collisions` shows none).
 
 ## Honesty
 
@@ -419,10 +500,10 @@ output stays winners-only, one line per item; no new always-on line.
 - Timings are single runs until re-taken.
 - Placeholders left in place and named (`CUT_TRIGGER_DELTA` deleted by BT6-R): `SUPPORT_LOOKBACK_DAYS`, `FRESH_HOURS`,
   `ALERT_PERSIST_MS`, `FLICKER_GP`, `FC_RECENT_N`, `FC_BREAK_LOOKBACK`, `MARGIN_FADE_FRAC`, `THIN_RESERVE_MAX`, the
-  rating caps, BT6's 1% MDE bar, BT16's base bounds. BT6 accrues data for the first four; BT8 for the regime pair;
+  rating caps, BT6's 1% MDE bar, BT16's base bounds, BT21's band width. BT6 accrues data for the first four; BT8 for the regime pair;
   nothing here validates the rest.
 - Sweep gaps: `read-schedule.mjs`, `js/trends.js`, `js/watch.js`, `js/estimators/**` and the morning, schedule and
-  book skills were skimmed, not read. This plan has had one review round, not a converged one.
+  book skills were skimmed, not read. v2 had one review round; the v3 sequence had four (2026-12-02), the last finding only low-impact items.
 
 ## Verification
 
@@ -438,4 +519,9 @@ output stays winners-only, one line per item; no new always-on line.
 
 ## Open decisions for Ben
 
-None open. Rulings 7–9 settled the v2 questions.
+1. **BT16's admit bounds** (placeholders under ruling 9). Proposed: the bottom third of the 45-day base. In EPL2's big-ticket cell (post-hoc,
+   descriptive) the bottom third was the least-bad stratum in both eras, still negative under a forced 96h exit.
+   BT16 tests the real practice (live band bid, declared thesis) behind its provisional entry.
+
+Settled 2026-12-03: the `reverse-flip-gates` date is a check-in (ruling 10); PX5 is approved ("the experimental
+pace has been very useful").
