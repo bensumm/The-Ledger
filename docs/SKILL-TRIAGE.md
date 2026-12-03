@@ -62,7 +62,7 @@ revisit at F1, NOT retires — see the notable list at the bottom). All 30 memor
 | Two-sided liquidity discipline | ENCODE | Two-sided gate in `pipeline/lib/signal/gatecandidates.mjs`; the per-day volume floor stays judgment. (The number is **3500** — `LIQUID_FLOOR_PER_DAY` in `watch-positions.mjs`, `FLOOR` in `screen-flip-niches.mjs`. This row said `~100/day` until 2026-08-26, a 35x understatement; the surviving `volDay < 100` in `suggestlog.mjs` is a DISPLAY class, not this gate.) |
 | Tax dominates thin flips | KEEP-AS-JUDGMENT | The >~0.5% after-tax bar is a taste threshold. |
 | Band-is-the-edge pricing | KEEP-AS-JUDGMENT | Pricing call. |
-| Anchor pricing — fillable side of a round number | KEEP-AS-JUDGMENT | n=2; the `anchor.mjs` probe is output-only, never a gate. |
+| Anchor pricing — fillable side of a round number | KEEP-AS-JUDGMENT | n=2; `anchor.mjs` sets the shown net, so it can gate. |
 | Entry AND exit aggression follow the DWELL HORIZON (+ new-lane, liquidity-scaling exceptions; was "Entry aggression follows posture" until 2026-09-10) | PARTIAL-ENCODE | The fill-now-vs-rest-day COMPARISON is code (`formatDwell`, `pipeline/lib/render/emit.mjs` — the `⇄ dwell` line); choosing the horizon + the entry-price taste stay the LLM's; `--posture` tunes screens, `--dwell` records the stated horizon. |
 | Parked-capital leak (HYPOTHESIS) | KEEP-AS-JUDGMENT | Unproven lean off ~116 concentrated lots; F1-gated. Revisit at F1. |
 | Velocity beats magnitude (HYPOTHESIS) | KEEP-AS-JUDGMENT | Unproven lean; crossover unmeasured. Revisit at F1. |

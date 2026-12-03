@@ -71,7 +71,7 @@ import { askReachDecay, fadeEntryRead } from '../lib/market/hourly-lmh.mjs';   /
 // (owner ruling: gp/d is out as the ranking metric). estimateRank returns { pair, net, pFill, ttf, rank } off the row +
 // the spec's declared price-basis; rank = net × P(fill) ÷ TTF is the new displayed/graded metric.
 import { estimateRank, rankScore, ESTIMATORS, estSampleN, fmtTtf, asymEstimate, estimatePair, estPairCells, estConfLean, EST_HEADERS, dayHighFrom5m, SELL_TOP_MODELS, MIRAGE_PLACEMENT, DEADBID_PFILL_FLOOR, reachFraction } from '../lib/signal/estimators.mjs';   // reachFraction (RB-5, PLAN-RECENCY-BASIS) = the ONE recency-basis rule; MIRAGE_PLACEMENT (EF1, PLAN-ESTIMATOR-FIDELITY) also bounds the churn ask-reach exemption; DEADBID_PFILL_FLOOR = the dead-bid reprice trigger the ↻ note names; dayHighFrom5m (PLAN-LIQUIDITY-REACH) = the observed 24h high off the in-hand 5m series; SELL_TOP_MODELS (PC3) = the named sell-top registry (--est-sell).
-import { anchorNudge } from '../probes/anchor.mjs';   // PLAN-OUTPUT-TABLE: the ⚓ round-number nudge, injected into estimatePair (final step — nudge, never override)
+import { anchorPair } from '../probes/anchor.mjs';   // PLAN-OUTPUT-TABLE: the ⚓ round-number nudge, injected into estimatePair (final step — nudge, never override)
 import { loadMapping, loadGuide, loadAll24h, loadAll24hRolling, rolling24FromTs1h, loadAllLatest, loadBands, loadDaily, loadDailyRangeBulk, fetchTsCached, TS_TTL_1H, pruneCache } from '../lib/market/marketfetch.mjs';   // loadDailyRangeBulk (PLAN-LANE-ADMISSION Chunk A) — zero-fetch per-item daily intraday range powering Path-A's console sort. No `sleep` import (SP1): the two worker-pool bounds ARE the throttle.
 import { parseArgs, parseGp, mdTable, stdCells, writeLastReport, RANK_TABLE_HEADERS } from '../lib/render/cli.mjs';   // writeLastReport — AO1 agent-readable dump
 import { resolve, loadPipelineConfig, refusePublishIfNonNeutral, shadowModelsOf } from '../lib/market/compose.mjs';   // PC1 — the flag>config>default precedence resolver + the ONE publish-refusal guard; PC3 — shadowModelsOf pools the default-shadow sell models
@@ -1310,7 +1310,7 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
     // and the degrade case, whether it is active OR a shadow beside a non-neutral active model. A future
     // registered shadow (safe-quantile, AC3) loops here off SELL_MODEL.shadow into its own ledger field,
     // no shell change. No declaredExit on the discovery screen (a bare candidate is a buy read).
-    const estFor = name => estimatePair(FLIP_NICHES[mode], row, estExtra, { nudge: anchorNudge, sellModel: name });
+    const estFor = name => estimatePair(FLIP_NICHES[mode], row, estExtra, { nudge: anchorPair, sellModel: name });
     const estShown = estFor(SELL_MODEL.active);
     const est = SELL_MODEL.active === 'reach-fold' ? estShown : estFor('reach-fold');
     // PLAN-ESTIMATOR-POSTURE AC1/AC6: the band-low buy carries a PLACEMENT PERCENTILE beside its touch-reach —

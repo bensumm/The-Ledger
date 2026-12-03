@@ -1,6 +1,6 @@
 ---
 name: scan
-version: 4.9
+version: 4.10
 description: Screen the GE market for flip opportunities and apply Ben's judgment layer over the rated output. Triggers — "find me flips", "any opportunities", "what should I buy", "screen the market", "anything in <flip-niche>", "scan".
 ---
 
@@ -154,7 +154,7 @@ estimate that passed may be pitched as it stands, labelled `(screen est.)` with 
 - **Anchor pricing.** _(judgment: pricing nudge, n=2; `pipeline/probes/anchor.mjs`)_
   Asks sit just under a round number, bids just over it. Probe-blind guards: it refines a
   price the band already justified, never sets one; the guide counts as an anchor only when guide ≈
-  live; never cross a TIGHT band to get over a round (bones: 3,001 ate 26 of 36 gp/u); on a sell
+  live; both legs' give-up is capped to a spread budget (`anchorPair`); on a sell
   ladder, rungs straddle the round million, with nothing parked just over it and under the real daily-high prints (blowpipe 11.098m stalled).
 - **A flagged level travels with its clause.** _(judgment: relay discipline; renderer is `realityClause` in `js/windowread.mjs`)_
   `⚠ spike-top` / `⚠ stale` never reprice the level. Quote the typical level it names, or carry the

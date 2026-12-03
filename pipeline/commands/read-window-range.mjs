@@ -725,7 +725,7 @@ for (const want of positionals) {
       // break-even and manufacturing `beFloored` on rows the screen prices as profitable. It is a no-op
       // whenever optBuy sits at or under the instasell, the common case. It moved estSell too, via qs as
       // the fold floor. NOTE the block header's "byte-parity with the screen" is aspirational, not true:
-      // the screen also passes diurnal/asym/dayHigh/placement and an anchorNudge this row has none of,
+      // the screen also passes diurnal/asym/dayHigh/placement and an anchorPair this row has none of,
       // so relief is structurally 0 here. Orientation was one divergence among several.
       quickBuy: latest.low, quickSell: latest.high,
       optBuy: BID != null ? BID : (lows.length ? quantLow(lows, 0.5) : latest.low),

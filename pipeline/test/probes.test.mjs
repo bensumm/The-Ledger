@@ -37,7 +37,7 @@ import { join } from 'node:path';
 import { loadModules, runProbes, logFirings, collectNeeds, loadedModules, resetModules, PROBES_DIR } from '../lib/market/probes.mjs';
 import dip, { DIP_MIN_PCT } from '../probes/dip.mjs';
 import froth from '../probes/froth.mjs';
-import anchor, { anchorNudge, nearestAnchors } from '../probes/anchor.mjs';
+import anchor, { anchorNudge, anchorPair } from '../probes/anchor.mjs';
 import decant, { bestDecant } from '../probes/decant.mjs';
 
 let passed = 0;
@@ -121,14 +121,46 @@ ok(g.price.map(m => m.name).join(',') === 'anchor', 'price stage = anchor');
 
 // ---- ANCHOR ------------------------------------------------------------------------------------
 {
-  const n = nearestAnchors(10703);
-  ok(n.below === 10700 && n.above === 10800, 'nearestAnchors(10703) → 10700/10800 on a ~100 grid');
   eq(anchorNudge('ask', 10703), { price: 10699, reason: '⚓ ask 10,699 (under 10,700)' }, 'ask 10,703 just above 10,700 ⇒ nudge to 10,699');
   ok(anchorNudge('ask', 10770) === null, 'ask well clear of the wall (70 > 0.5%) ⇒ no nudge');
   ok(anchor.probe({ ...baseRow(), reliable: true }, { side: 'ask', proposed: 10703 })?.price === 10699, 'anchor module returns the price-stage {price} shape');
   ok(anchor.stage === 'price', 'anchor registers at the price stage');
   const bid = anchorNudge('bid', 4998);
   ok(bid && bid.price === 5001, 'bid 4,998 just under 5,000 ⇒ nudge to 5,001 (lead the queue)');
+  // coarser walls: the step-10 grid alone saw 4,980/4,990 and missed 5,000 (Lava dragon bones, 2026-12-02)
+  eq(anchorNudge('bid', 4981), { price: 5001, reason: '⚓ bid 5,001 (over 5,000)' }, 'bid 4,981 ⇒ 5,001: the 5,000 wall beats 4,990');
+  eq(anchorNudge('ask', 5018), { price: 4999, reason: '⚓ ask 4,999 (under 5,000)' }, 'ask 5,018 ⇒ 4,999: the 5,000 wall beats 5,010');
+  eq(anchorNudge('ask', 100400), { price: 99999, reason: '⚓ ask 99,999 (under 100,000)' }, 'ask 100,400 ⇒ 99,999 on the ×100 grid');
+  ok(anchorNudge('bid', 4857)?.price === 4861, 'bid 4,857: no coarse wall within 0.5% ⇒ the fine 4,860 nudge stands');
+  ok(anchorNudge('bid', 4960)?.price === 4961, 'bid ON the 4,960 wall, 40 under 5,000 (> 0.5%) ⇒ one tick over it, 4,961');
+  // exact walls and idempotence
+  ok(anchorNudge('bid', 5000)?.price === 5001, 'bid exactly AT 5,000 ⇒ 5,001 (was pushed to 5,011)');
+  ok(anchorNudge('ask', 10700)?.price === 10699, 'ask exactly AT 10,700 ⇒ 10,699');
+  ok(anchorNudge('ask', 4999) === null, 'ask 4,999 already under 5,000 ⇒ left alone (was re-nudged to 4,989)');
+  ok(anchorNudge('bid', 5001) === null, 'bid 5,001 already over 5,000 ⇒ left alone');
+  ok(anchorNudge('bid', 1982) === null && anchorNudge('ask', 2010) === null, 'a fine nudge that would land just behind 2,000 (1,991 / 2,009) is dropped');
+  let reNudged = 0;
+  for (let v = 200; v < 300000; v = Math.ceil(v * 1.0007)) for (const s of ['bid', 'ask']) {
+    const n = anchorNudge(s, v); if (n && anchorNudge(s, n.price) !== null) reNudged++;
+  }
+  ok(reNudged === 0, `sweep 200–300k: every nudge is final (${reNudged} re-nudged)`);
+  ok(anchorNudge('bid', 5005) === null, 'bid 5,005 already leads the 5,000 queue ⇒ not pushed to 5,011');
+  // anchorPair: both legs' give-up together ≤ ANCHOR_SPREAD_FRAC of the spread
+  const lava = anchorPair(4981, 5189);
+  ok(lava.bid?.price === 5001 && lava.ask === null, 'Lava 4,981/5,189: the 20gp bid nudge fits 15% of the 208 spread');
+  const big = anchorPair(1975000, 2020000);
+  ok(big.bid?.price === 1980001 && big.ask?.price === 2019999, '45k spread ⇒ ~6.75k budget covers both legs (5,002)');
+  const fb = anchorPair(74650, 76000);
+  ok(fb.bid?.price === 74701 && fb.ask?.price === 75999, '75,001 (351gp) is over the 202 budget ⇒ the 74,701 fallback (51gp) + the 1gp ask');
+  ok(anchorNudge('bid', 74650)?.price === 75001, 'unbudgeted single nudge still takes the bigger wall');
+  ok(anchorPair(4981, 5189, { maxBid: 5000 }).bid === null, 'a bid nudge past the live instasell (5,001 > 5,000) is not offered');
+  const r = anchorPair(2318, 2411);
+  ok(r.ask?.price === 2399 && r.bid === null, 'the 2,399 ask (12gp) fits alone ⇒ taken over a 2,321 + 2,409 pair that leaves the ask behind 2,400');
+  const net = (b, a) => a * 0.98 - b;
+  ok(anchorPair(70700001, 72200000, { net }).ask?.price === 72199999, 'Oathplate: the 72m nudge (−200k) would take net below 0 ⇒ the 1gp fallback under 72,200,000');
+  const none = anchorPair(5000, 4990);
+  ok(none.bid === null && none.ask === null, 'no positive spread ⇒ no budget ⇒ no nudge');
+  ok(anchorNudge('bid', 361) === null && anchorNudge('ask', 50) === null, 'cheap items: one tick exceeds 0.5% of the wall ⇒ no nudge');
 }
 
 // ---- DECANT (multi-item / needs) ---------------------------------------------------------------

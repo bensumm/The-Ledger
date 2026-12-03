@@ -185,8 +185,8 @@ function reachRead(r) {
                                    degrades to a labeled trend-only level (never a crash), so the number/label
                                    communicates and no new detector call site is added. `now` (optional) pins
                                    diurnalForecast's clock for deterministic tests.
-   nudge: optional (side, price) → { price }|null — the ⚓ anchor round-number nudge (pipeline passes
-   modules/anchor.mjs anchorNudge; injected so this module stays pure/app-importable). Final pricing step.
+   nudge: optional (bid, ask) → { bid, ask } (each { price }|null) — the ⚓ anchor nudge, both legs at once
+   (pipeline injects probes/anchor.mjs anchorPair, keeping this module app-importable). Final pricing step.
    sellModel: PC3 — which SELL_TOP_MODELS entry proposes the buy+sell legs ('reach-fold' default; a later
    variant is one more registry line). An unknown name degrades to 'reach-fold' (never throws) — retired
    names ('pressure') degrade the same way. `spec` drives the per-strategy entry doctrine
@@ -234,10 +234,11 @@ export function estimatePair(spec, row = {}, extra = {}, { nudge = null, sellMod
   if (declared != null && declared > 0) {
     estSell = declared; declaredAnchored = true; sellHi = Infinity; cAsk = null; cRelief = null; cFade = null;
   }
-  // ⚓ anchor nudge (final proposal step — nudge, never override), then the ordering clamps.
+  // ⚓ anchor nudge (final proposal step), kept per leg only inside the live clamp so it never lands ON a wall.
   if (typeof nudge === 'function') {
-    const nb = nudge('bid', estBuy); if (nb && num(nb.price) != null) estBuy = nb.price;
-    const na = nudge('ask', estSell); if (na && num(na.price) != null) estSell = na.price;
+    const n = nudge(estBuy, estSell, { maxBid: qb, minAsk: qs, net: declaredAnchored ? null : (b, a) => netMargin(b, a, row.bond ? { bond: true, guide: row.guide } : undefined) });
+    if (num(n?.bid?.price) != null && n.bid.price <= qb) estBuy = n.bid.price;
+    if (num(n?.ask?.price) != null && n.ask.price >= qs) estSell = n.ask.price;
   }
   // ORDERING clamps — the shell's, non-negotiable: buy ≤ the live INSTASELL (qb = quotecore's quickBuy =
   // latest.low, where your BUY fills); sell ≥ the live INSTABUY (qs = quickSell = latest.high, where your

@@ -8,6 +8,21 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-02 — the ⚓ anchor nudge sees the bigger round-number walls and spends a spread budget (no APP_VERSION bump: the app never injects the nudge)
+
+`anchorNudge` read only the finest grid for a price's magnitude, so near 5,000 it saw walls at 4,980/4,990 and
+never 5,000: the screen pitched a Lava dragon bones bid at 4,981, 19 gp behind the 5,000 queue. It now reads the
+fine grid plus ×10 and ×100, coarsest first, so the most significant wall within 0.5% wins (4,981 → 5,001,
+5,018 → 4,999). A price already leading a queue stays: one tick past any wall (7,651, 7,929, 4,999), or within 0.5%
+past a coarse one (5,005); it moves only to escape the dead zone of a MAJOR, leading-digit wall (4,981 → 5,001,
+30,010,000 → 29,999,999). A bid exactly on a wall goes one tick over it (5,000 → 5,001, was 5,011); 1,982 is no longer
+nudged to 1,991, just behind 2,000; the 1gp grid is never a wall; and the 0.5% cap covers the whole give-up. Both
+legs are now chosen together (`anchorPair`): the combined give-up stays within `ANCHOR_SPREAD_FRAC` of the pair's
+spread (owner ruling: a 50k spread spends at most ~7.5k anchoring), the after-tax net stays above 0, and a finer
+wall is the fallback when the bigger one is over budget (74,650 → 74,701, not 75,001). Legs are chosen inside the
+live bounds, so a clamp never parks a nudged price ON the wall (Goading 43,001 → clamped 43,000). The header no longer claims the nudge
+feeds no gate: the shown net is computed after it, so a pair the nudge erases fails the net-admit check.
+
 ## 0.76.10 2026-12-02 — backlog rulings: reach reason names its hours, inert Finder strategy selector deleted
 
 Owner rulings on the chores queue. The reach validator's reason now ends with the local hour window it scored
