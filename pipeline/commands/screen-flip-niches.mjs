@@ -699,6 +699,9 @@ export function digestVerdict({ spec, row, er, grade, reachFrac, askPlacement, m
 // The cross-niche digest candidate pool, filled while niches render and printed ONCE after the RUN_MODES
 // loop via realLog. --digest-gated. Rides the last-report dump; stays out of screen.json (the app).
 const DIGEST_ROWS = [];
+// Value picks (multi-week holds) render in the digest as their own unranked lane: they carry none of the
+// flip inputs the main block ranks on (capEff, reach, phase).
+const DIGEST_VALUE_ROWS = [];
 const LANE_ROWS = [];   // the dump's laneRows, before sizing
 const shownBreakEven = (pair, row) => pair.bid > 0 ? breakEven(pair.bid, row?.bond ? { bond: true, guide: row.guide } : undefined) : null;
 const collectLaneRow = ({ id, name, nicheKey, grade, row, pair }) => LANE_ROWS.push({ id, name, nicheKey, grade,
@@ -917,9 +920,10 @@ export function selectDigestRows(pool = DIGEST_ROWS) {
   return { main, bigExtra };
 }
 
-export function buildDigestBlock(pool = DIGEST_ROWS, { series1h = null, disloc = null } = {}) {
+export function buildDigestBlock(pool = DIGEST_ROWS, { series1h = null, disloc = null, valueRows = [] } = {}) {
   const lines = ['## DECISION DIGEST — cross-niche triage (INFORM-ONLY, PLACEHOLDER n≈0 — never gates; ranked by RANK = net × P(fill) ÷ TTF — scale-aware and wallet-free, so the order does not move with your cash. capEff = realizable ROI%/day and deploy = parkable capital are SHOWN as sizing, not ranked on)'];
-  if (!pool.length) { lines.push('(no candidates this pass)'); return lines.join('\n'); }
+  const valueLane = valueLaneLines(valueRows);
+  if (!pool.length) { lines.push(valueLane.length ? '(no flip candidates this pass)' : '(no candidates this pass)', ...valueLane); return lines.join('\n'); }
   let { main, bigExtra } = selectDigestRows(pool);
   // DT3: enrich ONLY the rows about to render (main + the guaranteed big-ticket slice) — never the full pool.
   // Absent series1h (a caller that doesn't pass it, e.g. every pre-existing test) ⇒ enrichDigestAskDecay is a
@@ -950,7 +954,16 @@ export function buildDigestBlock(pool = DIGEST_ROWS, { series1h = null, disloc =
       for (const t of ns) lines.push(`    ${t}`);
     }
   }
+  lines.push(...valueLane);
   return lines.join('\n');
+}
+
+function valueLaneLines(rows) {
+  if (!rows || !rows.length) return [];
+  const buy = rows.filter(r => r.tier === 'buy-now').sort((a, b) => b.score - a.score);
+  const watchN = rows.length - buy.length;
+  return ['', `value lane — ${buy.length} BUY-NOW multi-week hold(s)${watchN ? ` (+${watchN} WATCH)` : ''}, not ranked against flips (full table: read-rows.mjs screen --mode value):`,
+    ...buy.map(r => `  BUY-NOW  ${r.name}: live ${r.live} · range ${r.range} · cycle ${r.net} · ${r.phase}`)];
 }
 
 // PLAN-VOL24 shadow: the CORRECTED trailing-24h volume {hpv,lpv} for one surfaced row, composed from its
@@ -2112,6 +2125,7 @@ function renderValueMode({ cand, survivors }, qcache, map, series6h, series1h, g
       { t: 'multi-wk hold', c: 'mini' },
     ];
     (tier === 'buy-now' ? buyNow : watch).push({ id: s.id, cells, score: s.valueScore });
+    if (!HELD_IDS.has(s.id)) DIGEST_VALUE_ROWS.push({ name, tier, score: s.valueScore, live: fmtP(live), range: rangeCell, net: cells[5].t, phase: cells[6].t });
     // P6b: the value niche's own rank estimate — pair = the durable floor→recovery pair (NOT the raw
     // ceiling); P(fill) = floor-proximity, TTF = the multi-day trough→recovery prior. Logged to the
     // suggestions ledger (the value table already SHOWS cycle net/u + hold horizon, so no column change).
@@ -2671,7 +2685,7 @@ async function main() {
       if (ex) return 'no fetch slot: ' + ex.reason;
       return g && !g.cand.some(c => c.id === id) ? 'off the ' + p.mode + ' gate' : null;
     } });
-    const digestBlock = buildDigestBlock(DIGEST_ROWS, { series1h, disloc: dislocFn });
+    const digestBlock = buildDigestBlock(DIGEST_ROWS, { series1h, disloc: dislocFn, valueRows: DIGEST_VALUE_ROWS });
     REPORTS.push({ kind: 'screen', generatedAt: null, sections: [{ type: 'lines', lines: digestBlock.split('\n'), blank: false }] });
     realLog('\n' + digestBlock + '\n');
   }

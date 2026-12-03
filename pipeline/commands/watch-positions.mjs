@@ -1186,7 +1186,10 @@ async function main() {
     const min = dc.statedAt ? Math.round((Date.now() - new Date(dc.statedAt).getTime()) / 60000) : null;
     const ageTxt = min == null ? '' : (min < 60 ? `${min}m` : `${Math.floor(min / 60)}h${min % 60 ? ' ' + (min % 60) + 'm' : ''}`);
     const flowTxt = dc.netFlow ? ` ${dc.netFlow > 0 ? '+' : ''}${fmtP(dc.netFlow)} since` : '';
-    const prov = min != null ? ` · idle derived from anchor ${ageTxt} ago${flowTxt}` : '';
+    // Derivation carries an old anchor forward correctly; only off-ledger gp (personal-use buys, gp moved
+    // elsewhere) makes it drift, which the log cannot see. Past a week, say how to correct it.
+    const oldHint = min != null && min > 7 * 24 * 60 ? ' (gp moved off-ledger since? re-anchor: derive-cash.mjs <amount>)' : '';
+    const prov = min != null ? ` · idle derived from anchor ${ageTxt} ago${flowTxt}${oldHint}` : '';
     const inj = dc.inferredInjection > 0 ? ` ⚠ +${fmtP(dc.inferredInjection)} inferred injection — re-anchor to confirm (derive-cash.mjs)` : '';
     summaryLines.push(`  total capital ~${fmtP(tc.totalGp)} · committed ${fmtP(tc.committedGp)} (${tc.committedPct}%) / idle cash ~${fmtP(tc.cashGp)} (${tc.idlePct}%)${prov}${inj}`);
     // Three-tier deployable capital — never a silent binary. Printed only when something is resting (else all

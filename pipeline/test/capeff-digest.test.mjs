@@ -155,6 +155,18 @@ ok('empty pool → the honest one-liner, not an empty table', () => {
   assert.match(out, /\(no candidates this pass\)/);
   assert.doesNotMatch(out, /\| Item \|/);
 });
+ok('value rows render as their own unranked lane, also when no flip row exists', () => {
+  const v = [{ name: 'Wv', tier: 'watch', score: 9, live: '1k', range: '1k → 2k', net: '+500 (40%)', phase: 'base' },
+    { name: 'Bv', tier: 'buy-now', score: 1, live: '1k', range: '1k → 2k', net: '+500 (40%)', phase: 'base' }];
+  const empty = buildDigestBlock([], { valueRows: v });
+  assert.match(empty, /\(no flip candidates this pass\)/);
+  assert.match(empty, /value lane — 1 BUY-NOW multi-week hold\(s\) \(\+1 WATCH\)/);
+  assert.match(empty, /BUY-NOW  Bv/);
+  assert.doesNotMatch(empty, /Wv/, 'WATCH rows are counted, not listed');
+  const mixed = buildDigestBlock([mkRow('Flip', 10)], { valueRows: v });
+  assert.ok(mixed.indexOf('Flip') < mixed.indexOf('value lane'), 'value lane follows the ranked table');
+  assert.equal(buildDigestBlock([mkRow('Flip', 10)]), buildDigestBlock([mkRow('Flip', 10)], { valueRows: [] }));
+});
 ok('caps the display at 8 rows (a VIEW, not a data cap)', () => {
   const pool = Array.from({ length: 15 }, (_, i) => mkRow(`Item${i}`, 100 - i));
   const out = buildDigestBlock(pool);

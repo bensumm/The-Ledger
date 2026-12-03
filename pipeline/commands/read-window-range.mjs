@@ -465,6 +465,12 @@ for (const want of positionals) {
   result.winLabel = winLabel;
   result.spansAllDay = spansAllDay;
   log(`\n## ${r.name} — window range, last ${stats ? stats.days.length : 0} day(s) (${winLabel}, ${SERIES_TAG})`);
+  // --nights is capped by the series: the live 1h feed holds 365 hourly points (~15 days). Say so rather
+  // than silently scoring fewer days than asked.
+  // (A narrow window on a thin item can also skip days; that is not the feed cap, so only past ~15 nights.)
+  if (stats && A.nights !== undefined && NIGHTS > 15 && stats.days.length < NIGHTS) {
+    log(`  (asked --nights ${NIGHTS}; the series covers ${stats.days.length} day(s) — the live 1h feed holds about two weeks. Longer history: --trajectory --lookback ${NIGHTS})`);
+  }
   // T0 item 4 — --window and the diurnal profile are two INDEPENDENT computations rendering into one
   // stdout stream, so without this cross-check a peak-window pitch can be verified against all-day (or
   // any other) hours and read as coherent. When both ran and they disagree, say so plainly: everything

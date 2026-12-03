@@ -167,12 +167,22 @@ function item() {
   const first = fit.map(s => { for (let j = 0; j < 24; j++) if (s.hi[j] != null && s.hi[j] >= kA) return j + 1; return null; }).filter(x => x != null);
   console.log(`item ${id} · ask ${fmt(ask)} · ref ${fmt(refT)} (${yKey} 20:00-24:00 mid) · ask +${(kA * 100).toFixed(2)}% · k ${(k * 100).toFixed(2)}% (ask = ${(kA / k).toFixed(2)}k)`);
   console.log(`reached during the day (last ${FIT_DAYS}d): ${pc(first.length, fit.length)} · first reach by ${first.length ? `q25/med/q75 ${q(first, 0.25)}:00/${q(first, 0.5)}:00/${q(first, 0.75)}:00` : 'never'}`);
+  // Today so far: once the ask has printed, the pace question is spent and what remains is whether the
+  // quantity clears (--qty). Without this the checkpoint rows below read as a forecast for today.
+  // withLive reads the cached 1h series only, so "through" is the last hour it holds, never the wall clock.
+  const T = days.get(today);
+  const lastH = T ? T.hi.findLastIndex(v => v != null) : -1;
+  const touchH = T ? T.hi.findIndex(v => v != null && v >= ask) : -1;
+  if (touchH >= 0) console.log(`TODAY: the ask printed in the ${String(touchH).padStart(2, '0')}:00 hour (avgHigh ${fmt(T.hi[touchH])}); the pace read is spent: what remains is whether ${qty ? fmt(qty) : 'your quantity'} clears${qty ? ' (CLEAR below)' : ' (re-run with --qty)'}`);
+  else if (lastH >= 0) console.log(`TODAY: the ask has not printed through the ${String(lastH).padStart(2, '0')}:00 hour (the last hour in the cached series)`);
+  else console.log('TODAY: no data for today in the cached 1h series');
   console.log(`PACE base (P later reach | not reached yet) and cross-item bands in gp, calibrated at ask = k (off pace = mid below the far line):`);
   for (const hh of PACE_CHECKPOINTS) {
     const live = fit.filter(s => maxHi(s, 0, hh) < kA);
     const later = live.filter(s => maxHi(s, hh + 1, 23) >= kA).length;
     const line = g => fmt(ask / (1 + g * k));
-    console.log(`  by ${String(hh + 1).padStart(2)}:00  base ${pc(later, live.length).padStart(4)} (n=${live.length})  near >= ${line(PACE_BANDS[0])} · far < ${line(PACE_BANDS[1])}`);
+    const base = live.length < 5 ? `n/a — reached by then on ${fit.length - live.length}/${fit.length} days` : `base ${pc(later, live.length).padStart(4)} (n=${live.length})`;
+    console.log(`  by ${String(hh + 1).padStart(2)}:00  ${base}  near >= ${line(PACE_BANDS[0])} · far < ${line(PACE_BANDS[1])}`);
   }
   console.log(`CARRY tonight if missed: evening mid >= ${fmt(ask / (1 + CARRY_BANDS[0] * k))} near · < ${fmt(ask / (1 + CARRY_BANDS[1] * k))} far (cross-item: see --cross)`);
   if (cost) { const net = ask - tax(ask) - cost; console.log(`net at ask vs cost ${fmt(cost)}: ${net >= 0 ? '+' : ''}${fmt(net)}/u${qty ? ` · ${fmt(net * qty)} on ${fmt(qty)}` : ''}`); }

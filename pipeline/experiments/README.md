@@ -486,4 +486,6 @@ RESULTS; inform-only, gates nothing.
 - `exit-pace-study.mjs` — post-hoc 2026-12-02 (draft `plans/PLAN-EXIT-PACE.md`): is a held ask on
   pace today, and what does a missed fixed ask mean for the next 3 days? Run
   `node pipeline/experiments/exit-pace-study.mjs --cross` or `--item <id> --ask <gp> [--qty N] [--cost gp]`.
+  A `TODAY` line says whether the ask already printed (then the read is spent and only `--qty` clearing
+  remains); a checkpoint with fewer than 5 not-yet-reached days prints `n/a`, not a base.
   Numbers and corrections: `EXIT-PACE-FINDINGS.md`. Reach, not fill; gates nothing.

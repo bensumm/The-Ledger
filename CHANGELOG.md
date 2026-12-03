@@ -8,6 +8,18 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-03 — desk-session fixes: value lane in the digest, --nights shortfall said, anchor hint, pace prototype TODAY line (no APP_VERSION bump: pipeline-only)
+
+From the 2026-12-03 investigation brief (items 12–14 and 16). `--digest` printed "no candidates" while value rows
+existed: `renderValueMode` never fed the digest. Value picks now close the digest as an unranked lane (BUY-NOW
+rows listed, WATCH counted), since they carry none of the flip inputs the block ranks on. `read-window-range
+--nights N` scored ~15 days silently when asked for more; it now says the live 1h feed holds ~15 days and points
+at `--trajectory --lookback` (the brief's "volume history starts 11-18" was this endpoint cap). The positions
+footer adds a re-anchor hint once the cash anchor is over 7 days old; derivation carries an old anchor forward
+correctly, so only off-ledger gp needs it, and a chore could not run it (it needs Ben's amount). The
+`exit-pace-study.mjs --item` prototype prints whether today's ask already printed and labels near-empty
+checkpoints `n/a` instead of a base on n=0.
+
 ## 2026-12-02 — the ⚓ anchor nudge sees the bigger round-number walls and spends a spread budget (no APP_VERSION bump: the app never injects the nudge)
 
 `anchorNudge` read only the finest grid for a price's magnitude, so near 5,000 it saw walls at 4,980/4,990 and
