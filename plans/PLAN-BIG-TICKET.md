@@ -1,8 +1,9 @@
 # PLAN-BIG-TICKET — stop the tool ordering panic cuts on big-ticket lots, then measure what to relax
 
 Status: **DRAFT v2 (2026-12-01): Ben's rulings recorded, one adversarial review folded in. BT1 shipped e54c604; BT2 shipped 84ed0d0; BT3 shipped 6833dfb; BT7 shipped 6e84a20 + 9af350c; BT4 shipped 343d9d4; BT17 shipped dc6dc46; BT5 built 2026-12-01 (local 682db41); BT18 built 2026-12-01 (sha on landing); BT6 frozen c6dad7e and run 2026-12-01; results landed by BT6-R (BT2's cut-trigger deleted, BT3's token promoted, BT9a/BT9b CLOSED). v3 (2026-12-02):
-sequenced with PLAN-EXIT-PACE after a pressure test (rulings 10–14; "Sequence" below).**
-Chunk prefix `BT`. Plan slot: this is the fourth open plan (target five, `lint-budget.mjs` `PLAN_TARGET`). The first
+sequenced with PLAN-EXIT-PACE after a pressure test (rulings 10–15; "Sequence" below); the 2026-12-03 desk
+investigation folded in (BT22, BT8 strata).**
+Chunk prefix `BT`. Plan slot: counts against the open-plan target (`lint-budget.mjs` `PLAN_TARGET`). The first
 executor commit adds the README entry for this file (rule 8); the drafting session could create only the plan.
 
 **Decision it changes:** what `/positions` and the watch loop tell Ben to do with a lot of ≥10m per unit in its first
@@ -129,6 +130,15 @@ Ben, 2026-12-02:
     so a big ticket dropped at fetch-slot competition never appears in one.
 13. **Freshness scales per item, and the typical-gap formula is fixed** (BT20).
 14. **The stale-quote and sparse-band gates are measured on big tickets before any change** (BT21).
+
+Ben, 2026-12-03 ("go on all three"):
+
+15. **The desk investigation of 2026-12-03 (`pipeline/.cache/investigation-2026-12-03.md`, gitignored) is folded:**
+    its self-print items 1–3 → BT22; the lagging regime label and its baseline (items 5–6) → BT8 strata; the pace
+    read after the ask printed (item 12) → PLAN-EXIT-PACE PX1/PX5; the verify-pick contract, pass inflation and
+    contradictory reads (items 4, 8–11, 15) → PLAN-SCAN-PRECISION; the Vial CUT churn (item 7) LEAVE IT
+    (break-size-study and BT6 measured it; its 12:00 print was not Ben's). Items 13, 14, 16 and the prototype half
+    of item 12 shipped as direct fixes.
 
 Standing, from the draft (unchallenged): text and cause fixes ship before any relaxation; no breakdown size cutoff
 (BACKLOG "2h-breakdown size does not predict a further drop"); rating placeholders stay LEAVE IT under `PLAN.md`.
@@ -317,6 +327,10 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
 - Widest blast radius in the plan: golden replay on the frozen snapshot before and after, every changed row explained.
 - Timing: the registered replay runs early, as measurement only (Sequence step 3; a power check first); the code
   change lands after it passes and after EPL2b has run.
+- Two strata from the 2026-12-03 brief (ruling 15), descriptive unless registered as cells before the run: (a) the
+  5-day fit reads `rising` while the last two completed daily highs step down (the brief's own base rate on one
+  item showed no edge); (b) the regime % baseline spans a detected crash: does excluding the pre-break days change
+  the label's forward outcome.
 
 **BT9b — Gate-2 inside `momVerdict` (C). CLOSED (ruling 1), same reason as BT9a. Not built.**
 - Only the arm BT6 passes: FRESH softening above a declared abort, or SHOCK/HOLD-watch restored to big lots.
@@ -385,14 +399,37 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
   print counts, so a price still comes from real two-sided prints. It changes pricing: inform-only, own provisional
   entry, own review. Files then: `js/quotecore.js`, `screen-flip-niches.mjs`.
 
+**BT22 — an own offer's print is not market behaviour (ruling 15; extends BT18). FIX + provisional.**
+- Defect: Ben's resting bid is often the top bid and his resting ask the lowest ask, so the live instasell or
+  instabuy prints at his own price whenever his offer trades. BT18 guards only the watch Gate-2 verdict, and only a
+  filled bid at an open lot's buy price. Unguarded on 2026-12-03: verify-pick's `fadingBidAboveTodaysLow` (NOT NOW on
+  Ben's own 7,505 fill), the `read-window-range` pace line (live = his own ask, "lagging"), and ask-side watch reads.
+- Measured post-hoc (2026-12-03; logged watch/quote/screen rows joined to `fills.json` offer episodes rebuilt by GE
+  slot): on items with an own offer resting, a recurring minority of logged live prints equal that offer's price,
+  most with the offer filling in the 15 minutes before, and some with no own fill (a competitor at the same price,
+  or logger lag). The chunk's script re-runs it; no count goes in prose. Phone offers reach `offers.json` only after
+  a `--publish`, and `read-window-range` does not regenerate it, so a flag there can read stale offers.
+- Fix: `ownfill.mjs` grows one helper: a side whose live print equals a resting own offer (`offers.json`) or an own
+  fill inside the fresh window is flagged, with whether an own fill backs it. verify-pick holds only `/latest`, so
+  its reach rules skip with "own offer at live, not scored" (no earlier non-own print exists to read); the pace line and watch alerts do the same on both sides. Regime and
+  daily-low/high fits only flag "own offer at the low/high": 5m averages cannot separate own volume.
+- `provisional.json` `own-offer-print`, decide-by 60 days after it ships: on flagged rows, the read with the own
+  print excluded calls the next 24h no worse than the read with it, scored separately for fill-backed and
+  no-fill flags; a no-fill half that loses narrows the flag to fill-backed only; both losing deletes it.
+- No ordering hold on PX5 or SCP1: both log the raw resting own offer (side, price, filled) and their joins compute
+  the flag. Files: `pipeline/lib/thesis/ownfill.mjs`,
+  `verify-pick.mjs`, `read-window-range.mjs`, `watch-positions.mjs`, `item-context.mjs`, tests, MONITORING,
+  `provisional.json`. Test: live instabuy = own resting ask → flagged; one tick away → not; mutation on the equality.
+
 ## Sequence (this plan and PLAN-EXIT-PACE; pressure-tested 2026-12-02)
 
 1. **BT10**, then prove from worktrees that EPL2b's and EPL2c's FROZEN-AT lines still read "matches". Separately, a
    pass/delete decision on the three provisionals due 2026-12-31 (`pressure-band`, `probes`, `reach-surface-asks`);
    they belong to neither plan, and CI fails from 01-01 without it.
-2. **BT21's measurement** (both formulas), then **BT20**, with **PX5** (the forward pace ledger) built
-   beside it: its rows accrue only from its build date.
-3. **BT19-M** on the archive, with **BT8's replay** (it also decides `falling-skip-log`, 2027-01-25).
+2. **BT22** (own-offer prints), **BT21's measurement** (both formulas), then **BT20**, with **PX5** (the forward
+   pace ledger) built beside them: its rows accrue only from its build date, and it logs BT22's flag.
+3. **BT19-M** on the archive, with **BT8's replay** and its two strata (it also decides `falling-skip-log`,
+   2027-01-25).
 4. **PX1 frozen** (after BT20, which changes the freshness its reads use).
 5. **EPL2b runs** at an archive end ≥ 2026-12-30 09h UTC, from its worktree.
 6. **PX1 runs** after EPL2b's verdict, at its printed power date. Its verdict is the candidate pass test for
@@ -401,6 +438,9 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
 8. **BT16**, after step 7 if that ships (both edit `screen-flip-niches.mjs`), else after step 3.
 9. **BT8's code change** (after its replay passes and EPL2b has run); **BT21's fix** if its measurement holds.
 10. **PX2–PX4** only if PX1 passes; a null in both deciding cells deletes PLAN-EXIT-PACE (proposed, PX1).
+
+PLAN-SCAN-PRECISION runs beside this order on its own sequence; its deadline is the `verify-pick` provisional
+(2027-02-28).
 
 Parked (ruling 10): the W and R arms, EPL2c, and the 2–5 day hold lane on the pace engine.
 
@@ -448,6 +488,7 @@ three (cold runs spaced past the 30-minute series TTL) and replaces this table; 
 | BT15 | fewer or equal | 0 | target: lower | 0 |
 | BT20 | 0 (cached 5m series only) | 0 | measure in the chunk | 0 (age tags change wording only) |
 | BT21 study, PX5 | 0 | offline; PX5 appends inputs only (no archive read) | none in the flow | none |
+| BT22 | 0 (`offers.json`, `fills.json` are local) | 0 | measure in the chunk | 0 (a flag rides existing lines) |
 
 **Thin reserve, measured (same market, minutes apart, one run each):**
 
@@ -483,11 +524,11 @@ output stays winners-only, one line per item; no new always-on line.
 - `provisional.json`, each in the commit that ships its feature, each testing that feature: `cut-trigger-level`
   (BT6 cell 3), `bigticket-base-token` (BT6 stratum), `floor-reject-tier` (BT8), `own-fill-not-break` (BT6 stratum or a CUT-row replay),
   `overnight-base-admit` (logged rows), `join-cut-outcomes` (its verdict line), `fresh-gap-scaled` (BT20; PX5 or PX1
-  rows), BT19's side-by-side rank (its comparison). A null deletes the feature.
+  rows), BT19's side-by-side rank (its comparison), `own-offer-print` (BT22). A null deletes the feature.
 - Wave 0 except BT17: skill `version:` bumps, no APP_VERSION. BT17 and wave 1: APP_VERSION and a browser pass.
 - Skill and doc budgets only come down: every skill edit is net-negative in bytes, then `lint-budget.mjs --bless`.
 - `build-registry.mjs --write` after adding the `@ask` for `join-cut-outcomes.mjs`.
-- Chunk ids `BT1`–`BT21` are unused in `PLAN.md`'s list (`lint-plan-refs.mjs --collisions` shows none).
+- Chunk ids `BT1`–`BT22` are unused in `PLAN.md`'s list (`lint-plan-refs.mjs --collisions` shows none).
 
 ## Honesty
 

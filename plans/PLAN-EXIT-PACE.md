@@ -2,7 +2,7 @@
 
 Drafted 2026-12-02. Chunk prefix `PX*` (checked free with `lint-plan-refs.mjs --collisions`).
 **Status: ACTIVE** — reviewed with Ben 2026-12-02 (R-PX-7, R-PX-9, R-PX-11 ruled in; PX5 approved 2026-12-03). Next: PX5 beside
-PLAN-BIG-TICKET's BT20, then PX1 frozen after BT20 and run after EPL2b's verdict (order: PLAN-BIG-TICKET "Sequence"). Evidence: `pipeline/experiments/EXIT-PACE-FINDINGS.md`
+PLAN-BIG-TICKET's BT22 and BT20, then PX1 frozen after BT20 and run after EPL2b's verdict (order: PLAN-BIG-TICKET "Sequence"). Evidence: `pipeline/experiments/EXIT-PACE-FINDINGS.md`
 (numbers live there, never here).
 
 ## 1. Context / diagnosis
@@ -94,6 +94,9 @@ The scorer runs FIRST: the only gp evidence so far (the noon step-down one-off) 
     bands pooled across the class. The class is counted first; below a size fixed at the freeze it prints
     UNDERPOWERED. A null here does not sink the cross-item cell, nor a cross-item pass vouch for this one;
   - **big-ticket / declared-thesis** stratum: descriptive only (BT6's ≥10m post era was already underpowered).
+  - **after the touch** (desk investigation 2026-12-03, item 12): once today's high has printed at or above the ask the
+    reach odds are spent, and the prototype went blank there and was misread. PX1 scores that state on clearance of
+    the quantity (computed in PX1 itself on PX4's definition, since PX4 runs only after PX1), never as a reach forecast; the prototype now prints a `TODAY` line.
   Frozen after PLAN-BIG-TICKET's BT20 (it changes the freshness the reads use); run after EPL2b's verdict at its
   printed power date. Its verdict is the candidate pass test for `fade-alert` (2027-02-28): the entry is amended
   when PX1 freezes, and a power date after 02-28 is an owner call on that date.
@@ -106,7 +109,8 @@ The scorer runs FIRST: the only gp evidence so far (the noon step-down one-off) 
 - **PX5 the forward pace ledger** (APPROVED, Ben 2026-12-03; proposed 2026-12-02 in answer to his ask for a process
   that gathers orb-class evidence before February). Built beside BT20, before PX1 runs; it stays until BT20's
   `fresh-gap-scaled` entry decides, even if a PX1 null closes this plan. At each positions check it appends, for every held ask, inputs only: the ask, the
-  live ref, last-print age, side gap and hour (no archive read in the flow). k, bands and the read are computed
+  live ref, last-print age, side gap, hour, whether the ask already printed today, and any resting own offer
+  (side, price, filled; PLAN-BIG-TICKET BT22's join computes the flag from it; no archive read in the flow). k, bands and the read are computed
   offline in the join, which also adds the outcome from fills (sold when, at what price, or still resting). Each read is logged before its outcome exists, so it is a forward test by construction. It covers Ben's
   real stretch asks, which the archive cannot (its bands were measured at ask = k), and thin items. No line is
   printed. The hook is an append in `watch-positions.mjs`, which already holds each held item's 5m series and quote
