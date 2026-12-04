@@ -203,7 +203,8 @@ fill model below.
     primary statistic as lower and upper bounds.
   - A max-hour win whose point estimate flips sign under strict is reported FILL-FRAGILE. That is neither a win
     nor a null: EPL1-R's WARN stays to its decide-by.
-  - The final rule is fixed at freeze, after the 2026-12-04 case studies.** Evidence,
+  - The final rule is fixed at freeze, after the 2026-12-04 case studies. EPL2f's reach model replaces max-hour as
+    the primary if its pre-registered confirmation passes.** Evidence,
   post-hoc on Ben's real offers (1,048 with ≥1 hour resting, each scored over its own resting span; script
   `C:\dev\coffer-reports\2026-12-04-fillcal\`):
   - Realised fill was 38%.
@@ -238,6 +239,37 @@ fill model below.
 - **Win** → EPL3 reopens for the bid convention (with the `fadingBidAboveTodaysLow` conflict it already names).
   **Null** → EPL1-R's WARN is deleted with the result, and the 2h band bid stands.
 - Frozen spec, reviewed adversarially before the first run; its own `provisional.json` entry (`join-trail-bid`).
+
+### EPL2f — reach then conversion: the fill model EPL2e scores with (Ben 2026-12-04; before EPL2e's freeze)
+
+A fill is two events: the market reaches the offer's price, then the offer fills. EPL2f models the first on market
+data alone, then the second on Ben's offers. Scratch evidence (post-hoc, `C:\dev\coffer-reports\2026-12-04-fillcal\reach\`):
+- **Per-hour reach.** Target: the hour's extreme 5m average reached a level beyond the hour's average. Data: Ben's
+  184 items, 4.5M item-hour-levels, fitted before 2026-10-15 and scored after.
+  - Item-local excursions (trailing 72h before placement, ≥ 12 hours, shrunk to the EPL2d cell with k = 12) score
+    Brier .106 against the EPL2d cell's .127. The item-clustered interval is below zero, in every price class, side
+    and depth.
+  - A calibration step on top adds nothing material.
+- **Hours combine as a max.** Realised reach persists from hour to hour. The max over hours beats both independence
+  (EF1) and a persistence chain at every rest length measured, 1–12h.
+- **Conversion is not yet measured cleanly.** 1h windows skip the placement hour and run past a cancel. It is
+  re-measured on 5m data over each offer's exact resting span.
+- **5m coverage.** About a third of 5m buckets were missing: routine reads fetch only the newest buckets. The API
+  serves old /5m, and `backfill-archive.mjs --grain 5m` repairs the holes (run 2026-12-04).
+
+**Pre-registered confirmation (fixed 2026-12-04, before the run).** It runs on items never in Ben's offers: a seeded
+random 150 from EPL2d's universe. Their hours from 2026-10-15 on are scored with the settings above unchanged.
+- Confirmed iff the per-hour Brier of the reach source minus the EPL2d cell's has an item-clustered 95% interval below
+  zero (2,000 draws, seed 20261204).
+- Reported beside it, deciding nothing: the max-vs-independence result on the same items.
+- Confirmed → the reach part ships as specified. Not confirmed → EPL2e keeps max-hour on the EPL2d cell.
+
+**Build after confirmation.**
+- `pipeline/lib/market/reachfill.mjs` (pure): item-local excursions, per-hour reach, exposure reach (the max), and the
+  conversion step once its form is measured.
+- The conversion form is chosen post-hoc on Ben's offers and labelled as such. EPL2e keeps strict and EF1 as its bounds.
+- `expectedfill.mjs` and `fillmodel.mjs` stay byte-identical: frozen EPL2b imports them, and
+  `pipeline/.cache/fill-model.json` is never rewritten (its sha256 is frozen into EPL2b).
 
 ### EPL2b — the exit side, relative and conditional (Ben 2026-11-30; runs whatever EPL2 finds)
 
