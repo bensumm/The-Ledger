@@ -196,10 +196,33 @@ fill model below.
   Win = both halves exclude zero above. Secondary (descriptive): the window table (12h vs 24h vs 7-day `dipRef`),
   fill rates per arm, and ≥1m items as their own cell (EPL2's big-ticket pair lost in both eras: no pooled win
   carries to big tickets).
-- **Fill model: EF1's expected-fill mode is the primary, the strict rule a comparator.** EPL2d won: an hourly
-  average under-counts fills, and the strict rule only fills a deep bid when a whole hour's average crosses it,
-  which selects deep fills on large drops. EPL2's null used the strict rule, so a labelled POST-HOC re-run of EPL2
-  under the expected-fill mode is worth printing beside it (decides nothing; a new registration needs fresh data).
+- **Fill model (amended pre-data 2026-12-04, flagged to Ben for veto): the primary is "max-hour" (the
+  per-hour EF1 cell probability of the single likeliest hour in the rest window, i.e. hours fully dependent), in
+  its own module (`expectedfill.mjs` stays byte-identical: frozen EPL2b imports it).
+  - Strict (biased against depth) and EF1 as built (hours independent, biased toward depth) print the same
+    primary statistic as lower and upper bounds.
+  - A max-hour win whose point estimate flips sign under strict is reported FILL-FRAGILE. That is neither a win
+    nor a null: EPL1-R's WARN stays to its decide-by.
+  - The final rule is fixed at freeze, after the 2026-12-04 case studies.** Evidence,
+  post-hoc on Ben's real offers (1,048 with ≥1 hour resting, each scored over its own resting span; script
+  `C:\dev\coffer-reports\2026-12-04-fillcal\`):
+  - Realised fill was 38%.
+  - Strict 1h and 5m-touch under-count: about 10%. An own best-price offer keeps the bucket average from crossing,
+    so these rules penalise depth most (deep buys: 4% predicted vs 31% realised).
+  - EF1 over-counts, and the error grows with exposure: 51% overall, and 78% vs 48% on offers resting 8–24h.
+  - Max-hour lands at 40%, and 29% vs 31% on deep buys. It is still generous at or below p25 (35% vs 25%), so
+    agreement with strict is what makes the win conservative.
+  - Touch→fill is symmetric: buys 86%, sells 89%.
+  - The max-hour pick is post-hoc on those offers. Disclosed: the offer set includes 96 offers placed after
+    2026-12-02 13:00Z, so archive bars in EPL2e's window were read for fill checks. No EPL2e arm outcome was
+    computed.
+- **EPL2 POST-HOC re-run (2026-12-04, decides nothing):**
+  - The strict rule reproduced the post era exactly. The pre era no longer reproduces (+0.10% vs the registered
+    +0.22%): the prune removed the volume window its first 30-day block needs.
+  - Under EF1 p25 won by about +9%, entirely from p25's fill rate inflating from 22% to 80%. Unreadable, for the
+    reason above.
+  - The ≥1m cell was empty: EPL2's 20k/d volume floor admits no big ticket. **EPL2e's ≥1m cell needs its own
+    universe floor (e.g. daily gp flow), fixed at freeze, or it repeats that gap.**
 - **Brief post-hoc look (2026-12-04, scratch, not this test):** the 20 big tickets of that day's scan, hourly
   decisions over the 30 days before 2026-12-03 (pre-era, so this registration's data stays unseen). The 2h bid
   sat over the trailing-24h low most hours, often by more than a big ticket's net. Under the strict 1h rule, net
@@ -217,6 +240,10 @@ fill model below.
 - Frozen spec, reviewed adversarially before the first run; its own `provisional.json` entry (`join-trail-bid`).
 
 ### EPL2b — the exit side, relative and conditional (Ben 2026-11-30; runs whatever EPL2 finds)
+
+**Reading note (2026-12-04, code frozen):** the secondary's `expectedRoundTrip` over-counts fills on rests of 8h or
+more (EPL2e's fill-model evidence), so a "not fill-fragile" result there is optimistic. Read the strict primary
+first.
 
 Anchor: **Masori body 52,700,001→54,805,601** (2026-11-30). `verify-pick` said NOT NOW because the ask printed on 2 of
 13 peak-window days. The 14-day window started at a trough of a ~45–59m oscillation that has run since 10-22. Both
