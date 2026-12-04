@@ -8,6 +8,19 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-04 — verify verdicts logged (SCP1) and the forward pace ledger (PX5) (no APP_VERSION bump: pipeline-only)
+
+Both loggers collect evidence only from the day they ship, and both feed tests due 2027-02-28, so they went in
+ahead of the BT sequence. `verify-pick` now appends one `verify` row per pick to `suggestions.jsonl`: the status,
+every rule's result (a failed warning rule records `warn`), the numeric inputs behind them, the ask-reach decay and
+fade reads at the ask, and every resting own offer on the item from the live RuneLite log. Stdout is unchanged.
+These rows are verdicts, not suggestions, so `readSuggestionLines` skips them unless asked; no existing joiner can
+attribute a fill to one. The `ask-reach-decay` note gets its provisional entry, decided by SCP2's decay cell.
+`watch-positions` appends one input row per resting held ask per pass to `pipeline/.cache/pace-ledger.jsonl`
+(`lib/timing/paceledger.mjs`): the ask, the live trio and print ages, the gap, the hour, whether the ask printed
+today, and the resting own offers. It prints nothing. `experiments/pace-ledger-join.mjs` folds the rows into ask
+episodes and joins each to its fills outcome; k, the bands and the read itself stay with PX1/PX2.
+
 ## 2026-12-03 — desk-session fixes: value lane in the digest, --nights shortfall said, anchor hint, pace prototype TODAY line (no APP_VERSION bump: pipeline-only)
 
 From the 2026-12-03 investigation brief (items 12–14 and 16). `--digest` printed "no candidates" while value rows

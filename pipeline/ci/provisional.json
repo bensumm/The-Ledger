@@ -155,5 +155,14 @@
       "pipeline/lib/loop/pace.mjs",
       "pipeline/lib/loop/tick.mjs"
     ]
+  },
+  {
+    "id": "ask-reach-decay",
+    "decideBy": "2027-02-28",
+    "passTest": "PLAN-SCAN-PRECISION SCP2's decay cell (verify rows carry askReachDecay at the ask) shows the note separates PASS outcomes beyond day-count reach; otherwise delete the note (askReachDecay, askReachDecayNote and their render sites)",
+    "files": [
+      "pipeline/lib/market/hourly-lmh.mjs",
+      "js/windowread.mjs"
+    ]
   }
 ]

@@ -22,7 +22,8 @@
  *     automating GE interaction is botting and bannable. It tells you WHEN to act; you click.
  *   - READ-ONLY w.r.t. the MARKET and POSITIONS: it never places/cancels a GE offer and never writes
  *     fills.json / positions.json / any market file. It DOES append each read to the analytics
- *     suggestions.jsonl ledger (O1) — a passive record of what was recommended, not a market action.
+ *     suggestions.jsonl ledger (O1) — a passive record of what was recommended, not a market action —
+ *     and each resting held ask to pipeline/.cache/pace-ledger.jsonl (PX5, lib/timing/paceledger.mjs).
  *   - No reimplemented quote/tax/regime/momentum math — ALL of it is js/quotecore.js.
  *
  * POSITION = any committed capital (Ben's definition): held inventory PLUS every active GE offer — a
@@ -67,6 +68,7 @@ import { windowStats, quantLow, quantHigh, touchedDays, reachedDays, recencySpli
 import { estimatePair, asymEstimate, estConfLean, dayHighFrom5m, SELL_TOP_MODELS } from '../lib/signal/estimators.mjs';   // RC-S1 (PLAN-REACHABILITY-CONSOLIDATION): the reachRelief-family estSell + asym pair, co-logged beside depthExit/reachable for the head-to-head; PC3 — SELL_TOP_MODELS validates --est-sell
 import { FLIP_NICHES } from '../../js/flip-niches.mjs';   // RC-S1: the neutral band thesis for the held-lot est/asym shadow (same convention as quote-items --positions)
 import { blindWarningLine } from '../lib/reconstruct/logblind.mjs'; // LH2 restart-blindness header line
+import { paceRows, appendPaceLedger } from '../lib/timing/paceledger.mjs';   // PX5 forward pace ledger (inputs only)
 import { reachRelief, askReachFactor } from '../lib/signal/estimators.mjs'; // PLAN-LIQUIDITY-REACH: size/liquidity-conditioned ask-reach relief on a held lot
 import { resolve, loadPipelineConfig } from '../lib/market/compose.mjs';   // PC1 — the flag>config>default precedence resolver (routes --est-sell here)
 import { loadState, saveState, computeDeltas, advanceState, convictionGate, undeclaredPrompt, ALERT_PERSIST_MS, marginBudgetNote } from '../lib/thesis/watchstate.mjs'; // V1 cross-pass memory + V4/V7 conviction gating; PB-COPILOT-1 margin-reduction budget
@@ -395,7 +397,7 @@ async function buildItem({ id, name, qty, avgCost, buyTs, fillTs = null, episode
   const lotValue = held ? qty * avgCost : null;
   // V3 lot-context: buyTs (oldest lot's buy time, unix s) enables the entry-age softening;
   // askFilling is set later in main() once the live asks are known (needs both this row + asks).
-  return { id, name, qty, avgCost, buyTs: buyTs ?? null, fillTs: fillTs ?? buyTs ?? null, episodeTs: episodeTs ?? null, held, row, cls, meta, be, lotValue, ts5m: inp.ts5m, ts6h: inp.ts6h, ts1h: inp.ts1h, askFilling: false };
+  return { id, name, qty, avgCost, buyTs: buyTs ?? null, fillTs: fillTs ?? buyTs ?? null, episodeTs: episodeTs ?? null, held, row, cls, meta, be, lotValue, ts5m: inp.ts5m, ts6h: inp.ts6h, ts1h: inp.ts1h, latest: inp.latest ?? null, askFilling: false };
 }
 
 // V3 lot-context for momVerdict's Gate-D softening — { buyTs, askFilling } off a built held item.
@@ -695,6 +697,7 @@ async function main() {
     const ask = asks.find(a => a.item === it.id);
     it.askFilling = !!(ask && ask.qty > 0 && it.row.quickSell != null && ask.offer > it.row.quickSell);
   }
+  if (!TARGETS_ONLY) appendPaceLedger(paceRows({ held, offers: [...asks, ...bids, ...noise] }));   // PX5: inputs only, nothing printed
 
   // V1/V4 cross-pass memory + CONVICTION GATING — computed HERE (before the headline) so each held
   // item carries its arm-then-confirm decision (it.gate) into both the alert list and the notes.

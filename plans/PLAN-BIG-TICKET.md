@@ -426,8 +426,8 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
 1. **BT10**, then prove from worktrees that EPL2b's and EPL2c's FROZEN-AT lines still read "matches". Separately, a
    pass/delete decision on the three provisionals due 2026-12-31 (`pressure-band`, `probes`, `reach-surface-asks`);
    they belong to neither plan, and CI fails from 01-01 without it.
-2. **BT22** (own-offer prints), **BT21's measurement** (both formulas), then **BT20**, with **PX5** (the forward
-   pace ledger) built beside them: its rows accrue only from its build date, and it logs BT22's flag.
+2. **BT22** (own-offer prints), **BT21's measurement** (both formulas), then **BT20**. **PX5** (the forward pace
+   ledger) and PLAN-SCAN-PRECISION's SCP1 shipped 2026-12-04, ahead of them: rows accrue only from the build date.
 3. **BT19-M** on the archive, with **BT8's replay** and its two strata (it also decides `falling-skip-log`,
    2027-01-25).
 4. **PX1 frozen** (after BT20, which changes the freshness its reads use).

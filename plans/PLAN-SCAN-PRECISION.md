@@ -40,7 +40,7 @@ one sweep: leads, not findings.
   `bidPullingAway` via `hourProfile` (`:207`). `fadeEntryRead` (`hourly-lmh.mjs:114`) is unchecked too.
 - The `verify-pick` entry's pass test cites "the owner's fail list", which is written nowhere (only
   `provisional.json` and a comment at `verify-pick.mjs:151`).
-- verify-pick logs nothing to `suggestions.jsonl`, so no verdict can be scored against what followed.
+- verify-pick logged nothing to `suggestions.jsonl`, so no verdict could be scored against what followed (SCP1 fixes it).
 
 **Already measured, not reopened:** EPL2 (2026-12-02): a bid at p25 of 14 daily lows filled 21% against the band
 bid's 69%, with no edge. One deep fill does not overturn a rate (brief item 4).
@@ -72,7 +72,7 @@ profile is consumed; price labels go where the quote line is built.
 
 - **SCP0 — the fail list (Ben).** The conditions under which a pick must never be pitched, written once in
   verify-pick's header; the `verify-pick` entry's pass test points at it. No code.
-- **SCP1 — log every verdict.** verify-pick appends one row per pick (script `verify`): status, every rule's result
+- **SCP1 — log every verdict** (SHIPPED 2026-12-04; rows also carry `decay` and `fade` for SCP2's two note cells). verify-pick appends one row per pick (script `verify`): status, every rule's result
   including warnings and unknowns, the pair, the live trio, any resting own offer (side, price, filled; the join
   computes BT22's flag, so SCP1 need not wait for BT22). Same commit: a `provisional.json` entry
   `ask-reach-decay` (decide-by 2027-02-28, pass test = SCP2's decay cell; otherwise delete the note). Files:

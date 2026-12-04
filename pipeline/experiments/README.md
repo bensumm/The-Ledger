@@ -489,3 +489,6 @@ RESULTS; inform-only, gates nothing.
   A `TODAY` line says whether the ask already printed (then the read is spent and only `--qty` clearing
   remains); a checkpoint with fewer than 5 not-yet-reached days prints `n/a`, not a base.
   Numbers and corrections: `EXIT-PACE-FINDINGS.md`. Reach, not fill; gates nothing.
+- `pace-ledger-join.mjs` — PX5's offline half (`plans/PLAN-EXIT-PACE.md`): folds `pipeline/.cache/pace-ledger.jsonl`
+  into ask episodes and joins each to its fills.json outcome (sold / cancelled / resting). Run
+  `node pipeline/experiments/pace-ledger-join.mjs [--json]`. k, bands and the pace read are PX1/PX2's; gates nothing.

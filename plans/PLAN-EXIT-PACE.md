@@ -1,8 +1,8 @@
 # PLAN-EXIT-PACE — tell Ben when a held ask is off pace, and what a missed ask means overnight
 
 Drafted 2026-12-02. Chunk prefix `PX*` (checked free with `lint-plan-refs.mjs --collisions`).
-**Status: ACTIVE** — reviewed with Ben 2026-12-02 (R-PX-7, R-PX-9, R-PX-11 ruled in; PX5 approved 2026-12-03). Next: PX5 beside
-PLAN-BIG-TICKET's BT22 and BT20, then PX1 frozen after BT20 and run after EPL2b's verdict (order: PLAN-BIG-TICKET "Sequence"). Evidence: `pipeline/experiments/EXIT-PACE-FINDINGS.md`
+**Status: ACTIVE** — reviewed with Ben 2026-12-02 (R-PX-7, R-PX-9, R-PX-11 ruled in; PX5 approved 2026-12-03). PX5 shipped
+2026-12-04 (rows accruing). Next: PX1 frozen after BT20 and run after EPL2b's verdict (order: PLAN-BIG-TICKET "Sequence"). Evidence: `pipeline/experiments/EXIT-PACE-FINDINGS.md`
 (numbers live there, never here).
 
 ## 1. Context / diagnosis
@@ -106,7 +106,7 @@ The scorer runs FIRST: the only gp evidence so far (the noon step-down one-off) 
 - **PX3 the position line.** Intraday `ON/OFF PACE` and evening `CARRY near|mid|far`, each with the step
   target per R-PX-4.
   Provisional entry in the same commit. Files: `watch-positions.mjs`, `quote-items.mjs`, `provisional.json`.
-- **PX5 the forward pace ledger** (APPROVED, Ben 2026-12-03; proposed 2026-12-02 in answer to his ask for a process
+- **PX5 the forward pace ledger** (SHIPPED 2026-12-04: `lib/timing/paceledger.mjs` + `experiments/pace-ledger-join.mjs`; APPROVED, Ben 2026-12-03; proposed 2026-12-02 in answer to his ask for a process
   that gathers orb-class evidence before February). Built beside BT20, before PX1 runs; it stays until BT20's
   `fresh-gap-scaled` entry decides, even if a PX1 null closes this plan. At each positions check it appends, for every held ask, inputs only: the ask, the
   live ref, last-print age, side gap, hour, whether the ask already printed today, and any resting own offer

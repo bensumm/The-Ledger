@@ -152,7 +152,7 @@ One line per file; `git ls-files` is the truth, this is the purpose index. A mod
 - `reverse-flip-state.json` — tracked declared reverse-flip cycle store (`state` holding, awaiting-rebuy, rebuy-armed; `declare-reverse-flip.mjs`; 30-day TTL; ships `[]`); scheduling bookkeeping, not ownership truth
 - `ignored-items.json` — tracked quarantine `{_doc, items, greenlisted}`: items dropped from derived merch views while their raw events stay in `fills.json`; a `greenlisted` entry (id, price +-3%, ts +-6h) surfaces one transaction as a real flip; read by `pipeline/lib/ignored.mjs`; the app's Ignore tab edits `items` via the GitHub API but never applies the filter
 - `pipeline/pipeline-config.json` — OPTIONAL, absent by default: pipeline-wide defaults (`mode`, `volSource`, `sellModel`, `phaseRescue`) in the middle of `compose.mjs` `resolve()` (CLI flag > this file > fallback); do not commit one just to have it
-- `suggestions.jsonl` — tracked append-only ledger of every emitted recommendation (`suggestlog.mjs`; the header there is the one home of the lean-field schema and data caveats; bounded to the current month, completed months roll out via `rotateLedger`); also holds per-niche admission-exclusion aggregate lines that carry no `itemId`
+- `suggestions.jsonl` — tracked append-only ledger of every emitted recommendation (`suggestlog.mjs`; the header there is the one home of the lean-field schema and data caveats; bounded to the current month, completed months roll out via `rotateLedger`); also holds per-niche admission-exclusion aggregate lines that carry no `itemId`, and verify-pick's `verify` rows (`readSuggestionLines` skips them unless asked)
 - `pipeline/suggestions-archive/` — gitignored completed-month `suggestions-YYYY-MM.jsonl` (read with the active file via `readSuggestionLines`, which every full-history reader must use); not committed or published (size), so rolled months exist on one disk only
 - `screen.json` — the published opportunity screen the Scan tab renders (`screen-flip-niches.mjs`, published to the repo root by default; `--no-publish` opts out; file write only, never a commit): rows `{id, cells}`, a pre-rendered `html` per flip-niche, an optional `analysis` blurb set by `set-scan-analysis.mjs`
 - `PLAN.md` — executor rules and the shipped-sha table rule 9 checks; `CHANGELOG.md` — shipped changes and why; `CLAUDE.md` — operating instructions; `LICENSE`
@@ -190,7 +190,7 @@ One line per file; `git ls-files` is the truth, this is the purpose index. A mod
 - `pipeline/commands/declare-owned.mjs` — sole agent-writer of `owned-items.json` (`seed`, `classify`, `list`); `COFFER_OWNED_PATH`/`COFFER_FILLS_PATH` env overrides are for the round-trip test only
 - `pipeline/commands/declare-reverse-flip.mjs` — sole agent-writer of `reverse-flip-state.json` (`set`, `advance`, `clear`, `list`; `beRebuy = soldEach - tax(soldEach)`); `COFFER_REVERSE_FLIP_PATH` is for tests only
 - `pipeline/commands/derive-cash.mjs` — bare derives idle cash from the anchor; `<amount>` overwrites the anchor
-- `pipeline/commands/verify-pick.mjs` — named FAIL rules over `read-window-range.mjs --json` plus a full-day read, one verdict line per `item@bid:ask[@flip-niche]`; `--scan [N]` checks the last screen dump's digest and lane rows
+- `pipeline/commands/verify-pick.mjs` — named FAIL rules over `read-window-range.mjs --json` plus a full-day read, one verdict line per `item@bid:ask[@flip-niche]`; `--scan [N]` checks the last screen dump's digest and lane rows; logs one `verify` row per pick
 - `pipeline/commands/read-window-range.mjs` — time-of-day range read: bid/ask reach and placement in an hour window, `--profile` diurnal dip/peak, `--trajectory`/`--lookback`, `--hourly [--days N]`, `--pressure`, `--json`; descriptive and inform-only; `fold:` line reuses `estimatePair`
 - `pipeline/commands/read-trajectory.mjs` — one-word preset that re-execs `read-window-range.mjs --trajectory`
 - `pipeline/commands/read-buy-limits.mjs` — buy-limit read (limit, bought this 4h window, remaining, when it frees) off `fills.json` and the mapping; no market fetch
@@ -284,6 +284,7 @@ One line per file; `git ls-files` is the truth, this is the purpose index. A mod
 - `pipeline/lib/thesis/ownfill.mjs` — BT18 provisional own-fill-not-break rule (a deep bid that fills becomes the latest instasell print)
 - `pipeline/lib/thesis/watchstate.mjs` — pure cross-pass temporal memory for `watch-positions.mjs` (`loadState`/`saveState`, `convictionGate`, `pathPersistence`)
 - `pipeline/lib/timing/cyclewatch.mjs` — cycle-expectation loop logic behind `watch-positions.mjs --cycle`
+- `pipeline/lib/timing/paceledger.mjs` — PX5 forward pace ledger: one input row per resting held ask per watch pass to `pipeline/.cache/pace-ledger.jsonl` (gitignored); prints nothing; read by `pace-ledger-join.mjs`
 - `pipeline/lib/timing/staleexit.mjs` — stale declared-exit read for a held lot (inform-only)
 - `pipeline/lib/timing/statetransition.mjs` — YP2 "WATCH CLOSELY" transition flag
 - `pipeline/lib/timing/velocity.mjs` — velocity classification off measured round-trip hold time

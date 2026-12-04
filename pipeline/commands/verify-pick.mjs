@@ -12,7 +12,9 @@ import { API, jget, loadMapping, fetchLatest, fetchTs, cachedAgeToken } from '..
 import { parseGp } from '../lib/render/cli.mjs';
 import { ageMin, STALE_MIN } from '../lib/render/last-report-rows.mjs';
 import { limitWindow, buysByItem } from '../lib/capital/limits.mjs';
-import { LOG_DIR } from '../lib/reconstruct/offers.mjs';
+import { LOG_DIR, readOfferRows, offersSnapshot } from '../lib/reconstruct/offers.mjs';
+import { logSuggestions } from '../lib/render/suggestlog.mjs';
+import { askReachDecay, fadeEntryRead } from '../lib/market/hourly-lmh.mjs';
 import { regenerate } from './sync-fills.mjs';
 import { windowStats, hourProfile, reachMargin, reachMarginTrigger, recencySplit, RECENT_NIGHTS, floorCeilingTrack, formatFloorCeiling } from '../../js/windowread.mjs';
 import { breakEven, QUICK_FRESH_MIN, isBigTicketUnit } from '../../js/quotecore.js';
@@ -198,7 +200,38 @@ export function formatWhy(f) {
   ].map(s => '    ' + s).join('\n');
 }
 
-export function fieldsFrom({ name, bid, ask, niche = null, trio, series, latest, limit, bond = false, deep = null, now = new Date() }) {
+// SCP1 (PLAN-SCAN-PRECISION): one ledger row per verdict, inputs only; schema in suggestlog.mjs "VERIFY ROWS".
+// A rule reads 'warn' when a WARN_RULES rule fails, so the row keeps the gate/warn split it was judged under.
+const r1 = n => fin(n) ? Math.round(n * 10) / 10 : null;
+const legRow = l => l ? { hit: l.hit ?? null, n: l.n ?? null, recentHit: l.recency?.recentHit ?? null, recentDays: l.recency?.recentDays ?? null,
+  stale: l.recency?.staleOptimistic ?? null, trend: l.rm?.trend ?? null, cushionNow: l.rm?.cushionNow ?? null,
+  paceLive: l.rm?.pace?.liveNow ?? null, paceMedian: l.rm?.pace?.medianAtHour ?? null } : null;
+export function verifyEntry(f, j, { ownOffers = null } = {}) {
+  const rules = Object.fromEntries(RULES.map(r => { const x = r(f); return [r.name, x.fail ? (WARN_RULES.has(r) ? 'warn' : 'fail') : x.unknown ? 'unknown' : 'ok']; }));
+  const pk = f.peak;
+  return {
+    itemId: f.itemId, mode: f.niche ?? null, bid: f.bid, ask: f.ask, be: f.be ?? null, net: f.net ?? null, maxBuy: f.maxBuy ?? null,
+    status: j.status, warned: j.warns.length > 0, rules,
+    live: f.live ? { low: f.live.low, high: f.live.high, lowAgeMin: r1(f.live.lowAgeMin), highAgeMin: r1(f.live.highAgeMin) } : null,
+    todayLow: f.day?.todayLow ?? null, day: f.day ? { bid: legRow(f.day.bid), ask: legRow(f.day.ask) } : null,
+    peak: pk ? { resolved: !!pk.resolved, window: pk.resolved ? [pk.window.start, pk.window.end] : null, level: pk.level ?? null, gap: pk.gap ?? null,
+      rarelyPrints: pk.rarelyPrints ?? null, bid: legRow(pk.bid), ask: legRow(pk.ask) } : null,
+    fold: f.fold ? { estSell: f.fold.estSell ?? null, listAt: fin(f.fold.estSellForward) ? Math.round(f.fold.estSellForward) : null } : null,
+    limitLeft: f.limit?.remaining ?? null,
+    decay: f.decay ? { fracs: f.decay.perDay.map(d => fin(d.frac) ? Math.round(d.frac * 1000) / 1000 : null), decaying: f.decay.decaying } : null,
+    fade: f.fade ? { trigger: f.fade.trigger, hours: f.fade.hours } : null,
+    ...(ownOffers ? { ownOffers } : {}),
+  };
+}
+// Every resting own offer on the item from the live RuneLite log ([] = none); null when the log is unreadable.
+function readOwnBook() { try { return fs.existsSync(LOG_DIR) ? offersSnapshot(readOfferRows()).offers : null; } catch { return null; } }
+export const ownOffersOn = (book, itemId) => book && book.filter(o => o.itemId === itemId).map(o => ({ side: o.side, price: o.price, qty: o.qty, filled: o.filled, placedTs: o.placedTs }));
+function logVerdicts(rows, params) {
+  const book = readOwnBook();
+  logSuggestions('verify', { params: { ...params, warnRules: RULES.filter(r => WARN_RULES.has(r)).map(r => r.name) } }, rows.filter(x => x.f.itemId != null).map(({ f, j }) => verifyEntry(f, j, { ownOffers: ownOffersOn(book, f.itemId) })));
+}
+
+export function fieldsFrom({ itemId = null, name, bid, ask, niche = null, trio, series, latest, limit, bond = false, deep = null, now = new Date() }) {
   const ageMin = t => fin(t) ? (now / 1000 - t) / 60 : null;
   const live = latest && { low: latest.low ?? null, high: latest.high ?? null, lowAgeMin: ageMin(latest.lowTime), highAgeMin: ageMin(latest.highTime) };
   const isStale = age => !(fin(age) && age <= QUICK_FRESH_MIN);
@@ -212,11 +245,14 @@ export function fieldsFrom({ name, bid, ask, niche = null, trio, series, latest,
   const trioLeg = (l, hit) => l ? { hit, n: l.nDays, recency: l.recency, rm: l.reachMargin } : null;
   const pk = trio?.windowScored?.peak;
   return {
-    name, bid, ask, niche, bond, base: isBigTicketUnit(bid) ? baseRange(deep, latest) : null, be: breakEven(bid), net: netMargin(bid, ask), maxBuy: trio?.exit?.maxBuy, live, fold: trio?.fold ?? null, limit, seriesCachedAgeMs: trio?.seriesCachedAgeMs ?? null,
+    itemId, name, bid, ask, niche, bond, base: isBigTicketUnit(bid) ? baseRange(deep, latest) : null, be: breakEven(bid), net: netMargin(bid, ask), maxBuy: trio?.exit?.maxBuy, live, fold: trio?.fold ?? null, limit, seriesCachedAgeMs: trio?.seriesCachedAgeMs ?? null,
     track: st ? formatFloorCeiling(floorCeilingTrack(st.days, { forming: st.forming }), fmt) : null,
     day: st && { bid: dayLeg('bid', bid), ask: dayLeg('ask', ask), todayLow: st.forming?.low ?? null },
     peak: trio ? { resolved: trio.window?.resolvedFrom === 'peak', window: trio.window, level: pk?.level, gap: pk?.user?.gap ?? null, rarelyPrints: trio.exit?.rarelyPrints,
       bid: trioLeg(trio.bid, trio.bid?.touchedDays), ask: trioLeg(trio.ask, trio.ask?.reachedDays) } : null,
+    // SCP1: logged for SCP2's cells only; no rule reads them.
+    decay: series?.length ? askReachDecay(series, { days: 3, ask }) : null,
+    fade: series?.length ? fadeEntryRead(series, { ask, liveLo: live?.low ?? null, liveHi: live?.high ?? null, staleLo: pace?.staleLo ?? true, staleHi: pace?.staleHi ?? true, now }) : null,
   };
 }
 
@@ -243,7 +279,7 @@ async function checkPick(p, { map, buys, latest = fetchLatest, archive = null })
   const or = v => v.catch(() => null);
   const [live, series, trio] = await Promise.all([or(latest(r.id)), or(fetchTs(r.id, '1h')), or(runTrio(r.id, p))]);
   const deep = archive && isBigTicketUnit(p.bid) ? history1h(archive, r.id, series, { days: BASE_LOOKBACK_DAYS + 1 }) : null;
-  return fieldsFrom({ name: r.name, bid: p.bid, ask: p.ask, niche: p.niche, trio, series, latest: live, bond: isBond(r.id), deep,
+  return fieldsFrom({ itemId: r.id, name: r.name, bid: p.bid, ask: p.ask, niche: p.niche, trio, series, latest: live, bond: isBond(r.id), deep,
     limit: buys && limitWindow({ buys: buys.get(r.id) || [], limit: map.byId[r.id]?.limit ?? null }) });
 }
 
@@ -312,6 +348,7 @@ async function runScan(n, opts) {
     return { row, f, j: judge(f) };
   });
   console.log(scanReport(results, opts).join('\n'));
+  logVerdicts(results, { scan: true });
 }
 
 function scanArgs(args) {
@@ -330,11 +367,14 @@ async function main() {
   const picks = args.filter(a => a !== '--why').map(a => a.startsWith('--') ? null : parsePick(a));
   if (!picks.length || picks.includes(null)) { console.error(USAGE); process.exit(1); }
   const map = await loadMapping().catch(() => null), buys = readBuys(), archive = readArchive();
+  const results = [];
   for (const p of picks) {
-    const f = await checkPick(p, { map, buys, archive });
-    console.log(formatLine(f, judge(f)));
+    const f = await checkPick(p, { map, buys, archive }), j = judge(f);
+    console.log(formatLine(f, j));
     if (why) console.log(formatWhy(f));
+    results.push({ f, j });
   }
+  logVerdicts(results, { scan: false });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

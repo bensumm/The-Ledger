@@ -14,7 +14,7 @@
  * group). Each nested shape is built by the reshaper of the same name below, which owns its invariants.
  *
  * PER-ITEM ROW CORE — every item row (the AGGREGATE ROWS class below carries almost none of it)
- *   ts / script / mode / params  unix SECONDS at emit · 'quote'|'screen'|'watch' · the niche as computed then
+ *   ts / script / mode / params  unix SECONDS at emit · 'quote'|'screen'|'watch' ('verify': VERIFY ROWS block) · the niche as computed then
  *              (or null) · the run's params object (screen flags, positions:true, …) or null
  *   itemId     the item; the joiners' key
  *   class      item-type / liquidity label AS COMPUTED THEN — snapshotted, because the classification logic
@@ -140,6 +140,17 @@
  *     admitSkip:'falling' row (dropped before pricing): split on mode, date AND admitSkip.
  *   · grade — absent on all rows before 2026-07-12.
  */
+
+/* VERIFY ROWS (script 'verify', PLAN-SCAN-PRECISION SCP1). verify-pick.mjs appends one row per pick it judges,
+ * built by its verifyEntry: { ts, script, mode (niche), params:{scan, warnRules (the rules that only warned then)}, itemId, bid, ask, be, net, maxBuy, status
+ * ('PASS'|'FAIL'|'UNKNOWN'), warned, rules:{<rule name>: 'ok'|'fail'|'warn'|'unknown'} (warn = a WARN_RULES rule
+ * failed), live:{low,high,lowAgeMin,highAgeMin}, todayLow, day/peak legs {hit,n,recentHit,recentDays,stale,trend,
+ * cushionNow,paceLive,paceMedian}, peak:{resolved,window,level,gap,rarelyPrints}, fold:{estSell,listAt}, limitLeft,
+ * decay:{fracs,decaying} (askReachDecay at the ask), fade:{trigger,hours} (fadeEntryRead), ownOffers? }. ownOffers
+ * is every resting own offer on the item in the LOCAL RuneLite log ([] = none there, so a phone or restart-blind
+ * offer is missed; absent = log unreadable); BT22's
+ * join computes the own-print flag from it. These are verdicts, not suggestions: readSuggestionLines leaves them
+ * out unless asked (includeVerify), so no existing joiner attributes a fill to a verify row. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -236,9 +247,10 @@ export function rotateLedger(now = Date.now(), { ledger = LEDGER, archiveDir = A
 // FULL history (join-outcomes.mjs's F1 calibration join) MUST read through here, not the active file
 // alone — reading LEDGER directly would silently halve the calibration set after the first rotation.
 // Falling-excluded rows (admitSkip 'falling') are left out unless asked for: they were never suggestions, and every
-// existing reader counted the ledger as such. falling-exclusion-study.mjs reads the files directly.
-const FALLING_SKIP = '"admitSkip":"falling"';
-export function readSuggestionLines({ ledger = LEDGER, archiveDir = ARCHIVE_DIR, includeFallingSkips = false } = {}) {
+// existing reader counted the ledger as such. falling-exclusion-study.mjs reads the files directly. Verify rows
+// (header, VERIFY ROWS) are left out the same way; SCP2's scorer asks for them.
+const FALLING_SKIP = '"admitSkip":"falling"', VERIFY_ROW = '"script":"verify"';
+export function readSuggestionLines({ ledger = LEDGER, archiveDir = ARCHIVE_DIR, includeFallingSkips = false, includeVerify = false } = {}) {
   const files = [];
   if (fs.existsSync(archiveDir)) {
     for (const f of fs.readdirSync(archiveDir)) {
@@ -251,7 +263,7 @@ export function readSuggestionLines({ ledger = LEDGER, archiveDir = ARCHIVE_DIR,
   for (const file of files) {
     if (!fs.existsSync(file)) continue;
     for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/))
-      if (line.trim() && (includeFallingSkips || !line.includes(FALLING_SKIP))) out.push(line);
+      if (line.trim() && (includeFallingSkips || !line.includes(FALLING_SKIP)) && (includeVerify || !line.includes(VERIFY_ROW))) out.push(line);
   }
   return out;
 }

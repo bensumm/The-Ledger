@@ -373,6 +373,15 @@ ok('falling-excluded rows are read only on request; every other row is untouched
   } finally { fs.rmSync(t.dir, { recursive: true, force: true }); }
 });
 
+ok('verify rows (SCP1) are read only on request', () => {
+  const rows = [JSON.stringify({ ts: 1, script: 'screen', itemId: 1 }), JSON.stringify({ ts: 2, script: 'verify', itemId: 1, status: 'PASS' })];
+  const t = tmpFixture(rows);
+  try {
+    assert.deepEqual(readSuggestionLines({ ledger: t.ledger, archiveDir: t.archiveDir }), [rows[0]]);
+    assert.deepEqual(readSuggestionLines({ ledger: t.ledger, archiveDir: t.archiveDir, includeVerify: true }), rows);
+  } finally { fs.rmSync(t.dir, { recursive: true, force: true }); }
+});
+
 ok('currentMonthKey is UTC YYYY-MM', () => {
   assert.equal(currentMonthKey(NOW), '2026-07');
   assert.equal(currentMonthKey(Date.parse('2026-01-01T00:00:00Z')), '2026-01');

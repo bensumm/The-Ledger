@@ -4,7 +4,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parsePick, judge, formatLine, formatWhy, fieldsFrom, RULES, noLivePrint, askNeverReached, staleLivePrint, sellEarlyTrigger, bidPullingAway, foldUnderBreakEven,
-  fadingBidAboveTodaysLow, askRarelyReached, noMarginAfterTax, bidAboveMaxBuy, askAbovePeakLevel, staleReach, bidNotTouched, buyLimitSpent, peakWindowMissing, bondFee, noListedLimit, trioArgs, nicheUnfolded, WARN_RULES, dumpRefusal, scanCandidates, scanReport, mapLimit } from '../commands/verify-pick.mjs';
+  fadingBidAboveTodaysLow, askRarelyReached, noMarginAfterTax, bidAboveMaxBuy, askAbovePeakLevel, staleReach, bidNotTouched, buyLimitSpent, peakWindowMissing, bondFee, noListedLimit, trioArgs, nicheUnfolded, WARN_RULES, dumpRefusal, scanCandidates, scanReport, mapLimit, verifyEntry, ownOffersOn } from '../commands/verify-pick.mjs';
 import { breakEven, maxBuyForExit, QUICK_FRESH_MIN } from '../../js/quotecore.js';
 import { netMargin } from '../../js/money-math.js';
 
@@ -195,6 +195,28 @@ ok('fieldsFrom reads the trio and scores the full local day, hour 23 included', 
 });
 for (const [name, o] of [['trio', { trio: null }], ['series', { series: null }], ['points in the series', { series: [] }], ['latest', { latest: null }], ['limit', { limit: null }]])
   ok(`fieldsFrom with no ${name}: never PASS, never throws`, () => { assert.notEqual(judge(fieldsFrom({ ...inputs, ...o })).status, 'PASS'); });
+ok('SCP1 verifyEntry: every rule recorded, a warning recorded without changing status', () => {
+  const f = base({ itemId: 7, niche: 'band', peak: peak({ gap: 20 }) }), j = judge(f), e = verifyEntry(f, j);
+  assert.equal(j.status, 'PASS'); assert.equal(e.status, 'PASS'); assert.equal(e.warned, true);
+  assert.deepEqual(Object.keys(e.rules), RULES.map(r => r.name));
+  assert.equal(e.rules.askAbovePeakLevel, 'warn'); assert.equal(e.rules.noMarginAfterTax, 'ok');
+  assert.deepEqual([e.itemId, e.mode, e.bid, e.ask, e.peak.window, e.fold.listAt], [7, 'band', 1000, 1100, [18, 22], 1085]);
+  assert.ok(!('ownOffers' in e), 'absent when the book was unreadable');
+  const g = base({ itemId: 7, maxBuy: 999 }), eg = verifyEntry(g, judge(g), { ownOffers: [] });
+  assert.equal(eg.status, 'FAIL'); assert.equal(eg.rules.bidAboveMaxBuy, 'fail'); assert.deepEqual(eg.ownOffers, []);
+  const u = verifyEntry({ itemId: 1, bid: 1, ask: 2 }, judge({ bid: 1, ask: 2 }));
+  assert.equal(u.status, 'UNKNOWN'); assert.equal(u.live, null); assert.equal(u.decay, null);
+});
+ok('SCP1 ownOffersOn keeps only that item; a null book stays null', () => {
+  const book = [{ itemId: 7, side: 'buy', price: 990, qty: 5, filled: 1, placedTs: 1, slot: 2, item: 'x' }, { itemId: 8, side: 'sell', price: 1, qty: 1, filled: 0, placedTs: 2 }];
+  assert.deepEqual(ownOffersOn(book, 7), [{ side: 'buy', price: 990, qty: 5, filled: 1, placedTs: 1 }]);
+  assert.deepEqual(ownOffersOn(book, 9), []); assert.equal(ownOffersOn(null, 7), null);
+});
+ok('fieldsFrom carries the item id and the decay/fade reads for the log', () => {
+  const f = fieldsFrom({ ...inputs, itemId: 42 });
+  assert.equal(f.itemId, 42); assert.equal(typeof f.decay.decaying, 'boolean'); assert.ok(f.fade === null || 'trigger' in f.fade);
+  assert.equal(fieldsFrom({ ...inputs, series: [] }).decay, null);
+});
 ok('an exit with no profitable buy is null, a missing exit block undefined', () => {
   assert.equal(fieldsFrom({ ...inputs, trio: { ...trio, exit: { maxBuy: null } } }).maxBuy, null);
   assert.equal(fieldsFrom({ ...inputs, trio: { ...trio, exit: undefined } }).maxBuy, undefined);

@@ -2,7 +2,7 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 18455,
-    "README.md": 77151,
+    "README.md": 77482,
     "PLAN.md": 6064,
     "pipeline/MONITORING.md": 62869,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -23,7 +23,7 @@
     ".claude/skills/scan/SKILL.md": 28953,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
-    "docs/BACKLOG.md": 11087
+    "docs/BACKLOG.md": 11357
   },
   "allowances": [
     {
@@ -60,6 +60,27 @@
       "to": 74685,
       "reason": "owner 2026-12-02: cache-warm installer command corrected to the live 105-min tick",
       "date": "2026-12-02"
+    },
+    {
+      "file": "docs/BACKLOG.md",
+      "from": 11087,
+      "to": 11357,
+      "reason": "Ben 2026-12-04: 2026-12-04 session-report decision line",
+      "date": "2026-12-04"
+    },
+    {
+      "file": "README.md",
+      "from": 77151,
+      "to": 77264,
+      "reason": "Ben 2026-12-04 (cap extension approved): SCP1 registry entries for verify rows",
+      "date": "2026-12-04"
+    },
+    {
+      "file": "README.md",
+      "from": 77264,
+      "to": 77482,
+      "reason": "Ben 2026-12-04 (cap extension approved): PX5 registry entry",
+      "date": "2026-12-04"
     }
   ]
 }
