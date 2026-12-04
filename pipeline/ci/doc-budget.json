@@ -23,7 +23,7 @@
     ".claude/skills/scan/SKILL.md": 28953,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
-    "docs/BACKLOG.md": 11357
+    "docs/BACKLOG.md": 11713
   },
   "allowances": [
     {
@@ -80,6 +80,13 @@
       "from": 77264,
       "to": 77482,
       "reason": "Ben 2026-12-04 (cap extension approved): PX5 registry entry",
+      "date": "2026-12-04"
+    },
+    {
+      "file": "docs/BACKLOG.md",
+      "from": 11357,
+      "to": 11713,
+      "reason": "Ben 2026-12-04: PX5 rolling-24h idea line (owner-requested note, cap extension approved)",
       "date": "2026-12-04"
     }
   ]
