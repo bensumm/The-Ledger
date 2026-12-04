@@ -2,9 +2,9 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 18221,
-    "README.md": 76050,
+    "README.md": 76269,
     "PLAN.md": 6064,
-    "pipeline/MONITORING.md": 62869,
+    "pipeline/MONITORING.md": 63939,
     "pipeline/FILLS-PIPELINE.md": 74685,
     "docs/ARCHITECTURE.md": 18712,
     "docs/FLOW.md": 15498,
@@ -20,7 +20,7 @@
     ".claude/skills/morning/SKILL.md": 15550,
     ".claude/skills/overnight/SKILL.md": 16944,
     ".claude/skills/positions/SKILL.md": 19438,
-    ".claude/skills/scan/SKILL.md": 28502,
+    ".claude/skills/scan/SKILL.md": 28547,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
     "docs/BACKLOG.md": 11943
@@ -94,6 +94,55 @@
       "from": 11713,
       "to": 12037,
       "reason": "Ben 2026-12-04: reachFold retirement decision line (owner-requested)",
+      "date": "2026-12-04"
+    },
+    {
+      "file": "README.md",
+      "from": 76050,
+      "to": 76270,
+      "reason": "Ben 2026-12-04: BT22",
+      "date": "2026-12-04"
+    },
+    {
+      "file": "pipeline/MONITORING.md",
+      "from": 62869,
+      "to": 63407,
+      "reason": "Ben 2026-12-04: BT22",
+      "date": "2026-12-04"
+    },
+    {
+      "file": ".claude/skills/scan/SKILL.md",
+      "from": 28502,
+      "to": 28543,
+      "reason": "Ben 2026-12-04: BT22",
+      "date": "2026-12-04"
+    },
+    {
+      "file": "README.md",
+      "from": 76270,
+      "to": 76332,
+      "reason": "Ben 2026-12-04: BT22",
+      "date": "2026-12-04"
+    },
+    {
+      "file": "pipeline/MONITORING.md",
+      "from": 63407,
+      "to": 63700,
+      "reason": "Ben 2026-12-04: BT22",
+      "date": "2026-12-04"
+    },
+    {
+      "file": "pipeline/MONITORING.md",
+      "from": 63700,
+      "to": 63942,
+      "reason": "Ben 2026-12-04: BT22",
+      "date": "2026-12-04"
+    },
+    {
+      "file": ".claude/skills/scan/SKILL.md",
+      "from": 28543,
+      "to": 28547,
+      "reason": "Ben 2026-12-04: BT22",
       "date": "2026-12-04"
     }
   ]

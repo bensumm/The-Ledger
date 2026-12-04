@@ -95,7 +95,7 @@ Print-only — it never writes trade data. Each run emits:
      ago** → **DIURNAL-WATCH**: hold ≥ break-even, do **not** cut into the trough. Spent
      statelessly — once *this* window is liquid (not quiet) and still underwater, the check no
      longer fires and it falls through to Gate 2.
-   - **GATE 2 — what kind of down-move?** (BT18: a fresh lot's own fill print is not a break.) A `mom==='breakdown'` that is a **one-off shock**
+   - **GATE 2 — what kind of down-move?** (BT18: a fresh lot's own fill print is not a break; BT22's own-bid flag never clears one.) A `mom==='breakdown'` that is a **one-off shock**
      (a ≤3-window volume-spike gap that then stabilized) on a small lot with an intact regime
      → **SHOCK-WATCH** (hold one more cycle; cut on a fresh low); a **bleed**, a big-ticket lot,
      or an ambiguous shape → the existing **CUT / LIST-TO-CLEAR** matrix. **CUT** = clear now at
@@ -464,6 +464,15 @@ of the numbered signals, in more detail:
    `underwater`, `falling`, `no-read`, `diurnal`, `shock` — its one
    firing gate (`heldCause`, item-context.mjs). The support level never raises or suffixes an alert: it is the
    held note's own line (item 4), marked `live below it` when live is under it.
+   **Own offer at live (BT22, encoded):** a side whose live print EQUALS a RESTING own offer (`ownOfferPrint`) is
+   flagged (a stale log can leave a false "rest"). A trade fills at the resting price, so an own bid can
+   only hold the instasell UP: a bid flag is a note only and never clears a breakdown, CUT or CANCEL-BID. An own
+   ask holds the instabuy DOWN: an ask flag skips UNDERWATER, the Gate-D headline and FADE's cushion-and-pace half
+   (the hours half still fires). Only an ADVERSE read is skipped; a benign one stands. Note: `own offer at live, not
+   scored (… fill-backed|no own fill)`; FALLING only appends `own offer at the low|high`. verify-pick's reach rules
+   and the read-window-range pace line skip both sides. offers.json is local-log only (phone offers never land);
+   read-window-range does not sync, so a just-cancelled offer can still flag there (inform-only). Exception: a
+   fill-backed own bid is usually a fresh lot, so BT18 still clears its CUT for FRESH_HOURS; `own-fill-not-break` decides it.
    - **Conviction gating — arm-then-confirm, TIME-based (V4 + V7); the DISPLAYED label is gated
      too (VN-1).** Whether a verdict becomes a *headline* ⚠ ALERT is gated by the pure
      `convictionGate()` (`lib/watchstate.mjs`). The RAW verdict string (`momVerdict`, what the

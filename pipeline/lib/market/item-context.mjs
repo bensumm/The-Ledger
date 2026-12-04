@@ -45,7 +45,7 @@ import { realityClause, diurnalTimedLap } from '../../../js/windowread.mjs';   /
 import { computeDeltas, advanceState, convictionGate, pathPersistence,
   verdictPersistence, VERDICT_PERSIST_MS } from '../thesis/watchstate.mjs';
 import { parseHorizonDate, thesisExpired } from '../thesis/holdthesis.mjs';   // TF3 — the ONE shape test for a date-valued horizon
-import { ownFillRow } from '../thesis/ownfill.mjs';   // BT18
+import { ownFillRow, ownOfferPrint } from '../thesis/ownfill.mjs';   // BT18; BT22
 import { enumeratePaths, weighPaths } from '../../../js/held-item-strategy.mjs';
 
 // ---------------------------------------------------------------------------
@@ -316,10 +316,13 @@ export function positionStage(ctx, {
   held = false, qty = null, avgCost = null, buyTs = null,
   ask = null, bid = null,
   watchStatePrior = null, nowMs = Date.now(), thesisEntry = null, diurnalAsk = null,
-  peakReality = null, ownLots = null,
+  peakReality = null, ownLots = null, ownBook = null,
 } = {}) {
   // BT18: the lot's own fill print is not a 2h break (one home: ownFillRow; watch applies it at build).
-  const row = held && ctx.market && ctx.market.row ? (ctx.market.row = ownFillRow(ctx.market.row, ownLots, nowMs)) : (ctx.market ? ctx.market.row : null);
+  const raw = ctx.market ? ctx.market.row : null;
+  const ownPrint = raw && ownBook ? ownOfferPrint(ctx.identity ? ctx.identity.id : null, { low: raw.quickBuy, high: raw.quickSell }, ownBook, nowMs) : null;
+  const filled = held && raw ? ownFillRow(raw, ownLots, nowMs) : raw;
+  const row = ctx.market ? (ctx.market.row = filled && ownPrint ? { ...filled, ownOffer: ownPrint } : filled) : filled;
   const ts5m = ctx.intraday ? ctx.intraday.ts5m : null;
   const be = held
     ? (avgCost != null ? breakEven(avgCost) : null)
@@ -367,6 +370,7 @@ export function positionStage(ctx, {
   }
 
   ctx.position = {
+    ownPrint,
     held, qty, avgCost, buyTs: buyTs ?? null, be, lotValue,
     ask, bid, askFilling, lotCtx, mv, display,
     deltas, gate, newStateEntry, thesis: thesisEntry ?? null,

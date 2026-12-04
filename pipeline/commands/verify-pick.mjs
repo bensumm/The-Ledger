@@ -12,8 +12,10 @@ import { API, jget, loadMapping, fetchLatest, fetchTs, cachedAgeToken } from '..
 import { parseGp } from '../lib/render/cli.mjs';
 import { ageMin, STALE_MIN } from '../lib/render/last-report-rows.mjs';
 import { limitWindow, buysByItem } from '../lib/capital/limits.mjs';
-import { LOG_DIR, readOfferRows, offersSnapshot } from '../lib/reconstruct/offers.mjs';
-import { logSuggestions } from '../lib/render/suggestlog.mjs';
+import { LOG_DIR, readOfferRows, offersSnapshot, readOwnBook } from '../lib/reconstruct/offers.mjs';
+import { ownOfferPrint } from '../lib/thesis/ownfill.mjs';
+import { REPO_DIR } from '../lib/paths.mjs';
+import { logSuggestions, ownSides } from '../lib/render/suggestlog.mjs';
 import { askReachDecay, fadeEntryRead } from '../lib/market/hourly-lmh.mjs';
 import { regenerate } from './sync-fills.mjs';
 import { windowStats, hourProfile, reachMargin, reachMarginTrigger, recencySplit, RECENT_NIGHTS, floorCeilingTrack, formatFloorCeiling } from '../../js/windowread.mjs';
@@ -60,12 +62,13 @@ const printAge = (f, side) => {
   const [name, age] = side === 'ask' ? ['instabuy', f.live?.highAgeMin] : ['instasell', f.live?.lowAgeMin];
   return fin(age) && age > QUICK_FRESH_MIN ? ` (${name} print ${Math.ceil(age)}m old)` : '';
 };
+const ownSkip = (f, side, x) => x.fail && f.own && f.own[side] ? { unknown: `${side}: ${f.own[side].text}` } : x;
 function trigger(f, side, label, windows = WINDOWS) {
-  return worst(windows.map(([k, where]) => {
+  return ownSkip(f, side, worst(windows.map(([k, where]) => {
     const rm = f[k]?.[side]?.rm, t = reachMarginTrigger(rm);
     if (t == null) return { unknown: `${side} ${where}: no live pace to test the ⚠⚠ trigger${printAge(f, side)}` };
     return t ? { fail: `⚠⚠ ${label} ${where}: cushion now ${signed(rm.cushionNow)}${rm.trend === 'fading' ? ' FADING' : ''}, live ${fmt(rm.pace.liveNow)} vs hour median ${fmt(rm.pace.medianAtHour)}` } : {};
-  }));
+  })));
 }
 export function sellEarlyTrigger(f) { return trigger(f, 'ask', 'sell-early trigger on the ask'); }
 export function bidPullingAway(f) { return trigger(f, 'bid', 'market pulling away from the bid', [['day', 'all-day']]); }
@@ -80,7 +83,8 @@ export function foldUnderBreakEven(f) {
   return fin(fold.estSellForward) ? {} : { unknown: 'fold has no forward list-at' };
 }
 
-export function fadingBidAboveTodaysLow(f) {
+export function fadingBidAboveTodaysLow(f) { return ownSkip(f, 'bid', fadingBidRaw(f)); }
+function fadingBidRaw(f) {
   const trends = WINDOWS.map(([k]) => f[k]?.bid?.rm?.trend ?? null);
   if (trends.includes('fading')) {
     if (!fin(f.day?.todayLow)) return { unknown: "bid cushion FADING and today's low unknown" };
@@ -128,7 +132,8 @@ export function staleReach(f) {
   }));
 }
 
-export function bidNotTouched(f) {
+export function bidNotTouched(f) { return ownSkip(f, 'bid', bidNotTouchedRaw(f)); }
+function bidNotTouchedRaw(f) {
   const r = f.day?.bid?.recency;
   if (!r || !(r.recentDays > 0)) return { unknown: 'recent bid touches unknown' };
   if (r.recentHit > 0 || (fin(f.day.todayLow) && f.day.todayLow <= f.bid) || (fin(f.live?.low) && f.live.low <= f.bid)) return {};
@@ -192,6 +197,7 @@ export function formatWhy(f) {
   const age = a => fin(a) ? `${Math.ceil(a)}m` : '—', w = f.peak?.window;
   const leg = l => `${reach(l)}, recent ${l?.recency ? `${l.recency.recentHit}/${l.recency.recentDays}` : '—'}, cushion ${l?.rm?.trend ?? '—'} ${signed(l?.rm?.cushionNow)}`;
   return [`live ${fmt(f.live?.low)} (${age(f.live?.lowAgeMin)}) / ${fmt(f.live?.high)} (${age(f.live?.highAgeMin)}) · today's low ${fmt(f.day?.todayLow)} · max buy ${fmt(f.maxBuy)}`,
+    ...['bid', 'ask'].filter(s => f.own?.[s]).map(s => `⚠ ${f.own[s].fit}`),
     `all-day bid ${leg(f.day?.bid)} · ask ${leg(f.day?.ask)}`,
     `peak ${f.peak?.resolved ? `${w.start}:00–${w.end}:00` : '—'} level ${fmt(f.peak?.level)} (ask ${signed(f.peak?.gap)}) · bid ${leg(f.peak?.bid)} · ask ${leg(f.peak?.ask)}`,
     `fold ${fmt(f.fold?.estSell)} · list at ${fmt(f.fold?.estSellForward == null ? null : Math.round(f.fold.estSellForward))}`,
@@ -221,17 +227,20 @@ export function verifyEntry(f, j, { ownOffers = null } = {}) {
     decay: f.decay ? { fracs: f.decay.perDay.map(d => fin(d.frac) ? Math.round(d.frac * 1000) / 1000 : null), decaying: f.decay.decaying } : null,
     fade: f.fade ? { trigger: f.fade.trigger, hours: f.fade.hours } : null,
     ...(ownOffers ? { ownOffers } : {}),
+    ...(f.own ? { ownPrint: ownSides(f.own) } : {}),
   };
 }
 // Every resting own offer on the item from the live RuneLite log ([] = none); null when the log is unreadable.
-function readOwnBook() { try { return fs.existsSync(LOG_DIR) ? offersSnapshot(readOfferRows()).offers : null; } catch { return null; } }
+function readLiveBook() { try { return fs.existsSync(LOG_DIR) ? offersSnapshot(readOfferRows()).offers : null; } catch { return null; } }
 export const ownOffersOn = (book, itemId) => book && book.filter(o => o.itemId === itemId).map(o => ({ side: o.side, price: o.price, qty: o.qty, filled: o.filled, placedTs: o.placedTs }));
 function logVerdicts(rows, params) {
-  const book = readOwnBook();
+  const book = readLiveBook();
   logSuggestions('verify', { params: { ...params, warnRules: RULES.filter(r => WARN_RULES.has(r)).map(r => r.name) } }, rows.filter(x => x.f.itemId != null).map(({ f, j }) => verifyEntry(f, j, { ownOffers: ownOffersOn(book, f.itemId) })));
 }
 
-export function fieldsFrom({ itemId = null, name, bid, ask, niche = null, trio, series, latest, limit, bond = false, deep = null, now = new Date() }) {
+function readPrintBook() { const b = readOwnBook(REPO_DIR), live = readLiveBook(); return live ? { ...b, offers: live } : b; }
+
+export function fieldsFrom({ itemId = null, name, bid, ask, niche = null, trio, series, latest, limit, bond = false, deep = null, book = null, now = new Date() }) {
   const ageMin = t => fin(t) ? (now / 1000 - t) / 60 : null;
   const live = latest && { low: latest.low ?? null, high: latest.high ?? null, lowAgeMin: ageMin(latest.lowTime), highAgeMin: ageMin(latest.highTime) };
   const isStale = age => !(fin(age) && age <= QUICK_FRESH_MIN);
@@ -245,7 +254,7 @@ export function fieldsFrom({ itemId = null, name, bid, ask, niche = null, trio, 
   const trioLeg = (l, hit) => l ? { hit, n: l.nDays, recency: l.recency, rm: l.reachMargin } : null;
   const pk = trio?.windowScored?.peak;
   return {
-    itemId, name, bid, ask, niche, bond, base: isBigTicketUnit(bid) ? baseRange(deep, latest) : null, be: breakEven(bid), net: netMargin(bid, ask), maxBuy: trio?.exit?.maxBuy, live, fold: trio?.fold ?? null, limit, seriesCachedAgeMs: trio?.seriesCachedAgeMs ?? null,
+    itemId, name, bid, ask, niche, bond, own: latest && book ? ownOfferPrint(itemId, { low: latest.low, high: latest.high }, book, +now) : null, base: isBigTicketUnit(bid) ? baseRange(deep, latest) : null, be: breakEven(bid), net: netMargin(bid, ask), maxBuy: trio?.exit?.maxBuy, live, fold: trio?.fold ?? null, limit, seriesCachedAgeMs: trio?.seriesCachedAgeMs ?? null,
     track: st ? formatFloorCeiling(floorCeilingTrack(st.days, { forming: st.forming }), fmt) : null,
     day: st && { bid: dayLeg('bid', bid), ask: dayLeg('ask', ask), todayLow: st.forming?.low ?? null },
     peak: trio ? { resolved: trio.window?.resolvedFrom === 'peak', window: trio.window, level: pk?.level, gap: pk?.user?.gap ?? null, rarelyPrints: trio.exit?.rarelyPrints,
@@ -273,13 +282,13 @@ function readBuys() {
 
 function readArchive() { try { return openArchive(undefined, { readonly: true }); } catch { return null; } }
 
-async function checkPick(p, { map, buys, latest = fetchLatest, archive = null }) {
+async function checkPick(p, { map, buys, latest = fetchLatest, archive = null, book = null }) {
   const r = map?.resolve(p.item);
   if (!r) return { name: p.item + ' (not in the item mapping)', bid: p.bid, ask: p.ask, be: breakEven(p.bid), net: netMargin(p.bid, p.ask) };
   const or = v => v.catch(() => null);
   const [live, series, trio] = await Promise.all([or(latest(r.id)), or(fetchTs(r.id, '1h')), or(runTrio(r.id, p))]);
   const deep = archive && isBigTicketUnit(p.bid) ? history1h(archive, r.id, series, { days: BASE_LOOKBACK_DAYS + 1 }) : null;
-  return fieldsFrom({ itemId: r.id, name: r.name, bid: p.bid, ask: p.ask, niche: p.niche, trio, series, latest: live, bond: isBond(r.id), deep,
+  return fieldsFrom({ itemId: r.id, name: r.name, bid: p.bid, ask: p.ask, niche: p.niche, trio, series, latest: live, bond: isBond(r.id), deep, book,
     limit: buys && limitWindow({ buys: buys.get(r.id) || [], limit: map.byId[r.id]?.limit ?? null }) });
 }
 
@@ -342,7 +351,7 @@ async function runScan(n, opts) {
   const skipped = [c.bonds && `${c.bonds} bond skipped`, c.unpriced && `${c.unpriced} unpriced skipped`].filter(Boolean).join(', ');
   console.log(`scan dump ${ageMin(payload.generatedAt)}m old: checking ${c.picks.length} (${c.digest} digest + churn + top ${Math.min(n, c.bandTotal)} of ${c.bandTotal} band)${skipped ? ', ' + skipped : ''}`);
   const [map, bulk] = await Promise.all([loadMapping().catch(() => null), jget(API + '/latest').then(j => j.data, () => null)]);
-  const ctx = { map, buys: readBuys(), latest: bulk ? async id => bulk[id] ?? null : fetchLatest, archive: readArchive() };
+  const ctx = { map, buys: readBuys(), latest: bulk ? async id => bulk[id] ?? null : fetchLatest, archive: readArchive(), book: readPrintBook() };
   const results = await mapLimit(c.picks, SCAN_CONCURRENCY, async row => {
     const f = await checkPick({ item: map ? String(row.itemId) : row.name, bid: row.bid, ask: row.ask, niche: row.mode }, ctx);
     return { row, f, j: judge(f) };
@@ -366,10 +375,10 @@ async function main() {
   }
   const picks = args.filter(a => a !== '--why').map(a => a.startsWith('--') ? null : parsePick(a));
   if (!picks.length || picks.includes(null)) { console.error(USAGE); process.exit(1); }
-  const map = await loadMapping().catch(() => null), buys = readBuys(), archive = readArchive();
+  const map = await loadMapping().catch(() => null), buys = readBuys(), archive = readArchive(), book = readPrintBook();
   const results = [];
   for (const p of picks) {
-    const f = await checkPick(p, { map, buys, archive }), j = judge(f);
+    const f = await checkPick(p, { map, buys, archive, book }), j = judge(f);
     console.log(formatLine(f, j));
     if (why) console.log(formatWhy(f));
     results.push({ f, j });

@@ -399,7 +399,7 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
   print counts, so a price still comes from real two-sided prints. It changes pricing: inform-only, own provisional
   entry, own review. Files then: `js/quotecore.js`, `screen-flip-niches.mjs`.
 
-**BT22 — an own offer's print is not market behaviour (ruling 15; extends BT18). FIX + provisional.**
+**BT22 — an own offer's print is not market behaviour (ruling 15; extends BT18). FIX (encoded; the provisional was dropped 2026-12-04 because the bias is mechanical for resting offers; fill-only flags deleted). BUILT 2026-12-04 (sha on landing).**
 - Defect: Ben's resting bid is often the top bid and his resting ask the lowest ask, so the live instasell or
   instabuy prints at his own price whenever his offer trades. BT18 guards only the watch Gate-2 verdict, and only a
   filled bid at an open lot's buy price. Unguarded on 2026-12-03: verify-pick's `fadingBidAboveTodaysLow` (NOT NOW on
@@ -407,15 +407,21 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
 - Measured post-hoc (2026-12-03; logged watch/quote/screen rows joined to `fills.json` offer episodes rebuilt by GE
   slot): on items with an own offer resting, a recurring minority of logged live prints equal that offer's price,
   most with the offer filling in the 15 minutes before, and some with no own fill (a competitor at the same price,
-  or logger lag). The chunk's script re-runs it; no count goes in prose. Phone offers reach `offers.json` only after
-  a `--publish`, and `read-window-range` does not regenerate it, so a flag there can read stale offers.
-- Fix: `ownfill.mjs` grows one helper: a side whose live print equals a resting own offer (`offers.json`) or an own
-  fill inside the fresh window is flagged, with whether an own fill backs it. verify-pick holds only `/latest`, so
-  its reach rules skip with "own offer at live, not scored" (no earlier non-own print exists to read); the pace line and watch alerts do the same on both sides. Regime and
+  or logger lag). The chunk's script (`own-offer-print-join.mjs`) re-runs it; no count goes in prose. `offers.json`
+  is built from the local RuneLite log only, so a phone offer never reaches it; `read-window-range` does not sync,
+  so a just-cancelled offer can still flag there (inform-only).
+- Fix: `ownfill.mjs` grows one helper: a side whose live print equals a RESTING own offer (`offers.json`) is flagged,
+  noting whether an own fill backs it. verify-pick holds only `/latest`, so
+  its reach rules skip with "own offer at live, not scored" (no earlier non-own print exists to read); the pace line skips on both sides. Regime and
   daily-low/high fits only flag "own offer at the low/high": 5m averages cannot separate own volume.
-- `provisional.json` `own-offer-print`, decide-by 60 days after it ships: on flagged rows, the read with the own
-  print excluded calls the next 24h no worse than the read with it, scored separately for fill-backed and
-  no-fill flags; a no-fill half that loses narrows the flag to fill-backed only; both losing deletes it.
+- **Direction (review 2026-12-04, as built):** a trade fills at the RESTING offer's price, so an own bid can only hold
+  the instasell UP and an own ask only hold the instabuy DOWN. A bid flag skips only reads an inflated bid could
+  falsely trigger (bid reach/touch, pulling-away) and never clears a breakdown, Gate-2 CUT or CANCEL-BID; watch
+  shows it as a note. An ask flag skips UNDERWATER, the Gate-D headline and FADE's cushion-and-pace half. Only an
+  ADVERSE raw read is skipped; a benign one stands. BT18's `ownFill` logs as before beside BT22's `ownOffer`. Why no
+  provisional: matching fills at the resting price, so a resting own ask caps the instabuy and a resting own bid floors
+  the instasell, whoever trades; the skip prints n/a. Residual risk: a stale "resting" offer from logger lag. Exception: a
+  fill-backed own bid is usually a fresh lot, so BT18 still clears its CUT for FRESH_HOURS; `own-fill-not-break` decides it.
 - No ordering hold on PX5 or SCP1: both log the raw resting own offer (side, price, filled) and their joins compute
   the flag. Files: `pipeline/lib/thesis/ownfill.mjs`,
   `verify-pick.mjs`, `read-window-range.mjs`, `watch-positions.mjs`, `item-context.mjs`, tests, MONITORING,
@@ -524,7 +530,7 @@ output stays winners-only, one line per item; no new always-on line.
 - `provisional.json`, each in the commit that ships its feature, each testing that feature: `cut-trigger-level`
   (BT6 cell 3), `bigticket-base-token` (BT6 stratum), `floor-reject-tier` (BT8), `own-fill-not-break` (BT6 stratum or a CUT-row replay),
   `overnight-base-admit` (logged rows), `join-cut-outcomes` (its verdict line), `fresh-gap-scaled` (BT20; PX5 or PX1
-  rows), BT19's side-by-side rank (its comparison), `own-offer-print` (BT22). A null deletes the feature.
+  rows), BT19's side-by-side rank (its comparison). BT22 has none (encoded). A null deletes the feature.
 - Wave 0 except BT17: skill `version:` bumps, no APP_VERSION. BT17 and wave 1: APP_VERSION and a browser pass.
 - Skill and doc budgets only come down: every skill edit is net-negative in bytes, then `lint-budget.mjs --bless`.
 - `build-registry.mjs --write` after adding the `@ask` for `join-cut-outcomes.mjs`.

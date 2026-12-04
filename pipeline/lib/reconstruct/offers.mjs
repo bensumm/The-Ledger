@@ -104,6 +104,12 @@ export function readOffersSnapshot(offersPath) {
   } catch { return []; }
 }
 
+export function readOwnBook(repoDir) {
+  const read = f => { try { return JSON.parse(fs.readFileSync(path.join(repoDir, f), 'utf8')); } catch { return null; } };
+  const o = read('offers.json'), f = read('fills.json');
+  return { offers: Array.isArray(o && o.offers) ? o.offers : [], events: (f && f.events) || [] };
+}
+
 /** The active ask (side 'sell') / bid (side 'buy') for one item id in an offers.json `offers`
  *  array, NORMALIZED to the position-stage shape `{ price, filled, total }` (or null). This is the
  *  shape context.positionStage's `ask`/`bid` want, so a caller sourcing the book from offers.json

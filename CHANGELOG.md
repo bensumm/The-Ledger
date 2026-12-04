@@ -8,6 +8,28 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-04 — BT22: an own offer's print is not market behaviour (encoded, no provisional) (no APP_VERSION bump: pipeline-only)
+
+Ben's resting bid is often the top bid and his resting ask the lowest ask, so the live instasell or instabuy prints
+at his own price whenever his offer trades. BT18 guarded only the watch Gate-2 verdict, and only an open lot's fill.
+`ownOfferPrint` (`pipeline/lib/thesis/ownfill.mjs`) flags a side whose live print EQUALS a RESTING own offer
+(`offers.json` via the new `readOwnBook`, or the live log where the surface already reads it); the note says whether
+an own fill landed there inside `FRESH_HOURS`. GE matching fills at the resting offer's price, so while his ask rests
+at P no instabuy prints above P, and his resting bid floors the instasell at P, whoever trades: the bias is mechanical,
+and the skip prints n/a, never a reversed call. So no provisional (the scorer and the fill-only flags built earlier the
+same day were deleted); the residual risk is a stale "resting" offer from logger lag. A bid flag never clears a
+breakdown, Gate-2 CUT or CANCEL-BID (watch shows it as a note); an ask flag skips UNDERWATER, the Gate-D CUT-CANDIDATE
+headline and FADE's cushion-and-pace half (the hours half still fires) in watch. Only an ADVERSE read is skipped; a
+benign one stands. The shared `ownPaceSkip` drops a lagging pace in watch, read-window-range and `quote-items
+--positions` (via `item-context.mjs` `ownBook`). verify-pick's reach rules (`sellEarlyTrigger`, `bidPullingAway`,
+`fadingBidAboveTodaysLow`, `bidNotTouched`) return UNKNOWN `own offer at live, not scored` on a raw fail.
+read-window-range does not sync, so a just-cancelled offer can still flag there; offers.json is local-log only, so a
+phone offer never lands. Regime and daily-fit lines only append `own offer at the low|high`. Exception: a fill-backed
+own bid is usually a fresh lot, so BT18 still clears its CUT for FRESH_HOURS; `own-fill-not-break` decides it. Rows log
+`ownOffer` (watch/quote) or `ownPrint` (verify) beside BT18's unchanged `ownFill`.
+`pipeline/experiments/own-offer-print-join.mjs` counts resting-offer prints across every ledger month. Tests:
+`ownfill.test.mjs` (equality, benign-stands and both pace sides mutation-checked).
+
 ## 0.76.11 2026-12-04 — pressure band and probes deleted (provisionals `pressure-band`, `probes`)
 
 Owner decision. **Pressure band:** `demandPressure`, `reachableBand` and the `PRESSURE_*` constants are gone from

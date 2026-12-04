@@ -1,6 +1,6 @@
 ---
 name: scan
-version: 4.11
+version: 4.12
 description: Screen the GE market for flip opportunities and apply Ben's judgment layer over the rated output. Triggers — "find me flips", "any opportunities", "what should I buy", "screen the market", "anything in <flip-niche>", "scan".
 ---
 
@@ -187,7 +187,7 @@ the fresh trio at your prices; `@churn` judges a churn lap with the churn fold. 
   failure's own numbers (bid above max profitable buy → bid at or under it) and re-verify at the new
   exact prices. Never soften it into a caveat; it means the pair, not the item.
 - **UNKNOWN is never pitched.** _(judgment: what to do next)_ `--why` names the missing read (an old print
-  included); say "unverified, re-check later" on its lane line.
+  included, or `own offer at live`: his own print until the offer moves); say "unverified" on its lane line.
 - **Warnings do not change the status; each changes the pitch.** _(judgment: one line each; they are `WARN_RULES` in `pipeline/commands/verify-pick.mjs`)_
   - `market pulling away from the bid`: the bid is unlikely to fill today. A deep REST-DAY PASS
     carrying it is a patient bid, not a plan; never claim the fill.

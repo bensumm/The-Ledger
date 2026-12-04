@@ -55,6 +55,9 @@ import { estimatePair, estConfLean, askReachFactor, REACH_RELIEF_MIN_VOL } from 
 import { FLIP_NICHES } from '../../js/flip-niches.mjs';   // AC8: the per-niche spec the fold is computed against (--niche, default band)
 import { fmtHourRange } from '../../js/money-format.js';   // both-zone (local / UK) window labels — kills the GMT/Pacific narration mismatch
 import { hourlyLMH, askReachDecay } from '../lib/market/hourly-lmh.mjs';   // --hourly: the raw per-local-hour LOW/MID/HIGH diagnostic (reuses the 1h series already fetched; inform-only, n≈0); askReachDecay (DT3) — is the --ask level sliding out of reach? (there is no per-hour drift slope; see the DT3 note below the grid)
+import { ownOfferPrint, ownPaceSkip } from '../lib/thesis/ownfill.mjs';
+import { readOwnBook } from '../lib/reconstruct/offers.mjs';
+import { REPO_DIR } from '../lib/paths.mjs';
 import { askReachDecayNote, liveAgeTag, windowReliability, fitWindowMismatchNote } from '../../js/windowread.mjs';   // DT3 — the shared compact decay-note renderer (one owner with quote-items.mjs/screen-flip-niches.mjs); liveAgeTag = the always-rendered /latest print-age suffix (pure, threshold passed in)
 
 // #9: exit reached on < this fraction of the scored days ⇒ the exit OVER-states the reachable sell,
@@ -166,6 +169,7 @@ function fiveMinStats(id, wStart, wEnd) {
 }
 
 const results = [];   // AO2: one entry per positional (the --json payload)
+const OWN_BOOK = readOwnBook(REPO_DIR);
 const map = await loadMapping();
 for (const want of positionals) {
   const r = map.resolve(want);
@@ -208,8 +212,11 @@ for (const want of positionals) {
   // ONE age helper for the whole file — the pace/stale threading below reuses `_liveAge`.
   const _liveAge = t => (t != null && Number.isFinite(t)) ? (Date.now() / 1000 - t) / 60 : null;
   const _liveTag = age => liveAgeTag(age, { freshMin: QUICK_FRESH_MIN });
+  const own = latest ? ownOfferPrint(r.id, { low: latest.low, high: latest.high }, OWN_BOOK) : null;
+  if (own) result.ownPrint = own;
+  const ownTag = s => own && own[s] ? ` ⚠ ${own[s].text}` : '';
   const liveNowLine = () => (latest && latest.low != null)
-    ? `  live instasell now: ${fmt(latest.low)}${_liveTag(_liveAge(latest.lowTime))}${latest.high != null ? ` · live instabuy now: ${fmt(latest.high)}${_liveTag(_liveAge(latest.highTime))}` : ''}`
+    ? `  live instasell now: ${fmt(latest.low)}${_liveTag(_liveAge(latest.lowTime))}${ownTag('bid')}${latest.high != null ? ` · live instabuy now: ${fmt(latest.high)}${_liveTag(_liveAge(latest.highTime))}${ownTag('ask')}` : ''}`
     : null;
 
   // --profile: the hour-of-day diurnal read (peak-timing) — locates the daily dip/peak WINDOWS and
@@ -521,12 +528,13 @@ for (const want of positionals) {
   const sgm = v => v == null ? '—' : (v >= 0 ? '+' : '') + fmt(v);
   const logReachMargin = (rm) => {
     if (!rm) return;
+    const ownSide = ownPaceSkip(own, rm);
     // T0 item 6 — `cushion ⚠ FADING` and `pace ⚠ lagging` fired TOGETHER are the doctrine's
     // price-to-sell-EARLY trigger ("ACT on the fade", /positions SKILL.md), so state that once, above the
     // detail. Rendered as two separate sub-lines they get read — and argued past — independently.
     // INFORM-only — it never gates, and the named-tripwire override pattern is unaffected.
     // HF2: the predicate is the SHARED reachMarginTrigger (matrix-pinned equivalent to the old inline one).
-    if (reachMarginTrigger(rm) === true) {
+    if (!ownSide && reachMarginTrigger(rm) === true) {
       // Chunk 2b — this composite runs on BOTH legs, so its text is SIDE-AWARE. reachMargin's cushion is
       // side-flipped (js/windowread.mjs:756 — `side === 'bid' ? level - e : e - level`), so on a bid a
       // negative cushion means THE DAY'S LOW NEVER CAME DOWN TO YOUR BID (a fill-side fact), not "sell
@@ -544,7 +552,8 @@ for (const want of positionals) {
       : `cushion (thin — <${MARGIN_MIN_DAYS} recent days)`;
     log(`    reach-margin: ${t} · now ${sgm(rm.cushionNow)} · reached ${rm.reachedRecent}/${rm.nRecent} recent`);
     if (rm.perDay && rm.perDay.length) log(`      per-day cushion: ${rm.perDay.map(d => `${d.key.slice(5)} ${sgm(d.cushion)}${d.reached ? '✓' : '✗'}`).join(' · ')}`);
-    if (rm.pace && rm.pace.stale) log(`      pace: n/a — live print ${rm.pace.ageMin != null ? Math.ceil(rm.pace.ageMin) + 'm' : ''} stale (not a live tick; no pace read off an old print)`);
+    if (rm.pace && ownSide) log(`      pace: n/a — ${ownSide.text}`);
+    else if (rm.pace && rm.pace.stale) log(`      pace: n/a — live print ${rm.pace.ageMin != null ? Math.ceil(rm.pace.ageMin) + 'm' : ''} stale (not a live tick; no pace read off an old print)`);
     else if (rm.pace) log(`      pace: live ${fmt(rm.pace.liveNow)} vs ${pad2(rm.pace.hour)}:00 median ${fmt(rm.pace.medianAtHour)} → ${sgm(rm.pace.gap)}${rm.pace.onPace ? ' on pace' : ' ⚠ lagging'} (n ${rm.pace.n})`);
   };
 
@@ -558,6 +567,7 @@ for (const want of positionals) {
   const isVerifyRun = BID != null || ASK != null || EXIT != null;
   if (isVerifyRun && scored.length) {
     log(`  --- DAILY TRAJECTORY (window low/high per day, oldest→newest)`);
+    for (const s of ['bid', 'ask']) if (own && own[s]) log(`  ⚠ ${own[s].fit}`);
     for (const [key, n] of scored) log(`    ${key}  low ${fmt(n.low)}  high ${fmt(n.hi)}`);
     // R6 (PLAN-SIGNAL-RECENCY): trajectoryRead's SHAPE `read:` line is RETIRED here too — its floor/ceiling
     // band + livePos fold into the fc note (via formatFloorCeiling's `live` opt) + the oscillation qualifier

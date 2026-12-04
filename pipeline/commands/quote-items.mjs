@@ -48,7 +48,7 @@ import { dislocationRead, formatDislocation } from '../lib/signal/dislocation.mj
 import { loadMapping, loadGuide, fetchItemInputs, loadSnapshot, loadDaily, loadAll24hWarm, fetchTsCached, TS_TTL_1H, vol24FromInputs } from '../lib/market/marketfetch.mjs';   // SF-3 — warm-only bulk /24h read (fetch-free class convergence); fetchTsCached — Proposal C's targeted 1h read; vol24FromInputs (PLAN-VOL24) — corrected per-item rolling-24h volume off the in-hand ts1h
 import { staleExitRead, STALE_EXIT_RECENT_FRAC } from '../lib/timing/staleexit.mjs';   // Proposal C — stale declared-exit auto-flag (inform-only)
 import { readOpenPositions } from '../lib/reconstruct/positions.mjs';
-import { readOffersSnapshot, askFromSnapshot, bidFromSnapshot } from '../lib/reconstruct/offers.mjs';   // P0 — offers.json book (the askFilling source quote lacked)
+import { readOffersSnapshot, askFromSnapshot, bidFromSnapshot, readOwnBook } from '../lib/reconstruct/offers.mjs';   // P0 — offers.json book (the askFilling source quote lacked)
 import { stdCells, writeLastReport } from '../lib/render/cli.mjs';   // mdTable is no longer called here — the table now renders via render.mjs's `table` section (VZ3); writeLastReport — AO1 agent-readable dump
 import { resolve, loadPipelineConfig } from '../lib/market/compose.mjs';   // PC1 — the flag>config>default precedence resolver (routes --est-sell here)
 import { planLines } from '../lib/render/plan.mjs';
@@ -62,7 +62,7 @@ import { buildItemContext, renderHeldVerdict, renderPathLine, staleBookBanner } 
 import { formatTimedLap, formatAsymFill, asymClassRateNote, dwellSellClassRateNote, formatReachMargin, formatDwell, formatExitRungs, heldListAt } from '../lib/render/emit.mjs';   // PLAN-DIURNAL-TIMING DT3 — the ONE shared diurnalTimedLap renderer (also DT2's screen call site); formatAsymFill — the shared ◆ asym fill clause pair (screen emits the same line)
 import { loadState, ALERT_PERSIST_MS } from '../lib/thesis/watchstate.mjs';   // P0 — READ the watch loop's cross-pass state (conviction timers; quote never writes it)
 import { loadHoldThesis, pruneHoldThesis, episodeThesis } from '../lib/thesis/holdthesis.mjs';   // P0 — declared-hold-thesis (silences expected-underwater), READ-ONLY
-import { ownFillNote } from '../lib/thesis/ownfill.mjs';   // BT18
+import { ownFillNote, ownPaceSkip } from '../lib/thesis/ownfill.mjs';   // BT18
 import { loadReverseFlip, pruneReverseFlip } from '../lib/thesis/reverseflipstate.mjs';   // RF0 store — RF4 additive reverse-flip pending block (read-only)
 import { reverseFlipPendingEntries, reverseFlipCycleNotes } from '../../js/reverseflip.mjs';   // RF4 — shared pure cycle-surfacing core
 
@@ -707,6 +707,7 @@ async function runPositions() {
   // P0: the live book (offers.json) + the watch loop's cross-pass state + declared hold theses —
   // the inputs quote-items.mjs never read before, so it can now print HOLD — ask filling + conviction.
   const offers = readOffersSnapshot(OFFERS);
+  const ownBook = readOwnBook(path.join(HERE, '..', '..'));
   const nowMs = Date.now();
   const priorState = loadState(WATCH_STATE);   // READ-ONLY: quote never persists (only the watch loop owns the write)
   const holdThesisStore = pruneHoldThesis(loadHoldThesis(HOLD_THESIS_PATH));
@@ -743,7 +744,7 @@ async function runPositions() {
         held: true, qty, avgCost, buyTs: fillTs ?? buyTs,
         ask: askFromSnapshot(offers, itemId), bid: bidFromSnapshot(offers, itemId),
         // conviction covers underwater/breakdown/thesis persistence off the shared state.
-        watchStatePrior: priorState['held:' + itemId] || null, nowMs, thesisEntry, ownLots: lots,
+        watchStatePrior: priorState['held:' + itemId] || null, nowMs, thesisEntry, ownLots: lots, ownBook,
       },
       // P4b: the path stage — weigh the lot's thesis-paths + run the persistence gate off the SAME
       // shared watch-state entry watch-positions.mjs persists. READ-ONLY here (P0 contract): quote renders the
@@ -780,6 +781,8 @@ async function runPositions() {
     if (fallingAdjHeld) notes.push({ kind: 'dislocation', itemId, text: `${name}: ${dTxtHeld}` });
     { const s = staleLiveNote(name, itemId, row); if (s) notes.push(s); }
     { const of = ownFillNote(row); if (of) notes.push({ kind: 'ownFill', itemId, text: `${name}: ${of}` }); }
+    for (const s of ['bid', 'ask']) { const o = ctx.position.ownPrint && ctx.position.ownPrint[s];
+      if (o) notes.push({ kind: 'ownFill', itemId, text: `${name}: ${o.fit}` }); }
     const gl = guideAnchorLine(guideAnchorModel(guideUpdates(hist, itemId)), guide[itemId] ?? null);
     if (gl) notes.push({ kind: 'guideAnchor', itemId, text: gl });
     for (const f of flags(vres)) notes.push({ kind: 'validator', itemId, text: `${name} ${f.key}: ${f.reason}` });
@@ -898,8 +901,10 @@ async function runPositions() {
           if (row.quickSell != null) parts.push(`live instabuy ${fmt(row.quickSell)}${liveAgeTag(row.quoteAgeMin?.sell, { freshMin: QUICK_FRESH_MIN })}`);
           if (aer.grain5m) parts.push(`5m-grain reached ${aer.grain5m.reachedDays}/${aer.grain5m.nDays} · ${pct(aer.grain5m.placement)}`);
           // reach-margin FADE clause — cushion trend + today's pace (emit.mjs owns the wording).
-          const rmText = formatReachMargin(aer.ask && aer.ask.reachMargin);
+          const askRm = aer.ask && aer.ask.reachMargin, ownAsk = ownPaceSkip(ctx.position.ownPrint, askRm);
+          const rmText = formatReachMargin(ownAsk && askRm ? { ...askRm, pace: null } : askRm);
           if (rmText) parts.push(rmText);
+          if (ownAsk) parts.push(`pace n/a — ${ownAsk.text}`);
           // PLAN-DIURNAL-RECENCY-GUARD — flag when the profile's PEAK level is spike-inflated/stale, so a
           // held-lot exit anchored to an unreachable peak (the leather 4,375 anchor) shows its typical.
           //

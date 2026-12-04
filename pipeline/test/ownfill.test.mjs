@@ -3,12 +3,14 @@
  * ownfill.test.mjs — PLAN-BIG-TICKET BT18 (ruling 8): inside FRESH_HOURS of a lot's buy, a live instasell EQUAL to
  * that lot's fill is not a 2h breakdown; a lower print, an older lot or no own lot changes nothing. The 11-30 boots
  * shape: 2 × 16.03m and 1 × 16.006m, live instasell 16,006,000 six minutes after the last fill.
+ * BT22 (ruling 15): ownOfferPrint flags a side whose live print EQUALS a resting own offer.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ownFillRow, ownFillNote } from '../lib/thesis/ownfill.mjs';
+import { ownFillRow, ownFillNote, ownOfferPrint, ownPaceSkip } from '../lib/thesis/ownfill.mjs';
+import { fadingBidAboveTodaysLow, sellEarlyTrigger, bidNotTouched, verifyEntry, judge } from '../commands/verify-pick.mjs';
 import { positionStage } from '../lib/market/item-context.mjs';
 import { readOpenPositions, buyFillTimes } from '../lib/reconstruct/positions.mjs';
 import { suggestionEntry } from '../lib/render/suggestlog.mjs';
@@ -73,7 +75,7 @@ ok('readOpenPositions carries each group\'s open lots; watch and trigger-alerts 
   try { assert.deepEqual(readOpenPositions(p).groups[0].lots.map(l => l.buyEach), [16_030_000, 16_006_000]); }
   finally { fs.unlinkSync(p); }
   for (const f of ['../commands/watch-positions.mjs', '../commands/trigger-alerts.mjs'])
-    assert.match(fs.readFileSync(new URL(f, import.meta.url), 'utf8'), /ownFillRow\(computeQuote\(/, f);
+    assert.match(fs.readFileSync(new URL(f, import.meta.url), 'utf8'), /ownFillRow\((computeQuote\(|raw, )/, f);
 });
 
 ok('a bid that rested 3h and filled 6 minutes ago: the FILL time opens the window (fills.json)', () => {
@@ -163,4 +165,99 @@ ok('readOpenPositions fillsPath: lots key on their latest fill; the group Gate-D
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-console.log(`\nAll ${pass} BT18 checks passed.`);
+console.log('BT22 own offer print:');
+const VIAL = 22446, T22 = Math.floor(NOW / 1000);
+const ask = (price, side = 'sell') => ({ offers: [{ side, itemId: VIAL, price }], events: [] });
+
+ok('live instabuy === a resting own ask → the ask side flags; one tick away → nothing', () => {
+  const f = ownOfferPrint(VIAL, { low: 7_500, high: 7_620 }, ask(7_620), NOW);
+  assert.equal(f.bid, null);
+  assert.deepEqual([f.ask.price, f.ask.resting, f.ask.fillBacked], [7_620, true, false]);
+  assert.equal(f.ask.text, 'own offer at live, not scored (own ask 7,620, no own fill)');
+  assert.match(f.ask.fit, /^own offer at the high /);
+  assert.equal(ownOfferPrint(VIAL, { low: 7_500, high: 7_621 }, ask(7_620), NOW), null);
+  assert.equal(ownOfferPrint(VIAL, { low: 7_500, high: 7_619 }, ask(7_620), NOW), null);
+  assert.equal(ownOfferPrint(VIAL, { low: 7_620, high: 7_700 }, ask(7_620), NOW), null, 'a sell offer never flags the instasell side');
+  assert.equal(ownOfferPrint(VIAL + 1, { low: 7_500, high: 7_620 }, ask(7_620), NOW), null, 'another item');
+});
+
+ok('a fresh own fill backs the flag; past FRESH_HOURS it does not; a fill below the offer is not an instasell print', () => {
+  const ev = (ts, state, filled, spent) => ({ ts, slot: 7, type: 'buy', state, itemId: VIAL, price: 7_505, qty: 2000, filled, spent });
+  const events = [ev(T22 - 3 * 3600, 'placed', 0, 0), ev(T22 - 300, 'partial', 400, 400 * 7_505)];
+  const book = { offers: [{ side: 'buy', itemId: VIAL, price: 7_505 }], events };
+  const f = ownOfferPrint(VIAL, { low: 7_505, high: 7_600 }, book, NOW);
+  assert.deepEqual([f.bid.resting, f.bid.fillBacked], [true, true]);
+  assert.match(f.bid.text, /own bid 7,505, fill-backed\)$/);
+  const late = NOW + FRESH_HOURS * 3600 * 1000;
+  assert.equal(ownOfferPrint(VIAL, { low: 7_505, high: 7_600 }, book, late).bid.fillBacked, false);
+  assert.equal(ownOfferPrint(VIAL, { low: 7_505, high: 7_600 }, { ...book, offers: [] }, late), null, 'filled, gone, and stale → no flag');
+  const done = ownOfferPrint(VIAL, { low: 7_505, high: 7_600 }, { ...book, offers: [] }, NOW);
+  assert.equal(done, null, 'a fill with no resting offer never flags (BT18 owns a fresh lot fill)');
+  const improved = [{ ts: T22 - 60, slot: 2, type: 'buy', state: 'complete', itemId: VIAL, price: 7_510, qty: 10, filled: 10, spent: 75_000 }];
+  assert.equal(ownOfferPrint(VIAL, { low: 7_500, high: 7_600 }, { offers: [], events: improved }, NOW), null, 'an aggressor buy printed the instabuy');
+});
+
+ok('DIRECTION: a bid flag never clears a breakdown — the Gate-2 CUT still fires through positionStage', () => {
+  const ctx = { identity: { id: 13239 }, market: { row: row(16_006_000) }, intraday: { ts5m: null } };
+  positionStage(ctx, { held: true, qty: 3, avgCost, buyTs: lots[0].buyTs - 10 * 3600, nowMs: NOW,
+    ownBook: { offers: [{ side: 'buy', itemId: 13239, price: 16_006_000 }], events: [] } });
+  assert.equal(ctx.position.ownPrint.bid.price, 16_006_000);
+  assert.equal(ctx.market.row.mom, 'breakdown');
+  assert.equal(ctx.position.mv.action, 'CUT');
+  assert.deepEqual(suggestionEntry(ctx.market.row, { itemId: 13239 }).ownOffer, { bid: { price: 16_006_000, resting: true, fillBacked: false }, ask: null });
+});
+
+ok('BT18 precedence: a fresh lot fill that is also an own bid logs BOTH ownFill:true and ownOffer', () => {
+  const ctx = { identity: { id: 13239 }, market: { row: row(16_006_000) }, intraday: { ts5m: null } };
+  positionStage(ctx, { held: true, qty: 3, avgCost, buyTs: lots[0].buyTs, nowMs: NOW, ownLots: lots,
+    ownBook: { offers: [{ side: 'buy', itemId: 13239, price: 16_006_000 }], events: [] } });
+  const e = suggestionEntry(ctx.market.row, { itemId: 13239 });
+  assert.deepEqual([e.ownFill, e.mom, ctx.market.row.mom], [true, 'breakdown', 'clean']);
+  assert.equal(e.ownOffer.bid.price, 16_006_000);
+});
+
+ok('verify-pick: an ADVERSE read on a flagged side is skipped (raw status logged); a benign read stands', () => {
+  const own = { bid: { text: 'own offer at live, not scored (own bid 7,505, fill-backed)', price: 7_505, resting: true, fillBacked: true }, ask: null };
+  const f = { bid: 7_505, ask: 7_700, live: { low: 7_505, high: 7_650 }, day: { todayLow: 7_520, bid: { rm: { trend: 'fading' }, recency: { recentHit: 0, recentDays: 3 } } }, peak: { bid: { rm: { trend: 'fading' } } } };
+  assert.match(fadingBidAboveTodaysLow(f).fail, /bid cushion FADING/, 'unflagged: the 12-03 NOT NOW');
+  assert.deepEqual(fadingBidAboveTodaysLow({ ...f, own }), { unknown: `bid: ${own.bid.text}` });
+  assert.deepEqual(bidNotTouched({ ...f, own }), {}, 'the own bid at live passes it raw, and a pass stands');
+  const benign = { ...f, day: { ...f.day, todayLow: 7_500 } };
+  assert.deepEqual(fadingBidAboveTodaysLow({ ...benign, own }), {}, 'benign raw read with an own offer at live: unchanged');
+  const askOwn = { bid: null, ask: { ...own.bid, text: 'own offer at live, not scored (own ask 7,650, no own fill)' } };
+  const lag = { trend: 'fading', cushionNow: -5, pace: { onPace: false, liveNow: 7_650, medianAtHour: 7_700 } };
+  const fa = { ...f, day: { ...f.day, ask: { rm: lag } }, peak: { ...f.peak, ask: { rm: lag } } };
+  assert.match(sellEarlyTrigger(fa).fail, /sell-early/);
+  assert.deepEqual(sellEarlyTrigger({ ...fa, own: askOwn }), { unknown: `ask: ${askOwn.ask.text}` });
+  assert.match(sellEarlyTrigger({ ...f, own: askOwn }).unknown, /no live pace/, 'a raw unknown stays unknown');
+  const row1 = verifyEntry({ ...f, itemId: VIAL, own }, judge({ ...f, own }));
+  assert.deepEqual(row1.ownPrint, { bid: { price: 7_505, resting: true, fillBacked: true }, ask: null });
+});
+
+ok('ownPaceSkip: only a lagging, fresh pace on the biased side is skipped; quote/watch/read-window-range all call it', () => {
+  const own = { bid: null, ask: { text: 'own offer at live, not scored (own ask 7,650, no own fill)' } };
+  const rm = (side, pace) => ({ side, trend: 'fading', pace });
+  assert.equal(ownPaceSkip(own, rm('ask', { onPace: false, gap: -30 })), own.ask);
+  assert.equal(ownPaceSkip(own, rm('ask', { onPace: true, gap: 5 })), null, 'on pace with an own ask at live: kept');
+  assert.equal(ownPaceSkip(own, rm('ask', { stale: true })), null, 'a stale pace keeps its own n/a');
+  assert.equal(ownPaceSkip(own, rm('bid', { onPace: false })), null, 'the other side');
+  const ownBid = { bid: { text: 'own offer at live, not scored (own bid 7,505, no own fill)' }, ask: null };
+  assert.equal(ownPaceSkip(ownBid, rm('bid', { onPace: false, gap: 30 })), ownBid.bid, 'bid side, lagging, own bid at live: skipped');
+  assert.equal(ownPaceSkip(null, rm('ask', { onPace: false })), null);
+  const src = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
+  assert.ok(src('../commands/quote-items.mjs').includes('ownAsk = ownPaceSkip(ctx.position.ownPrint, askRm)'));
+  assert.ok(src('../commands/watch-positions.mjs').includes('const ownAsk = ownPaceSkip(it.own, askRm);'));
+  assert.ok(src('../commands/read-window-range.mjs').includes('const ownSide = ownPaceSkip(own, rm);'));
+});
+
+ok('every BT22 surface wires the helper', () => {
+  const src = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
+  const has = (f, t) => assert.ok(src(f).includes(t), `${f}: ${t}`);
+  has('../commands/watch-positions.mjs', 'ownOfferPrint(id, { low: raw.quickBuy, high: raw.quickSell }, ownBook)');
+  has('../commands/read-window-range.mjs', 'pace: n/a — ${ownSide.text}');
+  has('../commands/verify-pick.mjs', 'ownOfferPrint(itemId, { low: latest.low, high: latest.high }, book');
+  has('../commands/quote-items.mjs', 'ownLots: lots, ownBook,');
+});
+
+console.log(`
+All ${pass} BT18 + BT22 checks passed.`);

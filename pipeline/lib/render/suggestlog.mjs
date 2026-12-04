@@ -24,8 +24,8 @@
  *   optBuy / optSell      the patient 2h-band pair;   mom, regime
  *
  * QUOTED PAIR + RANK · bid?, ask?, pFill?, ttfSec?, rank?, estBasis?, estN? (net × P ÷ TTF components)
- *   ownFill?   BT18: true when the live instasell was read as the held lot's own fill (mom stays the raw read)
- *   momPct?    the raw 2h-break size, non-zero only (provisional own-fill-not-break reads it beside ownFill)
+ *   ownFill? / momPct?  BT18: true when the live instasell was read as the lot's own fill (mom stays raw) / the raw 2h-break size, non-zero only
+ *   ownOffer?  BT22: {bid, ask}, each null or {price, resting, fillBacked} when a live print equals a resting own offer
  *   guide?     GE guide price at emit — the anchor the in-game −5%/+5% buttons compute off. NOT reconstructable
  *              later (no archive column; .cache/guide.json is a 10-min snapshot; .guide-history.jsonl holds only
  *              CHANGES), and load-bearing beside the live pair: guide sits above live ~72% of the time, and the
@@ -148,8 +148,8 @@
  * cushionNow,paceLive,paceMedian}, peak:{resolved,window,level,gap,rarelyPrints}, fold:{estSell,listAt}, limitLeft,
  * decay:{fracs,decaying} (askReachDecay at the ask), fade:{trigger,hours} (fadeEntryRead), ownOffers? }. ownOffers
  * is every resting own offer on the item in the LOCAL RuneLite log ([] = none there, so a phone or restart-blind
- * offer is missed; absent = log unreadable); BT22's
- * join computes the own-print flag from it. These are verdicts, not suggestions: readSuggestionLines leaves them
+ * offer is missed; absent = log unreadable). ownPrint? (BT22): {bid, ask}, each null or {price, resting, fillBacked}.
+ * These are verdicts, not suggestions: readSuggestionLines leaves them
  * out unless asked (includeVerify), so no existing joiner attributes a fill to a verify row. */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -492,6 +492,7 @@ export function timedLapShadow(lap) {
 // the prediction is just the item's dominant class from buildVelocityIndex(outcomes.json), which the join
 // recomputes for free. The MEASURED velocityClass (velocity.mjs, off a real round-trip) is a different
 // thing and is still live.
+export const ownSides = o => Object.fromEntries(['bid', 'ask'].map(s => [s, o[s] ? { price: o[s].price, resting: o[s].resting, fillBacked: o[s].fillBacked } : null]));
 export function suggestionEntry(row, { itemId, cls, verdict, volSrc, posture, dwell, tripwire, fillWindowHrs, thesis, validators, path, bid, ask, pFill, ttfSec, rank, estBasis, estN, subFloor, admitSkip, grade, asym, estBuy, estSell, estConfidence, volDay, volDayRolling, expGpDay, expGpDayLegacy, winClear, windowExit, capEff, weakDeploy, cappedBy, timedLap, pathA, via, preRank, prePool, askPlacement, repriced, exemptionBounded, rankPre } = {}) {
   const e = {
     itemId,
@@ -509,6 +510,7 @@ export function suggestionEntry(row, { itemId, cls, verdict, volSrc, posture, dw
   // enough, is the `guide?` entry in the header schema.
   if (row.guide != null)     e.guide = row.guide;
   if (row.ownFillPrint)      e.ownFill = true;   // BT18: this pass read the live instasell as the lot's own fill
+  if (row.ownOffer)          e.ownOffer = ownSides(row.ownOffer);
   const momPct = row.ownFillPrint ? row.rawMomPct : row.momPct;
   if (momPct)                e.momPct = Math.round(momPct * 1e5) / 1e5;
   // SF-3 — which volume source the `class` came from, so F1 can bucket/normalize the snapshot sources.

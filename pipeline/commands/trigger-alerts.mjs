@@ -13,8 +13,8 @@
  * Three trigger classes (spec'd in MONITORING.md):
  *   1. POSITION — a held position's verdict escalates to CUT / CUT-CANDIDATE, or Momentum
  *      hits ↓↓ (a strong 2h breakdown) on a held item. Verdict comes from the SHARED
- *      momVerdict() gate tree in js/quotecore.js — identical to `quote-items.mjs --positions`,
- *      never re-implemented here.
+ *      momVerdict() gate tree in js/quotecore.js (quote-items --positions adds askFilling, conviction and
+ *      BT22's own-print reads, which this script lacks), never re-implemented here.
  *   2. FILL — a resting GE offer filled/completed (read from the exchange log via offers.mjs,
  *      the same source monitor-offers.mjs uses).
  *   3. PRICE — a live price crosses an explicit named alert ("tell me if X breaks Y"), read

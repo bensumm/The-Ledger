@@ -62,7 +62,7 @@ import { loadIgnored } from '../lib/ignored.mjs';   // MERCH-book quarantine (fa
 import { loadWatchlistIds } from '../lib/config/watchlist.mjs';
 import { loadMapping, loadGuide, fetchItemInputs, loadSnapshot, vol24FromInputs } from '../lib/market/marketfetch.mjs';   // vol24FromInputs (PLAN-VOL24) — corrected per-item rolling-24h volume off the in-hand ts1h
 import { readOpenPositions } from '../lib/reconstruct/positions.mjs';
-import { readExchangeLog, activeOffers, restartBlindSuspects, restingAge } from '../lib/reconstruct/offers.mjs';
+import { readExchangeLog, activeOffers, restartBlindSuspects, restingAge, readOwnBook } from '../lib/reconstruct/offers.mjs';
 import { logSuggestions, suggestionEntry, asymShadow, windowExitShadow } from '../lib/render/suggestlog.mjs';
 import { windowStats, quantLow, quantHigh, touchedDays, reachedDays, recencySplit, RECENT_NIGHTS, hourProfile, deriveDiurnalRange, diurnalTimedLap, asymPair, askExitRead, askReachDecayNote, reachMarginTrigger } from '../../js/windowread.mjs';
 import { estimatePair, asymEstimate, estConfLean, dayHighFrom5m, SELL_TOP_MODELS } from '../lib/signal/estimators.mjs';   // RC-S1 (PLAN-REACHABILITY-CONSOLIDATION): the reachRelief-family estSell + asym pair, co-logged for the head-to-head; PC3 — SELL_TOP_MODELS validates --est-sell
@@ -83,7 +83,7 @@ import { bookUtilization, totalCapital } from '../lib/capital/capital-utilizatio
 import { loadDerivedCash } from '../lib/capital/derive-cash-tiers.mjs';    // total-capital: DERIVED idle-cash denominator (derive-cash.mjs anchor + log flow)
 import { loadThesis, pruneThesis, thesisLine } from '../lib/thesis/sessionthesis.mjs';   // YT1 (#4) — read-only session-thesis reminder
 import { loadHoldThesis, pruneHoldThesis, thesisFor, episodeThesis } from '../lib/thesis/holdthesis.mjs';   // TG1 — read-only declared-hold-thesis store (gates the expected-underwater headline)
-import { ownFillRow, ownFillNote } from '../lib/thesis/ownfill.mjs';   // BT18 — the lot's own fill is not a break
+import { ownFillRow, ownFillNote, ownOfferPrint, ownPaceSkip } from '../lib/thesis/ownfill.mjs';   // BT18, BT22
 import { loadBidThesis, pruneBidThesis } from '../lib/thesis/bidthesis.mjs';
 import { staleBidNotes } from '../lib/signal/stalebid.mjs';
 import { watchPaceBlock } from '../lib/loop/tick.mjs';
@@ -381,7 +381,7 @@ function bidAlert(it) {
   return null;
 }
 
-async function buildItem({ id, name, qty, avgCost, buyTs, fillTs = null, episodeTs, lots = null }, map, guide) {
+async function buildItem({ id, name, qty, avgCost, buyTs, fillTs = null, episodeTs, lots = null }, map, guide, ownBook = null) {
   const inp = await fetchItemInputs(id, { ts1h: true }); // ts1h feeds the window-context line
   // PLAN-VOL24: correct vol24 from the in-hand 1h series (rolling24, zero new fetch) — the /24h per-item
   // endpoint is unusable as a trailing-24h source (a complete UTC-day aggregate closing 0–24h before the
@@ -390,14 +390,17 @@ async function buildItem({ id, name, qty, avgCost, buyTs, fillTs = null, episode
   // Reassigned so Vol/d + pressure read the corrected value; computeQuote untouched.
   const _cv = vol24FromInputs(inp); inp.vol24 = _cv.vol24;
   const held = qty != null;
-  const row = ownFillRow(computeQuote({ ...inp, guide: guide[id] ?? null, limit: map.byId[id]?.limit ?? null, held, asked: true }), held ? lots : null);   // BT18
+  const raw = computeQuote({ ...inp, guide: guide[id] ?? null, limit: map.byId[id]?.limit ?? null, held, asked: true });
+  const own = ownOfferPrint(id, { low: raw.quickBuy, high: raw.quickSell }, ownBook);
+  const filled = ownFillRow(raw, held ? lots : null);
+  const row = own ? { ...filled, ownOffer: own } : filled;
   const cls = classify(row);
   const meta = CLASSES[cls];
   const be = held ? breakEven(avgCost) : (row.quickBuy != null ? breakEven(row.quickBuy) : null);
   const lotValue = held ? qty * avgCost : null;
   // V3 lot-context: buyTs (oldest lot's buy time, unix s) enables the entry-age softening;
   // askFilling is set later in main() once the live asks are known (needs both this row + asks).
-  return { id, name, qty, avgCost, buyTs: buyTs ?? null, fillTs: fillTs ?? buyTs ?? null, episodeTs: episodeTs ?? null, held, row, cls, meta, be, lotValue, ts5m: inp.ts5m, ts6h: inp.ts6h, ts1h: inp.ts1h, latest: inp.latest ?? null, askFilling: false };
+  return { id, name, qty, avgCost, buyTs: buyTs ?? null, fillTs: fillTs ?? buyTs ?? null, episodeTs: episodeTs ?? null, held, row, own, cls, meta, be, lotValue, ts5m: inp.ts5m, ts6h: inp.ts6h, ts1h: inp.ts1h, latest: inp.latest ?? null, askFilling: false };
 }
 
 // V3 lot-context for momVerdict's Gate-D softening — { buyTs, askFilling } off a built held item.
@@ -446,6 +449,9 @@ export function heldAlert(it) {
   return a ? { level: a.level, cause: a.cause, msg: `${a.msg} · cause: ${a.cause}` } : null;
 }
 
+const ownFits = it => ['bid', 'ask'].filter(s => it.own && it.own[s]).map(s => ` · ${it.own[s].fit}`).join('');
+const ownNotes = it => ['bid', 'ask'].filter(s => it.own && it.own[s]).map(s => `    ⚠ ${it.own[s].text}`);
+
 function heldAlertCore(it) {
   const { row, be, lotValue, ts5m, name, gate } = it;
   const instabuy = row.quickSell;
@@ -458,7 +464,7 @@ function heldAlertCore(it) {
       // Gate-D CUT-CANDIDATE — headline only once conviction confirms (ALERT_PERSIST_MS of
       // underwater time, not a pass count). Until then it is armed: fall through so no headline fires
       // (the armed note is emitted in the table loop).
-      if (gate && gate.escalate && gate.reason === 'cut-candidate') {
+      if (gate && gate.escalate && gate.reason === 'cut-candidate' && !(it.own && it.own.ask)) {
         const um = Math.max(0, Math.round(((it._deltas && it._deltas.underwaterMs) || 0) / 60000));
         return { level: mv.verdict, cause, msg: `${mv.verdict} ${name} @ ${fmtP(mv.listAt)} — underwater through a liquid window, sustained ~${um}m${cutGapClause(it)}; free the capital.` };
       }
@@ -491,10 +497,10 @@ function heldAlertCore(it) {
   // reads PARKED and the ungated UNDERWATER headline is suppressed (falling-regime alert unchanged:
   // PARKED requires a non-falling row, so a falling lot never reaches this suppression).
   if (it._display && it._display.parked) return null;
-  if (instabuy != null && be != null && instabuy < be)
+  if (instabuy != null && be != null && instabuy < be && !(it.own && it.own.ask))
     return { level: 'UNDERWATER', cause: 'underwater', msg: `UNDERWATER ${name} — live sell ${fmtP(instabuy)} < break-even ${fmtP(be)}. Hold ≥ break-even only if regime is flat/rising; cut if it turns.` };
   if (row.falling)
-    return { level: 'FALLING', cause: 'falling', msg: `FALLING ${name} — multi-day regime ${row.regime.classification || row.regimeLabel}${Number.isFinite(row.regime.driftPct) && Math.round(row.regime.driftPct) !== 0 ? ` (${Math.round(Math.abs(row.regime.driftPct))}% ${row.regime.driftPct < 0 ? 'below' : 'above'} 2wk)` : ''}. Price to clear at the instabuy ${fmtP(instabuy)}; don't defend the ask down.` };
+    return { level: 'FALLING', cause: 'falling', msg: `FALLING ${name} — multi-day regime ${row.regime.classification || row.regimeLabel}${Number.isFinite(row.regime.driftPct) && Math.round(row.regime.driftPct) !== 0 ? ` (${Math.round(Math.abs(row.regime.driftPct))}% ${row.regime.driftPct < 0 ? 'below' : 'above'} 2wk)` : ''}. Price to clear at the instabuy ${fmtP(instabuy)}; don't defend the ask down.${ownFits(it)}` };
   return null;
 }
 
@@ -687,8 +693,11 @@ async function main() {
     return;
   }
 
+  const fileBook = readOwnBook(path.join(HERE, '..', '..'));
+  const ownBook = offersInfo && !offersInfo.err ? { ...fileBook,
+    offers: [...asks, ...bids, ...noise, ...suspectAsks, ...suspectBids].map(o => ({ side: o.state === 'BUYING' ? 'buy' : 'sell', itemId: o.item, price: o.offer })) } : fileBook;
   const held = [];
-  for (const s of heldSpecs) held.push(await buildItem(s, map, guide));
+  for (const s of heldSpecs) held.push(await buildItem(s, map, guide, ownBook));
   // V3 askFilling: the held lot's own ask is actively transacting ABOVE the clear price. Simple,
   // honest heuristic (no cross-pass state) — an active SELLING offer on the item with filled units
   // (qty>0) priced above the live instabuy (row.quickSell). Feeds momVerdict's Gate-D fill-progress
@@ -773,12 +782,15 @@ async function main() {
             list, live: it.row.quickSell ?? null,
             peakWindow: (dr && dr.peakWindow) ? [dr.peakWindow.startH, dr.peakWindow.endH] : null,
           });
-          const reachBits = [formatReachMargin(aer && aer.ask && aer.ask.reachMargin),
+          const askRm = aer && aer.ask && aer.ask.reachMargin;
+          const ownAsk = ownPaceSkip(it.own, askRm);
+          const reachBits = [formatReachMargin(ownAsk ? { ...askRm, pace: null } : askRm),
             askReachDecayNote(askReachDecay(it.ts1h, { days: 3, ask: list }), { ask: list, fmt })].filter(Boolean);
+          if (ownAsk) reachBits.push(`pace n/a — ${ownAsk.text}`);
           it._reachRead = reachBits.length ? `reach: ${reachBits.join(' · ')}` : null;
           // HF2: the composite half — the shared reachMarginTrigger, computed where aer exists.
           const fadeRm = aer && aer.ask ? aer.ask.reachMargin : null;
-          const fadeTrig = reachMarginTrigger(fadeRm);
+          const rawTrig = reachMarginTrigger(fadeRm), fadeTrig = ownAsk && rawTrig === true ? null : rawTrig;
           if (!it._fade) it._fade = { hours: null, maxDeficit: null, minGp: null, trigger: null, rm: null };
           it._fade.trigger = fadeTrig; it._fade.rm = fadeRm || null;
           it._fade.listAt = (it._estShadow && it._estShadow.estSell != null)
@@ -858,10 +870,10 @@ async function main() {
   }
 
   const targets = [];
-  for (const s of targetSpecs) targets.push(await buildItem(s, map, guide));
+  for (const s of targetSpecs) targets.push(await buildItem(s, map, guide, ownBook));
   const bidItems = [];
   for (const s of bidSpecs) {
-    const it = await buildItem({ id: s.id, name: s.name }, map, guide);
+    const it = await buildItem({ id: s.id, name: s.name }, map, guide, ownBook);
     it.bid = s.offers[0]; it.bids = s.offers; // primary + all (multi-slot same-item bids)
     // P5: the DECLARED thesis for this bid (declare-thesis.mjs set --path), read-only. When present, its path
     // key + floor tripwire make the shared offerVerdict PATH-AWARE — a scalp/value-hold bid no longer
@@ -1057,6 +1069,7 @@ async function main() {
       fillProgress: listed || null,
     }), it._undeclared));
     { const of = ownFillNote(row); if (of) notes.push(`    ${of}`); }
+    notes.push(...ownNotes(it));
     briefRows.push({ verdict: heldVer, name, position: heldPos, listAt: heldLa, breakEven: be, suffix: it._undeclared });
     // YT1 (#4): the recorded session thesis for this lane, as an ADDITIONAL nested reminder AFTER the
     // guaranteed emit-contract fields (never displaces the sell/list-at line; never a verdict input).
@@ -1099,6 +1112,8 @@ async function main() {
       const bidPress = pressureText(row.pressure, { compact: true });
       const rest = restingAge(off.placedTs, nowMs);
       notes.push(`- ${name} bid @ ${fmtP(off.offer)}: ${firstSentence(bidAction(row, off, it._bidPathCtx))}${rest ? ` · resting ${rest}` : ''}${wl ? ` · window ${wl}` : ''}${bidPress ? ` · pressure ${bidPress}` : ''}${row.reliable ? '' : ` · ⚠ ${row.reliableReason}`}`);
+      { const of = ownFillNote(row); if (of) notes.push(`    ${of}`); }
+      notes.push(...ownNotes(it));
       // FD4: ONE inform-only stale-bid line on an UNDECLARED bid, V1-state-deduped; a declaration silences it
       for (const l of staleBidNotes(it, [off], { store: bidThesisStore, priorState, newState, nowMs })) notes.push(`    ${l}`);
       // V6 recovery-read on a resting bid — surfaced only when the fill hinges on direction

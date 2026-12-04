@@ -492,3 +492,7 @@ RESULTS; inform-only, gates nothing.
 - `pace-ledger-join.mjs` — PX5's offline half (`plans/PLAN-EXIT-PACE.md`): folds `pipeline/.cache/pace-ledger.jsonl`
   into ask episodes and joins each to its fills.json outcome (sold / cancelled / resting). Run
   `node pipeline/experiments/pace-ledger-join.mjs [--json]`. k, bands and the pace read are PX1/PX2's; gates nothing.
+- `own-offer-print-join.mjs` — PLAN-BIG-TICKET BT22's descriptive counter: joins logged watch/quote/screen rows
+  (every ledger month) to own offer episodes rebuilt from `fills.json` by GE slot and counts, per script and side,
+  how often the live print equals the resting own offer's price, fill-backed or not (the shipped `ownOfferPrint`).
+  Run `node pipeline/experiments/own-offer-print-join.mjs [--json]`; read-only, gates nothing.
