@@ -25,10 +25,10 @@ export function stateTransition(ph) {
     // days is very nearly TAUTOLOGICAL, because the spike is what lifted the lows. All this classifier
     // can honestly separate is rising-lows from falling-lows; whether the new base is PROVEN is a LEVEL
     // question it does not measure. So it now says what it knows and defers to the check that owns the
-    // rest (floorValidator, surfaced on the row as the ⚠N×floor probe and in the soft-buy cue) rather
+    // rest (floorValidator, surfaced on the row as the ⚠N×floor Floor-column tag and in the soft-buy cue) rather
     // than becoming a fourth place that re-derives durable support.
     if (s != null && s > PHASE_LOW_FLAT_PCT)
-      return { state: 'spike-rising-lows', watch: true, note: 'spike on RISING lows — better than froth, but the base is UNPROVEN: check the level against durable support (the ⚠N×floor probe) before treating it as holdable' };
+      return { state: 'spike-rising-lows', watch: true, note: 'spike on RISING lows — better than froth, but the base is UNPROVEN: check the level against durable support (the ⚠N×floor tag in the Floor column) before treating it as holdable' };
     if (s != null && s < -PHASE_LOW_FLAT_PCT)
       return { state: 'spike-falling-lows', watch: true, note: 'spike on FALLING lows — froth, fragile; do not chase' };
     return { state: 'spike', watch: true, note: 'spike — elevated off base; watch whether the lows hold or roll over' };

@@ -424,8 +424,8 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
 ## Sequence (this plan and PLAN-EXIT-PACE; pressure-tested 2026-12-02)
 
 1. **BT10**, then prove from worktrees that EPL2b's and EPL2c's FROZEN-AT lines still read "matches". Separately, a
-   pass/delete decision on the three provisionals due 2026-12-31 (`pressure-band`, `probes`; `reach-surface-asks` deleted 2026-12-04);
-   they belong to neither plan, and CI fails from 01-01 without it.
+   pass/delete decision on the three provisionals due 2026-12-31: all three deleted 2026-12-04 (`reach-surface-asks`,
+   `pressure-band`, `probes`; CHANGELOG).
 2. **BT22** (own-offer prints), **BT21's measurement** (both formulas), then **BT20**. **PX5** (the forward pace
    ledger) and PLAN-SCAN-PRECISION's SCP1 shipped 2026-12-04, ahead of them: rows accrue only from the build date.
 3. **BT19-M** on the archive, with **BT8's replay** and its two strata (it also decides `falling-skip-log`,

@@ -8,6 +8,24 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 0.76.11 2026-12-04 — pressure band and probes deleted (provisionals `pressure-band`, `probes`)
+
+Owner decision. **Pressure band:** `demandPressure`, `reachableBand` and the `PRESSURE_*` constants are gone from
+`js/windowread.mjs`, along with every consumer: the `reachable` shadow field on quote/screen/watch co-log rows,
+`read-window-range --pressure` (it now errors), and `join-exit-ev`'s `pressure` contender. The reverse-flip thin
+big-ticket Sold-ref/Peak band now spans the recent-3 median daily high (`recentQuant(days,'ask',0.5)`, what the
+band's base already was) to the sell-ref. The pressure top it dropped moved that cell by a median of 0.05%. The
+forward scorers admitted rows only when they carried `reachable`, so they would have stopped accruing without
+saying so. Admission is now `isCoLogRow` (`suggestlog.mjs`): `reachable` before 2026-12-04, so the historical pool
+is unchanged, and `estConfidence` from then.
+`join-reach-outcomes` adds two matched sets without pressure that keep accruing; the pressure sets stay as the
+frozen record. **Probes:** the probe framework (`pipeline/lib/market/probes.mjs`, `pipeline/probes/` with dip,
+froth, decant and anchor, and their logs) is deleted, along with the Probes column on quote and screen.
+The screen's `⚠N×floor` durable-floor tag moves to a `Floor` column. The ⚓ round-number nudge on Est. buy/sell
+is gone (`estimatePair` lost its `nudge` option), since Ben places walls by hand. The don't-rebuild evidence is
+in `docs/MARKET-ANALYSIS.md` (probes) and the `js/windowread.mjs` tombstone (pressure). APP_VERSION bumped because
+`js/windowread.mjs` and the `estimatePair` the app's barrel loads changed, although no app output changes.
+
 ## 2026-12-04 — askStar and the reach surface deleted (provisional `reach-surface-asks`) (no APP_VERSION bump: pipeline-only)
 
 Re-run before its 12-31 decide-by, `join-exit-ev` again found askStar behind the best incumbent at 24h: −4.8%

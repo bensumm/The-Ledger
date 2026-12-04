@@ -382,7 +382,7 @@ export const CONST_DOCS = [
 // deliberately set synthetic threshold values (`MIN_GPD: 1000`), which would collide with the real one
 // and silently disable the name (see the conflict rule below). experiments/ + suggestions-archive/ are
 // data, not source.
-export const CONST_SRC_DIRS = ['js', 'pipeline/commands', 'pipeline/lib', 'pipeline/daemons', 'pipeline/probes', 'pipeline/ci'];
+export const CONST_SRC_DIRS = ['js', 'pipeline/commands', 'pipeline/lib', 'pipeline/daemons', 'pipeline/ci'];
 const SRC_SKIP = /(^|\/)(test)(\/|$)|lint-docs\.mjs$/;
 
 // KNOWN live mismatches owned elsewhere — reported but non-fatal, exactly like CHECK 1's `xfail`.

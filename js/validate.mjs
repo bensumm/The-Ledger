@@ -435,8 +435,8 @@ export function limitValidator(ctx) {
 
 // --- dipPostureValidator ----------------------------------------------------------------------
 // DP1 — dip DIRECTION, not just depth. BUY-SIDE · INFORM-ONLY · NEVER-REJECT.
-// The ⬇DIP probe (pipeline/probes/dip.mjs) says a row is a dip (live instasell under the 24h avg
-// low = DEPTH). This validator adds the missing question: is that dip still FALLING, or has it
+// A dip is DEPTH: live instasell under the 24h avg low by ≥ DIPPOST_MIN_PCT (this validator owns the
+// test since the ⬇DIP probe was deleted). This validator adds the missing question: is that dip still FALLING, or has it
 // already REVERTED (bounced off its low)? The direction read, the mechanic, the n=2 anchor incidents
 // and the MEASUREMENT that rewrote this policy all live in the recentDirection header in
 // js/quotecore.js — this validator is only the buy-side POLICY over that read.
@@ -459,10 +459,8 @@ export function limitValidator(ctx) {
 // it annotates the ENTRY POSTURE; it never auto-changes a recommended price (no graduation to
 // auto-repricing — a reverting-dip note says "cross or pass", it does not re-price the bid for you).
 export const DIPPOST_MIN_PCT = 1.0;   // PLACEHOLDER (n=2): dip DEPTH % below the 24h avg low to speak on.
-//   TWIN CONSTANT — deliberately mirrors pipeline/probes/dip.mjs's DIP_MIN_PCT (js/ cannot import
-//   pipeline/, so this is REDEFINED here, not shared). Keep the two in sync: if the ⬇DIP probe's depth
-//   threshold moves, move this too. VALIDATE (retro-join, n=2): the depth+bounce combination that
-//   actually predicts a resting bid missing vs filling.
+//   VALIDATE (retro-join, n=2): the depth+bounce combination that actually predicts a resting bid
+//   missing vs filling.
 export function dipPostureValidator(ctx) {
   const key = 'dip-posture';
   const pos = ctx && ctx.position;
@@ -474,7 +472,7 @@ export function dipPostureValidator(ctx) {
   if (avgLow24 == null) return degrade(key, 'no-24h-avg');
   const ts5m = intra && intra.ts5m;
   if (!ts5m) return degrade(key, 'no-5m-series');
-  // DEPTH gate — the validator only speaks on a dip row (mirrors the ⬇DIP probe's DIP_MIN_PCT).
+  // DEPTH gate — the validator only speaks on a dip row.
   const dipPct = (avgLow24 - row.quickBuy) / avgLow24 * 100;
   if (!(dipPct >= DIPPOST_MIN_PCT)) return degrade(key, 'no-dip');
   const rd = recentDirection(ts5m);

@@ -100,8 +100,8 @@ export function specifierFrom(fromDir, toAbs) {
 
    Detection tracks the VARIABLE, not the call shape: find whatever `import.meta.url` is resolved into
    (`const HERE = path.dirname(fileURLToPath(import.meta.url))`) and report every later line that uses it.
-   Matching on `path.join(` would miss the real forms in this tree — `probes.mjs:86` uses a destructured
-   `join(HERE, '..', 'probes')` and `archive.mjs:41` uses `pathMod.join(HERE, …)`. Both break on a move. */
+   Matching on `path.join(` would miss the real forms in this tree — `daemons/manager.mjs` uses a destructured
+   `join(HERE, '..', '.cache', …)` and `archive.mjs:41` uses `pathMod.join(HERE, …)`. Both break on a move. */
 export function selfRelativePathRisks(src) {
   if (!/import\.meta\.url/.test(src)) return [];
   const lines = src.split('\n');

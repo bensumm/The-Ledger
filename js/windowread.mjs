@@ -888,96 +888,10 @@ export function windowClearDiverges(clear, dayReachFrac = null, { minFrac = WINC
   return { diverges: windowShort || sizeShort, windowShort, sizeShort };
 }
 
-// --- pressure-driven reachable band (depth-exit Extension A, PB1) --------------------------
-// 1h bucket AVERAGES smooth away the peaks a resting limit ask actually fills at (the Soul-rune 394
-// problem). The reachable price is set
-// by the BUYER/SELLER BALANCE: you clear high when you're the lowest ask into impatient buyers; you
-// buy deep when sellers dump into your bid. That balance is already in windowStats: medVolHi
-// (instabuy flow) vs medVolLo (instasell flow). With s = ln(medVolHi/medVolLo) and one monotone
-// curve φ(x) = clamp(0.5 + PRESSURE_PHI_SLOPE·x, 0, PRESSURE_HEADROOM_MAX):
-//   reachableAsk = baseHigh + bandHigh·φ(+s)     · reachableBid = baseLow − bandLow·φ(−s)
-// base = the RECENT-N central daily high/low (recentQuant p=0.5 — the smoothing-honest center, RC1
-// reused not re-derived); band = the q75−q25 DISPERSION of the RECENT-N daily highs/lows (PB5: the
-// SAME recency window as the base, so a stale-regime dip/reprice outside it can't inflate the width
-// and over-deepen the floor — side-specific: band is CAPACITY, pressure is REALIZATION). One
-// reflection gives the whole coherent doctrine:
-// buy-heavy favors the seller (high ask, shallow bid), sell-heavy the buyer (deep bid, shallow ask).
-// PRESSURE IS A DISTRIBUTION READ, NOT A BINARY: it predicts the CENTER + DIRECTION + fill
-// VELOCITY; size/dispersion set how far into the tail a given size reaches (Ben's 50k/day 381
-// trickle-fills on buy-heavy Soul rune — slow tail-dip fills, exactly as the sign predicts).
-// GUARD — sample RELIABILITY replaces a peak-cap: the thin-book mirage risk here is that a ratio
-// off a handful of units is NOISE, so reliability shrinks toward 0 as the thinner side's median
-// daily volume falls under PRESSURE_MIN_VOL and the headroom blends back to the smoothed center.
-// A liquid book predicts boldly (even above the last peak); a thin one degrades to conservative.
-// VALIDATED FOR REASONABLENESS ONLY (n≈0 fills): one slope across 2gp–10k gp
-// commodities lands the deep bid inside the daily-low lower tail ([min…q25]: Coal 137/min 137 exact,
-// Adamantite 535 vs 533–548 cluster, Raw lobster 113 vs 112–116, Runite 10038 vs 9980–10162, Wine of
-// zamorak 869 vs 831–861), and the buy-heavy ask on Soul rune reads ~397–401 vs real 397 fills where
-// the depth floor said 394. The IQR band beat the avgHigh−avgLow spread (the spread over-deepens a
-// wide-spread book BELOW anything that printed — Magic logs 769 < min 774; resolved open question).
-// It matches where price TRADED, not verified FILLS — φ/minVol are PLACEHOLDERS (n≈0), F1 owns them,
-// and the slope + band measure are COUPLED (they jointly set magnitude; calibrate together). It
-// captures the CYCLICAL tail, never the event-driven macro extreme (Soul 351, Magic logs 774).
-export const PRESSURE_PHI_SLOPE    = 0.43; // φ slope on s=ln(pressure) — PLACEHOLDER fit on Soul rune's ask, reasonableness-checked on 10 commodities (n≈0 fills)
-export const PRESSURE_MIN_VOL      = 2000; // thinner-side median daily volume at which the pressure ratio is fully trusted (reliability 1); below it the headroom shrinks linearly (PLACEHOLDER, n≈0)
-export const PRESSURE_HEADROOM_MAX = 1;    // φ clamp — never more than ONE band of headroom beyond the center absent F1 evidence
-export const PRESSURE_MIN_DAYS    = 5;     // thinner day sample than this ⇒ null (dispersion off <5 days is noise; mirrors ASYM_MIN_DAYS)
-export const PRESSURE_BAND_RECENT_N = 7;   // PB5: the band WIDTH (dispersion) is measured over the RECENT-N nights, not the full window — a dip/reprice older than this can't inflate the band and over-deepen the floor (the Ranarr/anglerfish trial finding). WIDER than the 3-night base center on purpose: a median is stable at n=3 but an IQR is not, so dispersion needs more points (7 ≈ the recent half of the 14-night default). Falls back to the full window when the recent slice is too thin. PLACEHOLDER, n≈0.
-
-/* demandPressure(stats) → { ratio, s, reliability, medVolHi, medVolLo } | null.
- * ratio = medVolHi/medVolLo off a windowStats result (>1 buy-heavy, <1 sell-heavy); s = ln(ratio)
- * so 2× and 0.5× are symmetric; reliability ∈ [0,1] = how much volume stands behind the ratio
- * (min side ÷ PRESSURE_MIN_VOL, clamped — the noise guard). Null when either side is absent/zero. */
-// @provisional-api: depth-exit Extension A (PB1) — consumed by reachableBand below and by DC1's
-// hourlyPressure (the per-hour demand-cycle track); PB2's --pressure inspector prints it directly.
-export function demandPressure(stats, { minVol = PRESSURE_MIN_VOL } = {}) {
-  if (!stats || !(stats.medVolHi > 0) || !(stats.medVolLo > 0)) return null;
-  const ratio = stats.medVolHi / stats.medVolLo;
-  const reliability = Math.max(0, Math.min(1, Math.min(stats.medVolHi, stats.medVolLo) / minVol));
-  return { ratio, s: Math.log(ratio), reliability, medVolHi: stats.medVolHi, medVolLo: stats.medVolLo };
-}
-
-const pressurePhi = (x, slope, cap) => Math.max(0, Math.min(cap, 0.5 + slope * x));
-
-/* reachableBand(stats, opts) → the two-sided pressure-driven reachable prices, or null (thin days /
- * no pressure read / no priced side — degrade, never a fake band).
- *   { bid, ask, pressure, sSigned, reliability, baseLow, baseHigh, bandLow, bandHigh, phiBid, phiAsk, nDays }
- * The headroom each side adds/subtracts is band·φ(±s)·reliability — a thin-volume book collapses to
- * the smoothed center (the guard above), a balanced liquid book sits half a band out, a one-sided
- * liquid book reaches up to one full band (the clamp). Monotone in s on both sides by construction. */
-// @provisional-api: depth-exit Extension A (PB1) — consumed by suggestions.jsonl shadow
-// fields (bid/band only — the pressure exit ASK is retired, join-exit-ev's criterion), PB2's
-// read-window-range --pressure inspector, and reverseListBand's Sold-ref/Peak band.
-export function reachableBand(stats, { slope = PRESSURE_PHI_SLOPE, headroomMax = PRESSURE_HEADROOM_MAX, minVol = PRESSURE_MIN_VOL, minDays = PRESSURE_MIN_DAYS, recentN = RECENT_NIGHTS, bandRecentN = PRESSURE_BAND_RECENT_N } = {}) {
-  const dp = demandPressure(stats, { minVol });
-  if (!dp || !stats.days || !Array.isArray(stats.lows) || !Array.isArray(stats.his)) return null;
-  const nDays = stats.days.length;
-  if (nDays < minDays || stats.lows.length < minDays || stats.his.length < minDays) return null;
-  const baseLow = recentQuant(stats.days, 'bid', 0.5, recentN);
-  const baseHigh = recentQuant(stats.days, 'ask', 0.5, recentN);
-  // PB5: the band WIDTH tracks the RECENT regime's dispersion, NOT the full window — a dip or reprice
-  // OLDER than the recent window must not inflate the band and push the floor below where the item
-  // currently trades (the Ranarr/anglerfish finding: a full-window IQR anchored the deep bid to a stale
-  // dip/pre-reprice level the item had left). bandRecentN (7) is WIDER than the 3-night base center — a
-  // median is stable at n=3 but an IQR needs more points — so the width uses the recent HALF of the
-  // window while the center stays at recent-3. Falls back to the full-window arrays when the recent
-  // slice is too thin for an IQR (<2 points), so a short history degrades to the full-window width
-  // rather than nulling.
-  const recentDays = stats.days.slice(-bandRecentN);
-  const recentLows = recentDays.map(([, n]) => n.low).filter(v => v != null);
-  const recentHis  = recentDays.map(([, n]) => n.hi).filter(v => v != null);
-  const bandLow = iqr(recentLows.length >= 2 ? recentLows : stats.lows);
-  const bandHigh = iqr(recentHis.length >= 2 ? recentHis : stats.his);
-  if (baseLow == null || baseHigh == null || bandLow == null || bandHigh == null) return null;
-  const phiAsk = pressurePhi(+dp.s, slope, headroomMax) * dp.reliability;
-  const phiBid = pressurePhi(-dp.s, slope, headroomMax) * dp.reliability;
-  return {
-    bid: Math.round(baseLow - bandLow * phiBid),
-    ask: Math.round(baseHigh + bandHigh * phiAsk),
-    pressure: dp.ratio, sSigned: dp.s, reliability: dp.reliability,
-    baseLow, baseHigh, bandLow, bandHigh, phiBid, phiAsk, nDays,
-  };
-}
+// The pressure-driven reachable band (`demandPressure` / `reachableBand`, PB1, φ off ln(medVolHi/medVolLo))
+// is DELETED (owner decision, CHANGELOG 0.76.11). Don't rebuild it: the pressure ASK reached 37% of
+// days vs quickSell's 83% (join-exit-ev), and on thin big-ticket its term moved the reverse-flip band
+// a median of 0.05%. The reverse band now spans recentQuant(days,'ask',0.5) → sellRef (js/reverseflip.mjs).
 
 // --- hour-of-day diurnal profile (the peak-timing read) ---------------------------------------
 // windowStats scores ONE fixed wall-clock window; hourProfile instead buckets the SAME 1h series by
@@ -1978,6 +1892,6 @@ export function diurnalTimedLap(series, {
 // `hourlyPressure` (DC1 per-hour track), `pressureWindow` (the buy/sell window grower), `demandRegime`
 // (DC1/DC3 regime + windows), and their PRESSURE_REGIME_S / DEMAND_CLUSTER_FRAC constants — is GONE
 // (a narrow removal: these powered only the --pressure DC2 inspector block + the scan's DC3 inform
-// annotation, never a gate/rank/screen.json). `demandPressure` (PB1) + `reachableBand`
-// (Extension A) SURVIVE above — bid/band consumers; their retired SELL model is gone. `spanOf` is kept — it's
-// shared with hourProfile's dip/peak windows. Revive the cycle read from git history if ever needed.
+// annotation, never a gate/rank/screen.json). Extension A (`demandPressure` + `reachableBand`) followed
+// (see the tombstone above hourProfile). `spanOf` is kept — it's shared with hourProfile's
+// dip/peak windows. Revive the cycle read from git history if ever needed.

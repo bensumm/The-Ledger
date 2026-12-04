@@ -37,8 +37,8 @@
     },
     "js/estimators/pair.mjs": {
       "dated": 9,
-      "block": 54,
-      "comments": 253
+      "block": 52,
+      "comments": 250
     },
     "js/estimators/reach.mjs": {
       "dated": 7,
@@ -138,7 +138,7 @@
     "js/reverseflip.mjs": {
       "dated": 4,
       "block": 40,
-      "comments": 201
+      "comments": 200
     },
     "js/state.js": {
       "dated": 0,
@@ -173,7 +173,7 @@
     "js/validate.mjs": {
       "dated": 0,
       "block": 40,
-      "comments": 351
+      "comments": 349
     },
     "js/valuescreen.mjs": {
       "dated": 9,
@@ -193,7 +193,7 @@
     "js/windowread.mjs": {
       "dated": 0,
       "block": 57,
-      "comments": 1090
+      "comments": 1036
     },
     "pipeline/ci/build-registry.mjs": {
       "dated": 0,
@@ -386,9 +386,9 @@
       "comments": 35
     },
     "pipeline/commands/join-outcomes.mjs": {
-      "dated": 5,
+      "dated": 4,
       "block": 40,
-      "comments": 137
+      "comments": 135
     },
     "pipeline/commands/join-reach-basis.mjs": {
       "dated": 1,
@@ -396,9 +396,9 @@
       "comments": 153
     },
     "pipeline/commands/join-reach-outcomes.mjs": {
-      "dated": 2,
+      "dated": 1,
       "block": 40,
-      "comments": 38
+      "comments": 37
     },
     "pipeline/commands/join-reverse-placement.mjs": {
       "dated": 0,
@@ -418,7 +418,7 @@
     "pipeline/commands/quote-items.mjs": {
       "dated": 0,
       "block": 40,
-      "comments": 520
+      "comments": 507
     },
     "pipeline/commands/read-book.mjs": {
       "dated": 3,
@@ -458,7 +458,7 @@
     "pipeline/commands/read-window-range.mjs": {
       "dated": 0,
       "block": 40,
-      "comments": 375
+      "comments": 361
     },
     "pipeline/commands/report-archive-gate.mjs": {
       "dated": 0,
@@ -478,7 +478,7 @@
     "pipeline/commands/screen-flip-niches.mjs": {
       "dated": 0,
       "block": 59,
-      "comments": 1486
+      "comments": 1470
     },
     "pipeline/commands/set-scan-analysis.mjs": {
       "dated": 0,
@@ -508,7 +508,7 @@
     "pipeline/commands/watch-positions.mjs": {
       "dated": 0,
       "block": 45,
-      "comments": 492
+      "comments": 490
     },
     "pipeline/daemons/cache-warm.mjs": {
       "dated": 2,
@@ -660,11 +660,6 @@
       "block": 47,
       "comments": 60
     },
-    "pipeline/lib/market/probes.mjs": {
-      "dated": 0,
-      "block": 80,
-      "comments": 121
-    },
     "pipeline/lib/market/warm-term-structure.mjs": {
       "dated": 2,
       "block": 40,
@@ -763,7 +758,7 @@
     "pipeline/lib/render/suggestlog.mjs": {
       "dated": 0,
       "block": 142,
-      "comments": 386
+      "comments": 382
     },
     "pipeline/lib/signal/admission.mjs": {
       "dated": 9,
@@ -904,26 +899,6 @@
       "dated": 0,
       "block": 40,
       "comments": 12
-    },
-    "pipeline/probes/anchor.mjs": {
-      "dated": 0,
-      "block": 40,
-      "comments": 26
-    },
-    "pipeline/probes/decant.mjs": {
-      "dated": 0,
-      "block": 40,
-      "comments": 36
-    },
-    "pipeline/probes/dip.mjs": {
-      "dated": 0,
-      "block": 40,
-      "comments": 28
-    },
-    "pipeline/probes/froth.mjs": {
-      "dated": 0,
-      "block": 40,
-      "comments": 17
     }
   }
 }

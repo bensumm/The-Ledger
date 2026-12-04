@@ -1,29 +1,29 @@
 {
   "plans": 5,
   "docs": {
-    "CLAUDE.md": 18246,
-    "README.md": 76347,
+    "CLAUDE.md": 18221,
+    "README.md": 76050,
     "PLAN.md": 6064,
     "pipeline/MONITORING.md": 62869,
     "pipeline/FILLS-PIPELINE.md": 74685,
     "docs/ARCHITECTURE.md": 18712,
-    "docs/FLOW.md": 15499,
+    "docs/FLOW.md": 15498,
     "docs/GLOSSARY.md": 13001,
     "docs/LORE.md": 11935,
-    "docs/MARKET-ANALYSIS.md": 99864,
+    "docs/MARKET-ANALYSIS.md": 99729,
     "docs/PLANNING.md": 6651,
-    "docs/SIGNAL-AUDIT.md": 44774,
-    "docs/SKILL-TRIAGE.md": 18529,
+    "docs/SIGNAL-AUDIT.md": 44343,
+    "docs/SKILL-TRIAGE.md": 18461,
     ".claude/skills/analyze/SKILL.md": 7248,
     ".claude/skills/book/SKILL.md": 6436,
     ".claude/skills/cleanup/SKILL.md": 12095,
     ".claude/skills/morning/SKILL.md": 15550,
     ".claude/skills/overnight/SKILL.md": 16944,
     ".claude/skills/positions/SKILL.md": 19438,
-    ".claude/skills/scan/SKILL.md": 28953,
+    ".claude/skills/scan/SKILL.md": 28502,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
-    "docs/BACKLOG.md": 12003
+    "docs/BACKLOG.md": 11943
   },
   "allowances": [
     {

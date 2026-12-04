@@ -104,11 +104,11 @@ ok('selfRelativePathRisks flags self-relative path math the import guards cannot
   // The one class a pure move breaks SILENTLY: a path computed from the file's own location. Anchor —
   // suggestlog.mjs's LEDGER pointed at the repo root from lib/ but at pipeline/ from lib/render/.
   // Detection must track the VARIABLE, not the call shape: this tree has `path.join(HERE, …)`,
-  // destructured `join(HERE, …)` (probes.mjs), AND `pathMod.join(HERE, …)` (archive.mjs).
+  // destructured `join(HERE, …)` (daemons/manager.mjs), AND `pathMod.join(HERE, …)` (archive.mjs).
   const dotted = `import path from 'node:path';\nconst HERE = path.dirname(fileURLToPath(import.meta.url));\nexport const P = path.join(HERE, '..', 'x.json');\n`;
   assert.equal(selfRelativePathRisks(dotted).length, 1, 'path.join(HERE, …) is flagged');
 
-  const destructured = `const HERE = dirname(fileURLToPath(import.meta.url));\nexport const PROBES_DIR = join(HERE, '..', 'probes');\n`;
+  const destructured = `const HERE = dirname(fileURLToPath(import.meta.url));\nexport const STATE_PATH = join(HERE, '..', '.cache', 'daemon-state.json');\n`;
   assert.equal(selfRelativePathRisks(destructured).length, 1, 'a destructured join(HERE, …) is flagged too');
 
   const namespaced = `const HERE = pathMod.dirname(fileURLToPath(import.meta.url));\nexport const DB = pathMod.join(HERE, '..', 'a.sqlite');\n`;

@@ -1,6 +1,6 @@
 ---
 name: scan
-version: 4.10
+version: 4.11
 description: Screen the GE market for flip opportunities and apply Ben's judgment layer over the rated output. Triggers — "find me flips", "any opportunities", "what should I buy", "screen the market", "anything in <flip-niche>", "scan".
 ---
 
@@ -89,8 +89,8 @@ node pipeline/commands/read-rows.mjs screen --list                          # la
   option, not a pick; never quote its net without its reach token.
 - `P~0.00 (bid leg)` and `P(ask)~` answer different questions. `(thin)` = the fill call rests on few
   observations. `C (sub-floor)` = not a qualified pick.
-- Regime phase tag: `spike`, `decay` (lows still stepping down = knife), `basing`. Probes: `⚓` = the
-  round-number nudge is already in the price.
+- Regime phase tag: `spike`, `decay` (lows still stepping down = knife), `basing`. Floor column: `⚠N×floor` = the
+  durable-floor caution, N typical swings above the 28d floor (not near support).
 - `◆ asym fill` (quotes): quantile levels, not fill rates. Relay the whole clause and its class-rate
   footer; a level worth resting at, not a trade to plan a day around, least of all on a big ticket.
 
@@ -151,11 +151,6 @@ estimate that passed may be pitched as it stands, labelled `(screen est.)` with 
   mid-spread flips). Never list below break-even. Never chase a softening item's buy.
 - **Tax dominates thin flips.** _(judgment: the after-tax bar)_ Under roughly 0.5% after tax is not
   worth a slot. Stable and tight is not profitable.
-- **Anchor pricing.** _(judgment: pricing nudge, n=2; `pipeline/probes/anchor.mjs`)_
-  Asks sit just under a round number, bids just over it. Probe-blind guards: it refines a
-  price the band already justified, never sets one; the guide counts as an anchor only when guide ≈
-  live; both legs' give-up is capped to a spread budget (`anchorPair`); on a sell
-  ladder, rungs straddle the round million, with nothing parked just over it and under the real daily-high prints (blowpipe 11.098m stalled).
 - **A flagged level travels with its clause.** _(judgment: relay discipline; renderer is `realityClause` in `js/windowread.mjs`)_
   `⚠ spike-top` / `⚠ stale` never reprice the level. Quote the typical level it names, or carry the
   clause beside the number.

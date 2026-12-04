@@ -49,12 +49,12 @@
 /* EXECUTED 2026-08-30 (PLAN-REACH-SURFACE chunk 8, folded into PLAN.md): a fresh default run nominated
  * exactly `pressure` (deficit vs asym clear of zero, same sign in 3/3 horizons and both era halves) and
  * that retirement was carried out — the pressure sell model, its trial flags, the app's trial column and
- * the `reachable.ask` co-log are gone; the BID/band reads and the logged history survive. `reachFold`
+ * the `reachable.ask` co-log are gone; the logged history survives. `reachFold`
  * qualified on sign agreement but its deficit sits UNDER the resolution floor, and `depth`'s
  * reconstruction was UNBOUNDED — both were BLOCKED (`depth` was later retired by owner decision), which is the load-bearing lesson the guards encode:
  * NOTHING may be retired on a gap narrower than the noise in the instrument that measured it, and an
- * unbounded reconstruction can never retire a deployed estimator. This command still recomputes
- * `pressure` per origin — it is the RECORD, not a pricing path, and the result must stay re-runnable.
+ * unbounded reconstruction can never retire a deployed estimator. `pressure` left the pool when its
+ * reader was deleted (CHANGELOG 0.76.11; evidence: the js/windowread.mjs tombstone).
  *
  * ONE MEASUREMENT ARTIFACT is known: `reached` is `top >= ask` while `refHigh` is a median of PRINTED
  * daily highs, so an ask exactly at the reference collects exact-equality matches — over 12pp of the z=0
@@ -81,7 +81,7 @@ import { parseArgs, median } from '../lib/render/cli.mjs';
 import { readSuggestionLines, liqClassOf } from '../lib/render/suggestlog.mjs';
 import { maxHighWithin, endLowWithin, endHighWithin, covers, HOUR, readableCut, firstIndexAfter } from '../../js/forward-reach.mjs';
 import { pairedClusterCI } from '../lib/signal/cluster-ci.mjs';
-import { windowStats, reachableBand, asymPair, reachedDays, recencySplit, floorCeilingTrack, recentQuant, iqr, RECENT_NIGHTS } from '../../js/windowread.mjs';
+import { windowStats, asymPair, reachedDays, recencySplit, floorCeilingTrack, recentQuant, iqr, RECENT_NIGHTS } from '../../js/windowread.mjs';
 import { estimatePair } from '../lib/signal/estimators.mjs';
 import { FLIP_NICHES } from '../../js/flip-niches.mjs';
 import { tax } from '../../js/money-math.js';
@@ -113,7 +113,6 @@ const rate = v => (v == null ? '—' : `${(v * 100).toFixed(0)}%`);
 
 /* The contender registry. `baseline` marks a reference line (a ruler), never an estimator. */
 export const CONTENDERS = Object.freeze([
-  { key: 'pressure', baseline: false },
   { key: 'asym', baseline: false },
   { key: 'reachFold', baseline: false },
   { key: 'refHigh*', baseline: true },
@@ -122,7 +121,7 @@ export const CONTENDERS = Object.freeze([
 export const CONTENDER_KEYS = CONTENDERS.map(c => c.key);
 // Nominations that were EXECUTED (the retirement shipped). A re-run still re-applies the criterion —
 // the annotation keeps a fresh NOMINATED row from reading as an open action item.
-export const EXECUTED_RETIREMENTS = Object.freeze({ pressure: '2026-08-30' });
+export const EXECUTED_RETIREMENTS = Object.freeze({});
 export const BASELINE_KEYS = CONTENDERS.filter(c => c.baseline).map(c => c.key);
 
 /* The live pair as of an origin, from the last printing bucket at or before it. `quickSell` is the
@@ -194,8 +193,6 @@ export function incumbentAsksAt({ series, cut, nights = DEFAULT_NIGHTS, now }) {
   const stats = windowStats(statsSeries, { nights, wStart: 0, wEnd: 0, now });
   const live = liveAt(series, cut);
   const asks = {};
-  const rb = stats ? reachableBand(stats) : null;
-  asks.pressure = rb && Number.isFinite(rb.ask) ? rb.ask : null;
   // The DEPLOYED asym ask is asymEstimate's ORDERING-GUARDED level, max(quickSell, quantile) — not the
   // raw quantile. The acceptance check found the difference: the raw form reconstructs 2% low against
   // the logged screen rows because the guard binds on most of them, which also makes this contender
@@ -354,7 +351,6 @@ export function thinIndependent(records, H) {
  * How far the RECOMPUTED contender sits from the ask that estimator actually logged, over the
  * overlapping (itemId, ts) rows. This is the only bound on the reconstruction swap. */
 export const ACCEPTANCE_FIELDS = Object.freeze({
-  pressure: s => (s.reachable && Number.isFinite(s.reachable.ask) ? s.reachable.ask : null),
   asym: s => (s.asym && Number.isFinite(s.asym.ask) ? s.asym.ask : null),
   reachFold: s => {
     const r = s.estConfidence ? s.estConfidence.reachRelief : null;

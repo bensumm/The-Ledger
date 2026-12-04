@@ -7,11 +7,11 @@
  * THE SELL-MODEL CONTRACT (what every model in SELL_TOP_MODELS must honour — a future variant, e.g.
  * safe-quantile.mjs, obeys the same shape):
  *   propose(ctx) → { estBuy, buyLo, estSell, sellHi, confidence }
- *     estBuy   — the proposed buy leg (raw, PRE-nudge/clamp). The model owns the BUY doctrine.
+ *     estBuy   — the proposed buy leg (raw, PRE-clamp). The model owns the BUY doctrine.
  *     buyLo    — the model's buy FLOOR for the shell's clamp. The shell ALWAYS ceils the buy at the
  *                live INSTASELL (qb = quotecore's quickBuy = latest.low, where a buy fills) regardless —
  *                buyLo only lets a model widen the floor DOWN. reach-fold floors at the band low.
- *     estSell  — the model's INTRINSIC sell proposal (raw, PRE-nudge/clamp). The shell overrides this
+ *     estSell  — the model's INTRINSIC sell proposal (raw, PRE-clamp). The shell overrides this
  *                with a declared thesis exit when one is passed (declared governs the sell leg for EVERY
  *                model — the operator's plan wins); the model never sees/handles declaredExit.
  *     sellHi   — the model's sell CEILING for the shell's clamp (Infinity = uncapped). The shell ALWAYS
@@ -23,7 +23,7 @@
  *   • the ORDERING clamps — buy ≤ live INSTASELL (qb), sell ≥ live INSTABUY (qs). A model may only choose
  *     its OUTER bound (buyLo / sellHi); the inner live bound is the shell's and is non-negotiable.
  *   • the BE FLOOR — estSell is never emitted below breakEven(estBuy) (the ONE model-free honesty anchor).
- *   • the declared-exit anchor + the anchor round-number nudge (shell spine).
+ *   • the declared-exit anchor (shell spine).
  * A model proposes a price; it can never propose its way past break-even or past the live book.
  *
  * PURE: imports only clamp (money-math). Every constant here is an unvalidated PLACEHOLDER (rule 4);

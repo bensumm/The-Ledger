@@ -206,9 +206,9 @@ ok('delay-cost: a missed row pays it, once', () => {
 // --- the matched pool -------------------------------------------------------------------------------
 ok('matched: an origin where one contender declined is dropped for ALL of them', () => {
   const r = recAt(FULL);
-  const crippled = { ...r, asks: { ...r.asks, pressure: null } };
-  assert.equal(matchedRows([crippled], 24, ['pressure', 'asym'], 0).length, 0);
-  assert.equal(matchedRows([r], 24, ['pressure', 'asym'], 0).length, 1);
+  const crippled = { ...r, asks: { ...r.asks, asym: null } };
+  assert.equal(matchedRows([crippled], 24, ['quickSell*', 'asym'], 0).length, 0);
+  assert.equal(matchedRows([r], 24, ['quickSell*', 'asym'], 0).length, 1);
 });
 
 ok('matched: every returned row carries every requested key', () => {
@@ -272,15 +272,15 @@ const spread = (n, itemsEach = 1) => {
 
 ok('cluster: an interval needs at least four ITEMS, however many origins there are', () => {
   const many = spread(12).map(r => ({ ...r, itemId: 7 }));
-  const rows = matchedRows(many, 24, ['pressure', 'asym'], 0);
+  const rows = matchedRows(many, 24, ['quickSell*', 'asym'], 0);
   assert.ok(rows.length >= 4, 'the fixture must supply origins for this to be a real test');
-  assert.equal(pairedClusterCI(rows, 'pressure', 'asym'), null, 'one item is one cluster');
+  assert.equal(pairedClusterCI(rows, 'quickSell*', 'asym'), null, 'one item is one cluster');
 });
 
 ok('cluster: with enough items it returns a seeded, reproducible interval bracketing its point', () => {
-  const rows = matchedRows(spread(12), 24, ['pressure', 'asym'], 0);
-  const a = pairedClusterCI(rows, 'pressure', 'asym');
-  const b = pairedClusterCI(rows, 'pressure', 'asym');
+  const rows = matchedRows(spread(12), 24, ['quickSell*', 'asym'], 0);
+  const a = pairedClusterCI(rows, 'quickSell*', 'asym');
+  const b = pairedClusterCI(rows, 'quickSell*', 'asym');
   assert.ok(a, 'twelve items must yield an interval');
   assert.deepEqual(a, b, 'the seed must make this deterministic');
   assert.ok(a.lo <= a.point && a.point <= a.hi);
@@ -341,14 +341,14 @@ ok('baseline: `best` names the best ESTIMATOR while `topOverall` can name a refe
 
 ok('baseline: a reference line topping the table is DETECTED — the finding this report exists to state', () => {
   assert.equal(topIsBaseline([{ key: 'refHigh*' }, { key: 'asym' }]), true);
-  assert.equal(topIsBaseline([{ key: 'quickSell*' }, { key: 'pressure' }]), true);
+  assert.equal(topIsBaseline([{ key: 'quickSell*' }, { key: 'reachFold' }]), true);
   assert.equal(topIsBaseline([{ key: 'asym' }, { key: 'refHigh*' }]), false);
   assert.equal(topIsBaseline([]), false);
   assert.equal(topIsBaseline(null), false);
 });
 
-ok('registry: one pool of three incumbents and two reference lines', () => {
-  assert.deepEqual(CONTENDER_KEYS.filter(k => !BASELINE_KEYS.includes(k)), ['pressure', 'asym', 'reachFold']);
+ok('registry: one pool of two incumbents and two reference lines', () => {
+  assert.deepEqual(CONTENDER_KEYS.filter(k => !BASELINE_KEYS.includes(k)), ['asym', 'reachFold']);
   assert.deepEqual(BASELINE_KEYS, ['refHigh*', 'quickSell*']);
   assert.equal(CONTENDER_KEYS.length, CONTENDERS.length);
 });
@@ -361,14 +361,11 @@ ok('retirement: a reference line is never nominated — a ruler is not an estima
   assert.ok(!rows.some(r => r.key === h.best), 'the winner cannot retire against itself');
 });
 
-ok('retirement: an EXECUTED nomination carries its date, so a re-run never reads as an open action item', () => {
+ok('retirement: a row carries an executed date only when EXECUTED_RETIREMENTS names it (none open since pressure left the pool)', () => {
   const h = headToHead(spread(12), 24, 0, CONTENDER_KEYS);
   const rows = retirementTable(h, [h], [h, h]);
-  const p = rows.find(r => r.key === 'pressure');
-  assert.ok(p, 'pressure stays in the table (the record is re-runnable)');
-  assert.equal(p.executed, EXECUTED_RETIREMENTS.pressure, "pressure's row carries the executed date");
-  assert.equal(EXECUTED_RETIREMENTS.pressure, '2026-08-30');
-  for (const r of rows) if (r.key !== 'pressure') assert.equal(r.executed, null, r.key + ' has no executed date');
+  assert.ok(!rows.some(r => r.key === 'pressure'), 'pressure is no longer reconstructed');
+  for (const r of rows) assert.equal(r.executed, EXECUTED_RETIREMENTS[r.key] ?? null, r.key);
 });
 
 ok('retirement: an UNBOUNDED reconstruction is BLOCKED however large its deficit', () => {
@@ -402,7 +399,7 @@ ok('crossover: it is SOLVED off the identity, for every contender that reaches m
   const h = { stats: [
     { key: 'asym', meanEdge: 0.09, reachRate: 0.69 },
     { key: 'quickSell*', meanEdge: 0.06, reachRate: 0.93 },
-    { key: 'pressure', meanEdge: 0.04, reachRate: 0.37 },
+    { key: 'reachFold', meanEdge: 0.04, reachRate: 0.37 },
     { key: 'refHigh*', meanEdge: 0.01, reachRate: 0.99 },
   ] };
   const c = crossoverClosed(h);
@@ -411,13 +408,13 @@ ok('crossover: it is SOLVED off the identity, for every contender that reaches m
   assert.ok(Math.abs(c.first.at - (0.09 - 0.06) / (0.93 - 0.69)) < 1e-12, 'the closed form, not a search');
   assert.deepEqual(c.all.map(x => x.key), ['quickSell*', 'refHigh*'], 'sorted by crossing cost');
   // A contender that reaches LESS than the leader can never overtake it, at any cost.
-  assert.ok(!c.all.some(x => x.key === 'pressure'));
+  assert.ok(!c.all.some(x => x.key === 'reachFold'));
 });
 
 ok('crossover: no contender reaching more often than the leader means no crossover exists at all', () => {
   const c = crossoverClosed({ stats: [
     { key: 'asym', meanEdge: 0.09, reachRate: 0.99 },
-    { key: 'pressure', meanEdge: 0.04, reachRate: 0.37 },
+    { key: 'reachFold', meanEdge: 0.04, reachRate: 0.37 },
   ] });
   assert.equal(c.first, null);
   assert.equal(c.all.length, 0);
@@ -434,7 +431,7 @@ ok('retirement: an era sign flip BLOCKS a nomination, whatever the pooled interv
 
 // --- the acceptance check --------------------------------------------------------------------------------
 ok('acceptance: it reads the DEPLOYED logged field for every contender it claims to bound', () => {
-  assert.deepEqual(Object.keys(ACCEPTANCE_FIELDS).sort(), ['asym', 'pressure', 'quickSell*', 'reachFold'].sort());
+  assert.deepEqual(Object.keys(ACCEPTANCE_FIELDS).sort(), ['asym', 'quickSell*', 'reachFold'].sort());
 });
 
 ok('acceptance: reachFold reads estSell only when the relief did NOT fire — they are disjoint estimators', () => {
@@ -445,7 +442,7 @@ ok('acceptance: reachFold reads estSell only when the relief did NOT fire — th
 });
 
 ok('acceptance: a row scores every field both sides carry, and reports a signed relative difference', () => {
-  const s = { itemId: 1, ts: ORIGIN, quickSell: 1, asym: { ask: 1 }, reachable: { ask: 1 } };
+  const s = { itemId: 1, ts: ORIGIN, quickSell: 1, asym: { ask: 1 } };
   const row = acceptanceRow({ series: FULL, s, nights: DEFAULT_NIGHTS });
   assert.ok(row && row['quickSell*'], 'the live pair is always reconstructible');
   assert.equal(row['quickSell*'].logged, 1);
@@ -457,9 +454,9 @@ ok('acceptance: a row scores every field both sides carry, and reports a signed 
 });
 
 ok('acceptance: an estimator with no overlapping rows reports n=0, not a silent pass', () => {
-  const sum = acceptanceSummary([{ pressure: { logged: 1, recomputed: 1, relDiff: 0 } }]);
+  const sum = acceptanceSummary([{ asym: { logged: 1, recomputed: 1, relDiff: 0 } }]);
   assert.equal(sum.find(x => x.key === 'reachFold').n, 0);
-  assert.equal(sum.find(x => x.key === 'pressure').exactFrac, 1);
+  assert.equal(sum.find(x => x.key === 'asym').exactFrac, 1);
 });
 
 ok('acceptance: ONE matched row is not a bound — the unbounded test is a row FLOOR, not n>0', () => {

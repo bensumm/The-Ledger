@@ -21,7 +21,7 @@ authoritative homes rather than restating them:
         │  index.html + styles.css    │        │  pipeline/commands/  (run)   │
         │  js/ (entry js/main.js)     │        │  pipeline/ci/        (guards)│
         │  Finder · Trends · Watch ·  │        │  pipeline/lib/       (import)│
-        │  Ledger · Scan tabs         │        │  pipeline/probes/ · test/    │
+        │  Ledger · Scan tabs         │        │  pipeline/test/              │
         └──────────────┬──────────────┘        └───────────────┬──────────────┘
                        │        both import the SHARED CORE      │
                        └───────────────►  js/  ◄─────────────────┘

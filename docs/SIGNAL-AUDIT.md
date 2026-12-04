@@ -32,8 +32,7 @@ window, no recency split.
 | `windowReliability` | does this item's intraday SHAPE reproduce? parity split-half Pearson r on `hourProfile`'s de-trended devLow/devHi; gate = `min(rLow,rHi) ≥ 0.6` | 1h, own PINNED 14d window (never the caller's `nights` — at 7d it is uncomputable for ~100% of items) | GATES DISPLAY of the diurnal hours on the CONSOLE surfaces; on a PASSING row it also moves the displayed levels (DT4b — those rows refit over the gate's window, and hours/levels are one fit) | ⚠️ PLACEHOLDER threshold, n≈0 for gp; measures within-day HOUR RANKING, not fill probability. The 7d-vs-14d render-fit gap was CLOSED by DT4b — but note the gate correlates SHAPE VECTORS and never compares hours: the two parity halves agree on the dip hour only 25.8% of the time, so the marker deliberately says "hours MAY repeat most days" (Ben, 2026-08-10) rather than asserting a repetition nothing checked. NOT gated in the deployed app's Trends tab (`js/trends.js`), which still renders hours ungated | `diurnalTimedLap`, `formatTimedLap`, `softBuyRead`, digest, `read-schedule`, `read-window-range --profile` |
 | `diurnalPhase` | in-peak / pre-peak / post-peak vs the peak window | derived from `hourProfile.peak` | stdout-only timing token (⏲) | n/a (clock vs window) | quote notes, digest `phase`/verdict rule 4 |
 | ~~`demandRegime`/`hourlyPressure`~~ (REMOVED 2026-07-22) | per-hour buy/sell PRESSURE cycle — DELETED (PLAN-REMOVE-DEPTH-PRESSURE-READS, git-revivable); powered only `--pressure`'s DC2 block + scan DC3 note | — | — | — |
-| `reachableBand` (PB1) | pressure-driven two-sided reachable bid/ask (base = recent-3 median, band = recent-7 IQR) | 1h, recent-3/7 | the reverse-flip `Sold-ref/Peak` band + the bid/band ledger shadow (its SELL-model consumer was retired 2026-08-30) | ✅ (base+band both recency-windowed) | `read-window-range --pressure`, `reverseListBand`, ledger shadow |
-| `demandPressure` | buy/sell volume ratio + reliability | 1h aggregate | feeds `reachableBand` (survives) | ❌ | `reachableBand` |
+| ~~`reachableBand`/`demandPressure`~~ (DELETED 2026-12-04) | pressure-driven reachable bid/ask — DELETED with its consumers (evidence: `js/windowread.mjs` tombstone); the reverse-flip band now uses the recent-3 median daily high | — | — | — |
 | `computeQuote` (row) | Quick (live) + Optimistic (robust 2h-band p10/p90 clamped to live) pair, momentum tell, pressure ratio, ask-headroom, bond math | live `/latest` + last 24×5m | every quote row | n/a (this IS the live basis) | everything |
 | `regimeDrift`/`regimeLabel` | 3-day median mid vs prior ~14-day median mid → flat/rising/falling | 6h archive, ~17d | every row (regime column) | ⚠️ ONE comparison (recent-3d vs prior-14d), no trend beyond that | gate/rank/screen exclusion, `momVerdict`, digest |
 | `phase()` (spike/decay/basing) | current (2d) vs pre-spike base (≥14d old) vs peak-recency + recent-low slope (4d) | 6h archive, ~21d | `screen-flip-niches.mjs --phase-rescue`, `forecast` refusal gate | ✅ (has an explicit recent-4d low-slope term) | phase-rescue rescue path, `forecast.diurnalForecast` refusal |
@@ -153,8 +152,7 @@ read burns, worst first:
 `computeQuote`'s Quick/Optimistic (2h + live only), `moveShape`/`underwaterHours` (2h/30h only),
 `recentDirection`/`dipPostureValidator` (3h only), `diurnalForecast` (explicitly
 refuses on `spike`/`decay`/live-band-violation), `floorCeilingTrack` (least-squares + explicit
-floor-break + `run` duration field), `reachableBand`/`pressureModel` (recent-3 base + recent-7 IQR
-band, per PB5).
+floor-break + `run` duration field).
 
 ---
 
@@ -255,10 +253,9 @@ some of the five).
   surface. `clearableAsk` and the whole depth model followed in pipeline 1.8.0 (no edge over its null).
 - **`demandRegime`/`hourlyPressure`** (Extension B DC1/DC3) — **REMOVED 2026-07-22** (same removal;
   git-revivable). They powered only the `--pressure` per-hour demand-cycle inspector block + the scan's
-  DC3 inform note/shadow, never a gate/rank. **`demandPressure` + `reachableBand` (Extension A) SURVIVE** —
-  bid/band consumers (the co-log marker, `--pressure` inspector, reverse-flip band). The pressure
-  SELL model they once priced was retired 2026-08-30 by `join-exit-ev.mjs`'s measured criterion —
-  the gated retirement path this entry anticipated, executed on evidence rather than cleanup.
+  DC3 inform note/shadow, never a gate/rank. Extension A (`demandPressure` + `reachableBand`) outlived
+  it: its SELL model retired 2026-08-30 on `join-exit-ev.mjs`'s measured criterion, and the rest was
+  DELETED 2026-12-04 (owner decision; evidence in the `js/windowread.mjs` tombstone).
 
 ---
 

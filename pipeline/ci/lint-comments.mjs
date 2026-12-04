@@ -55,7 +55,7 @@ const ROOT = path.join(HERE, '..', '..');
 const BASELINE = path.join(HERE, 'comment-budget.json');
 
 // Production surfaces. Tests carry explanatory prose by design and are not budgeted.
-const ROOTS = ['js', 'pipeline/lib', 'pipeline/commands', 'pipeline/ci', 'pipeline/daemons', 'pipeline/probes'];
+const ROOTS = ['js', 'pipeline/lib', 'pipeline/commands', 'pipeline/ci', 'pipeline/daemons'];
 const SKIP_RE = /\.test\.mjs$/;
 
 // A file absent from the baseline is new: it must meet the doctrine, not inherit someone else's debt.

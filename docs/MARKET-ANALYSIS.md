@@ -55,7 +55,7 @@ Every read is ONE table, the **table v2** column set:
 ### Console default — `Est. buy` / `Est. sell`
 On `screen-flip-niches.mjs` and `quote-items.mjs`, STDOUT replaces Quick+Optimistic with the
 reconciliation-estimator pair + `Net/u (ROI)` + `BE` columns (`js/estimators/pair.mjs` `estimatePair`
-is the full synthesis: Optimistic ∩ diurnal ∩ reach ∩ anchor, with break-even as a display ANNOTATION —
+is the full synthesis: Optimistic ∩ diurnal ∩ reach, with break-even as a display ANNOTATION —
 not an overwrite — since E1). `--raw` restores the
 model-free Quick/Optimistic. The app + `screen.json` render the raw
 table-v2 **decision** cells — the Grade, the rank, and the sort stay F1-gated on the NEUTRAL
@@ -155,15 +155,13 @@ estimator. (The PB4 per-row `reachable` band and the app Scan tab's trial column
   mirage (reach 3/3 today, cushion collapsing). It's ADDITIVE to the reach/relief fold, exempt on a
   symmetric (churn) lap, nulled by a declared exit, and byte-identical when the trend is absent/stable/
   extending. INFORM-only, n≈0 PLACEHOLDER; a `fade` marker rides `confidence` for the F1 shadow.
-- **The held-lot pressure shadow read (inform-only).** On a held lot, `watch-positions` computes the
-  **pressure band** (`reachableBand` — `base ± band·φ(ln medVolHi/medVolLo)`, the buyer/seller-balance
-  read) and shadow-logs it to `suggestions.jsonl` (`reachable`, bid/band-only since the retirement); it
-  moves no verdict/price/grade, and the `size-relieved fill ~N%` relief note is the rendered read.
-  Constants are n≈0 placeholders (`PRESSURE_*` — `js/windowread.mjs`). The DE3 two-lens
-  RENDER clause and the trial flag that gated it were RETIRED 2026-08-30: `join-exit-ev.mjs`'s
-  pre-registered criterion retired the pressure exit ask (nothing retires on theory — this one retired
-  on a measured deficit; `join-reach-outcomes.mjs` keeps scoring the logged history and DESCRIBES
-  rather than ranks).
+- **The pressure band is DELETED (2026-12-04).** `reachableBand` (`base ± band·φ(ln medVolHi/medVolLo)`)
+  no longer runs or logs; its exit ask had retired 2026-08-30 on `join-exit-ev.mjs`'s measured deficit.
+  Don't-rebuild evidence: the tombstone above `hourProfile` in `js/windowread.mjs`.
+  `join-reach-outcomes.mjs` still scores the logged `reachable` history.
+- **The probes and the ⚓ round-number nudge are DELETED (2026-12-04).** Est. buy/sell carry no anchor
+  nudge (Ben places walls by hand); the screen's `⚠N×floor` durable-floor tag rides a `Floor` column.
+  Don't rebuild: ⬇DIP underperformed its null (−1.3% at 72h); froth did not separate its classes.
 - **Confidence rides IN the price cell** as the recent-3 reach (`0/3`, `recencySplit`) — the
   freshness-honest signal; the full window shows beside it only on divergence
   (`0/3 · 12/14` = stale); `–` = no read.
@@ -411,8 +409,8 @@ and the STANDARD reads mislead on exactly that shape — a lone standing ask rea
 an item that wobbles 54–58m intraday. RF6 adds INFORM-ONLY, THIN-ITEM-ONLY display guards, all gated on the
 ONE shared predicate `isThinBigTicket(row)` (big-ticket `guide ≥ BIG_TICKET_GP` (10m) AND liquidity-thin —
 min-side `vol/d < THIN_VOL_FLOOR` (500)): (1) the
-Sold-ref/Peak cell becomes a RANGE `~X–Y` off the pressure-reachable band (`reverseListBandCell`), not a
-false-precise point; (2) an ask-reach decay read on the sell-ref (`askReachDecay`/`askReachDecayNote` —
+Sold-ref/Peak cell becomes a RANGE `~X–Y` from the recent-3 median daily high to the sell-ref
+(`reverseListBandCell`), not a false-precise point; (2) an ask-reach decay read on the sell-ref (`askReachDecay`/`askReachDecayNote` —
 DT3 2026-08-09; was a longer 7-day `THIN_DRIFT_DAYS` drift window until the slope was deleted, and the
 window is now the validated 3 days for every item, thin or not); (3) a traded-mid vs standing-ask flag (`trades ~<guide>; lone asks to
 <peak>, reached <N/14d>`, `askSpreadFlag`) when a lone ask sits materially above the traded guide and is

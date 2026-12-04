@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
-import { LEDGER, suggestionEntry, liqClassOf, liquidityAtPlacement, LIQ_CLASSES, rotateLedger, readSuggestionLines, currentMonthKey, reachableShadow, windowExitShadow, excludedShadow } from '../lib/render/suggestlog.mjs';
+import { LEDGER, suggestionEntry, liqClassOf, liquidityAtPlacement, LIQ_CLASSES, rotateLedger, readSuggestionLines, currentMonthKey, isCoLogRow, COLOG_ESTCONF_FROM, windowExitShadow, excludedShadow } from '../lib/render/suggestlog.mjs';
 import { ownFillRow } from '../lib/thesis/ownfill.mjs';
 
 let n = 0;
@@ -156,15 +156,14 @@ ok('YS2 forward fields are included only when supplied (lean, non-null)', () => 
 
 ok('DE3 + RC-S1: the reachability head-to-head shadow fields are lean-included (co-log contract)', () => {
   // watch held rows co-log the exit estimators on ONE row for the F1 head-to-head
-  // (PLAN-REACHABILITY-CONSOLIDATION): reachable (bid/band — its ask leg stopped
-  // logging 2026-08-30 with the pressure exit retirement), estSell (reachRelief),
-  // asym (fixed-quantile). Each is lean-included — present only when supplied; suggestionEntry is a
-  // pass-through, so a HISTORICAL reachable carrying `ask` still round-trips unchanged.
+  // (PLAN-REACHABILITY-CONSOLIDATION): estSell (reachRelief), asym (fixed-quantile). Each is
+  // lean-included — present only when supplied. `reachable` (the pressure band) is no longer written
+  // (deleted 2026-12-04): a caller still passing it is ignored.
   const full = suggestionEntry({ quickBuy: 393, quickSell: 396 }, { itemId: 566, cls: 'liquid', verdict: 'HOLD',
     reachable: { ask: 401, bid: 383, pressure: 1.66, reliability: 1, bandLow: 6, bandHigh: 2 },
     estBuy: 385, estSell: 396, estConfidence: { askHit: 7, askDays: 14, reachRelief: 0.75 },
     asym: { bid: 379, ask: 396, pAsk: 0.86, pBid: 0.29, n: 14, rank: 1200 } });
-  assert.equal(full.reachable.ask, 401);
+  assert.ok(!('reachable' in full), 'reachable is retired — never emitted');
   assert.equal(full.estSell, 396); assert.equal(full.asym.ask, 396);
   assert.equal(full.estConfidence.reachRelief, 0.75, 'reachRelief number rides estConfidence for the head-to-head');
   // absent → byte-identical (a bid/target watch row, or any legacy row)
@@ -179,12 +178,19 @@ ok('a removed shadow field (demandRegime) is silently ignored — the destructur
   assert.ok(!('demandRegime' in e), 'the field is no longer emitted (destructure ignores the unknown key)');
 });
 
-ok('RC-S2: reachableShadow reshaper (shared, no drift across watch/screen/quote)', () => {
-  const rb = { ask: 401, bid: 383, pressure: 1.6634, reliability: 1, bandLow: 6, bandHigh: 2, baseLow: 384 };
-  assert.deepEqual(reachableShadow(rb), { bid: 383, pressure: 1.66, reliability: 1, bandLow: 6, bandHigh: 2 },
-    'the ASK leg is NOT logged (retired 2026-08-30); pressure/reliability rounded to 2dp; base* dropped (lean)');
-  assert.equal(reachableShadow(null), null);
-  assert.equal(reachableShadow({ bid: null }), null, 'a degraded (null-bid) band logs nothing');
+ok('isCoLogRow: historical rows admit on reachable, new rows on estConfidence; a bare row does not', () => {
+  const NEW = COLOG_ESTCONF_FROM, OLD = COLOG_ESTCONF_FROM - 86400;
+  assert.equal(isCoLogRow({ ts: OLD, reachable: { bid: 383 } }), true, 'a historical row carrying reachable');
+  assert.equal(isCoLogRow({ ts: OLD, estConfidence: { askHit: 7 } }), false, 'a historical row WITHOUT reachable stays out — the old pool is unchanged');
+  assert.equal(isCoLogRow({ ts: NEW, estConfidence: { askHit: 7, askDays: 14 } }), true, 'a new co-log row (no reachable)');
+  assert.equal(isCoLogRow({ ts: NEW, estConfidence: {} }), true, 'an empty estConfidence object is still the co-log');
+  assert.equal(isCoLogRow({ ts: NEW, quickSell: 396 }), false, 'no co-log fields → not admitted');
+  assert.equal(isCoLogRow({ ts: NEW, estConfidence: null, reachable: null }), false);
+  assert.equal(isCoLogRow(null), false);
+  // what the live writer emits for a co-log row passes the predicate
+  const live = suggestionEntry({ quickBuy: 393, quickSell: 396 }, { itemId: 566, estSell: 396, estConfidence: { askHit: 7, askDays: 14 } });
+  // logSuggestions stamps ts at write time; stamp it here the same way.
+  assert.equal(isCoLogRow({ ...live, ts: Math.floor(Date.now() / 1000) }), true, 'suggestionEntry output for a co-logged read is admitted');
 });
 
 ok('WC1: the windowExit ask-rung shadow is lean-included (present only when supplied)', () => {

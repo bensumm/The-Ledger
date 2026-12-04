@@ -1,5 +1,5 @@
 /* compose.mjs — the pipeline COMPOSITION resolver (PC1, PLAN-PIPELINE-COMPOSITION).
-   ONE thin precedence layer that decides which named piece (estimator/probe/gate variant, mode,
+   ONE thin precedence layer that decides which named piece (estimator/gate variant, mode,
    volume source, …) a script runs — replacing the N bespoke `A.<flag> != null ? … : <default>`
    branches scattered across screen-flip-niches.mjs / quote-items.mjs / watch-positions.mjs. No
    market/quote math lives here (that is js/quotecore.js); no fetch, no clock. Consumers pass the

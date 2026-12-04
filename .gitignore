@@ -8,9 +8,6 @@ heartbeat.json
 # total-capital: Ben's stated idle-cash balance (cash.mjs) — desk-side, never committed
 .capital-state.json
 
-# PM1 probe firing logs (optional per-probe hit/miss ledgers) — desk-side scoring data, never committed
-pipeline/probes/*.log
-
 # D0: the Tier-1 SQLite market archive (raw /1h + /5m observations, twelve months kept) and
 # its WAL/SHM sidecars. Desk-side, machine-local, huge — NEVER committed. Lives OUTSIDE .cache/ so
 # cache pruning never touches it.

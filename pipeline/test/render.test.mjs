@@ -206,11 +206,11 @@ const ITEMS_NOTE_PAIRS = [
    that as "positions never carries the footer". */
 const ASYM_CLASS_LINE = '  ◆ asym fill — ' + asymClassRateNote();
 
-const itemsHeaders = ['Item', 'Guide', 'Est. buy', 'Est. sell', 'Net/u (ROI)', 'BE', 'Vol/d', 'Momentum', 'Regime', 'Probes'];
-const itemsRows = [['Nature rune', '139', '137 (3/3)', '141 (1/3)', '+2 (+1.5%)', '140', '8.01m/d', '–', 'Rising +7%', '📈froth healthy-reprice']];
+const itemsHeaders = ['Item', 'Guide', 'Est. buy', 'Est. sell', 'Net/u (ROI)', 'BE', 'Vol/d', 'Momentum', 'Regime'];
+const itemsRows = [['Nature rune', '139', '137 (3/3)', '141 (1/3)', '+2 (+1.5%)', '140', '8.01m/d', '–', 'Rising +7%']];
 const ITEMS_EXPLAINER = '(Est. buy/sell are ESTIMATES — … --raw restores the model-free Quick/Optimistic columns.)';
 
-ok('VZ3 items: report renders byte-identical to the pre-VZ3 console.log sequence (non-RAW, probe col)', () => {
+ok('VZ3 items: report renders byte-identical to the pre-VZ3 console.log sequence (non-RAW)', () => {
   const notes = ITEMS_NOTE_PAIRS.map(p => p[0]);
   const noteStrings = [...ITEMS_NOTE_PAIRS.map(p => p[1]), ASYM_CLASS_LINE];
   const report = buildQuoteReport({ mode: 'items', headers: itemsHeaders, rows: itemsRows, estExplainer: ITEMS_EXPLAINER, notes });

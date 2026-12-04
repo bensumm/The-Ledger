@@ -964,7 +964,7 @@ export function rebidAdvice({ clear=null, spread=0, trajectory=null, diurnal=nul
    THE MECHANIC (this is the dipPostureValidator DOCTRINE HOME). A RESTING BID only fills while price
    is still coming DOWN to it — a seller has to cross the spread down to your bid. Once a dip REVERTS
    (bounces off its low and runs away up) no seller crosses down, so the bid just sits there MISSING.
-   The ⬇DIP probe (pipeline/probes/dip.mjs) captures DEPTH (live under the 24h avg low); this
+   dipPostureValidator's depth test (live under the 24h avg low) captures DEPTH; this
    captures DIRECTION (is the dip still falling, or has it already bounced?). The two are orthogonal.
 
    MEASURED 2026-08-08 — THE "CROSS OR PASS" CONCLUSION WAS WRONG, and the mechanic above is NOT

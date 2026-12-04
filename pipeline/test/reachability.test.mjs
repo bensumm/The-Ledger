@@ -15,6 +15,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { reachPredictions, scoreRow, scoreReachability, matchedPool, REACH_ESTIMATORS } from '../lib/render/reachability.mjs';
+import { readRows } from '../commands/join-reach-outcomes.mjs';
+import { COLOG_ESTCONF_FROM } from '../lib/render/suggestlog.mjs';
 
 const HOUR = 3600;
 // a 3-bucket series topping out at 110
@@ -98,4 +100,19 @@ test('the baselines are declared as reference lines, so a reader cannot mistake 
   const baselines = REACH_ESTIMATORS.filter(e => e.baseline).map(e => e.key);
   assert.deepEqual(baselines, ['quickSell*', 'optSell*']);
   assert.ok(REACH_ESTIMATORS.filter(e => !e.baseline).length >= 4, 'the contenders stay contenders');
+});
+
+test('readRows admits historical reachable rows AND new estConfidence-only rows; drops a row with neither', () => {
+  const base = { itemId: 566, volDay: 50000, quickSell: 396, estSell: 396 };
+  const lines = [
+    JSON.stringify({ ...base, ts: 1000, reachable: { bid: 383, ask: 401 } }),
+    JSON.stringify({ ...base, ts: COLOG_ESTCONF_FROM + 60, estConfidence: { askHit: 7, askDays: 14 } }),
+    JSON.stringify({ ...base, ts: COLOG_ESTCONF_FROM + 120 }),
+    JSON.stringify({ ...base, ts: 2000, estConfidence: { askHit: 7 } }),
+  ];
+  const { rows, drop } = readRows({ lines });
+  assert.deepEqual(rows.map(r => r.ts), [1000, COLOG_ESTCONF_FROM + 60], 'both eras admit');
+  assert.equal(drop.noColog, 2, 'the bare row and the pre-cutover estConfidence-only row are counted as noColog');
+  assert.equal(rows[0].preds.pressure, 401, 'the historical pressure ask still scores');
+  assert.equal(rows[1].preds.pressure, null, 'a new row has no pressure ask');
 });

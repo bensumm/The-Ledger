@@ -214,30 +214,27 @@ export function isThinBigTicket(row) {
   return vol != null && vol < THIN_VOL_FLOOR;
 }
 
-/* reverseListBand(sellRef, reachable) → { lo, hi, center } | null. RANGE-NOT-A-POINT support: a thin
+/* reverseListBand(sellRef, baseHigh) → { lo, hi, center } | null. RANGE-NOT-A-POINT support: a thin
    big-ticket's list/sell recommendation is a false-precise single number on an item that wobbles intraday,
-   so surface a BAND off the pressure-driven reachable-band read (js/windowread.mjs reachableBand). The band
-   spans the recent central daily-high (reachable.baseHigh) → the pressure-reachable top (reachable.ask),
-   always widened to CONTAIN `sellRef` (today's point stays available as the band's reachable center). Off
-   data already in hand — no new fetch. Returns null when there's no sellRef or no usable reachable band
-   (⇒ the caller keeps the existing single-number render — the byte-identical degrade). */
-export function reverseListBand(sellRef, reachable) {
+   so surface a BAND between the recent central daily-high (`baseHigh`, the caller's
+   recentQuant(days, 'ask', 0.5, RECENT_NIGHTS)) and `sellRef`. Off data already in hand — no new fetch.
+   Returns null when there's no sellRef, no baseHigh, or the two coincide (⇒ the caller keeps the existing
+   single-number render — the byte-identical degrade). */
+export function reverseListBand(sellRef, baseHigh) {
   const s = num(sellRef);
   if (s == null || s <= 0) return null;
-  const base = reachable ? num(reachable.baseHigh) : null;
-  const top = reachable ? num(reachable.ask) : null;
-  if (base == null && top == null) return null;
-  let lo = Math.min(...[base, top, s].filter(v => v != null));
-  let hi = Math.max(...[base, top, s].filter(v => v != null));
+  const base = num(baseHigh);
+  if (base == null) return null;
+  const lo = Math.min(base, s), hi = Math.max(base, s);
   if (!(hi > lo)) return null;   // degenerate (band collapsed to a point) → no band, keep the point
   return { lo, hi, center: s };
 }
 
-/* reverseListBandCell(sellRef, reachable, { fmt }) → the Sold-ref/Peak cell TEXT. On a real band → the
+/* reverseListBandCell(sellRef, baseHigh, { fmt }) → the Sold-ref/Peak cell TEXT. On a real band → the
    range `~<lo>–<hi>`; otherwise the plain `<sellRef>` (the exact existing render, byte-identical). The
    caller only reaches here for a THIN item — a liquid row keeps its own single-number rendering untouched. */
-export function reverseListBandCell(sellRef, reachable, { fmt = String } = {}) {
-  const band = reverseListBand(sellRef, reachable);
+export function reverseListBandCell(sellRef, baseHigh, { fmt = String } = {}) {
+  const band = reverseListBand(sellRef, baseHigh);
   const s = num(sellRef);
   if (!band) return s != null ? fmt(s) : '—';
   return `~${fmt(band.lo)}–${fmt(band.hi)}`;

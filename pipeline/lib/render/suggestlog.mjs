@@ -87,9 +87,9 @@
  *              names the null-read reason ('insufficient-depth'|'thin-history'|'no-prints'). liqClass rides
  *              EVERY row so F1 can test whether the flat ×4 competition bar nulls one liquidity class.
  *              watch-positions held rows only.
- *   reachable?  pressure-driven band { bid, pressure, reliability, bandLow, bandHigh } off windowread.mjs
- *              reachableBand; absent when the read degrades. Rides EVERY co-log row. `ask` stopped with
- *              the pressure exit retirement; older rows carry it (reachability.mjs, a HISTORICAL key).
+ *   reachable?  RETIRED 2026-12-04 — no longer written (the pressure band was deleted); historical rows
+ *              carry { bid, pressure, reliability, bandLow, bandHigh } (+ `ask` before 2026-08-30, read by
+ *              reachability.mjs as a HISTORICAL key). Co-log admission: isCoLogRow.
  *   windowExit?  big-ticket window-clear ask rung off askExitRead — { list, live, peakWindow:[startH,endH],
  *              hiReach:{reached,n,recentHit,recentDays,placement}, fiveReach:{reached,n,placement}|null,
  *              reachMargin:{trend,cushionNow,cushionFrom,cushionTo,reachedRecent,nRecent,
@@ -334,15 +334,16 @@ export function classAndSource(row, id, warmBulk) {
   return { cls: liqClass(row), volSrc: 'peritem', volDay: row && row.volDay != null ? row.volDay : null };
 }
 
-// --- reachability head-to-head ledger-shadow reshapers (RC-S1/RC-S2, PLAN-REACHABILITY-CONSOLIDATION) --
-// ONE home for the `reachable` shadow-field SHAPE so the watch/screen/quote co-logs can't
-// drift (the exit-estimator head-to-head reads these). Each takes a
-// RAW js/windowread result and returns the lean ledger object, or null when there is nothing to log.
-export function reachableShadow(rb) {
-  // `ask` no longer logs (pressure exit retirement); historical rows carry it (reachability.mjs).
-  if (!rb || rb.bid == null) return null;
-  const r2 = x => x == null ? null : Math.round(x * 100) / 100;
-  return { bid: rb.bid, pressure: r2(rb.pressure), reliability: r2(rb.reliability), bandLow: rb.bandLow, bandHigh: rb.bandHigh };
+// --- reachability head-to-head co-log admission (RC, PLAN-REACHABILITY-CONSOLIDATION) ----------------
+/* isCoLogRow(s) → did this ledger row carry the exit-estimator co-log? The ONE predicate the
+ * forward scorers (join-reach-outcomes readRows) and the readiness marker (join-outcomes coLog) share.
+ * Before COLOG_ESTCONF_FROM the marker is `reachable` (the deleted pressure band), so the historical
+ * pool is unchanged; from it, `estConfidence`, which rides every co-logged quote/screen/watch row. */
+export const COLOG_ESTCONF_FROM = Date.parse('2026-12-04T18:30:00Z') / 1000;
+export function isCoLogRow(s) {
+  if (!s) return false;
+  if (s.reachable != null) return true;
+  return s.estConfidence != null && s.ts >= COLOG_ESTCONF_FROM;
 }
 // EF-0a — the admission-exclusion aggregate reshaper: pickFetchPool's `excluded` candidates → the lean
 // per-pass `excluded` ledger array (see the header's ADMISSION-EXCLUSION AGGREGATE ROWS block). Per
@@ -491,7 +492,7 @@ export function timedLapShadow(lap) {
 // the prediction is just the item's dominant class from buildVelocityIndex(outcomes.json), which the join
 // recomputes for free. The MEASURED velocityClass (velocity.mjs, off a real round-trip) is a different
 // thing and is still live.
-export function suggestionEntry(row, { itemId, cls, verdict, volSrc, posture, dwell, tripwire, fillWindowHrs, thesis, validators, path, bid, ask, pFill, ttfSec, rank, estBasis, estN, subFloor, admitSkip, grade, asym, estBuy, estSell, estConfidence, volDay, volDayRolling, expGpDay, expGpDayLegacy, winClear, windowExit, reachable, capEff, weakDeploy, cappedBy, timedLap, pathA, via, preRank, prePool, askPlacement, repriced, exemptionBounded, rankPre } = {}) {
+export function suggestionEntry(row, { itemId, cls, verdict, volSrc, posture, dwell, tripwire, fillWindowHrs, thesis, validators, path, bid, ask, pFill, ttfSec, rank, estBasis, estN, subFloor, admitSkip, grade, asym, estBuy, estSell, estConfidence, volDay, volDayRolling, expGpDay, expGpDayLegacy, winClear, windowExit, capEff, weakDeploy, cappedBy, timedLap, pathA, via, preRank, prePool, askPlacement, repriced, exemptionBounded, rankPre } = {}) {
   const e = {
     itemId,
     quickBuy:  row.quickBuy  ?? null,
@@ -585,11 +586,6 @@ export function suggestionEntry(row, { itemId, cls, verdict, volSrc, posture, dw
   // signals SIDE-BY-SIDE, so WC2 can join it against fills.json and ask which predicts a resting-ask fill.
   // DISTINCT from winClear, which keys the within-window lap-clear on optSell.
   if (windowExit != null)    e.windowExit = windowExit;
-  // RC-S1 / RC-S2 (PLAN-REACHABILITY-CONSOLIDATION) — reachable (bid/band) rides beside
-  // estBuy/estSell/estConfidence and asym so the exit-estimator co-log lands on the SAME row, on every
-  // row with an in-hand 1h series. On watch the shadow est uses declaredExit:null, so the model's
-  // intrinsic ask is the scored quantity.
-  if (reachable != null)     e.reachable = reachable;
   // Bar E ask-headroom signal (PLAN Bar-E-signal) — the TRADED in-band top the robust p90 shaved off the
   // quoted ask. Logged whenever present, TRUSTED (surfaced as a note) AND UNTRUSTED (audit only), so
   // analyze.mjs/F1 can join it to realized fills — does the raw top actually get reached? — before tuning

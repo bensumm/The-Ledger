@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // @does Forward-scores the co-logged exit estimators per side, class and regime
-// @ask "which exit estimator is best?", "is pressure any good?", "score the reachability head-to-head" => --horizon H [--item "<item>"]
+// @ask "which exit estimator is best?", "score the reachability head-to-head" => --horizon H [--item "<item>"]
 // @read describes, never ranks: use the MATCHED tables, name the horizon, retire nothing on it
 /* join-reach-outcomes.mjs — the reachability head-to-head, FORWARD-SCORED (RC, PLAN-REACHABILITY-CONSOLIDATION).
  *
  * The tool carried four overlapping ways to price an exit (reach-fold · reachRelief · asym ·
  * pressure); `pressure` was RETIRED from exit pricing 2026-08-30 (join-exit-ev.mjs's pre-registered
  * criterion) and its `reachable.ask` co-log stopped that day — this command keeps scoring its logged
- * HISTORY (it is the record, not a pricing path), and new rows carry no pressure ask.
+ * HISTORY (it is the record, not a pricing path); `reachable` no longer logs at all (CHANGELOG 0.76.11).
  * RC-S1/RC-S2 co-log the rest on every read; this scores them head-to-head so a
  * retirement is measured rather than argued. For each co-logged row it walks the 1h archive FORWARD
  * from the read and asks, per estimator: was that ask REACHED within the horizon, and how much higher
@@ -15,7 +15,7 @@
  * BASELINES — quickSell is the live market print (the true null); optSell is the tool's own patient band
  * edge, an incumbent kept as a reference line, NOT an outside check.
  *
- * SCOPE: the ASK leg only. pressure and asym also produce a BID, and nothing here scores it — a
+ * SCOPE: the ASK leg only. asym (and historically pressure) also produce a BID, and nothing here scores it — a
  * retirement argued from this surface is argued about exits.
  *
  * ⚠ Read the module header of lib/render/reachability.mjs before changing the target: scoring against
@@ -29,7 +29,7 @@
  */
 import { fileURLToPath } from 'node:url';
 import * as archive from '../lib/market/archive.mjs';
-import { readSuggestionLines, liqClassOf, LIQ_CLASSES } from '../lib/render/suggestlog.mjs';
+import { readSuggestionLines, liqClassOf, LIQ_CLASSES, isCoLogRow } from '../lib/render/suggestlog.mjs';
 import { parseArgs } from '../lib/render/cli.mjs';
 import { loadMapping } from '../lib/market/marketfetch.mjs';
 import { reachPredictions, scoreRow, scoreReachability, matchedPool, REACH_ESTIMATORS } from '../lib/render/reachability.mjs';
@@ -38,17 +38,16 @@ const DEFAULT_HORIZON_H = 24;
 const DEFAULT_MIN_N = 8;          // the join-outcomes --report floor, reused — no new threshold
 const ROBUST_N = 30;              // MIN_N_F1, reused — a retirement wants a cell at this depth
 
-/* Every co-logged read in the ledger → a scorable row, admitted on `reachable` — which is the PRESSURE
- * band, so admission is an INCLUSION CRITERION, not a coverage measurement: the pool is conditioned on
- * the pressure read succeeding. A missing `reachable` is a pre-RC-S1 row OR a degraded band. (Rows
- * after 2026-08-30 carry a bid-only `reachable` — they still admit; only the pressure ASK is gone.) */
-export function readRows() {
+/* Every co-logged read in the ledger → a scorable row, admitted by isCoLogRow (suggestlog.mjs):
+ * `reachable` before COLOG_ESTCONF_FROM (conditioned on the pressure read succeeding), `estConfidence`
+ * from it. An INCLUSION CRITERION, not a coverage measurement. `lines`: test seam. */
+export function readRows({ lines = readSuggestionLines() } = {}) {
   const rows = []; const drop = { noColog: 0, badClass: 0, badTs: 0 };
-  for (const line of readSuggestionLines()) {
+  for (const line of lines) {
     if (!line.trim()) continue;
     let s; try { s = JSON.parse(line); } catch { continue; }
     if (s.itemId == null || s.ts == null) { drop.badTs++; continue; }
-    if (s.reachable == null) { drop.noColog++; continue; }
+    if (!isCoLogRow(s)) { drop.noColog++; continue; }
     // `class` is NOT single-vocabulary — watch-positions logs its richer classify() taxonomy
     // (FALLING / STABLE_LIQUID / …) into the same field, and those are not liquidity classes. Prefer the
     // logged volDay scalar; else accept only the LIQ_CLASSES vocabulary; else DROP rather than invent one.
@@ -87,9 +86,11 @@ async function main() {
   try { db.db.close(); } catch {}
 
   const res = scoreReachability(scored, { minN });
-  // The head-to-head proper: reads priced by all members of each set at once. NOTE each set holds THREE
-  // contenders + two reference lines — no matched pool ever holds them all.
+  // The head-to-head proper: reads priced by all members of each set at once. No matched pool ever holds
+  // every contender. The first two sets ACCRUE (no pressure); the three pressure sets are the frozen record.
   const MATCHED_SETS = [
+    ['asym', 'reachFold', 'quickSell*', 'optSell*'],
+    ['asym', 'reachRelief', 'quickSell*', 'optSell*'],
     ['pressure', 'asym', 'reachFold', 'quickSell*', 'optSell*'],
     ['pressure', 'asym', 'reachRelief', 'quickSell*', 'optSell*'],
     ['pressure', 'asym', 'quickSell*', 'optSell*'],
@@ -117,9 +118,8 @@ async function main() {
   console.log('| estimator | rows | of ' + scored.length + ' |');
   console.log('| --- | --- | --- |');
   for (const c of res.coverage) console.log(`| ${c.key} | ${c.n} | ${scored.length ? Math.round(c.n / scored.length * 100) : 0}%${c.key === 'pressure' ? ' (inclusion criterion, not a measurement)' : ''} |`);
-  console.log(`  A row is admitted only if the pressure band read, so every comparison is conditioned on it —`);
-  console.log(`  through 2026-08-30 that made pressure's 100% an inclusion criterion; rows after the retirement`);
-  console.log(`  admit on a bid-only band, so its coverage drifts below 100% as they age into scoring range.`);
+  console.log(`  Rows before 2026-12-04 were admitted only if the pressure band read (pressure's 100% through`);
+  console.log(`  2026-08-30 was an inclusion criterion); from then a row admits on the estConfidence co-log (isCoLogRow).`);
   console.log(`  reachFold and`);
   console.log(`  reachRelief are the same estimator with and without the softening and NEVER co-occur, so`);
   console.log(`  this cannot answer "does relief help?" — that needs the relief=0 counterfactual logged too.`);
@@ -128,8 +128,8 @@ async function main() {
   console.log(HEAD); console.log(SEP);
   for (const e of res.pooled.estimators) console.log(line(e));
 
-  // Every matched set requires `pressure`, whose ask no longer logs (retired) — so these pools are a
-  // frozen RECORD that stops accruing; the printed data range makes that visible instead of implied.
+  // The pressure sets require an ask that no longer logs (retired) — those pools are a frozen RECORD;
+  // the printed data range makes that visible instead of implied.
   const dstr = ts => { const d = new Date(ts * 1000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   for (const m of matched) {
     let minTs = Infinity, maxTs = -Infinity;
@@ -142,8 +142,8 @@ async function main() {
   }
   console.log(`  The pooled table above computes each estimator over a DIFFERENT row set; only these`);
   console.log(`  matched rows are the same trade priced N ways, so read a comparison here, not there.`);
-  console.log(`  Every matched set requires pressure's retired ask, so these pools stopped accruing at the`);
-  console.log(`  retirement — the data range above is where each one ends, permanently.`);
+  console.log(`  The sets naming pressure require its retired ask, so they stopped accruing at the retirement —`);
+  console.log(`  their data range is where each one ends, permanently. The sets without pressure keep accruing.`);
 
   console.log(`\n## Per cell (side × class × regime) — a retirement needs a cell at n≥${ROBUST_N}, sustained`);
   for (const c of res.cells) {

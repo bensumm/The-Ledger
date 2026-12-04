@@ -213,32 +213,34 @@ ok('isThinBigTicket: null/garbage row → false, never throws', () => {
 });
 
 // --- RF6 — reverseListBand / reverseListBandCell (RANGE-not-a-point; byte-identical degrade) ----------
-ok('reverseListBand: a real reachable band → {lo,hi,center} bracketing sellRef', () => {
-  const b = reverseListBand(57_000_000, { baseHigh: 55_000_000, ask: 58_000_000 });
+ok('reverseListBand: baseHigh below sellRef → {lo,hi,center} spanning baseHigh → sellRef', () => {
+  const b = reverseListBand(57_000_000, 55_000_000);
   assert.equal(b.center, 57_000_000);
   assert.equal(b.lo, 55_000_000);
-  assert.equal(b.hi, 58_000_000);
+  assert.equal(b.hi, 57_000_000);
 });
 
-ok('reverseListBand: widens to CONTAIN sellRef when it falls outside the reachable band', () => {
-  const b = reverseListBand(59_000_000, { baseHigh: 55_000_000, ask: 58_000_000 });
+ok('reverseListBand: baseHigh above sellRef → the band still CONTAINS sellRef', () => {
+  const b = reverseListBand(55_000_000, 58_000_000);
   assert.equal(b.lo, 55_000_000);
-  assert.equal(b.hi, 59_000_000, 'sellRef above the band top widens hi');
+  assert.equal(b.hi, 58_000_000);
+  assert.equal(b.center, 55_000_000);
 });
 
-ok('reverseListBand: no reachable band, or degenerate → null (caller keeps the single number)', () => {
+ok('reverseListBand: no baseHigh, or degenerate → null (caller keeps the single number)', () => {
   assert.equal(reverseListBand(57_000_000, null), null);
-  assert.equal(reverseListBand(57_000_000, {}), null);
-  assert.equal(reverseListBand(null, { baseHigh: 55_000_000, ask: 58_000_000 }), null);
+  assert.equal(reverseListBand(57_000_000, undefined), null);
+  assert.equal(reverseListBand(57_000_000, 57_000_000), null, 'baseHigh == sellRef → no band');
+  assert.equal(reverseListBand(null, 55_000_000), null);
 });
 
 ok('reverseListBandCell BYTE-IDENTICAL degrade: no band ⇒ the exact single-number render the table uses', () => {
-  // The pre-RF6 cell is `fmtP(e.sellRef)`; with no reachable band the cell helper must reproduce it verbatim.
+  // The pre-RF6 cell is `fmtP(e.sellRef)`; with no baseHigh the cell helper must reproduce it verbatim.
   const fmtP = n => `${(n / 1e6).toFixed(2)}m`;
   assert.equal(reverseListBandCell(57_000_000, null, { fmt: fmtP }), fmtP(57_000_000));
-  assert.equal(reverseListBandCell(57_000_000, {}, { fmt: fmtP }), '57.00m');
+  assert.equal(reverseListBandCell(57_000_000, 57_000_000, { fmt: fmtP }), '57.00m');
   // and WITH a band → the range form
-  assert.equal(reverseListBandCell(57_000_000, { baseHigh: 55_000_000, ask: 58_000_000 }, { fmt: fmtP }), '~55.00m–58.00m');
+  assert.equal(reverseListBandCell(57_000_000, 55_000_000, { fmt: fmtP }), '~55.00m–57.00m');
 });
 
 // --- RF6 — askSpreadFlag / askSpreadNote (traded-mid vs standing-ask; thin-only) -----------------------

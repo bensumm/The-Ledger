@@ -65,13 +65,12 @@ import { breakEven, computeQuote, isOvernightNow, phase, OVERNIGHT_SPAN_H, askHe
 import { tax } from '../../js/money-math.js';
 import { loadWatchlistEntries, loadWatchlistIds } from '../lib/config/watchlist.mjs';
 import { fmt, fmtP, fmtHour } from '../../js/money-format.js';
-import { hourProfile, deriveDiurnalRange, diurnalTimedLap, diurnalPhase, windowStats, asymPair, windowClear, windowClearDiverges, reachableBand, placement, reachMargin, reachedDays, RECENCY_DIVERGE, RECENT_NIGHTS, askReachDecayNote, softBuyRead, softBuyHoursClause, displayFitNights, phaseFromLap, SOFT_BUY_CUE_TEXT, floorCeilingTrack } from '../../js/windowread.mjs';   // diurnal/timed-lap (DT2), window-clear (PLAN-WINDOW-CLEAR B2), asym pair, reachable band (RC-S2), placement (AC1, PLAN-ESTIMATOR-POSTURE), reachedDays (RF6) — all off the in-hand 1h series, no fetch. askReachDecayNote (DT3, PLAN-HOURLY-3DAY-TREND) is the shared compact note renderer for the top-X digest picks; there is NO per-hour drift-slope renderer (measured a non-signal), and no demandRegime read (PLAN-REMOVE-DEPTH-PRESSURE-READS).
+import { hourProfile, deriveDiurnalRange, diurnalTimedLap, diurnalPhase, windowStats, asymPair, windowClear, windowClearDiverges, recentQuant, placement, reachMargin, reachedDays, RECENCY_DIVERGE, RECENT_NIGHTS, askReachDecayNote, softBuyRead, softBuyHoursClause, displayFitNights, phaseFromLap, SOFT_BUY_CUE_TEXT, floorCeilingTrack } from '../../js/windowread.mjs';   // diurnal/timed-lap (DT2), window-clear (PLAN-WINDOW-CLEAR B2), asym pair, recentQuant (the RF6 thin reverse band's base), placement (AC1, PLAN-ESTIMATOR-POSTURE), reachedDays (RF6) — all off the in-hand 1h series, no fetch. askReachDecayNote (DT3, PLAN-HOURLY-3DAY-TREND) is the shared compact note renderer for the top-X digest picks; there is NO per-hour drift-slope renderer (measured a non-signal), and no demandRegime read (PLAN-REMOVE-DEPTH-PRESSURE-READS).
 import { askReachDecay, fadeEntryRead } from '../lib/market/hourly-lmh.mjs';   // DT3 — ask-reach decay, top-X digest picks ONLY (bounded, not the full candidate universe). No hourlyDrift slope read — see hourly-lmh.mjs's tombstone. HF4 — fadeEntryRead feeds the soft-buy 'fading-day' cue.
 // P6b — per-thesis P(fill)+TTF estimators + the ranking composite that REPLACES the demoted expGpDay
 // (owner ruling: gp/d is out as the ranking metric). estimateRank returns { pair, net, pFill, ttf, rank } off the row +
 // the spec's declared price-basis; rank = net × P(fill) ÷ TTF is the new displayed/graded metric.
 import { estimateRank, rankScore, ESTIMATORS, estSampleN, fmtTtf, asymEstimate, estimatePair, estPairCells, estConfLean, EST_HEADERS, dayHighFrom5m, SELL_TOP_MODELS, MIRAGE_PLACEMENT, DEADBID_PFILL_FLOOR, reachFraction } from '../lib/signal/estimators.mjs';   // reachFraction (RB-5, PLAN-RECENCY-BASIS) = the ONE recency-basis rule; MIRAGE_PLACEMENT (EF1, PLAN-ESTIMATOR-FIDELITY) also bounds the churn ask-reach exemption; DEADBID_PFILL_FLOOR = the dead-bid reprice trigger the ↻ note names; dayHighFrom5m (PLAN-LIQUIDITY-REACH) = the observed 24h high off the in-hand 5m series; SELL_TOP_MODELS (PC3) = the named sell-top registry (--est-sell).
-import { anchorPair } from '../probes/anchor.mjs';   // PLAN-OUTPUT-TABLE: the ⚓ round-number nudge, injected into estimatePair (final step — nudge, never override)
 import { loadMapping, loadGuide, loadAll24h, loadAll24hRolling, rolling24FromTs1h, loadAllLatest, loadBands, loadDaily, loadDailyRangeBulk, fetchTsCached, TS_TTL_1H, pruneCache } from '../lib/market/marketfetch.mjs';   // loadDailyRangeBulk (PLAN-LANE-ADMISSION Chunk A) — zero-fetch per-item daily intraday range powering Path-A's console sort. No `sleep` import (SP1): the two worker-pool bounds ARE the throttle.
 import { parseArgs, parseGp, mdTable, stdCells, writeLastReport, RANK_TABLE_HEADERS } from '../lib/render/cli.mjs';   // writeLastReport — AO1 agent-readable dump
 import { resolve, loadPipelineConfig, refusePublishIfNonNeutral, shadowModelsOf } from '../lib/market/compose.mjs';   // PC1 — the flag>config>default precedence resolver + the ONE publish-refusal guard; PC3 — shadowModelsOf pools the default-shadow sell models
@@ -101,7 +100,7 @@ import { driftExitFrom } from '../../js/forecast.mjs';   // PLAN-OSCILLATION-CYC
 import { FLIP_NICHES, MODE_KEYS, ALL_MODE_KEYS, driftInformNote, belowAdmitNet } from '../../js/flip-niches.mjs';   // PLAN-OSCILLATION-CYCLE Chunk 6 — driftInformNote = the per-thesis drift-adjusted-exit INFORM note (registry-driven, NO if(mode===) branch; off the shared driftExitFrom, NO fetch)
 import { enumeratePaths, weighPaths } from '../../js/held-item-strategy.mjs';   // P4c: weighed entry-path menu per surfaced row (display-only)
 import { rateItem, GRADE_CUTOFFS, CONF_THIN_N_FLOOR } from '../lib/signal/rating.mjs';   // G1: the four grade caps live INSIDE rateItem (applyGradeCaps) — the render site passes cap values/flags and never calls capGrade itself. CONF_THIN_N_FLOOR (G6) = the (thin) confidence-marker tooltip.
-import { logSuggestions, suggestionEntry, liqClass, reachableShadow, asymShadow, timedLapShadow, excludedShadow } from '../lib/render/suggestlog.mjs';   // RC-S2: exit-estimator co-log on survivors (off the in-hand 1h series); shared asym reshaper; PLAN-DIURNAL-TIMING DT4: timedLap shadow reshaper
+import { logSuggestions, suggestionEntry, liqClass, asymShadow, timedLapShadow, excludedShadow } from '../lib/render/suggestlog.mjs';   // shared asym reshaper; PLAN-DIURNAL-TIMING DT4: timedLap shadow reshaper
 import { buildWatchlistReport, estFields, round2 } from '../lib/signal/watchlist-report.mjs';   // SEP16b: the ONE watchlist row builder, shared with read-watchlist.mjs
 import { PIPELINE_VERSION } from '../lib/version.mjs';   // PV — stamped into screen.json so the app can display the pipeline version
 import { loadDerivedCash } from '../lib/capital/derive-cash-tiers.mjs';   // value niche: DERIVED deployable pool → --capital default (derive-cash.mjs anchor + log flow)
@@ -118,7 +117,6 @@ import { termStructure, basePosition, BASEPOS_LOOKBACK_DAYS } from '../../js/ter
 import { richFrom1h, trajectoryFrom1h, warmOverride } from '../lib/market/warm-term-structure.mjs';
 import { stateTransition } from '../lib/timing/statetransition.mjs';   // YP2 (#2) — watch-closely transition scan
 import { buildVelocityIndex, velocityTag } from '../lib/timing/velocitytag.mjs';   // Build 2 — per-item velocity footnote from outcomes.json
-import { loadModules, runProbes, logFirings } from '../lib/market/probes.mjs';   // PM1 — probe-module system (dip/froth/anchor/decant); PM2 — firing log
 import { writeFileSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -1072,8 +1070,8 @@ export function dropAccounting({ reject = 0, rejReasons = {}, rejected = [], ski
 }
 
 // render one niche: filter the fetched pool, rate, sort by grade/score, print table + footer.
-// v24 (the whole-market 24h map) is passed through for the PM1 probe ctx (dip's avgLow24, decant's
-// sibling dose prices) — read-only, never a gate/verdict input.
+// v24 (the whole-market 24h map) is passed through for the dip-posture validator ctx (avgLow24) —
+// read-only, never a gate/verdict input.
 // P6c: `subFloor` (from subFloorFallback, set by main() ONLY when the niche's gated pool was EMPTY at
 // the configured floors) switches this render into the honestly-labeled sub-floor fallback: banner names
 // the relaxed floor + its value, every grade is capped at SUBFLOOR_GRADE_CAP and suffixed `(sub-floor)`,
@@ -1140,8 +1138,7 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
     // no room left in the rolling 4h window (reject → dropped + counted) and CAUTIONs a nearly-spent
     // one. Zero in-window buys ⇒ remaining==limit ⇒ pass (byte-identical). Absent limit ⇒ degrade.
     const limWin = limitWindow({ buys: BUYS_BY_ITEM.get(s.id) || [], limit: map.byId[s.id]?.limit ?? null });
-    // DP1: the 24h /24h record (avgLowPrice = the dip-depth reference) — HOISTED above runValidators so
-    // both the dip-posture validator ctx and the probe ctx below read the ONE lookup (not computed twice).
+    // DP1: the 24h /24h record (avgLowPrice = the dip-depth reference) for the dip-posture validator ctx.
     const d24 = v24 && (v24[s.id] || v24[String(s.id)]);
     // Drive the registry off the THESIS's own validator PLAN (spec.validators — modes + reach horizon),
     // not the whole registry. Leg B feeds the real 1h series (a null series degrades reach); trajectory
@@ -1253,13 +1250,9 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
       nights: DIURNAL_NIGHTS, buyLimit: row.limit ?? null, volDay: row.volDay ?? null,
       liveLo: row.quickBuy ?? null, liveHi: row.quickSell ?? null,
     }), volDay: row.volDay ?? null, buyLimit: row.limit ?? null };
-    // RC-S2 (PLAN-REACHABILITY-CONSOLIDATION): the pressure-driven reachable band off the SAME in-hand
-    // 1h series (zero new fetch) — the exit-estimator co-log on the discovery surface (reachRelief=estSell
-    // + asym already log here; reach rides estConfidence). The reachable ASK leg stopped logging
-    // (pressure exit retirement); the bid/band shadow continues.
-    // Inform-only: the `reachable` shadow field only (never a gate/drop/grade/screen.json input).
+    // The 14-night daily windowStats off the SAME in-hand 1h series (zero new fetch): feeds the reach
+    // margin, digest reach/placement, drift exit, buy placement and the soft-buy floor/ceiling read.
     const rbStats = (series1h && series1h.get(s.id)) ? windowStats(series1h.get(s.id), { nights: 14, wStart: 0, wEnd: 0 }) : null;
-    const reachable = rbStats ? reachableBand(rbStats) : null;
     // PLAN-REMOVE-DEPTH-PRESSURE-READS chunk 2: NO DC3 demand-regime classifier here — `demReg`, its inform
     // note and the `demandRegime` shadow field are all gone (the Extension-B demand-cycle read never fed the
     // gate/rank/grade/screen.json). Don't rebuild it.
@@ -1323,12 +1316,12 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
     // and the degrade case, whether it is active OR a shadow beside a non-neutral active model. A future
     // registered shadow (safe-quantile, AC3) loops here off SELL_MODEL.shadow into its own ledger field,
     // no shell change. No declaredExit on the discovery screen (a bare candidate is a buy read).
-    const estFor = name => estimatePair(FLIP_NICHES[mode], row, estExtra, { nudge: anchorPair, sellModel: name });
+    const estFor = name => estimatePair(FLIP_NICHES[mode], row, estExtra, { sellModel: name });
     const estShown = estFor(SELL_MODEL.active);
     const est = SELL_MODEL.active === 'reach-fold' ? estShown : estFor('reach-fold');
     // PLAN-ESTIMATOR-POSTURE AC1/AC6: the band-low buy carries a PLACEMENT PERCENTILE beside its touch-reach —
-    // where estBuy sits in the 14-day daily-LOW distribution (rbStats.lows, already computed above for
-    // reachableBand → ZERO new fetch). A low pXX = "below most daily lows" = a deep/patient entry (the
+    // where estBuy sits in the 14-day daily-LOW distribution (rbStats.lows, already computed above
+    // → ZERO new fetch). A low pXX = "below most daily lows" = a deep/patient entry (the
     // js/windowread.mjs placement doctrine). BAND + CHURN (AC6 routed churn's entry to 'band-low' too, so it
     // now qualifies — placement is a distribution position, not the invalidated reach signal; churn's reach
     // token is suppressed by foldExempt but the percentile stays). scalp/value never reach it. Attached to
@@ -1515,30 +1508,15 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
     // instead of the demoted `Score gp/d`. The numeric r.score (risk-adjusted rank) is the sort key.
     const rankCell = { t: `${fmtP(r.score)} · net ${fmt(er.net || 0)} P~${er.pFill.value.toFixed(2)} ttf~${fmtTtf(er.ttf.value)}`, c: 'mini' };
     const cells = [std[0], gradeCell, ...std.slice(1), rankCell];
-    // PM1: run the loaded probes over this row. OUTPUT-ONLY — a probe reads the row/ctx and returns a
-    // display tag (observe) or an advisory price nudge (price); it NEVER touched `grade`/`r`/the cells
-    // above (all already computed). ctx carries the 24h avg (dip), the phase trajectory (froth), the
-    // whole-market map (decant siblings) and an advisory ask price (anchor). Empty when no probe fired.
-    // (d24 was hoisted above the runValidators call so dip-posture + the probe share the one lookup.)
-    const fired = runProbes(row, 'screen', {
-      surface: 'screen', owned: false, id: s.id, name, thin: s.thin,
-      phase: ph, avgLow24: d24?.avgLowPrice ?? null, avgHigh24: d24?.avgHighPrice ?? null,
-      series5m: series5m && series5m.get(s.id), series6h: series6h && series6h.get(s.id),
-      v24all: v24, map,
-      price: row.optSell != null ? { side: 'ask', proposed: row.optSell } : undefined,
-    });
-    // PM2: record every firing to pipeline/probes/<module>.log (failure-safe, stdout-untouched).
-    logFirings(fired, { surface: 'screen', id: s.id, name, quickBuy: row.quickBuy, quickSell: row.quickSell, guide: row.guide, regimeLabel: row.regimeLabel, phase: ph?.phase ?? null });
     // B (the Snape grass entry): the durable-floor CAUTION rides the ROW, not just the footer.
     // It fired three passes running on Snape grass ("1.68× → 1.76× typical swing above the 28d floor 960 —
     // not near durable support") and was scrolled past every time, because it was one of FOURTEEN
     // identically-formatted `⚠ caution —` footer lines. A signal printed fourteen times a pass is
-    // wallpaper. As a Probes token it travels with the row a reader is actually looking at, in the same
-    // cell as ⬇DIP / 📈froth / ⚓. Reuses floorValidator's verdict via durableFloorRead — no re-derivation.
+    // wallpaper. As a Floor-column token it travels with the row a reader is actually looking at.
+    // Reuses floorValidator's verdict via durableFloorRead — no re-derivation.
     const durableRow = durableFloorRead(vres);
     const floorTag = (durableRow && (durableRow.status === 'caution' || durableRow.status === 'reject') && durableRow.ranges != null)
       ? `⚠${durableRow.ranges}×floor` : null;
-    const probeStr = [...fired.map(f => f.tag), floorTag].filter(Boolean).join(' · ');
     // P4c: the weighed entry-path menu for this surfaced candidate (display-only; computed off the
     // already-derived row + phase, no new fetch). Stored on the row so the post-table block prints in
     // the same sorted order as the table.
@@ -1566,7 +1544,7 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
     // EF-0a: carry the admission-provenance stamps (s.via — reserve/explore tag; s.preRank/s.prePool —
     // the pre-fetch-ordering position, stamped in admission.mjs) onto the row so the ledger log below
     // can record them. Inform-only pass-through — read by nothing else here.
-    rows.push({ id: s.id, row, grade, cells, score: r.score, er, rankPre, asymEr, probeStr, validators: leanValidators(vres), pathWeighed, est, estShown, prof, dr, timedLap, ts, expGpDay: s.expGpDay, expGpDayLegacy: s.expGpDayLegacy, winClear, reachable, ovWeight, digestReach, digestReachHit, digestReachDays, digestReachBasis, digestAskPlacement, digestMarginTrend, digestPlacementDiverges, cappedBy, softBuyFc, durable: durableFloorRead(vres), via: s.via, preRank: s.preRank, prePool: s.prePool });
+    rows.push({ id: s.id, row, grade, cells, score: r.score, er, rankPre, asymEr, floorTag, validators: leanValidators(vres), pathWeighed, est, estShown, prof, dr, timedLap, ts, expGpDay: s.expGpDay, expGpDayLegacy: s.expGpDayLegacy, winClear, ovWeight, digestReach, digestReachHit, digestReachDays, digestReachBasis, digestAskPlacement, digestMarginTrend, digestPlacementDiverges, cappedBy, softBuyFc, durable: durableFloorRead(vres), via: s.via, preRank: s.preRank, prePool: s.prePool });
     dist[grade] = (dist[grade] || 0) + 1;
   }
   // sort: active weights the risk-adjusted score (velocity-inclusive); overnight weights NET EDGE per
@@ -1665,8 +1643,6 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
       capEff: (er => er != null ? round2(er) : undefined)(capEfficiency(FLIP_NICHES[mode], r.er)), weakDeploy: weakDeploy(FLIP_NICHES[mode], r.row, r.er) || undefined,
       // PLAN-WINDOW-CLEAR B2 shadow: the within-window clear read (churn/scalp; null elsewhere)
       winClear: r.winClear,
-      // RC-S2 shadow: the pressure-driven reachable band (bid/band record — the retired ask leg logs nothing)
-      reachable: reachableShadow(r.reachable),
       // PLAN-DIURNAL-TIMING DT4 shadow: r.timedLap is ALREADY computed for every survivor (DT2, off the
       // same in-hand 1h series) — threaded through as-is, never recomputed, so every row this path logs
       // carries the field (the §7 data guarantee at the ledger layer).
@@ -1755,32 +1731,30 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
   }
   headerLines.push(PLAYBOOK[mode]);
   headerLines.push(`(band basis: ${BAND_HOURS}h, ≥${MIN_TRADED} traded windows any-side + two-sided; thin ≥${MIN_TRADED_THIN})`);
-  // PM1: the dedicated `Probes` column is appended to the PRINTED table ONLY when at least one row
-  // fired a probe — so with no module present (or none firing) the table is BYTE-IDENTICAL to pre-PM1
-  // (the removability guarantee). It is deliberately NOT added to the published cells (screen.json /
-  // the app render) — an app Probes column is a separate, APP_VERSION-bumping step (out of PM1 scope).
-  const anyProbe = useRows.some(r => r.probeStr);
+  // The `Floor` column (the ⚠N×floor durable-floor tag) is appended to the PRINTED table ONLY when at
+  // least one row carries the tag. Never added to the published cells (screen.json / the app render).
+  const anyFloor = useRows.some(r => r.floorTag);
   // PLAN-OUTPUT-TABLE: the DEFAULT print is the reconciliation-estimate view (Est. buy/sell replace
   // Quick+Optimistic; Grade moves after Regime); --raw prints the
   // model-free view exactly as before. STDOUT-ONLY: r.cells (the raw layout) is what --publish ships
   // to screen.json either way, so the app contract is byte-identical regardless of the view.
   let printHeaders, printCells, estExplainer = null;
   // PLAN-LANE-ADMISSION Chunk D: the Path-A A/B column is APPENDED to the console table (after Rank, before
-  // any Probes column) in BOTH views — never added to r.cells, so the --publish screen.json cells stay
+  // any Floor column) in BOTH views — never added to r.cells, so the --publish screen.json cells stay
   // byte-identical. It sits beside the existing Grade column as the shown backup (the live A/B comparison).
   if (RAW) {
-    printHeaders = [...HEADERS, PATHA_HEADER, ...(anyProbe ? ['Probes'] : [])];
+    printHeaders = [...HEADERS, PATHA_HEADER, ...(anyFloor ? ['Floor'] : [])];
     // EF1(c): the printed Rank cell is the leg-labeled console copy (consoleRankCell) — screen.json's r.cells untouched.
-    printCells = useRows.map(r => [...r.cells.slice(0, -1), consoleRankCell(r), pathABCell(r, MIN_GPD), ...(anyProbe ? [{ t: r.probeStr, c: 'mini' }] : [])]);
+    printCells = useRows.map(r => [...r.cells.slice(0, -1), consoleRankCell(r), pathABCell(r, MIN_GPD), ...(anyFloor ? [{ t: r.floorTag || '', c: 'mini' }] : [])]);
   } else {
-    printHeaders = [...HEADERS_EST, PATHA_HEADER, ...(anyProbe ? ['Probes'] : [])];
+    printHeaders = [...HEADERS_EST, PATHA_HEADER, ...(anyFloor ? ['Floor'] : [])];
     // r.cells layout: [item, grade, guide, quick, opt, vol, mom, regime, rank] — reuse the shared
     // structured cells (phase-suffixed regime, sub-floor grade label) and swap in the est pair cells.
     // EF1(c): the Rank cell prints via consoleRankCell (leg-labeled when the two-leg P collapsed).
     printCells = useRows.map(r => {
       const c = r.cells;
       const base = [c[0], c[2], ...estPairCells(r.estShown), c[5], c[6], c[7], c[1], consoleRankCell(r)];   // estShown = the active --est-sell model's legs (the neutral est by default)
-      return [...base, pathABCell(r, MIN_GPD), ...(anyProbe ? [{ t: r.probeStr, c: 'mini' }] : [])];
+      return [...base, pathABCell(r, MIN_GPD), ...(anyFloor ? [{ t: r.floorTag || '', c: 'mini' }] : [])];
     });
     if (useRows.length) estExplainer = `(Est. buy/sell are ESTIMATES — strategy-aware entry (scalp near-live · value trough · band prices the band low + reach/percentile annotation · churn reach-folded to fill-now), reach-folded exit, PLACEHOLDER model n≈3–14. Confidence rides in the cell: the buy carries its RECENT-3 touch-reach and, on band rows, the placement percentile of the band-low bid within the 14-day daily-LOW distribution (e.g. 4/14 · p36 = a deep/patient entry), plus — EC3 — the buy-vs-dip check when the buy sits above a HIGH-REACH dip level ("dip ~L prints r/nd — buy +P above", ⚠ when the premium ≥ the whole net: paying that premium costs more than the flip earns); the sell token shows RECENT-3 · FULL when they diverge (0/3 · 12/14 = stale) — the fold PRICE and its P are on the FULL-WINDOW basis (2026-08-09), the recent count is shown, not applied; '–' = no read. This is a DISCOVERY screen — no held-lot declared-exit anchoring here. Est. sell is the HONEST reach-fold price with its ASK-LEG P beside the net (labeled P(ask)~ — the Rank cell's P~ is the TWO-LEG entry×ask product, and a collapsed leg is named, e.g. "P~0.00 (bid leg)" — EF1(c)); a sub-break-even fold is ANNOTATED ("reach-fold floored to BE X") with its real (possibly-negative) net shown, never substituted with a "+1". --raw restores the model-free Quick/Optimistic columns.)`;
   }
@@ -2364,14 +2338,13 @@ async function runReverseMode(realLog) {
     const thin = isThinBigTicket(row);   // false when row is null / liquid / not big-ticket → all guards skip
 
     // Sold-ref/Peak cell — the EXISTING single-number render by default; a THIN item shows a RANGE (band,
-    // not a point) off the pressure-reachable band. reachable is computed thin-only (reuses the in-hand
-    // ts1h — no new fetch), so the liquid path never runs windowStats/reachableBand at all.
+    // not a point) from the recent central daily-high to the sell-ref. Computed thin-only (reuses the
+    // in-hand ts1h — no new fetch), so the liquid path never runs windowStats at all.
     let sellCell = e.sellRef != null ? fmtP(e.sellRef) : '—';
-    let reachable = null;
     if (thin) {
       const ast = info.ts1h ? windowStats(info.ts1h, { nights: 14, wStart: 0, wEnd: 0 }) : null;
-      reachable = ast ? reachableBand(ast) : null;
-      if (e.sellRef != null) sellCell = reverseListBandCell(e.sellRef, reachable, { fmt: fmtP });
+      const baseHigh = ast && ast.days ? recentQuant(ast.days, 'ask', 0.5, RECENT_NIGHTS) : null;
+      if (e.sellRef != null) sellCell = reverseListBandCell(e.sellRef, baseHigh, { fmt: fmtP });
 
       // Guard: is the sell-ref sliding out of reach? Reuses askReachDecay/askReachDecayNote over the
       // already-fetched ts1h. NOTE the window is the validated days:3, NOT a thin-specific longer one —
@@ -2636,7 +2609,6 @@ async function main() {
   // (printArchiveRegimeBanner's rule, applied at one site and missed at this one).
   if (coverageWindows < DAILY_COLD) realLog(`(⚠ regime-proxy archive is COLD — only ${coverageWindows}/${Math.round(DAILY_DAYS * 24 / DAILY_STEP_H)} windows; fetch-pool ordering is degraded until it warms up)`);
   console.log('');
-  await loadModules();   // PM1: discover pipeline/probes/*.mjs once (empty/absent dir → zero probes → byte-identical)
   // Step 6a: churn is partitioned from band (drops the band-lane ROI ≥ MIN_ROI rows) ONLY when both
   // niches run together (--mode all) — so the two tables are disjoint. Standalone --mode churn is unpartitioned.
   const partitionChurn = RUN_MODES.includes('band') && RUN_MODES.includes('churn');

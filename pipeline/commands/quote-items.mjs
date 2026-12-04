@@ -36,10 +36,9 @@ import { computeQuote, QUOTE_HEADERS, isOvernightNow, phase, pressureText, askHe
 import { diurnalForecast, whenBuyable, whenSellable, fmtEta, driftExitFrom } from '../../js/forecast.mjs';   // #6 (PF1) — the "buyable/sellable in ~Xh" forecast lines off the in-hand hourProfile; driftExitFrom (PLAN-OSCILLATION-CYCLE Chunk 5) — the drift-adjusted exit LEVEL folded into the trajectory note
 import { tax, netMargin } from '../../js/money-math.js';   // netMargin — the dwell line's rest-day/per-lot nets (the ONE tax impl, bond-aware)
 import { fmtP, fmt, fmtHour, fmtHourRange } from '../../js/money-format.js';
-import { hourProfile, deriveDiurnalRange, diurnalTimedLap, softBuyRead, formatSoftBuy, displayFitNights, windowStats, trajectoryRead, floorCeilingTrack, formatFloorCeiling, asymPair, touchedDays, reachedDays, recencySplit, windowClear, windowClearDiverges, reachableBand, placement, askExitRead, realityClause, computeReality, askReachDecayNote, liveAgeTag } from '../../js/windowread.mjs';   // softBuyRead/formatSoftBuy — per-held-lot ⏳ soft-buy timing (ADD-while-holding); PLAN-DRIFT-VS-CRASH — floorCeilingTrack/formatFloorCeiling: the phase-aligned floor+ceiling slope-asymmetry read folded under the trajectory line (both quote surfaces); COD-4 — diurnal BID/ASK timing off the now-in-hand 1h series; PART II — asym deep-bid/high-reach-ask pair off the same series; PLAN-OUTPUT-TABLE — touch/reach counts (+ RC1 recent-3 split) feed the est confidence; PLAN-WINDOW-CLEAR B2 — within-window clear read + divergence flag; RC-S2 — pressure/depth co-log; placement — the percentile read read-window-range.mjs surfaces (PLAN-QUOTE-PLACEMENT: fold it onto the quote itself, zero new fetch); PLAN-DIURNAL-TIMING DT3 — diurnalTimedLap replaces the inline hourProfile+deriveDiurnalRange diurnal NOTE computation (prof/dr themselves stay — they still feed extraEst.diurnal, windowClear's peak window, pushTrajectory, and the forward E4 inputs); PLAN-DIURNAL-TRIAGE DT3 — askReachDecayNote, the shared compact ask-reach-decay note (replaced the deleted hourly-drift note)
+import { hourProfile, deriveDiurnalRange, diurnalTimedLap, softBuyRead, formatSoftBuy, displayFitNights, windowStats, trajectoryRead, floorCeilingTrack, formatFloorCeiling, asymPair, touchedDays, reachedDays, recencySplit, windowClear, windowClearDiverges, placement, askExitRead, realityClause, computeReality, askReachDecayNote, liveAgeTag } from '../../js/windowread.mjs';   // softBuyRead/formatSoftBuy — per-held-lot ⏳ soft-buy timing (ADD-while-holding); PLAN-DRIFT-VS-CRASH — floorCeilingTrack/formatFloorCeiling: the phase-aligned floor+ceiling slope-asymmetry read folded under the trajectory line (both quote surfaces); COD-4 — diurnal BID/ASK timing off the now-in-hand 1h series; PART II — asym deep-bid/high-reach-ask pair off the same series; PLAN-OUTPUT-TABLE — touch/reach counts (+ RC1 recent-3 split) feed the est confidence; PLAN-WINDOW-CLEAR B2 — within-window clear read + divergence flag; placement — the percentile read read-window-range.mjs surfaces (PLAN-QUOTE-PLACEMENT: fold it onto the quote itself, zero new fetch); PLAN-DIURNAL-TIMING DT3 — diurnalTimedLap replaces the inline hourProfile+deriveDiurnalRange diurnal NOTE computation (prof/dr themselves stay — they still feed extraEst.diurnal, windowClear's peak window, pushTrajectory, and the forward E4 inputs); PLAN-DIURNAL-TRIAGE DT3 — askReachDecayNote, the shared compact ask-reach-decay note (replaced the deleted hourly-drift note)
 import { askReachDecay, fadeEntryRead } from '../lib/market/hourly-lmh.mjs';   // DT3 — the ask-reach decay read (is the intended ask sliding out of reach?), folded onto every price-recommendation surface (bare quote + held/watched positions), reusing the already-fetched 1h series. Replaced the deleted hourlyDrift slope read — see hourly-lmh.mjs's tombstone. HF4 — fadeEntryRead feeds the soft-buy 'fading-day' cue.
 import { asymEstimate, estimatePair, estPairCells, estConfLean, EST_HEADERS, dayHighFrom5m, SELL_TOP_MODELS } from '../lib/signal/estimators.mjs';   // PART II — the asymmetric-fill inform read (P_ask weight / P_bid optionality); PLAN-OUTPUT-TABLE — the reconciliation Est. buy/sell pair (default view; --raw restores Quick/Optimistic); PC3 — SELL_TOP_MODELS validates --est-sell
-import { anchorPair } from '../probes/anchor.mjs';   // PLAN-OUTPUT-TABLE — the ⚓ round-number nudge injected into estimatePair (final step; nudge, never override)
 import { FLIP_NICHES } from '../../js/flip-niches.mjs';     // PART II — the neutral band thesis for the asym read (same convention as screen's watchlist rank)
 import { warmOverride } from '../lib/market/warm-term-structure.mjs';   // COD-4 + R3 — warm .trajectory AND .recentTrend off ts1h so trajectoryValidator + floorValidator's recency gate FIRE on the explicit-ask surface
 import { loadWatchlistIds } from '../lib/config/watchlist.mjs';
@@ -54,8 +53,7 @@ import { stdCells, writeLastReport } from '../lib/render/cli.mjs';   // mdTable 
 import { resolve, loadPipelineConfig } from '../lib/market/compose.mjs';   // PC1 — the flag>config>default precedence resolver (routes --est-sell here)
 import { planLines } from '../lib/render/plan.mjs';
 import { renderReport } from '../lib/render/render.mjs';   // VZ3 (PLAN-VIZ-LAYER) — the ONE render layer; both modes build a report object and print renderReport(buildQuoteReport(...)); the flat lines[] is now typed note items (the sigil moved from the push site into render.mjs's per-kind formatter)
-import { loadModules, runProbes, logFirings } from '../lib/market/probes.mjs';   // PM1 — probe-module system (per-item read surface); PM2 — firing log
-import { logSuggestions, suggestionEntry, classAndSource, reachableShadow, asymShadow, windowExitShadow } from '../lib/render/suggestlog.mjs';   // SF-3 — classAndSource picks class + volSrc from a warm bulk map (or per-item fallback); RC-S2 — shared reachable/depthExit/asym ledger-shadow reshapers; WC1 — windowExitShadow (the window-clear ask-rung forward record)
+import { logSuggestions, suggestionEntry, classAndSource, asymShadow, windowExitShadow } from '../lib/render/suggestlog.mjs';   // SF-3 — classAndSource picks class + volSrc from a warm bulk map (or per-item fallback); RC-S2 — shared asym ledger-shadow reshaper; WC1 — windowExitShadow (the window-clear ask-rung forward record)
 import { runValidators, flags, leanValidators, durableFloorRead } from '../../js/validate.mjs';   // P2 — validator registry (reachValidator); quote NEVER hides a row, only annotates
 import { buysByItem, limitWindow } from '../lib/capital/limits.mjs';   // LM1 — per-item 4h buy-limit window (regime-line + limitValidator)
 import { termStructure } from '../../js/termstructure.mjs';   // P3 — term structure / durable floor for floorValidator
@@ -339,7 +337,6 @@ async function runItems() {
   const heldQty = new Map();   // itemId → total open qty (PLAN-LIQUIDITY-REACH: real lot size feeds reachRelief, not the buy-limit proxy)
   const heldEpisodeTs = new Map();
   try { const { groups } = readOpenPositions(POSITIONS); for (const g of (groups || [])) { heldIds.add(g.itemId); heldQty.set(g.itemId, g.qty); heldEpisodeTs.set(g.itemId, g.episodeTs); } } catch { /* no positions.json → nothing held → no anchoring */ }
-  await loadModules();   // PM1: discover pipeline/probes/*.mjs once (empty/absent dir → zero probes → byte-identical)
   // P3: read-only daily mids from whatever the Tier-1 archive already holds (noFetch → zero network,
   // no fetch-semantics change on this surface) → floorValidator's term structure. Cold archive → empty
   // series → floorValidator degrades to pass. Best-effort: any archive error leaves daily empty.
@@ -352,7 +349,7 @@ async function runItems() {
   const warm24h = loadAll24hWarm();
   let archH = null;
   try { archH = openArchive(undefined, { readonly: true }); } catch { archH = null; }
-  const rows = [], notes = [], sugg = [], probeStrs = [];
+  const rows = [], notes = [], sugg = [];
   for (const { id, name } of resolved) {
     // COD-4: BUDGETED ts1h fetch (1–2 items/invocation — cheap). Closes the A4 asymmetry: without a 1h
     // series reach/trajectory DEGRADE to pass on exactly the surface Ben uses most ("how's X?"). With it
@@ -583,10 +580,6 @@ async function runItems() {
     // (a declared exit is a held-lot SELL plan; it must not inflate an ad-hoc read of an item we don't
     // hold). spec stays FLIP_NICHES.band — an explicit "how's X" is a generic flip read.
     const declaredExit = heldIds.has(id) ? (episodeThesis(holdThesisStore, id, heldEpisodeTs.get(id))?.exitPrice ?? null) : null;
-    // RC-S2 (PLAN-REACHABILITY-CONSOLIDATION): the pressure-driven reachable band off
-    // the SAME in-hand windowStats (`ast`)/1h series — the exit-estimator co-log (the reachable ASK leg
-    // stopped logging with the pressure exit retirement; the bid/band record continues).
-    const reachable = ast ? reachableBand(ast) : null;
     // PLAN-LIQUIDITY-REACH: dayHigh = the observed trailing-24h 5m-bucket max off the in-hand ts5m —
     // Part B's de-bias reference; applied only when reachRelief > 0 (liquid + small limit÷flow).
     const extraEst = {
@@ -614,8 +607,8 @@ async function runItems() {
     // The NEUTRAL est is what the retro co-log scores (unbiased).
     // PC3: `est` = the NEUTRAL reach-fold (the retro co-log, per-item read has no verdict); `estShown` =
     // the ACTIVE model when --est-sell names a non-default one (else the same neutral).
-    const est = estimatePair(FLIP_NICHES.band, row, extraEst, { nudge: anchorPair, sellModel: 'reach-fold' });
-    const estShown = SELL_MODEL === 'reach-fold' ? est : estimatePair(FLIP_NICHES.band, row, extraEst, { nudge: anchorPair, sellModel: SELL_MODEL });
+    const est = estimatePair(FLIP_NICHES.band, row, extraEst, { sellModel: 'reach-fold' });
+    const estShown = SELL_MODEL === 'reach-fold' ? est : estimatePair(FLIP_NICHES.band, row, extraEst, { sellModel: SELL_MODEL });
     // EC3: dipReality rides the est → estPairCells' buy-vs-dip line (same attach as the screen).
     if (timedLap && timedLap.dipReality && timedLap.dipReality.typicalLevel != null) {
       const drl = timedLap.dipReality;
@@ -633,43 +626,25 @@ async function runItems() {
     const cs = classAndSource(row, id, warm24h);   // SF-3: class + volSrc ('bulk' when warm24h had it, else 'peritem')
     sugg.push(suggestionEntry(row, { itemId: id, cls: cs.cls, volDay: cs.volDay, volSrc: cs.volSrc, verdict: null, posture: isOvernightNow() ? 'overnight' : 'active', dwell: DWELL, validators: leanValidators(vres),
       estBuy: est ? est.estBuy : null, estSell: est ? est.estSell : null, estConfidence: estConfLean(est), winClear,
-      reachable: reachableShadow(reachable), asym: asymShadow(ae) }));  // per-item read has no verdict; PLAN-OUTPUT-TABLE shadow pair + PLAN-WINDOW-CLEAR winClear + RC-S2 reachable/asym ride the row
-    // PM1: probes over this per-item read (OUTPUT-ONLY — no verdict/gate/rating input). ctx carries the
-    // 24h avg (dip) + the phase trajectory (froth) + an advisory ask price (anchor). decant stays silent
-    // here (no whole-market map on the per-item surface — see probes.mjs NEEDS).
-    // (`ph` is computed once beside `row` above — the forecast ctxs need it earlier than this.)
-    const fired = runProbes(row, 'quote', {
-      surface: 'quote', owned: false, id, name, thin: false,
-      phase: ph, avgLow24: inp.vol24?.avgLowPrice ?? null, avgHigh24: inp.vol24?.avgHighPrice ?? null,
-      series5m: inp.ts5m, series6h: inp.ts6h, map,
-      price: row.optSell != null ? { side: 'ask', proposed: row.optSell } : undefined,
-    });
-    // PM2: record every firing to pipeline/probes/<module>.log (failure-safe, stdout-untouched).
-    logFirings(fired, { surface: 'quote', id, name, quickBuy: row.quickBuy, quickSell: row.quickSell, guide: row.guide, regimeLabel: row.regimeLabel, phase: ph?.phase ?? null });
-    probeStrs.push(fired.map(f => f.tag).join(' · '));
+      asym: asymShadow(ae) }));  // per-item read has no verdict; PLAN-OUTPUT-TABLE shadow pair + PLAN-WINDOW-CLEAR winClear + RC-S2 asym ride the row
   }
   if (archH) { try { archH.close?.(); } catch {} }
   // O1 suggestions ledger: log every emitted read at emit time, unconditionally (analytics only).
   logSuggestions('quote', { mode: null, params: { positions: false } }, sugg);
   if (!rows.length) process.exit(1);
-  // PM1: append the `Probes` column ONLY when a probe fired (byte-identical table otherwise — the
-  // removability guarantee). stdout-only; no app/publish path on the per-item quote surface.
-  const anyProbe = probeStrs.some(Boolean);
   // PLAN-OUTPUT-TABLE: default = the estimated view; --raw = the model-free Quick/Optimistic set.
-  const baseHeaders = RAW ? QUOTE_HEADERS : ['Item', 'Guide', ...EST_HEADERS, 'Vol/d', 'Momentum', 'Regime'];
-  const headers = anyProbe ? [...baseHeaders, 'Probes'] : baseHeaders;
-  const outRows = anyProbe ? rows.map((r, i) => [...r, { t: probeStrs[i], c: 'mini' }]) : rows;
+  const headers = RAW ? QUOTE_HEADERS : ['Item', 'Guide', ...EST_HEADERS, 'Vol/d', 'Momentum', 'Regime'];
   // VZ3: build the report + render it ONCE — the ONE emission point (mdTable, the Est. explainer
   // (non-RAW), then the typed note block; pinned by pipeline/test/render.test.mjs).
   const report = buildQuoteReport({
     mode: 'items',
-    headers, rows: outRows,
+    headers, rows,
     estExplainer: RAW ? null : EST_EXPLAINER,
     notes,
   });
   console.log(renderReport(report));   // no-op unless --verbose
   const rel = writeLastReport('quote', report);   // AO1: always dump the report object for an agent read
-  if (!VERBOSE) realLog(`# quote (quiet default; --verbose for the table) — ${outRows.length} item(s) → ${rel}`);
+  if (!VERBOSE) realLog(`# quote (quiet default; --verbose for the table) — ${rows.length} item(s) → ${rel}`);
 }
 
 async function runPositions() {

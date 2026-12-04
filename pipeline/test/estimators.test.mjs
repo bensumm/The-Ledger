@@ -600,13 +600,12 @@ ok('PC3 SELL_TOP_MODELS: the registry key set is exactly {reach-fold}, with the 
 ok('PC3 sellModel selection: {sellModel:reach-fold} ≡ default; unknown → reach-fold', () => {
   const row = { quickBuy: 1000, quickSell: 1010, optBuy: 950, optSell: 1100 };
   const extra = { askReach: { reachedDays: 12, nDays: 14 }, dayHigh: 1150 };
-  const nudge = (bid, ask) => ({ bid: null, ask: { price: ask - 1 } });   // exercise the shell nudge on both paths
   // reach-fold (explicit) is byte-identical to the no-option default.
-  assert.deepEqual(estimatePair(FLIP_NICHES.band, row, extra, { nudge, sellModel: 'reach-fold' }),
-                   estimatePair(FLIP_NICHES.band, row, extra, { nudge }));
+  assert.deepEqual(estimatePair(FLIP_NICHES.band, row, extra, { sellModel: 'reach-fold' }),
+                   estimatePair(FLIP_NICHES.band, row, extra));
   // an unknown model name degrades to reach-fold (never throws).
-  assert.deepEqual(estimatePair(FLIP_NICHES.band, row, extra, { nudge, sellModel: 'nope' }),
-                   estimatePair(FLIP_NICHES.band, row, extra, { nudge }));
+  assert.deepEqual(estimatePair(FLIP_NICHES.band, row, extra, { sellModel: 'nope' }),
+                   estimatePair(FLIP_NICHES.band, row, extra));
 });
 
 ok('rev3 the asym DEEP bid is NEVER folded into estBuy (optionality, not an expected entry)', () => {
@@ -617,7 +616,7 @@ ok('rev3 the asym DEEP bid is NEVER folded into estBuy (optionality, not an expe
   assert.ok(withAsym.estBuy >= row.optBuy, 'estBuy stays at/above the band low');
 });
 
-ok('estimatePair degrades honestly: no reads ⇒ the model-free edge; no live pair ⇒ null; blends clamp; nudge applies', () => {
+ok('estimatePair degrades honestly: no reads ⇒ the model-free edge; no live pair ⇒ null; blends clamp', () => {
   const row = { quickBuy: 1000, quickSell: 1010, optBuy: 950, optSell: 1100 };
   const bare = estimatePair(FLIP_NICHES.band, row, {});
   assert.equal(bare.estBuy, 950); assert.equal(bare.estSell, 1100);   // absent evidence ⇒ no discount
@@ -626,11 +625,6 @@ ok('estimatePair degrades honestly: no reads ⇒ the model-free edge; no live pa
   const wild = estimatePair(FLIP_NICHES.band, row, { diurnal: { bid: 1, ask: 99_999 }, asym: { highReachAsk: 99_999 } });
   assert.ok(wild.estBuy >= row.optBuy && wild.estBuy <= row.quickBuy, 'estBuy stays in [optBuy, quickBuy]');
   assert.ok(wild.estSell >= row.quickSell && wild.estSell <= row.optSell, 'estSell stays in [quickSell, optSell]');
-  const nudged = estimatePair(FLIP_NICHES.band, row, {}, { nudge: (bid, ask) => ({ bid: null, ask: { price: ask - 1 } }) });
-  assert.equal(nudged.estSell, 1099, 'nudge applied as the final pricing step');
-  let seen = null;
-  estimatePair(FLIP_NICHES.band, row, {}, { nudge: (b, a, o) => { seen = o; return null; } });
-  assert.ok(seen && seen.maxBid === row.quickBuy && seen.minAsk === row.quickSell && seen.net(1000, 1100) > 0, 'nudge receives the live bounds and a working net');
   assert.equal(EST_HEADERS.length, 4);
   const cells = estPairCells(bare);
   assert.equal(cells.length, 4);

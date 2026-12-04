@@ -34,10 +34,6 @@
  *                  (--days, default 3). Same 1h series, no second fetch. Inform-only, n≈0, never gates.
  *   --niche <n>    strategy spec the reach-FOLD is scored against — band (default) | churn | scalp.
  *                  Prints `fold: best-case X → reach-folded Y`. No fetch; inform-only.
- *   --pressure     (depth-exit Extension A, PB2) the demand-balance reachable band: pressure =
- *                  medVolHi/medVolLo (buy-heavy > 1 / sell-heavy < 1), the regime label, and
- *                  reachableBid/reachableAsk = base ± band·φ(±s)·reliability, band + reliability inline.
- *                  The manual φ-tuning surface. Inform-only, n≈0 — φ/PRESSURE_* are placeholders.
  *   --profile      the per-LOCAL-hour DIURNAL PROFILE (dip/peak windows; the one home other docs cite)
  *   --trajectory   per-day low/high + floor/ceiling slope    --days <n>  dates --hourly breaks out (3)
  *   --json         results array as JSON on stdout
@@ -48,7 +44,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadMapping, fetchTsCachedAged, TS_TTL_1H, cachedAgeToken, fetchLatest, rolling24FromTs1h } from '../lib/market/marketfetch.mjs';   // rolling24FromTs1h: the TRUE trailing-24h units/d composed from the IN-HAND 1h series (never the broken /24h) — feeds the avg-bound deep/thin split at zero new fetch
 import { parseArgs, parseGp } from '../lib/render/cli.mjs';
-import { windowStats, trajectoryRead, floorCeilingTrack, formatFloorCeiling, fmtHoldHorizon, quantLow, quantHigh, touchedDays, reachedDays, placement, recencySplit, recentQuant, RECENT_NIGHTS, hourProfile, deriveDiurnalRange, demandPressure, reachableBand, askExitRead, reachMargin, reachMarginTrigger, realityClause, computeReality, avgBoundRead, formatAvgBound, MARGIN_MIN_DAYS, FIVE_MIN_MIN_DAYS } from '../../js/windowread.mjs';   // PLAN-DRIFT-VS-CRASH — floorCeilingTrack/formatFloorCeiling: the phase-aligned floor+ceiling slope-asymmetry read printed under the --profile trajectory block; PB2: --pressure reads the demand-balance band; AC4a: placement = price→percentile for --ask/--bid; PLAN-POSITIONS-WINDOW-READ: askExitRead = the shared ask-side typical-exit assembly (this CLI + quote-items --positions render from ONE definition); reachMargin = the fade check (cushion trend + today's pace), symmetric ask/bid; FIVE_MIN_MIN_DAYS moved into windowread as its one home 
+import { windowStats, trajectoryRead, floorCeilingTrack, formatFloorCeiling, fmtHoldHorizon, quantLow, quantHigh, touchedDays, reachedDays, placement, recencySplit, recentQuant, RECENT_NIGHTS, hourProfile, deriveDiurnalRange, askExitRead, reachMargin, reachMarginTrigger, realityClause, computeReality, avgBoundRead, formatAvgBound, MARGIN_MIN_DAYS, FIVE_MIN_MIN_DAYS } from '../../js/windowread.mjs';   // PLAN-DRIFT-VS-CRASH — floorCeilingTrack/formatFloorCeiling: the phase-aligned floor+ceiling slope-asymmetry read printed under the --profile trajectory block; AC4a: placement = price→percentile for --ask/--bid; PLAN-POSITIONS-WINDOW-READ: askExitRead = the shared ask-side typical-exit assembly (this CLI + quote-items --positions render from ONE definition); reachMargin = the fade check (cushion trend + today's pace), symmetric ask/bid; FIVE_MIN_MIN_DAYS moved into windowread as its one home 
 import { maxBuyForExit, breakEven, QUICK_FRESH_MIN, phase } from '../../js/quotecore.js';   // #9 (PLAN-WINDOW-CLEAR B3): --exit back-solves the max profitable buy from an intended exit ask; QUICK_FRESH_MIN gates the stale-live pace guard; `phase` feeds diurnalForecast's post-shock-shape REFUSAL through driftExitFrom's ctx — see the FORECAST-GUARD note below
 import { netMargin } from '../../js/money-math.js';   // PLAN-ESTIMATOR-HONEST-SELL E3: the HONEST best-case margin at the raw exit (never BE-clamped) for the three-part fold line
 import { open as openArchive } from '../lib/market/archive.mjs';   // AC4a: read-only 5m-grain reach where the Tier-1 archive has coverage (degrades to 1h-only when it doesn't)
@@ -74,7 +70,7 @@ for (let i = 0; i < argv.length; i++) {
   if (a.startsWith('--')) { const v = argv[i + 1]; if (v !== undefined && !v.startsWith('--')) i++; continue; }
   positionals.push(a);
 }
-if (!positionals.length) { console.error('usage: node pipeline/commands/read-window-range.mjs "<item or id>" [...more] [--nights 14] [--window 0-8|peak|dip] [--bid <gp>] [--ask <gp>] [--exit <ask> [--margin <gp>]] [--pressure] [--profile] [--trajectory [--lookback N]] [--hourly [--days 3]] [--niche band|churn|scalp] [--json] [--out <path>]'); process.exit(1); }
+if (!positionals.length) { console.error('usage: node pipeline/commands/read-window-range.mjs "<item or id>" [...more] [--nights 14] [--window 0-8|peak|dip] [--bid <gp>] [--ask <gp>] [--exit <ask> [--margin <gp>]] [--profile] [--trajectory [--lookback N]] [--hourly [--days 3]] [--niche band|churn|scalp] [--json] [--out <path>]'); process.exit(1); }
 
 // DELIBERATELY ITS OWN LITERAL, *not* WINDOW_RELIABLE_NIGHTS. NIGHTS feeds ~15 call sites here —
 // windowStats ×4, hourProfile ×2, and the quantile/reach/placement/trajectory
@@ -109,8 +105,7 @@ if (A.exit !== undefined && !Number.isFinite(EXIT)) { console.error('error: --ex
 const MARGIN = A.margin !== undefined ? parseGp(A.margin) : 0;
 if (A.margin !== undefined && !Number.isFinite(MARGIN)) { console.error('error: --margin is not a parseable gp amount'); process.exit(1); }
 if (A.depth !== undefined) { console.error('error: --depth was retired — the model did not beat its null baseline (CHANGELOG, pipeline 1.8.0)'); process.exit(1); }
-// PB2 — --pressure: the pressure-driven reachable band (demand-balance read; no qty). A bare flag.
-const PRESSURE = A.pressure !== undefined && A.pressure !== false;
+if (A.pressure !== undefined) { console.error('error: --pressure was retired with the pressure-driven reachable band (CHANGELOG 0.76.11)'); process.exit(1); }
 // R1 (PLAN-SIGNAL-RECENCY) — --trajectory: the recency-weighted forward trajectory read (full-day per-day
 // low/high table + floor/ceiling slope classification + a forward-projected next-day low/high band). Its own
 // block, requestable ALONE (the read-trajectory.mjs preset re-execs with just this flag). A bare flag.
@@ -731,7 +726,7 @@ for (const want of positionals) {
       // break-even and manufacturing `beFloored` on rows the screen prices as profitable. It is a no-op
       // whenever optBuy sits at or under the instasell, the common case. It moved estSell too, via qs as
       // the fold floor. NOTE the block header's "byte-parity with the screen" is aspirational, not true:
-      // the screen also passes diurnal/asym/dayHigh/placement and an anchorPair this row has none of,
+      // the screen also passes diurnal/asym/dayHigh/placement this row has none of,
       // so relief is structurally 0 here. Orientation was one divergence among several.
       quickBuy: latest.low, quickSell: latest.high,
       optBuy: BID != null ? BID : (lows.length ? quantLow(lows, 0.5) : latest.low),
@@ -798,37 +793,6 @@ for (const want of positionals) {
       result.fold = { niche: NICHE, estBuy: est.estBuy, estSell: est.estSell, estNet: est.estNet, be: est.be,
         pFill: est.pFill, estSellForward: est.estSellForward, forwardConfidence: est.forwardConfidence, holdHorizonDays: est.holdHorizonDays,
         confidence: estConfLean(est) };
-    }
-  }
-  // PB2 (depth-exit Extension A) — --pressure: the demand-balance reachable band. pressure =
-  // medVolHi/medVolLo drives one monotone φ(ln pressure); the band is the daily-high/low IQR; a
-  // thin-VOLUME book degrades to the smoothed center via the reliability guard (no peak-cap). The φ
-  // slope + PRESSURE_* are n≈0 placeholders — this is the manual tuning surface, inform-only.
-  if (PRESSURE) {
-    const dp = demandPressure(stats);
-    const rb = reachableBand(stats);
-    if (!dp) {
-      log(`  --pressure → no read (a window side has no traded volume — can't form the ratio)`);
-      result.pressure = null;
-    } else {
-      const regime = dp.ratio >= 1.1 ? 'buy-heavy (favors the SELLER — high ask, shallow bid)'
-        : dp.ratio <= 0.9 ? 'sell-heavy (favors the BUYER — deep bid, shallow ask)' : 'balanced';
-      const relTxt = dp.reliability < 1 ? ` · reliability ${dp.reliability.toFixed(2)} (thin volume — headroom shrunk toward the center)` : ' · reliability 1.00';
-      log(`  --pressure → ${dp.ratio.toFixed(2)}× ${regime}${relTxt}`);
-      log(`    (buy flow ${fmt(dp.medVolHi)} u/d vs sell flow ${fmt(dp.medVolLo)} u/d · median over ${stats.days.length}d)`);
-      result.pressure = { ratio: dp.ratio, reliability: dp.reliability, medVolHi: dp.medVolHi, medVolLo: dp.medVolLo, reachableAsk: rb ? rb.ask : null, reachableBid: rb ? rb.bid : null };
-      if (rb) {
-        log(`    reachable ASK ${fmt(rb.ask)}  (center ${fmt(rb.baseHigh)} + band ${fmt(rb.bandHigh)} × φ ${rb.phiAsk.toFixed(2)})`);
-        log(`    reachable BID ${fmt(rb.bid)}  (center ${fmt(rb.baseLow)} − band ${fmt(rb.bandLow)} × φ ${rb.phiBid.toFixed(2)})`);
-      } else {
-        log(`    (too few scored days to form a band — need ≥5)`);
-      }
-      // PLAN-REMOVE-DEPTH-PRESSURE-READS chunk 2: there is no DC2 per-hour demand-CYCLE block
-      // (demandRegime — per-hour pressure track + windows + price-shape cross-check; no live decision
-      // consumer). demandPressure + reachableBand (Extension A) above stay — LIVE consumers:
-      // reverseListBand's Sold-ref/Peak band, the bid/band co-log shadow, this --pressure inspector
-      // (their retired SELL model priced off them once). Revive demandRegime from git if wanted again.
-      log(`    (pressure = medVolHi/medVolLo; φ slope + PRESSURE_* are PLACEHOLDERS, n≈0 — the reachable price is where price TRADED, not a verified fill · inform-only)`);
     }
   }
   log(`  (touched/reached ≠ limit filled — small sample, ~${scored.length} days; a guide, not a guarantee)`);

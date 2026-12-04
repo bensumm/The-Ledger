@@ -63,9 +63,9 @@ import { loadWatchlistIds } from '../lib/config/watchlist.mjs';
 import { loadMapping, loadGuide, fetchItemInputs, loadSnapshot, vol24FromInputs } from '../lib/market/marketfetch.mjs';   // vol24FromInputs (PLAN-VOL24) — corrected per-item rolling-24h volume off the in-hand ts1h
 import { readOpenPositions } from '../lib/reconstruct/positions.mjs';
 import { readExchangeLog, activeOffers, restartBlindSuspects, restingAge } from '../lib/reconstruct/offers.mjs';
-import { logSuggestions, suggestionEntry, reachableShadow, asymShadow, windowExitShadow } from '../lib/render/suggestlog.mjs';
-import { windowStats, quantLow, quantHigh, touchedDays, reachedDays, recencySplit, RECENT_NIGHTS, hourProfile, deriveDiurnalRange, diurnalTimedLap, reachableBand, asymPair, askExitRead, askReachDecayNote, reachMarginTrigger } from '../../js/windowread.mjs';
-import { estimatePair, asymEstimate, estConfLean, dayHighFrom5m, SELL_TOP_MODELS } from '../lib/signal/estimators.mjs';   // RC-S1 (PLAN-REACHABILITY-CONSOLIDATION): the reachRelief-family estSell + asym pair, co-logged beside depthExit/reachable for the head-to-head; PC3 — SELL_TOP_MODELS validates --est-sell
+import { logSuggestions, suggestionEntry, asymShadow, windowExitShadow } from '../lib/render/suggestlog.mjs';
+import { windowStats, quantLow, quantHigh, touchedDays, reachedDays, recencySplit, RECENT_NIGHTS, hourProfile, deriveDiurnalRange, diurnalTimedLap, asymPair, askExitRead, askReachDecayNote, reachMarginTrigger } from '../../js/windowread.mjs';
+import { estimatePair, asymEstimate, estConfLean, dayHighFrom5m, SELL_TOP_MODELS } from '../lib/signal/estimators.mjs';   // RC-S1 (PLAN-REACHABILITY-CONSOLIDATION): the reachRelief-family estSell + asym pair, co-logged for the head-to-head; PC3 — SELL_TOP_MODELS validates --est-sell
 import { FLIP_NICHES } from '../../js/flip-niches.mjs';   // RC-S1: the neutral band thesis for the held-lot est/asym shadow (same convention as quote-items --positions)
 import { blindWarningLine } from '../lib/reconstruct/logblind.mjs'; // LH2 restart-blindness header line
 import { paceRows, appendPaceLedger } from '../lib/timing/paceledger.mjs';   // PX5 forward pace ledger (inputs only)
@@ -719,13 +719,11 @@ async function main() {
   for (const it of held) {
     it.gate = { escalate: false, armed: false, reason: null };
     it._deltas = null; it._support = null; it._thesis = null; it._pathCtx = null; it._display = null; it._undeclared = null;
-    it._reachable = null; it._estShadow = null; it._asymShadow = null; it._windowExit = null; it._reachRead = null;
+    it._estShadow = null; it._asymShadow = null; it._windowExit = null; it._reachRead = null;
     it._fade = null;   // HF2 (PLAN-HOLD-FADE-ALERT) — the per-lot FADE read {hours, maxDeficit, minGp, trigger, rm}
     it._cycle = null;   // Chunk 4 (--cycle): the per-item cycle-expectation tick result (null unless --cycle)
-    // The held lot's pressure-driven reachable band (reachableBand), off the ALREADY-fetched ts1h (zero
-    // new fetch). Inform-only: it feeds the suggestions.jsonl shadow field, never a verdict/alert/price.
-    // Guarded separately from the gating try.
-    // RC-S1 (PLAN-REACHABILITY-CONSOLIDATION): the same block ALSO computes the two OLDER reachability
+    // RC-S1 (PLAN-REACHABILITY-CONSOLIDATION): off the ALREADY-fetched ts1h (zero new fetch), guarded
+    // separately from the gating try, this block computes the two reachability
     // estimators — the reachRelief-family estSell (estimatePair) and the fixed-quantile asym pair —
     // so the competing exit estimators co-log on THIS row (the head-to-head accrual surface). The
     // shadow est deliberately passes declaredExit:null so the scored number is the MODEL's intrinsic
@@ -737,7 +735,6 @@ async function main() {
       const fadeRef = it.row.quickSell ?? it.avgCost ?? null;
       const hup = hoursUnderProfile(it.ts1h, { minGp: fadeMinGp(fadeRef) });
       it._fade = hup ? { hours: hup.hours, maxDeficit: hup.maxDeficit, minGp: hup.minGp, trigger: null, rm: null } : null;
-      it._reachable = dayStats ? reachableBand(dayStats) : null;
       if (dayStats) {
         const ap = asymPair(dayStats);
         const askRc = it.row.optSell != null ? recencySplit(dayStats.days, 'ask', it.row.optSell) : null;
@@ -888,11 +885,10 @@ async function main() {
   const bidVerdict = it => offerVerdict(it.row, it.bid.offer, it._bidPathCtx);   // SHARED with the app Watch tab (js/quotecore.js); P5 path-aware
   const wPosture = isOvernightNow() ? 'overnight' : 'active';   // YS2: the posture this live read was made under
   // RC-S1 — the exit-estimator co-log lands on ONE held row via the SHARED reshapers
-  // (lib/suggestlog.mjs — one home, no drift across watch/screen/quote): reachable
-  // (bid/band) · estSell (reachRelief) · asym (fixed-quantile); reach rides estConfidence.
+  // (lib/suggestlog.mjs — one home, no drift across watch/screen/quote):
+  // estSell (reachRelief) · asym (fixed-quantile); reach rides estConfidence.
   logSuggestions('watch', { mode: null, params: { targetsOnly: TARGETS_ONLY } }, [
     ...held.map(it => suggestionEntry(it.row, { itemId: it.id, cls: it.cls, verdict: heldVerdict(it), posture: wPosture,
-      reachable: reachableShadow(it._reachable),
       estBuy: it._estShadow ? it._estShadow.estBuy : null,
       estSell: it._estShadow ? it._estShadow.estSell : null,
       estConfidence: estConfLean(it._estShadow),

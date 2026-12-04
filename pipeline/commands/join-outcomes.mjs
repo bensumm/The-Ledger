@@ -45,7 +45,7 @@ import { loadHistState, bandPercentile } from '../lib/signal/range-position.mjs'
 import { velocityClass } from '../lib/timing/velocity.mjs';
 import { parkedStats } from '../lib/capital/capital-utilization.mjs';
 import { parseArgs, median } from '../lib/render/cli.mjs';
-import { liqClassOf, liquidityAtPlacement, readSuggestionLines } from '../lib/render/suggestlog.mjs';
+import { liqClassOf, liquidityAtPlacement, readSuggestionLines, isCoLogRow } from '../lib/render/suggestlog.mjs';
 import { fmt, fmtTurn } from '../../js/money-format.js';   // chunk 6: dropped unused fmtP
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -113,12 +113,10 @@ function joinSuggestion(sugByItem, itemId, placementTs) {
     // YS2 forward-enrichment fields (null on legacy rows that predate the enrichment - never fabricated):
     posture: best.posture ?? null, tripwire: best.tripwire ?? null, fillWindowHrs: best.fillWindowHrs ?? null,
     thesis: best.thesis ?? null,
-    // RC (PLAN-REACHABILITY-CONSOLIDATION): did this read carry the exit-estimator co-log? `reachable`
-    // (the pressure band — bid/band only since 2026-08-30, when the pressure exit ask retired) is
-    // logged on EVERY co-logged read (held + discovery), so it's the universal
-    // marker the readiness dashboard counts. Boolean only — the scorer reads the raw values off the
-    // suggestion itself, not this projection.
-    coLog: best.reachable != null,
+    // RC (PLAN-REACHABILITY-CONSOLIDATION): did this read carry the exit-estimator co-log? isCoLogRow
+    // (suggestlog.mjs) — the marker the readiness dashboard counts. Boolean only — the scorer reads the
+    // raw values off the suggestion itself, not this projection.
+    coLog: isCoLogRow(best),
     // Ring-3 readiness (PLAN-ESTIMATOR-HONEST-SELL): did this read co-log the FORWARD exit ("list at X")?
     // E2 enriched estConfLean (logged as `estConfidence`) with forwardPeak/forwardTrough/forwardConfidence,
     // so a row that carries estConfidence.forwardPeak is one the forward-vs-recency-vs-realized retro can

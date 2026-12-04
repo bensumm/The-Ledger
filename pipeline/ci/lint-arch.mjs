@@ -37,7 +37,7 @@ const DOCS = ['docs/ARCHITECTURE.md', 'docs/GLOSSARY.md'];
 const PROPOSED = new Set();
 
 // A bare basename resolves against these dirs (repo-root-relative). '' = repo root (index.html, *.json).
-const SEARCH_DIRS = ['', 'js', 'pipeline', 'pipeline/lib', 'pipeline/test', 'pipeline/commands', 'pipeline/ci', 'pipeline/probes', 'docs', '.github/workflows', '.claude/skills'];
+const SEARCH_DIRS = ['', 'js', 'pipeline', 'pipeline/lib', 'pipeline/test', 'pipeline/commands', 'pipeline/ci', 'docs', '.github/workflows', '.claude/skills'];
 
 // PLAN-LIB-SUBDIRS chunk 0: `pipeline/lib/` is being regrouped into concept subdirectories one cluster at
 // a time, so a bare basename in a governed doc (e.g. `gatecandidates.mjs`, `compose.mjs`) may live at

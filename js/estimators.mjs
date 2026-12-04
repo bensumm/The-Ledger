@@ -13,7 +13,7 @@
  *                              constants), dayHighFrom5m, askReachFactor, asymEstimate.
  *   ./estimators/pair.mjs      the reconciliation price estimator: entryDoctrine + estimatePair (the
  *                              ordering SHELL/spine only — declared-exit anchor → model proposal →
- *                              nudge → ordering clamps → BE floor). Re-exports the EST_* constants +
+ *                              ordering clamps → BE floor). Re-exports the EST_* constants +
  *                              SELL_TOP_MODELS for this barrel.
  *   ./estimators/sell-models/  the named, swappable sell-top PROPOSAL models estimatePair dispatches to
  *                              (PC3): index.mjs (the SELL_TOP_MODELS registry), reach-fold.mjs (the

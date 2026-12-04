@@ -1,13 +1,5 @@
 [
   {
-    "id": "pressure-band",
-    "decideBy": "2026-12-31",
-    "passTest": "a logged bid/band read beats its null in join-reach-outcomes.mjs, or reverse-flip still depends on it; otherwise delete",
-    "files": [
-      "js/windowread.mjs"
-    ]
-  },
-  {
     "id": "est-blend-weights",
     "decideBy": "2027-02-28",
     "passTest": "F1 fits the weights; otherwise replace with the single best estimator",
@@ -55,14 +47,6 @@
     "passTest": "a ranker or the warm daemon consumes the export; otherwise unexport",
     "files": [
       "pipeline/lib/market/marketfetch.mjs"
-    ]
-  },
-  {
-    "id": "probes",
-    "decideBy": "2026-12-31",
-    "passTest": "a probe predicts realized outcomes against its null; otherwise delete the framework and its logs",
-    "files": [
-      "pipeline/lib/market/probes.mjs"
     ]
   },
   {

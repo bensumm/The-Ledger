@@ -3,7 +3,7 @@
  * ESTIMATOR (Est. buy / Est. sell): entryDoctrine, reachRead (internal), estimatePair. estimatePair is
  * now the ordering SPINE / SHELL ONLY — it prepares the shared inputs, delegates the buy+sell PROPOSAL to
  * a named model from SELL_TOP_MODELS (js/estimators/sell-models/), then applies the NON-SKIPPABLE floors
- * a model can't bypass: the declared-exit anchor → anchor nudge → ordering clamps (buy ≤ live, sell ≥ live)
+ * a model can't bypass: the declared-exit anchor → ordering clamps (buy ≤ live, sell ≥ live)
  * → BE floor LAST. The sell-top variants (the neutral reach-fold today; a later variant e.g. safe-quantile) are
  * named files + one registry line, NOT boolean options threading through this function (PC3 — the
  * composition seam; the PB4 pressure trial is RETIRED from exit pricing — see sell-models/index.mjs). The render cells that consume the output live in ./cells.mjs. PURE: imports the
@@ -137,7 +137,7 @@ function reachRead(r) {
   return { frac, rec, full, diverges };
 }
 
-/* estimatePair(spec, row, extra, { nudge, sellModel }) → { estBuy, estSell, estNet, estRoi,
+/* estimatePair(spec, row, extra, { sellModel }) → { estBuy, estSell, estNet, estRoi,
    be, estSellFloorBind, pFill, estSellForward, forwardPeak, forwardTrough, forwardConfidence,
    holdHorizonDays, patient, confidence } | null.
    PLAN-ESTIMATOR-HONEST-SELL E1 — THE HONESTY FIX: estSell is NO LONGER overwritten to break-even. Because
@@ -185,13 +185,11 @@ function reachRead(r) {
                                    degrades to a labeled trend-only level (never a crash), so the number/label
                                    communicates and no new detector call site is added. `now` (optional) pins
                                    diurnalForecast's clock for deterministic tests.
-   nudge: optional (bid, ask) → { bid, ask } (each { price }|null) — the ⚓ anchor nudge, both legs at once
-   (pipeline injects probes/anchor.mjs anchorPair, keeping this module app-importable). Final pricing step.
    sellModel: PC3 — which SELL_TOP_MODELS entry proposes the buy+sell legs ('reach-fold' default; a later
    variant is one more registry line). An unknown name degrades to 'reach-fold' (never throws) — retired
    names ('pressure') degrade the same way. `spec` drives the per-strategy entry doctrine
    (rev2). Returns null when there is no live pair. */
-export function estimatePair(spec, row = {}, extra = {}, { nudge = null, sellModel = null } = {}) {
+export function estimatePair(spec, row = {}, extra = {}, { sellModel = null } = {}) {
   const qb = num(row.quickBuy), qs = num(row.quickSell);
   if (qb == null || qs == null) return null;                    // no live pair → no estimate (degrade)
   const ob = num(row.optBuy) ?? qb, os = num(row.optSell) ?? qs;
@@ -233,12 +231,6 @@ export function estimatePair(spec, row = {}, extra = {}, { nudge = null, sellMod
   let declaredAnchored = false;
   if (declared != null && declared > 0) {
     estSell = declared; declaredAnchored = true; sellHi = Infinity; cAsk = null; cRelief = null; cFade = null;
-  }
-  // ⚓ anchor nudge (final proposal step), kept per leg only inside the live clamp so it never lands ON a wall.
-  if (typeof nudge === 'function') {
-    const n = nudge(estBuy, estSell, { maxBid: qb, minAsk: qs, net: declaredAnchored ? null : (b, a) => netMargin(b, a, row.bond ? { bond: true, guide: row.guide } : undefined) });
-    if (num(n?.bid?.price) != null && n.bid.price <= qb) estBuy = n.bid.price;
-    if (num(n?.ask?.price) != null && n.ask.price >= qs) estSell = n.ask.price;
   }
   // ORDERING clamps — the shell's, non-negotiable: buy ≤ the live INSTASELL (qb = quotecore's quickBuy =
   // latest.low, where your BUY fills); sell ≥ the live INSTABUY (qs = quickSell = latest.high, where your
