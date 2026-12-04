@@ -6,10 +6,12 @@ information only (Ben 2026-11-25). **EPL2 ran 2026-12-02: null on all three regi
 is closed and EPL1's placement line is dropped; EPL1b goes too (Ben 2026-12-02; EPL2 did not test it, but p25 filled 21% against
 the band bid's 69%).** EPL2c is frozen and deferred (Ben 2026-12-02: parked with PLAN-BIG-TICKET's weekly and rapid
 arms, ruling 10; it runs from its worktree when resumed); EPL2d won; EF1 is built and EPL2b is
-frozen (first run at an archive end ≥ 2026-12-30 09h UTC). Chunk prefix `EPL`.
+frozen (first run at an archive end ≥ 2026-12-30 09h UTC). **2026-12-04 (Ben): EPL1 revived as EPL1-R (the bid's
+premium over a rolling low, as a WARN) and EPL2e registered (a shallow bid at a rolling low, conditioned on the dip
+still ahead); the window length is itself the experiment.** Chunk prefix `EPL`.
 
 **Decision it changes:** which bid `/scan` quotes, and whether a pick with a high bid is pitched at all.
-**Answer (EPL2): no effect.** The quoted bid stays the band bid. EPL2's script moves to `pipeline/experiments/`, and
+**Answer (EPL2): no effect.** The quoted bid stays the band bid until EPL2e reports. EPL2's script moves to `pipeline/experiments/`, and
 its `@ask` is reworded to point at the result, only after EPL2b's verdict: EPL2b imports it.
 
 ## Context / diagnosis
@@ -26,6 +28,17 @@ Confirmed in code:
   screen cells. `verify-pick.mjs` does not carry it, so a PASS line can omit it. On the bolts it printed, and the
   pitch left it out.
 - Screen bids come off the 2h band edge or the live print, not the 14-day daily-low distribution.
+
+**Ben, 2026-12-04:** "If the item passes validation but the last 2 hours just so happen to be higher than the
+others, we may enter into an item way above our potential floor. Items are also being graded on this entry, but
+really we should be looking at a bigger window." Anchor: Ancestral robe top, screen bid 86.90m at 09:45 (2h band
+low) while that morning's 01:00 hourly low was 86.48m, a gap of about half the pick's net; the night before, the
+same rule had priced 86.34m in the evening dip. The EC3 dip note did not fire: its `dipRef` is a 7-day dip-window
+level, and a recent spike had lifted it far above live. Bid, grade, rank and the verify pair all inherit the 2h
+band (`BAND_HOURS`, `screen-flip-niches.mjs`; built from the last 24 5m windows, where EPL2's harness proxied it
+with the last two 1h buckets). **Correction, Ben:** the "12h low" above was read off a calendar-day hourly table,
+which is flawed the same way (its window depends on the time of day you look). The low must come from a rolling
+window (trailing 12h or 24h), and which window works is part of the experiment, not assumed.
 
 Not a cause, as far as measured: a market-wide drop. Of 573 liquid items, 273 were down and 300 up against a
 day earlier (archive through 14:00 local).
@@ -75,19 +88,29 @@ Open. Proposed defaults, flagged for veto:
 1. **Placement is printed, never a WARN.** *Ruled by Ben 2026-11-25.*
 2. **No cutoff.** p50 and p75 were measured (above) and neither is supported. *Ruled by Ben 2026-11-25.*
 3. **The EC3 dip note is copied to the PASS line only when it reads "≥ the whole net".** *Default: yes.*
-4. **No default bid change until EPL2 clears its bar.** *Default: yes.*
+4. **No default bid change until EPL2e clears its bar** (EPL2 was null). *Default: yes.*
+6. **EPL1-R is ruling 3's premium family, not ruling 1's placement.** It measures the bid above a trailing low, not
+   where the bid sits among 14 daily lows. *Default: yes; flagged for veto.*
 5. **Plan slot.** Three plans are open (ceiling five).
 
 ## Staged chunks
 
-### EPL1 — the dip-premium WARN only (placement line dropped by EPL2's null 2026-12-02; EPL1b dropped, see Status; never built)
+### EPL1-R — the bid's premium over a rolling low, as a WARN (revived 2026-12-04, Ben; supersedes EPL1, never built)
 
-- Carry the EC3 "premium ≥ whole net" fact to `verify-pick.mjs` from the same `dipRef` source, as a WARN.
-  Refuse to recompute it: if the trio does not expose `dipRef`, expose it once. EPL2 did not test this.
-- `/scan` §2 B warnings list gains one line (bump `version:`).
-- **Verification:** fixture tests, mutation-checked (the dip WARN fires at premium = net, silent below). `PASS`
-  status unchanged on every existing fixture.
-- Its own `provisional.json` entry when built (the shared `bid-placement-note` was never created).
+EPL1 keyed the premium to `dipRef`, a 7-day dip-window level that a spike inflates (the robe anchor above). EPL1-R
+keys it to a **trailing** low: the lowest 1h avgLow over the last W hours ending now, never a calendar day.
+- Compute the trailing low once, in one shared helper beside `placement()` in `js/windowread.mjs` (one definition
+  for the screen, the quote and verify-pick), and expose it on the trio as `trailLow` with its W. W candidates: 12h
+  and 24h, plus the 7-day `dipRef` as the incumbent. The shipped W is the one EPL2e's descriptive table favours, or
+  24h (a full diurnal cycle) if nothing separates; the choice is written here when made.
+- Print on the screen cell and the PASS line: `premium +P over trailing-Wh low L (k% of net)`. WARN in
+  `verify-pick.mjs` (`WARN_RULES`, never a status change) when P ≥ half the net (placeholder; ruling 3's "whole
+  net" would have stayed silent on the anchor). Grade and rank stay on the 2h bid until EPL2e reports.
+- `/scan` §2 B warnings list gains one line (bump `version:`). SCP1 rows log `trailLow`, W and P, so
+  PLAN-SCAN-PRECISION's scorer can read the warning like any other.
+- **Verification:** fixture tests, mutation-checked (fires at P = half net, silent below; trailing window crosses
+  midnight; a window with no readable bucket is UNKNOWN, never zero). `PASS` status unchanged on every fixture.
+- Its own `provisional.json` entry (`bid-trail-premium`, decide-by with EPL2e; null there deletes the WARN).
 
 ### EPL2a — one placement harness (mechanical extraction; Ben 2026-11-30: EPL2 is the priority)
 
@@ -156,6 +179,42 @@ A read-only `pipeline/commands/join-entry-placement.mjs` on the EPL2a harness ov
   stray `--help` invocations (not a flag) started real runs, output unseen; the first registered run lacked the guide
   cache in the worktree, so it was re-run with the cache copied in, every other line byte-identical. The 2026-12-02
   183-day prune left 1h data from 06-02 23:00Z; pre-era n matched the pre-prune run
+
+### EPL2e — a shallow bid at a rolling low, conditioned on the dip ahead (Ben 2026-12-04; frozen before it runs)
+
+The "shallow-deep bid" EPL2's result names as the next candidate. Registered on the EPL2a harness (`scorePaired`),
+archive data strictly after 2026-12-02 only (EPL2's data is spent), EPL2's exit, bail and statistic, with the
+fill model below.
+- **Arms** (every arm capped at the control bid, as in EPL2): control = the 2h band proxy; `trail12` and `trail24` =
+  the trailing-12h / trailing-24h low (rolling, ending at the decision hour, never a calendar day); `trailW-ahead`
+  = the trailing low only when the item's measured dip window has not yet passed today, else the control (Ben's
+  "taking into account the pace"). The dip window comes from the hour profile with its reliability flag; an
+  UNRELIABLE profile falls back to the control and the share is printed.
+- **Decision hours:** several across the day (at least one before and one after a typical dip), because the
+  question is the time of day the pick is made. Per-hour cells are descriptive; the primary pools them.
+- **Primary:** `trail24-ahead` − control, mean net % per setup at 24h, day-clustered intervals, in two halves.
+  Win = both halves exclude zero above. Secondary (descriptive): the window table (12h vs 24h vs 7-day `dipRef`),
+  fill rates per arm, and ≥1m items as their own cell (EPL2's big-ticket pair lost in both eras: no pooled win
+  carries to big tickets).
+- **Fill model: EF1's expected-fill mode is the primary, the strict rule a comparator.** EPL2d won: an hourly
+  average under-counts fills, and the strict rule only fills a deep bid when a whole hour's average crosses it,
+  which selects deep fills on large drops. EPL2's null used the strict rule, so a labelled POST-HOC re-run of EPL2
+  under the expected-fill mode is worth printing beside it (decides nothing; a new registration needs fresh data).
+- **Brief post-hoc look (2026-12-04, scratch, not this test):** the 20 big tickets of that day's scan, hourly
+  decisions over the 30 days before 2026-12-03 (pre-era, so this registration's data stays unseen). The 2h bid
+  sat over the trailing-24h low most hours, often by more than a big ticket's net. Under the strict 1h rule, net
+  per fill was flat across arms; Ben challenged it, and with fills on 5m lows instead, the trailing 12h/24h bids
+  netted more per fill than the 2h bid, thin and liquid alike, with no larger fall after the fill. Net per setup
+  came out about level (fewer, better fills), so the gain is real per fill and pays only where capital would
+  otherwise sit idle. The primary therefore prints per fill, per setup and per capital-hour (a resting GE bid
+  escrows its gp, unfilled or not), and a per-setup result is never read without the per-fill gap beside it.
+  Script: `C:\dev\coffer-reports\2026-12-04-trailbid\` (local, outside the repo).
+- **Not a band-hours sweep:** `--band-hours` widens both edges of the band and moves the ask too. Only the bid moves.
+- **Power:** the 20-day post-era floor puts the earliest run at an archive end ≥ 2026-12-23; the script prints
+  its own power and refuses under the floor.
+- **Win** → EPL3 reopens for the bid convention (with the `fadingBidAboveTodaysLow` conflict it already names).
+  **Null** → EPL1-R's WARN is deleted with the result, and the 2h band bid stands.
+- Frozen spec, reviewed adversarially before the first run; its own `provisional.json` entry (`join-trail-bid`).
 
 ### EPL2b — the exit side, relative and conditional (Ben 2026-11-30; runs whatever EPL2 finds)
 
@@ -342,20 +401,22 @@ from July. So the cell scores timing relative to the class, not the market.
 
 ## Encoding boundary
 
-Encode: the dip premium on the PASS line (placement dropped by EPL2). Stays judgment: how many small bids to run, sizing, and
+Encode: the trailing-low premium on the PASS line (EPL1-R; placement dropped by EPL2). Stays judgment: how many small bids to run, sizing, and
 whether to skip a warned pick. Retire: nothing (EPL3 closed).
 
 ## Bookkeeping
 
-Per chunk: README entry for the new command (EPL2), `@ask` tag, SKILL `version:` bump (EPL1), no `APP_VERSION`
-(pipeline and skills only), `lint-budget.mjs --bless` only after trimming.
+Per chunk: README entry for the new command (EPL2, EPL2e), `@ask` tag, SKILL `version:` bump (EPL1-R). EPL1-R's
+helper lives in `js/windowread.mjs`, a shared module: run the app before calling it done; `APP_VERSION` only if
+the app's output changes (pipeline and skills otherwise), `lint-budget.mjs --bless` only after trimming.
 
 ## Honesty
 
-p50 and p25 are placeholders. n=5 flips on one afternoon prompted this and is no evidence about the rate. The
+p50 and p25 are placeholders, and so are EPL1-R's half-net threshold and every W. The robe anchor is one item on
+one morning, and its "12h low" came off a calendar-day table (the flaw EPL1-R and EPL2e correct). n=5 flips on one afternoon prompted this and is no evidence about the rate. The
 scratch numbers above were tried two ways and are a reason to register a test, nothing more.
 
 ## Verification of the whole
 
-EPL1 changes no PASS or FAIL. EPL2 produced the null; EPL3 is closed. EPL2b likewise
+EPL1-R changes no PASS or FAIL. EPL2 produced the null; EPL3 is closed unless EPL2e wins. EPL2b likewise
 produces its own line; Ben decides EPL3b from it. EPL2c decides the reverse lane at its decide-by.

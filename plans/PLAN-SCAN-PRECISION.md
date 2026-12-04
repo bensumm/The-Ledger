@@ -18,6 +18,12 @@ profitably buyable now". Diabolic worms PASSed at 2,341→2,499 while the quote 
 One `--scan` sweep returned 28 PASSes, most carrying a ⚠⚠ or "ask reached only k/14" warning. Every one is n=1 or
 one sweep: leads, not findings.
 
+**Owner's session, 2026-12-04 (anchor: "even fading items can be profitable").** An Ancestral robe top bought
+while its highs faded sold at the ask overnight. That day's big-ticket sweep, re-judged offline with
+`sellEarlyTrigger` demoted, turned Masori body PASS ⚠ (recent peak highs well above its ask) and Masori mask (f)
+PASS ⚠ (ask above the prior day's peak high). The trigger reads fading + lagging and ignores how much room is
+left. One session, one sweep: a lead for SCP2's room cell, not a finding.
+
 **Confirmed in code (2026-12-03):**
 - `judge` (`verify-pick.mjs:157-162`): FAIL (shown NOT NOW) if any gating rule fails, else UNKNOWN on a gating
   unknown, else PASS. `WARN_RULES` (`:153`) never change status; `--scan` labels a warned PASS `PASS ⚠` (`:288`).
@@ -87,10 +93,12 @@ profile is consumed; price labels go where the quote line is built.
   unit item-day (`cluster-ci.mjs`); a 72h outcome tail means the last scorable row is ~3 days before the deadline.
   `provisional.json` `join-verify-outcomes` in the same commit (decided with the `verify-pick` entry). Cells: PASS vs PASS ⚠ (per warning) vs NOT NOW (per gating rule) on R-SCP-1's outcome; the reach
   rules on resting bids; whether the quote's live-price reads separate PASS outcomes; whether ask-reach decay adds
-  anything beyond day-count reach; whether `▽ exit side fading` separates PASS outcomes; peak-window rules on UNRELIABLE vs reliable profiles. Power printed; a cell
-  under its bar is descriptive.
+  anything beyond day-count reach; whether `▽ exit side fading` separates PASS outcomes; peak-window rules on UNRELIABLE vs reliable profiles;
+  `sellEarlyTrigger` NOT NOWs split by room, the row's `peak.ask.cushionNow` ÷ ask, above vs below a cut frozen
+  with the scorer (seed 0.5%, placeholder; SCP1 rows already carry both fields), scored against PASS rows the
+  same way. Power printed; a cell under its bar is descriptive.
 - **SCP3 — act.** Per rule or note: warning → gate, gate → warning, or DELETE; a reliability check where the
-  UNRELIABLE cell shows harm. Decides the `verify-pick` entry by 2027-02-28. Each change carries its own test and,
+  UNRELIABLE cell shows harm; `sellEarlyTrigger` gating only under the room cut if the room cell separates. Decides the `verify-pick` entry by 2027-02-28. Each change carries its own test and,
   if unproven, its own entry. Files: `verify-pick.mjs`, `windowread.mjs` consumers, the scan skill.
 
 Order: SCP0 and SCP1 now (rows accrue only from SCP1), SCP4 any time, SCP2 frozen blind beside SCP1, run before
