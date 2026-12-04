@@ -754,16 +754,10 @@ DAYS but rarely IN its peak window. Band-is-the-edge: on a liquid stable-regime 
 buys at band lows / sell at band tops (never below break-even). Full judgment: the `/scan` skill's
 WINDOW-CLEAR PRICING step.
 
-**The reach COUNT and the reach SURFACE are different instruments — don't read one as the other.**
-Everything in this section is a per-day tally over a fixed lookback: "the level printed on k of N days."
-`read-exit-surface.mjs` (PLAN-REACH-SURFACE chunk 3) answers a different question off the same archive —
-`p(ask, H)`, the probability an ask is reached within a HORIZON, replayed from thousands of origins — and
-inverts it into an EV-maximizing ask. It is INFORM-ONLY and gates nothing; nothing in the tables above
-reads it — and chunk 4's backtest (`join-exit-ev.mjs`) measured that EV-maximizing ask against realized
-net gp and found it BEATEN by a deployed incumbent, so treat the surface as a description of where a
-level sits, never as a price to quote. Two rules carry out of its gate (the folded PLAN-REACH-SURFACE §1c — `git show bdea911:plans/PLAN-REACH-SURFACE.md`, the ONE home for the
-numbers): a probability target answers "how long", never "how much", so a p≥pTarget level is not a price;
-and the argmax sits on a plateau, so it is quoted as a band. Its behaviour and limits: its header.
+**Everything in this section is a per-day tally over a fixed lookback** ("the level printed on k of N days").
+The horizon reach surface (askStar: `p(ask, H)` inverted into an EV-maximizing ask) lost `join-exit-ev.mjs`
+twice and was deleted 2026-12-04 (CHANGELOG). Its one surviving rule: a probability target answers "how
+long", never "how much", so a p≥pTarget level is not a price.
 
 **"Reached" is the 1h bucket AVERAGE crossing a level — not a ceiling on a resting order; read the
 PERCENTILE PLACEMENT alongside it (Finding 3, 2026-07-17; AC4a shipped the placement read).**

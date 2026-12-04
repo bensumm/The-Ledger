@@ -18,6 +18,7 @@
 - F1 calibration: sample gate is met; refresh outcomes first. Candidates: thin-class buy percentile, `TTF_INTRADAY_PRIOR_SEC`. Then reconcile the four clearability constants (0.5%/1% display against 10% gating); no falling buy cell or thin cell yet.
 - AF6: promote `--archive-regime` (archive depth gate met). Then AF7/AF8 retire the fetch reserves; AF3/AF3b (owner: keep, conditional on an archive pool) and AF9 wait on it.
 - Do not merge `renderValueMode`/`renderMode` or `valueScore`/`estimateRank` until the value lane survives its trial. The trial has no `provisional.json` entry: pick its decide-by date.
+- reachFold exit retirement (`join-exit-ev`, 2026-12-04): nominated against asym at 80 items (both era halves); at 20 it falls under the resolution floor, so re-run first. The bid side survives. Decide: retire reachFold from exit pricing, or keep it as the fallback where asym has no read.
 - 2026-12-04 session report (local, outside the repo: `../coffer-reports/2026-12-04-session-report.md`, §5): pick among the pulling-away split by liquidity (or fold into SCP2), a ceiling-slope verify warning, and a STALE-uptrend outcome study before rewording its cue.
 - N1 alert delivery mechanism (MONITORING); `pnl.mjs` realised/open P&L by item and period; alert basis (mid or instant side); whether held-lot tables carry Est. columns plus the asym note.
 

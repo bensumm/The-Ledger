@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @does Time-of-day range read: reach of a bid/ask in an hour window, exit pricing, hourly grid
 // @ask "is X a falling knife?", "stepping down by the hour?", "does the ask clear midday?" => "<item>" --hourly --days 3 [--ask gp]
-// @ask "does this ask clear?", "price my exit" => "<item>" --ask <gp> --window peak
+// @ask "does this ask clear?", "price my exit", "how long to clear at price P?" => "<item>" --ask <gp> --window peak
 // @ask "historically, how has X done?", "X Sunday vs Monday" => "<item>" --trajectory --lookback 120
 // @read hourly: read the raw per-day columns (the drift slope was a non-signal, deleted)
 /**

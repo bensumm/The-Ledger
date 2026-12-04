@@ -31,9 +31,9 @@
       "comments": 79
     },
     "js/estimators/families.mjs": {
-      "dated": 12,
+      "dated": 11,
       "block": 57,
-      "comments": 261
+      "comments": 203
     },
     "js/estimators/pair.mjs": {
       "dated": 9,
@@ -41,9 +41,9 @@
       "comments": 253
     },
     "js/estimators/reach.mjs": {
-      "dated": 10,
+      "dated": 7,
       "block": 40,
-      "comments": 134
+      "comments": 106
     },
     "js/estimators/sell-models/index.mjs": {
       "dated": 1,
@@ -55,30 +55,25 @@
       "block": 48,
       "comments": 120
     },
-    "js/exit-ev.mjs": {
-      "dated": 0,
-      "block": 40,
-      "comments": 26
-    },
     "js/fillslog.js": {
       "dated": 0,
       "block": 40,
       "comments": 33
     },
     "js/flip-niches.mjs": {
-      "dated": 17,
+      "dated": 15,
       "block": 77,
-      "comments": 362
+      "comments": 325
     },
     "js/forecast.mjs": {
-      "dated": 10,
-      "block": 74,
-      "comments": 306
+      "dated": 8,
+      "block": 68,
+      "comments": 278
     },
     "js/forward-reach.mjs": {
       "dated": 0,
       "block": 40,
-      "comments": 24
+      "comments": 23
     },
     "js/github.js": {
       "dated": 0,
@@ -108,7 +103,7 @@
     "js/market.js": {
       "dated": 1,
       "block": 40,
-      "comments": 123
+      "comments": 109
     },
     "js/marketfetch.js": {
       "dated": 0,
@@ -131,29 +126,24 @@
       "comments": 14
     },
     "js/quotecore.js": {
-      "dated": 23,
+      "dated": 17,
       "block": 80,
-      "comments": 817
+      "comments": 633
     },
     "js/rating.mjs": {
       "dated": 10,
       "block": 41,
       "comments": 176
     },
-    "js/reach-surface.mjs": {
-      "dated": 0,
-      "block": 40,
-      "comments": 89
-    },
     "js/reverseflip.mjs": {
       "dated": 4,
       "block": 40,
-      "comments": 202
+      "comments": 201
     },
     "js/state.js": {
       "dated": 0,
       "block": 40,
-      "comments": 65
+      "comments": 57
     },
     "js/table.js": {
       "dated": 0,
@@ -173,7 +163,7 @@
     "js/trends.js": {
       "dated": 9,
       "block": 40,
-      "comments": 251
+      "comments": 250
     },
     "js/ui.js": {
       "dated": 4,
@@ -183,7 +173,7 @@
     "js/validate.mjs": {
       "dated": 0,
       "block": 40,
-      "comments": 356
+      "comments": 351
     },
     "js/valuescreen.mjs": {
       "dated": 9,
@@ -203,7 +193,12 @@
     "js/windowread.mjs": {
       "dated": 0,
       "block": 57,
-      "comments": 1165
+      "comments": 1090
+    },
+    "pipeline/ci/build-registry.mjs": {
+      "dated": 0,
+      "block": 40,
+      "comments": 15
     },
     "pipeline/ci/check-daemon-safety.mjs": {
       "dated": 0,
@@ -235,6 +230,11 @@
       "block": 40,
       "comments": 42
     },
+    "pipeline/ci/lint-budget.mjs": {
+      "dated": 0,
+      "block": 40,
+      "comments": 15
+    },
     "pipeline/ci/lint-comments.mjs": {
       "dated": 0,
       "block": 47,
@@ -243,7 +243,7 @@
     "pipeline/ci/lint-docs.mjs": {
       "dated": 9,
       "block": 40,
-      "comments": 239
+      "comments": 223
     },
     "pipeline/ci/lint-guard-lists.mjs": {
       "dated": 0,
@@ -258,7 +258,7 @@
     "pipeline/ci/lint-plan-refs.mjs": {
       "dated": 0,
       "block": 40,
-      "comments": 64
+      "comments": 60
     },
     "pipeline/ci/lint-skills.mjs": {
       "dated": 2,
@@ -298,12 +298,17 @@
     "pipeline/commands/analyze-record.mjs": {
       "dated": 1,
       "block": 40,
-      "comments": 48
+      "comments": 34
     },
     "pipeline/commands/backfill-archive.mjs": {
       "dated": 3,
       "block": 40,
       "comments": 50
+    },
+    "pipeline/commands/backup-data.mjs": {
+      "dated": 0,
+      "block": 40,
+      "comments": 11
     },
     "pipeline/commands/build-fill-surface.mjs": {
       "dated": 0,
@@ -350,15 +355,35 @@
       "block": 40,
       "comments": 85
     },
-    "pipeline/commands/join-exit-ev.mjs": {
-      "dated": 2,
+    "pipeline/commands/join-crash-entry.mjs": {
+      "dated": 0,
       "block": 40,
-      "comments": 166
+      "comments": 16
+    },
+    "pipeline/commands/join-entry-placement.mjs": {
+      "dated": 0,
+      "block": 40,
+      "comments": 92
+    },
+    "pipeline/commands/join-exit-ev.mjs": {
+      "dated": 1,
+      "block": 40,
+      "comments": 133
+    },
+    "pipeline/commands/join-exit-placement.mjs": {
+      "dated": 1,
+      "block": 40,
+      "comments": 86
     },
     "pipeline/commands/join-fade-outcomes.mjs": {
       "dated": 0,
       "block": 40,
       "comments": 59
+    },
+    "pipeline/commands/join-fill-model.mjs": {
+      "dated": 2,
+      "block": 40,
+      "comments": 35
     },
     "pipeline/commands/join-outcomes.mjs": {
       "dated": 5,
@@ -373,7 +398,12 @@
     "pipeline/commands/join-reach-outcomes.mjs": {
       "dated": 2,
       "block": 40,
-      "comments": 39
+      "comments": 38
+    },
+    "pipeline/commands/join-reverse-placement.mjs": {
+      "dated": 0,
+      "block": 40,
+      "comments": 76
     },
     "pipeline/commands/join-window-clears.mjs": {
       "dated": 0,
@@ -388,7 +418,7 @@
     "pipeline/commands/quote-items.mjs": {
       "dated": 0,
       "block": 40,
-      "comments": 521
+      "comments": 520
     },
     "pipeline/commands/read-book.mjs": {
       "dated": 3,
@@ -405,10 +435,10 @@
       "block": 40,
       "comments": 14
     },
-    "pipeline/commands/read-exit-surface.mjs": {
-      "dated": 2,
+    "pipeline/commands/read-rows.mjs": {
+      "dated": 0,
       "block": 40,
-      "comments": 82
+      "comments": 2
     },
     "pipeline/commands/read-schedule.mjs": {
       "dated": 13,
@@ -427,13 +457,13 @@
     },
     "pipeline/commands/read-window-range.mjs": {
       "dated": 0,
-      "block": 43,
-      "comments": 376
+      "block": 40,
+      "comments": 375
     },
     "pipeline/commands/report-archive-gate.mjs": {
       "dated": 0,
       "block": 40,
-      "comments": 34
+      "comments": 33
     },
     "pipeline/commands/report-retro.mjs": {
       "dated": 1,
@@ -441,14 +471,14 @@
       "comments": 26
     },
     "pipeline/commands/run-loop.mjs": {
-      "dated": 4,
-      "block": 43,
-      "comments": 86
+      "dated": 1,
+      "block": 40,
+      "comments": 59
     },
     "pipeline/commands/screen-flip-niches.mjs": {
       "dated": 0,
-      "block": 60,
-      "comments": 1687
+      "block": 59,
+      "comments": 1486
     },
     "pipeline/commands/set-scan-analysis.mjs": {
       "dated": 0,
@@ -465,6 +495,11 @@
       "block": 40,
       "comments": 96
     },
+    "pipeline/commands/verify-pick.mjs": {
+      "dated": 2,
+      "block": 40,
+      "comments": 17
+    },
     "pipeline/commands/watch-log.mjs": {
       "dated": 0,
       "block": 40,
@@ -473,12 +508,12 @@
     "pipeline/commands/watch-positions.mjs": {
       "dated": 0,
       "block": 45,
-      "comments": 557
+      "comments": 492
     },
     "pipeline/daemons/cache-warm.mjs": {
-      "dated": 3,
+      "dated": 2,
       "block": 47,
-      "comments": 121
+      "comments": 120
     },
     "pipeline/daemons/health.mjs": {
       "dated": 0,
@@ -508,7 +543,7 @@
     "pipeline/lib/capital/cash-anchor.mjs": {
       "dated": 1,
       "block": 40,
-      "comments": 17
+      "comments": 16
     },
     "pipeline/lib/capital/derive-cash-tiers.mjs": {
       "dated": 1,
@@ -530,6 +565,11 @@
       "block": 40,
       "comments": 76
     },
+    "pipeline/lib/config/chores.mjs": {
+      "dated": 0,
+      "block": 40,
+      "comments": 6
+    },
     "pipeline/lib/config/watchlist.mjs": {
       "dated": 0,
       "block": 40,
@@ -543,32 +583,52 @@
     "pipeline/lib/loop/pace.mjs": {
       "dated": 0,
       "block": 40,
-      "comments": 30
+      "comments": 28
+    },
+    "pipeline/lib/loop/tick.mjs": {
+      "dated": 0,
+      "block": 40,
+      "comments": 31
     },
     "pipeline/lib/market/archive-series.mjs": {
-      "dated": 9,
-      "block": 66,
-      "comments": 200
+      "dated": 6,
+      "block": 55,
+      "comments": 190
     },
     "pipeline/lib/market/archive.mjs": {
-      "dated": 1,
+      "dated": 0,
       "block": 40,
-      "comments": 109
+      "comments": 108
     },
     "pipeline/lib/market/compose.mjs": {
       "dated": 0,
       "block": 40,
       "comments": 64
     },
+    "pipeline/lib/market/crash-entry.mjs": {
+      "dated": 0,
+      "block": 40,
+      "comments": 34
+    },
+    "pipeline/lib/market/expectedfill.mjs": {
+      "dated": 0,
+      "block": 40,
+      "comments": 10
+    },
     "pipeline/lib/market/fill-surface.mjs": {
       "dated": 8,
       "block": 48,
       "comments": 154
     },
+    "pipeline/lib/market/fillmodel.mjs": {
+      "dated": 0,
+      "block": 40,
+      "comments": 12
+    },
     "pipeline/lib/market/forward-reach.mjs": {
       "dated": 0,
       "block": 40,
-      "comments": 6
+      "comments": 5
     },
     "pipeline/lib/market/guideanchor.mjs": {
       "dated": 0,
@@ -583,12 +643,17 @@
     "pipeline/lib/market/item-context.mjs": {
       "dated": 0,
       "block": 41,
-      "comments": 250
+      "comments": 237
     },
     "pipeline/lib/market/marketfetch.mjs": {
-      "dated": 9,
+      "dated": 8,
       "block": 40,
       "comments": 321
+    },
+    "pipeline/lib/market/placement.mjs": {
+      "dated": 0,
+      "block": 40,
+      "comments": 23
     },
     "pipeline/lib/market/printed-at.mjs": {
       "dated": 0,
@@ -608,12 +673,12 @@
     "pipeline/lib/paths.mjs": {
       "dated": 0,
       "block": 40,
-      "comments": 8
+      "comments": 2
     },
     "pipeline/lib/reconstruct/campaigns.mjs": {
       "dated": 0,
       "block": 40,
-      "comments": 43
+      "comments": 36
     },
     "pipeline/lib/reconstruct/fill-placement.mjs": {
       "dated": 0,
@@ -648,17 +713,32 @@
     "pipeline/lib/render/analyze.mjs": {
       "dated": 1,
       "block": 40,
-      "comments": 103
+      "comments": 67
     },
     "pipeline/lib/render/cli.mjs": {
       "dated": 0,
       "block": 40,
       "comments": 47
     },
-    "pipeline/lib/render/emit.mjs": {
-      "dated": 9,
+    "pipeline/lib/render/digest-extras.mjs": {
+      "dated": 0,
       "block": 40,
-      "comments": 227
+      "comments": 9
+    },
+    "pipeline/lib/render/emit.mjs": {
+      "dated": 7,
+      "block": 40,
+      "comments": 200
+    },
+    "pipeline/lib/render/last-report-rows.mjs": {
+      "dated": 0,
+      "block": 40,
+      "comments": 8
+    },
+    "pipeline/lib/render/plan.mjs": {
+      "dated": 0,
+      "block": 40,
+      "comments": 6
     },
     "pipeline/lib/render/reachability.mjs": {
       "dated": 1,
@@ -676,19 +756,24 @@
       "comments": 82
     },
     "pipeline/lib/render/retrojoin.mjs": {
-      "dated": 4,
+      "dated": 3,
       "block": 40,
-      "comments": 98
+      "comments": 87
     },
     "pipeline/lib/render/suggestlog.mjs": {
       "dated": 0,
       "block": 142,
-      "comments": 409
+      "comments": 386
     },
     "pipeline/lib/signal/admission.mjs": {
       "dated": 9,
       "block": 40,
-      "comments": 257
+      "comments": 246
+    },
+    "pipeline/lib/signal/cluster-ci.mjs": {
+      "dated": 0,
+      "block": 40,
+      "comments": 8
     },
     "pipeline/lib/signal/digest.mjs": {
       "dated": 0,
@@ -705,15 +790,20 @@
       "block": 40,
       "comments": 5
     },
+    "pipeline/lib/signal/frozen.mjs": {
+      "dated": 0,
+      "block": 40,
+      "comments": 8
+    },
     "pipeline/lib/signal/gatecandidates.mjs": {
       "dated": 0,
       "block": 40,
-      "comments": 444
+      "comments": 393
     },
     "pipeline/lib/signal/levels.mjs": {
-      "dated": 1,
+      "dated": 0,
       "block": 40,
-      "comments": 23
+      "comments": 17
     },
     "pipeline/lib/signal/patha.mjs": {
       "dated": 0,
@@ -757,8 +847,13 @@
     },
     "pipeline/lib/thesis/holdthesis.mjs": {
       "dated": 1,
-      "block": 60,
+      "block": 56,
       "comments": 90
+    },
+    "pipeline/lib/thesis/ownfill.mjs": {
+      "dated": 0,
+      "block": 40,
+      "comments": 5
     },
     "pipeline/lib/thesis/reverseflipstate.mjs": {
       "dated": 0,
@@ -773,12 +868,17 @@
     "pipeline/lib/thesis/watchstate.mjs": {
       "dated": 1,
       "block": 40,
-      "comments": 254
+      "comments": 233
     },
     "pipeline/lib/timing/cyclewatch.mjs": {
       "dated": 0,
       "block": 40,
       "comments": 107
+    },
+    "pipeline/lib/timing/paceledger.mjs": {
+      "dated": 0,
+      "block": 40,
+      "comments": 18
     },
     "pipeline/lib/timing/staleexit.mjs": {
       "dated": 3,

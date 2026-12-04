@@ -1,8 +1,8 @@
 {
   "plans": 5,
   "docs": {
-    "CLAUDE.md": 18455,
-    "README.md": 77482,
+    "CLAUDE.md": 18246,
+    "README.md": 76347,
     "PLAN.md": 6064,
     "pipeline/MONITORING.md": 62869,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -10,7 +10,7 @@
     "docs/FLOW.md": 15499,
     "docs/GLOSSARY.md": 13001,
     "docs/LORE.md": 11935,
-    "docs/MARKET-ANALYSIS.md": 100596,
+    "docs/MARKET-ANALYSIS.md": 99864,
     "docs/PLANNING.md": 6651,
     "docs/SIGNAL-AUDIT.md": 44774,
     "docs/SKILL-TRIAGE.md": 18529,
@@ -23,7 +23,7 @@
     ".claude/skills/scan/SKILL.md": 28953,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
-    "docs/BACKLOG.md": 11713
+    "docs/BACKLOG.md": 12003
   },
   "allowances": [
     {
@@ -87,6 +87,13 @@
       "from": 11357,
       "to": 11713,
       "reason": "Ben 2026-12-04: PX5 rolling-24h idea line (owner-requested note, cap extension approved)",
+      "date": "2026-12-04"
+    },
+    {
+      "file": "docs/BACKLOG.md",
+      "from": 11713,
+      "to": 12037,
+      "reason": "Ben 2026-12-04: reachFold retirement decision line (owner-requested)",
       "date": "2026-12-04"
     }
   ]

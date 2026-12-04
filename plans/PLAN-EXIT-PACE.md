@@ -29,7 +29,7 @@ PX2 module, its watch line and the provisional entry.
 ## 2. Rulings (proposed defaults, flagged for veto)
 
 - R-PX-1: inform-only. It never reprices; Ben places every offer.
-- R-PX-2: not built on `js/reach-surface.mjs` (provisional `reach-surface-asks`, decide-by 2026-12-31).
+- R-PX-2: not built on the reach surface (askStar; deleted 2026-12-04 after losing `join-exit-ev`).
 - R-PX-3: trailing 60-day fit, k = q40; bands fixed in k units; the cut points are placeholders. **Ruled (Ben
   2026-12-02): one k definition for every item, from daily highs and lows** (no fallback by data coverage: it would
   jump k when an item crosses the threshold). Proposed spec, flagged for veto: from the 1h archive series, a day's high

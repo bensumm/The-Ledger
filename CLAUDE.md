@@ -81,7 +81,7 @@ import `js/quotecore.js`, so their numbers match the app's.
 | "is the patient pair real?", "does the deep bid fill?" | `join-asym-outcomes.mjs [--entry H] [--horizon H] [--item "<item>"]` — the pair rarely completes, worst on big-ticket; a random-offset null was rejected (header) |
 | "did buying the dump work?", "score the crash-entry rules" | `join-crash-entry.mjs [--items N]` — read its verdict line first (no rule beat never buying); every fill is an upper bound |
 | "run the EPL2 placement test", "does a deeper bid beat the band bid?" | `join-entry-placement.mjs [--json path]` — pre-registered: read the verdict lines |
-| "does askStar beat what we have?", "which exit ask makes the most gp?" | `join-exit-ev.mjs [--items N] [--horizon H]` — the null branch fired: the reach surface only describes; retire nothing on a gap under the instrument's noise |
+| "which exit ask makes the most gp?", "which exit estimator should retire?" | `join-exit-ev.mjs [--items N] [--horizon H]` — ranks reconstructions of the incumbents by realised edge; retire nothing on a gap under the resolution floor |
 | "does the fade alert measure anything?", "score hours-under-profile" | `join-fade-outcomes.mjs [--items N] [--cost-ratio r] [--item "<item>"]` — wins only at miss-cost ratio 3, loses at 2 and under, weakest on big-ticket |
 | "rebuild outcomes", "fill-time distributions" | `join-outcomes.mjs [--report]` — several minutes, networked |
 | "which reach basis is right?", "is the sell-unreliable tag any good?" | `join-reach-basis.mjs [--horizon H] [--item "<item>"]` — settled for neither basis; quote the cost-regime map and r*, never the accuracy number |
@@ -90,12 +90,11 @@ import `js/quotecore.js`, so their numbers match the app's.
 | "how's X?", "quote X", "what's X doing?", "check X and Y" | `quote-items.mjs "<item>" [...]` |
 | "show my open lots", "last closed flips", "what did I do with X?", "lots of X" | `read-book.mjs --lots [N] [--item "<item or id>"]` — offline after the local sync: lots only, no live fetch; times are local |
 | "can I buy more X?", "how much limit left?", "when does it reset?" | `read-buy-limits.mjs ["<item>" ...]` |
-| "what should I ask if I'll wait H?", "how long to clear at price P?", "the EV-max ask?" | `read-exit-surface.mjs "<item>" [--horizon 6,24,48] [--price gp]` — askStar LOST the backtest (join-exit-ev): description only, price nothing off it |
 | "is X in the last scan?", "what grade was X?", "why isn't X in the scan?", "what got crowded out?" | `read-rows.mjs [screen\|quote\|watch] --item "<item>" [--mode M] [--drops] [--digest] [--list] [--notes]` — reads the saved report only, never the market: check the printed age and re-run the read when it says STALE |
 | "how's X trending?", "today vs prior days", "where's X likely tomorrow?" | `read-trajectory.mjs "<item>" [...]` — inform-only |
 | "how's my watchlist?", "the items I track/follow" | `read-watchlist.mjs --verbose` — rows are gate-exempt and the grade is always (thin): read the net, not the letter |
 | "is X a falling knife?", "stepping down by the hour?", "does the ask clear midday?" | `read-window-range.mjs "<item>" --hourly --days 3 [--ask gp]` — hourly: read the raw per-day columns (the drift slope was a non-signal, deleted) |
-| "does this ask clear?", "price my exit" | `read-window-range.mjs "<item>" --ask <gp> --window peak` — caveat above |
+| "does this ask clear?", "price my exit", "how long to clear at price P?" | `read-window-range.mjs "<item>" --ask <gp> --window peak` — caveat above |
 | "historically, how has X done?", "X Sunday vs Monday" | `read-window-range.mjs "<item>" --trajectory --lookback 120` — caveat above |
 | "loop positions AND scan", "positions every X, scan every Y" | `run-loop.mjs [--watch min] [--scan min]` — NO-interval /loop: wake at its `# pace:` line (pipeline/MONITORING.md §Cadence) |
 | "is the loop running?", "stop the loop" | `run-loop.mjs --status \| --mute` — caveat above |

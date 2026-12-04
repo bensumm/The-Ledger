@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * join-exit-ev.test.mjs — acceptance for pipeline/commands/join-exit-ev.mjs (PLAN-REACH-SURFACE ch.4).
+ * join-exit-ev.test.mjs — acceptance for pipeline/commands/join-exit-ev.mjs.
  * Offline: a deterministic synthetic 1h series. No sqlite, no fetch, no clock — `now` is derived from
  * the origin everywhere.
  *
@@ -15,34 +15,29 @@
  *     ranks nothing (chunk 2's property, re-pinned where it is now scored against realized outcomes).
  *   - THE POOL IS MATCHED BY CONSTRUCTION. An origin where any named contender declined is dropped for
  *     ALL of them; a ragged pool compares different markets and cannot rank.
- *   - THE DEPLOYABLE POLICY FALLS BACK. `askStar+fold` is the surface where it prices and reach-fold
- *     where it refuses, because bare askStar gates its own pool.
  *   - THE asym CONTENDER IS THE ORDERING-GUARDED LEVEL, max(quickSell, quantile) — what asymEstimate
  *     deploys. The raw quantile reconstructs ~2% low against the logged rows and moved asym from last
  *     place to first when corrected; this is the assertion that keeps it corrected.
  *   - THE BAIL CONVENTION IS A REAL SENSITIVITY, not a restatement: it shifts only the reached rows, so
  *     contenders that reach at different rates move apart under it.
  *   - INTERVALS RESAMPLE ITEMS, NEVER ORIGINS. An item's origins share one price path.
- *   - AN ERA SIGN FLIP INVALIDATES, whatever the pooled interval looks like.
+ *   - AN ERA SIGN FLIP BLOCKS A RETIREMENT, whatever the pooled interval looks like.
  *   - A RETIREMENT NOMINATION IS BLOCKED BY AN UNBOUNDED RECONSTRUCTION. A contender the acceptance
  *     check could not score at all cannot retire a deployed estimator, however large its deficit —
  *     and a reference line is never nominated at all, because a ruler is not an estimator.
  *
  * MUTATION-VERIFIED — every mutant below was applied to the source and the named group observed RED.
- *   truncation-off-surface     the surface is built on the untruncated series -> no-look-ahead RED
+ *   truncation-off-reference   the reference reads the untruncated series     -> no-look-ahead RED
  *   truncation-off-incumbents  the incumbents read the untruncated series     -> no-look-ahead RED
  *   asym-raw                   asks.asym is the raw quantile, unguarded       -> asym-guard RED
  *   delay-on-both              delayCost also charged on the reached branch   -> delay-cost RED
  *   edge-is-net                edgeFrac keeps the common bail term            -> edge RED
  *   matched-loose              matchedRows keeps a row missing a contender    -> matched RED
- *   fold-fallback-off          askStar+fold returns the star only             -> fallback RED
  *   bail-mode-ignored          scoreAsk always reads the avgLow bail          -> bail-mode RED
  *   cluster-rows               the bootstrap resamples ROWS, not items        -> cluster RED
  *   thin-noop                  thinIndependent returns its input unchanged    -> thinning RED
- *   era-flip-ignored           verdict drops the era-flip branch              -> verdict RED
  *   ladder-always              scoreLadder relists even on a first-window hit -> ladder RED
  *   baseline-blind             topIsBaseline hardcoded false                  -> baseline RED
- *   beats-baselines-pool-level the arm's baseline check reads the POOL flag   -> arm RED
  *   retire-ignores-unbounded   an unbounded reconstruction can be nominated   -> retirement RED
  *   retire-includes-baselines  reference lines enter the nomination table     -> retirement RED
  *   origin-bucket-readable     the cut includes the bucket AT the origin      -> no-look-ahead RED
@@ -60,10 +55,10 @@
  */
 import assert from 'node:assert/strict';
 import {
-  CONTENDERS, CONTENDER_KEYS, ESTIMATOR_POOL_KEYS, DEPLOYABLE_POOL_KEYS, INCUMBENT_KEYS, BASELINE_KEYS,
-  BAIL_MODES, LADDER_Z_STEP, DEFAULT_NIGHTS, ARM_KEYS, ACCEPTANCE_MIN_ROWS, EXECUTED_RETIREMENTS,
-  liveAt, foldAskAt, incumbentAsksAt, buildOriginRecord, askOf, scoreAsk, scoreLadder,
-  matchedRows, summarize, topIsBaseline, thinIndependent, headToHead, armVerdict, verdict, retirementTable,
+  CONTENDERS, CONTENDER_KEYS, BASELINE_KEYS,
+  BAIL_MODES, LADDER_Z_STEP, DEFAULT_NIGHTS, ACCEPTANCE_MIN_ROWS, EXECUTED_RETIREMENTS,
+  liveAt, foldAskAt, incumbentAsksAt, buildOriginRecord, referenceAt, scoreAsk, scoreLadder,
+  matchedRows, topIsBaseline, thinIndependent, headToHead, retirementTable,
   acceptanceRow, acceptanceSummary, unboundedKeys, ACCEPTANCE_FIELDS, CELL_OF, crossoverClosed,
 } from '../commands/join-exit-ev.mjs';
 import { readableCut } from '../../js/forward-reach.mjs';
@@ -76,7 +71,7 @@ const HOUR = 3600;
 const DAY0 = 1780000000 - (1780000000 % 86400);
 
 /* A drifting sinusoid on an hourly grid. Deterministic, no clock, no RNG: the daily highs vary enough
- * that the dispersion IQR is non-zero, which is what the surface needs to place a z axis at all. */
+ * that the dispersion IQR is non-zero, which is what the reference needs to place a z axis at all. */
 function synth({ days = 45, base = 10000, amp = 0.06, drift = 0.001, spread = 0.02, from = DAY0 } = {}) {
   const out = [];
   for (let h = 0; h < days * 24; h++) {
@@ -98,7 +93,7 @@ function synth({ days = 45, base = 10000, amp = 0.06, drift = 0.001, spread = 0.
 const ORIGIN = DAY0 + 35 * 86400;
 const HS = [6, 24];
 const recAt = (series, ts = ORIGIN, opts = {}) =>
-  buildOriginRecord({ series, itemId: 1, ts, horizons: HS, delayCostFracs: [0, 0.01], ...opts });
+  buildOriginRecord({ series, itemId: 1, ts, horizons: HS, ...opts });
 
 const FULL = synth();
 const TRUNC = FULL.filter(r => r.ts <= ORIGIN);
@@ -116,7 +111,20 @@ ok('no-look-ahead: every priced field at T is identical whether or not the serie
   assert.equal(a.disp, b.disp);
   assert.equal(a.liqClass, b.liqClass);
   assert.equal(a.fcDir, b.fcDir);
-  assert.deepEqual(a.byH[24].star, b.byH[24].star, 'askStar must not see the future either');
+});
+
+ok('no-look-ahead: referenceAt ignores every bucket strictly after `at`', () => {
+  const a = referenceAt(FULL, ORIGIN - HOUR), b = referenceAt(SPIKED, ORIGIN - HOUR);
+  const c = referenceAt(FULL.map(r => (r.ts > ORIGIN - HOUR ? { ...r, avgHighPrice: r.avgHighPrice * 7 } : r)), ORIGIN - HOUR);
+  assert.ok(a && a.refHigh > 0 && a.disp > 0, 'the fixture must yield a reference');
+  assert.deepEqual(a, b);
+  assert.deepEqual(a, c, 'a value one bucket past `at` must not move refHigh or disp');
+});
+
+ok('reference: refHigh is the median of the last 3 daily highs, and short history refuses', () => {
+  const r = recAt(FULL);
+  assert.deepEqual({ refHigh: r.refHigh, disp: r.disp }, referenceAt(FULL.slice(0, readableCut(FULL, ORIGIN)), ORIGIN));
+  assert.equal(referenceAt(FULL, DAY0 + 5 * 86400), null, 'fewer complete days than nights ⇒ no reference');
 });
 
 // The bucket stamped AT the origin covers the hour AFTER it — archive buckets carry a period START.
@@ -204,31 +212,11 @@ ok('matched: an origin where one contender declined is dropped for ALL of them',
 });
 
 ok('matched: every returned row carries every requested key', () => {
-  const rows = matchedRows([recAt(FULL)], 24, ESTIMATOR_POOL_KEYS, 0);
-  for (const row of rows) for (const k of ESTIMATOR_POOL_KEYS) {
+  const rows = matchedRows([recAt(FULL)], 24, CONTENDER_KEYS, 0);
+  assert.equal(rows.length, 1, 'the fixture must price every contender');
+  for (const row of rows) for (const k of CONTENDER_KEYS) {
     assert.ok(row.per[k] && row.per[k].ask > 0, k + ' must be priced on a matched row');
   }
-});
-
-// --- the deployable fallback -------------------------------------------------------------------------
-ok('fallback: askStar+fold is the star where it prices', () => {
-  const r = recAt(FULL);
-  if (r.byH[24].star[0] == null) return;            // nothing to assert on a refusing fixture
-  assert.equal(askOf(r, 24, 'askStar+fold', 0), r.byH[24].star[0]);
-});
-
-ok('fallback: askStar+fold is reach-fold where the star refused, and bare askStar is null there', () => {
-  const r = recAt(FULL);
-  const refusing = { ...r, byH: { ...r.byH, 24: { ...r.byH[24], star: { 0: null, 0.01: null } } } };
-  assert.equal(askOf(refusing, 24, 'askStar', 0), null);
-  assert.equal(askOf(refusing, 24, 'askStar+fold', 0), r.asks.reachFold);
-});
-
-ok('fallback: the deployable pool is never smaller than the estimator pool', () => {
-  const recs = [recAt(FULL), recAt(FULL, ORIGIN + 12 * HOUR)].filter(Boolean);
-  const e = matchedRows(recs, 24, ESTIMATOR_POOL_KEYS, 0).length;
-  const d = matchedRows(recs, 24, DEPLOYABLE_POOL_KEYS, 0).length;
-  assert.ok(d >= e, `deployable ${d} must cover estimator ${e}`);
 });
 
 // --- the asym ordering guard -------------------------------------------------------------------------
@@ -340,12 +328,12 @@ ok('ladder: it refuses rather than inventing a second window the archive does no
 
 // --- summaries and baselines -------------------------------------------------------------------------
 ok('summary: contenders come back ordered by mean edge, best first', () => {
-  const h = headToHead(spread(12), 24, 0, ESTIMATOR_POOL_KEYS);
+  const h = headToHead(spread(12), 24, 0, CONTENDER_KEYS);
   for (let i = 1; i < h.stats.length; i++) assert.ok(h.stats[i - 1].meanEdge >= h.stats[i].meanEdge);
 });
 
 ok('baseline: `best` names the best ESTIMATOR while `topOverall` can name a reference line', () => {
-  const h = headToHead(spread(12), 24, 0, ESTIMATOR_POOL_KEYS);
+  const h = headToHead(spread(12), 24, 0, CONTENDER_KEYS);
   assert.ok(!BASELINE_KEYS.includes(h.best), 'best must never be a reference line');
   assert.equal(h.baselineWins, BASELINE_KEYS.includes(h.topOverall));
   if (h.baselineWins) assert.notEqual(h.best, h.topOverall);
@@ -353,49 +341,28 @@ ok('baseline: `best` names the best ESTIMATOR while `topOverall` can name a refe
 
 ok('baseline: a reference line topping the table is DETECTED — the finding this report exists to state', () => {
   assert.equal(topIsBaseline([{ key: 'refHigh*' }, { key: 'asym' }]), true);
-  assert.equal(topIsBaseline([{ key: 'quickSell*' }, { key: 'askStar' }]), true);
+  assert.equal(topIsBaseline([{ key: 'quickSell*' }, { key: 'pressure' }]), true);
   assert.equal(topIsBaseline([{ key: 'asym' }, { key: 'refHigh*' }]), false);
   assert.equal(topIsBaseline([]), false);
   assert.equal(topIsBaseline(null), false);
 });
 
-ok('registry: the two pools partition the surface keys and neither drops an incumbent', () => {
-  assert.ok(!ESTIMATOR_POOL_KEYS.includes('askStar+fold'));
-  assert.ok(!DEPLOYABLE_POOL_KEYS.includes('askStar'));
-  for (const k of INCUMBENT_KEYS) {
-    assert.ok(ESTIMATOR_POOL_KEYS.includes(k) && DEPLOYABLE_POOL_KEYS.includes(k), k);
-    assert.ok(!BASELINE_KEYS.includes(k), k + ' is a contender, not a reference line');
-  }
+ok('registry: one pool of three incumbents and two reference lines', () => {
+  assert.deepEqual(CONTENDER_KEYS.filter(k => !BASELINE_KEYS.includes(k)), ['pressure', 'asym', 'reachFold']);
+  assert.deepEqual(BASELINE_KEYS, ['refHigh*', 'quickSell*']);
   assert.equal(CONTENDER_KEYS.length, CONTENDERS.length);
 });
 
-// --- the verdict ---------------------------------------------------------------------------------------
-const armStub = over => ({ key: 'x', bestIncumbent: 'asym', ci: { point: 1, lo: 0.5, hi: 1.5, items: 9 },
-  clearOfZero: true, sign: 1, agreeing: 3, eraSigns: [1, 1], eraFlip: false, beatsBaselines: true, beats: true, ...over });
-
-ok('verdict: both arms must clear before a default swap is licensed', () => {
-  assert.ok(verdict(armStub(), armStub()).beats);
-  assert.equal(verdict(armStub(), armStub({ beats: false })).beats, false);
-  assert.equal(verdict(armStub({ beats: false }), armStub()).beats, false);
-  assert.match(verdict(armStub(), armStub({ beats: false })).branch, /NULL BRANCH/);
-});
-
-ok('verdict: an era sign flip on EITHER arm invalidates, however tight the pooled interval', () => {
-  const flipped = armStub({ eraSigns: [1, -1], eraFlip: true, beats: false });
-  assert.match(verdict(flipped, armStub()).branch, /INVALIDATED/);
-  assert.match(verdict(armStub(), flipped).branch, /INVALIDATED/);
-  assert.equal(verdict(flipped, armStub()).beats, false);
-});
-
+// --- retirement ---------------------------------------------------------------------------------------
 ok('retirement: a reference line is never nominated — a ruler is not an estimator', () => {
-  const h = headToHead(spread(12), 24, 0, DEPLOYABLE_POOL_KEYS);
+  const h = headToHead(spread(12), 24, 0, CONTENDER_KEYS);
   const rows = retirementTable(h, [h], [h, h]);
   for (const r of rows) assert.ok(!BASELINE_KEYS.includes(r.key), r.key + ' is a reference line');
   assert.ok(!rows.some(r => r.key === h.best), 'the winner cannot retire against itself');
 });
 
 ok('retirement: an EXECUTED nomination carries its date, so a re-run never reads as an open action item', () => {
-  const h = headToHead(spread(12), 24, 0, DEPLOYABLE_POOL_KEYS);
+  const h = headToHead(spread(12), 24, 0, CONTENDER_KEYS);
   const rows = retirementTable(h, [h], [h, h]);
   const p = rows.find(r => r.key === 'pressure');
   assert.ok(p, 'pressure stays in the table (the record is re-runnable)');
@@ -405,7 +372,7 @@ ok('retirement: an EXECUTED nomination carries its date, so a re-run never reads
 });
 
 ok('retirement: an UNBOUNDED reconstruction is BLOCKED however large its deficit', () => {
-  const h = headToHead(spread(12), 24, 0, DEPLOYABLE_POOL_KEYS);
+  const h = headToHead(spread(12), 24, 0, CONTENDER_KEYS);
   const blocked = retirementTable(h, [h], [h, h], new Set(['reachFold'])).find(r => r.key === 'reachFold');
   assert.ok(blocked, 'reachFold must be in the table to be blocked in it');
   assert.equal(blocked.nominated, false);
@@ -414,15 +381,8 @@ ok('retirement: an UNBOUNDED reconstruction is BLOCKED however large its deficit
   assert.equal(free.blockedBy, null, 'without the flag it is judged on its numbers alone');
 });
 
-ok('retirement: the POLICIES UNDER TEST are not retirement candidates — nothing deployed to retire', () => {
-  const h = headToHead(spread(12), 24, 0, DEPLOYABLE_POOL_KEYS);
-  const keys = retirementTable(h, [h], [h, h]).map(r => r.key);
-  for (const k of ARM_KEYS) assert.ok(!keys.includes(k), k + ' was never deployed');
-  assert.ok(keys.includes('pressure'), 'a deployed incumbent still appears');
-});
-
 ok('retirement: a deficit under the reconstruction resolution is BLOCKED — it is not a measurement', () => {
-  const h = headToHead(spread(12), 24, 0, DEPLOYABLE_POOL_KEYS);
+  const h = headToHead(spread(12), 24, 0, CONTENDER_KEYS);
   const free = retirementTable(h, [h], [h, h]);
   const scored = free.filter(r => r.ci);
   assert.ok(scored.length, 'the fixture must produce intervals for this to mean anything');
@@ -437,30 +397,19 @@ ok('retirement: a deficit under the reconstruction resolution is BLOCKED — it 
   assert.ok(open.every(r => !r.underFloor), 'a zero floor blocks nothing');
 });
 
-ok('retirement: an INVALIDATED verdict blocks every nomination, not just the flipping one', () => {
-  const h = headToHead(spread(12), 24, 0, DEPLOYABLE_POOL_KEYS);
-  const rows = retirementTable(h, [h], [h, h], new Set(), { invalidated: true });
-  assert.ok(rows.length, 'the fixture must produce candidates for the block to mean anything');
-  for (const r of rows) {
-    assert.equal(r.nominated, false);
-    assert.match(r.blockedBy, /INVALIDATED/);
-  }
-  assert.ok(retirementTable(h, [h], [h, h]).some(r => r.blockedBy == null), 'and unblocked without the flag');
-});
-
-ok('crossover: it is SOLVED off the identity, and only for contenders whose ask is fixed in the cost', () => {
+ok('crossover: it is SOLVED off the identity, for every contender that reaches more than the leader', () => {
   // edge(f) = edge(0) + f x reachRate, so a contender that reaches MORE overtakes one that earns more.
   const h = { stats: [
     { key: 'asym', meanEdge: 0.09, reachRate: 0.69 },
     { key: 'quickSell*', meanEdge: 0.06, reachRate: 0.93 },
     { key: 'pressure', meanEdge: 0.04, reachRate: 0.37 },
-    { key: 'askStar+fold', meanEdge: 0.01, reachRate: 0.99 },
+    { key: 'refHigh*', meanEdge: 0.01, reachRate: 0.99 },
   ] };
   const c = crossoverClosed(h);
   assert.equal(c.lead, 'asym');
   assert.equal(c.first.key, 'quickSell*');
   assert.ok(Math.abs(c.first.at - (0.09 - 0.06) / (0.93 - 0.69)) < 1e-12, 'the closed form, not a search');
-  assert.ok(!c.all.some(x => ARM_KEYS.includes(x.key)), 'an arm re-derives its ask, so it is not solvable here');
+  assert.deepEqual(c.all.map(x => x.key), ['quickSell*', 'refHigh*'], 'sorted by crossing cost');
   // A contender that reaches LESS than the leader can never overtake it, at any cost.
   assert.ok(!c.all.some(x => x.key === 'pressure'));
 });
@@ -475,7 +424,7 @@ ok('crossover: no contender reaching more often than the leader means no crossov
 });
 
 ok('retirement: an era sign flip BLOCKS a nomination, whatever the pooled interval says', () => {
-  const h = headToHead(spread(12), 24, 0, DEPLOYABLE_POOL_KEYS);
+  const h = headToHead(spread(12), 24, 0, CONTENDER_KEYS);
   const flip = { ...h, stats: h.stats.map(x => (x.key === h.best ? { ...x, meanEdge: -99 } : x)) };
   const r = retirementTable(h, [h], [h, flip]).find(x => x.eraSigns[0] !== x.eraSigns[1] && x.eraSigns[0] && x.eraSigns[1]);
   if (!r) return;                                   // the fixture may not produce a flip; nothing to assert
@@ -483,38 +432,9 @@ ok('retirement: an era sign flip BLOCKS a nomination, whatever the pooled interv
   assert.match(r.blockedBy, /era halves/);
 });
 
-ok('verdict: the null branch names what it cancels, so it cannot be reframed later', () => {
-  const b = verdict(armStub({ beats: false }), armStub({ beats: false })).branch;
-  assert.match(b, /DESCRIPTION/);
-  assert.match(b, /CANCELLED/);
-});
-
-ok('arm: `beats every reference line` is about THIS arm, not about whoever tops the table', () => {
-  const pool = stats => ({ stats, rows: [], baselineWins: BASELINE_KEYS.includes(stats[0].key) });
-  const below = pool([{ key: 'refHigh*', meanEdge: 0.05 }, { key: 'asym', meanEdge: 0.04 }, { key: 'askStar', meanEdge: 0.03 }, { key: 'quickSell*', meanEdge: 0.01 }]);
-  assert.equal(armVerdict('askStar', below, [], []).beatsBaselines, false, 'it sits under refHigh*');
-  const above = pool([{ key: 'askStar', meanEdge: 0.09 }, { key: 'asym', meanEdge: 0.04 }, { key: 'refHigh*', meanEdge: 0.03 }, { key: 'quickSell*', meanEdge: 0.01 }]);
-  assert.equal(armVerdict('askStar', above, [], []).beatsBaselines, true);
-  // An ESTIMATOR topping the table says nothing about a different arm's standing against the reference
-  // lines — this is the case a pool-level flag gets backwards, and it is the one that occurs in practice.
-  const mixed = pool([{ key: 'asym', meanEdge: 0.05 }, { key: 'refHigh*', meanEdge: 0.04 }, { key: 'askStar', meanEdge: 0.03 }]);
-  assert.equal(mixed.baselineWins, false, 'no reference line tops this table');
-  assert.equal(armVerdict('askStar', mixed, [], []).beatsBaselines, false, 'yet askStar still sits under one');
-  assert.equal(armVerdict('asym', mixed, [], []).beatsBaselines, true);
-});
-
-ok('arm: a straddling interval does not clear, whatever its sign', () => {
-  const recs = spread(12);
-  const d = headToHead(recs, 24, 0, ESTIMATOR_POOL_KEYS);
-  const arm = armVerdict('askStar', d, [], [d, d]);
-  if (arm.ci && arm.ci.lo <= 0 && arm.ci.hi >= 0) assert.equal(arm.clearOfZero, false);
-  assert.equal(arm.beats, arm.clearOfZero && arm.sign > 0 && arm.agreeing >= 2 && !arm.eraFlip);
-});
-
 // --- the acceptance check --------------------------------------------------------------------------------
 ok('acceptance: it reads the DEPLOYED logged field for every contender it claims to bound', () => {
   assert.deepEqual(Object.keys(ACCEPTANCE_FIELDS).sort(), ['asym', 'pressure', 'quickSell*', 'reachFold'].sort());
-  assert.ok(!('askStar' in ACCEPTANCE_FIELDS), 'askStar was never deployed; it has no logged counterpart');
 });
 
 ok('acceptance: reachFold reads estSell only when the relief did NOT fire — they are disjoint estimators', () => {
@@ -576,7 +496,7 @@ ok('fold: it refuses rather than guessing when the live pair or the daily sample
 
 ok('record: an origin the archive cannot resolve at any horizon yields no record at all', () => {
   assert.equal(recAt(TRUNC, TRUNC[TRUNC.length - 1].ts), null, 'no forward window ⇒ nothing to score');
-  assert.equal(recAt(FULL, DAY0 + 2 * 86400), null, 'inside the reference warmup ⇒ no surface');
+  assert.equal(recAt(FULL, DAY0 + 2 * 86400), null, 'inside the reference warmup ⇒ no reference');
 });
 
 console.log(`\n${pass} assertion group(s) passed.`);

@@ -5,8 +5,7 @@
  * market actually get — ONE implementation the reach joiners share. Side convention is pinned by
  * js/quotecore.js: a BUY fills against avgLow, a SELL against avgHigh. PURE: no fs, no fetch, no clock — the caller supplies the ts-ascending series.
  *
- * Homed in js/ (not pipeline/lib/market/, which keeps a re-export shim) so js/reach-surface.mjs can
- * build its surface from the same walk the joiners score with: js/ never imports pipeline/.
+ * Homed in js/ (pipeline/lib/market/ keeps a re-export shim); js/ never imports pipeline/.
  */
 export const HOUR = 3600;
 

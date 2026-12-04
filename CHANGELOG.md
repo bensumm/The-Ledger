@@ -8,6 +8,18 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-04 — askStar and the reach surface deleted (provisional `reach-surface-asks`) (no APP_VERSION bump: pipeline-only)
+
+Re-run before its 12-31 decide-by, `join-exit-ev` again found askStar behind the best incumbent at 24h: −4.8%
+[−9.2%, −1.9%] versus asym over 77 items, the same sign at 6h, 24h and 48h and in both era halves, and behind the
+live instabuy too. Its median ask sat at its own reference (the median of the last 3 daily highs), so in practice
+it was a fixed historical anchor that ignored where the live price sat. Ben ruled delete: `js/reach-surface.mjs`,
+`js/exit-ev.mjs`, `read-exit-surface.mjs`, their tests and the fixture are gone. `join-exit-ev` survives as the
+incumbent head-to-head and retirement instrument; its reference price and dispersion are now derived locally, giving
+identical incumbent numbers on the same archive and running in seconds instead of minutes. "How long to clear at
+price P?" routes to `read-window-range --ask P --window peak`. The same run nominates reachFold for exit retirement;
+that is a BACKLOG decision, not part of this change. Code: `git show d03f82e:js/reach-surface.mjs`.
+
 ## 2026-12-04 — verify verdicts logged (SCP1) and the forward pace ledger (PX5) (no APP_VERSION bump: pipeline-only)
 
 Both loggers collect evidence only from the day they ship, and both feed tests due 2027-02-28, so they went in

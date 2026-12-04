@@ -1,15 +1,5 @@
 [
   {
-    "id": "reach-surface-asks",
-    "decideBy": "2026-12-31",
-    "passTest": "a re-run of join-exit-ev.mjs shows askStar beating the live instabuy; otherwise delete the surface and read-exit-surface.mjs",
-    "files": [
-      "js/reach-surface.mjs",
-      "js/exit-ev.mjs",
-      "pipeline/commands/read-exit-surface.mjs"
-    ]
-  },
-  {
     "id": "pressure-band",
     "decideBy": "2026-12-31",
     "passTest": "a logged bid/band read beats its null in join-reach-outcomes.mjs, or reverse-flip still depends on it; otherwise delete",

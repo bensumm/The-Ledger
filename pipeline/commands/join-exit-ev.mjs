@@ -1,12 +1,15 @@
 #!/usr/bin/env node
-// @does Realised-gp backtest of every exit estimator
-// @ask "does askStar beat what we have?", "which exit ask makes the most gp?" => [--items N] [--horizon H]
-// @read the null branch fired: the reach surface only describes; retire nothing on a gap under the instrument's noise
-/* join-exit-ev.mjs — the decisive backtest for the reach surface (PLAN-REACH-SURFACE ch.4).
+// @does Realised-gp head-to-head of the exit estimators, with retirement nominations
+// @ask "which exit ask makes the most gp?", "which exit estimator should retire?" => [--items N] [--horizon H]
+// @read ranks reconstructions of the incumbents by realised edge; retire nothing on a gap under the resolution floor
+/* join-exit-ev.mjs — the exit-estimator head-to-head and retirement instrument.
  *
  * Scores the POLICY, not the prediction: at each origin, list at the contender's ask for H hours; if
  * the 1h archive reaches it, credit net(ask); else bail at the window's last instasell, less the cost
  * of having waited. Realized net gp/unit, normalized by the origin's reference price.
+ *
+ * askStar (the reach surface) lost this backtest (null branch 2026-08; re-run -4.8% vs asym
+ * [-9.2, -1.9], 77 items) and was deleted: `git show d03f82e:js/reach-surface.mjs`.
  *
  * WHY THIS CAN RANK WHERE THE CO-LOG SCORER COULD NOT. join-reach-outcomes measures reach and gap,
  * both monotone in the ask, so read literally it says "always instasell". This metric is not monotone:
@@ -23,34 +26,24 @@
  *
  * RECOMPUTE, NOT REPLAY. Contenders are rebuilt from the series truncated at each origin, so this
  * scores RECONSTRUCTIONS of the incumbents, not the deployed estimators. That swap is what buys the
- * matched pool, and it is the one thing nothing else in the plan bounds — so the report opens with an
+ * matched pool, and it is the one thing nothing else bounds — so the report opens with an
  * acceptance check measuring each reconstruction against the ask that estimator actually logged.
- * askStar has no co-logged counterpart, so the acceptance check bounds the INCUMBENTS ONLY.
  */
 
 /* PRE-REGISTERED before the first full run, so a result cannot be reframed after seeing it:
  *   decisive spec — H=24, delayCost 0, pooled and per cell (liqClass x fcTrack classification);
- *   two arms      — bare `askStar` on the pool it consents to price (the plan's own comparison) and
- *                   `askStar+fold`, the fallback policy chunk 5 would ship, on EVERY origin. Both
- *                   must clear before a default swap is licensed: a stricter bar than the plan set,
- *                   because bare askStar gates its own pool and a conditioned win is not a shippable
- *                   one. Registered before the first full run, alongside the rest of this block.
- *   what the pilot saw — this block was NOT written blind. A 6-item shakedown ran first and is what
- *                   added the second arm (askStar refused ~40% of origins), the bail-convention
- *                   sensitivity (the two conventions rank contenders differently), and the fix for a
- *                   reconstruction bug the acceptance check caught: asym was rebuilt as the RAW
- *                   quantile while the deployed estimator logs the ORDERING-GUARDED level, which
- *                   moved asym from last place to first. Disclosed rather than tidied away.
+ *   what the pilot saw — this block was NOT written blind. A 6-item shakedown ran first and added the
+ *                   bail-convention sensitivity (the two conventions rank contenders differently) and
+ *                   the fix for a reconstruction bug the acceptance check caught: asym was rebuilt as
+ *                   the RAW quantile while the deployed estimator logs the ORDERING-GUARDED level,
+ *                   which moved asym from last place to first. Disclosed rather than tidied away.
  *   sensitivities — H in {6,48,96}; era halves; independent-window thinning; the delayCost sweep;
  *   intervals     — item-CLUSTER bootstrap on the PAIRED per-origin difference, never origin-level;
  *   retirement    — an estimator retires from the EXIT-PRICING surfaces when its deficit against the
  *                   best contender has a cluster CI clear of zero at the decisive spec AND the same
  *                   sign in at least 2 of the 3 sensitivity horizons. Bid-side consumers survive.
- *   null branch   — if askStar does not beat the best incumbent under that criterion, the surface
- *                   ships as a DESCRIPTION layer, chunk 5's default swap is cancelled, and the plan's
- *                   headline claim is downgraded. Written before the run, not after.
- *   invalidator   — a ranking that flips sign between era halves voids the pooled headline and blocks
- *                   any retirement, however tight the pooled interval looks.
+ *   invalidator   — a deficit whose sign flips between era halves blocks that retirement, however
+ *                   tight the pooled interval looks.
  */
 
 /* EXECUTED 2026-08-30 (PLAN-REACH-SURFACE chunk 8, folded into PLAN.md): a fresh default run nominated
@@ -63,18 +56,17 @@
  * unbounded reconstruction can never retire a deployed estimator. This command still recomputes
  * `pressure` per origin — it is the RECORD, not a pricing path, and the result must stay re-runnable.
  *
- * ONE MEASUREMENT ARTIFACT is known and it FLATTERS the loser (re-homed from the folded plan):
- * `reached` is `top >= ask` while `refHigh` is a median of PRINTED daily highs, so an ask exactly at the
- * reference collects exact-equality matches — over 12pp of the z=0 reach rate when measured, vanishing a
- * half-basis-point higher. On a sticky-priced item the same `avgHighPrice` recurs, and a real queue does
- * not fill an ask sitting at a level already crowded with resting offers — another face of "reached is
- * not filled", concentrated at the reference. It inflates whatever prices at z≈0, which is where
- * `askStar+fold`'s median z sits, so the null branch is if anything UNDERSTATED. The fix is not simply
- * `>`: a print AT your ask is weak evidence either way. */
+ * ONE MEASUREMENT ARTIFACT is known: `reached` is `top >= ask` while `refHigh` is a median of PRINTED
+ * daily highs, so an ask exactly at the reference collects exact-equality matches — over 12pp of the z=0
+ * reach rate when measured, vanishing a half-basis-point higher. On a sticky-priced item the same
+ * `avgHighPrice` recurs, and a real queue does not fill an ask sitting at a level already crowded with
+ * resting offers — another face of "reached is not filled", concentrated at the reference. It FLATTERS
+ * whatever prices at z≈0, `refHigh*` by construction. The fix is not simply `>`: a print AT your ask is
+ * weak evidence either way. */
 
 /* HONEST LIMITS, and they bind harder than the row count suggests.
  * REACHED IS NOT FILLED — queue position is invisible in a bucketed aggregate, so every reach rate
- * bounds a real offer from above, and it flatters the HIGH asks most. One 92-day era, one update
+ * bounds a real offer from above, and it flatters the HIGH asks most. One archive era, one update
  * cycle. Origins overlap unless thinned, and all of an item's origins share one price path, so the
  * effective n is far below the row count — hence the cluster bootstrap. The bail branch is the same
  * price for every contender at an origin, so the entire comparison lives in the reached rows.
@@ -87,11 +79,9 @@ import { fileURLToPath } from 'node:url';
 import * as archive from '../lib/market/archive.mjs';
 import { parseArgs, median } from '../lib/render/cli.mjs';
 import { readSuggestionLines, liqClassOf } from '../lib/render/suggestlog.mjs';
-import { buildReachSurface } from '../../js/reach-surface.mjs';
-import { askStar } from '../../js/exit-ev.mjs';
-import { maxHighWithin, endLowWithin, endHighWithin, covers, HOUR, readableCut } from '../../js/forward-reach.mjs';
+import { maxHighWithin, endLowWithin, endHighWithin, covers, HOUR, readableCut, firstIndexAfter } from '../../js/forward-reach.mjs';
 import { pairedClusterCI } from '../lib/signal/cluster-ci.mjs';
-import { windowStats, reachableBand, asymPair, reachedDays, recencySplit, floorCeilingTrack, RECENT_NIGHTS } from '../../js/windowread.mjs';
+import { windowStats, reachableBand, asymPair, reachedDays, recencySplit, floorCeilingTrack, recentQuant, iqr, RECENT_NIGHTS } from '../../js/windowread.mjs';
 import { estimatePair } from '../lib/signal/estimators.mjs';
 import { FLIP_NICHES } from '../../js/flip-niches.mjs';
 import { tax } from '../../js/money-math.js';
@@ -103,6 +93,7 @@ export const DEFAULT_ORIGIN_STRIDE_H = 24;
 export const DEFAULT_MIN_ROWS = 1800;
 export const DEFAULT_WARMUP_DAYS = 30;
 export const DEFAULT_NIGHTS = 14;
+export const REF_N = 3;
 // delayCost as a FRACTION of the reference price: gp is not comparable across a 400gp rune and a 1b bow.
 export const DELAY_COST_SWEEP = [0, 0.002, 0.005, 0.01, 0.02, 0.05];
 export const LADDER_Z_STEP = 0.5;
@@ -111,7 +102,7 @@ export const MIN_CELL_N = 30;
 // not a bound, and treating "n > 0" as one let a contender with a single row out of the block.
 export const ACCEPTANCE_MIN_ROWS = MIN_CELL_N;
 // Which end-of-window price a never-reached ask bails at. 'low' crosses the spread into a standing
-// bid; 'high' rests at the ask level. Chunk 1 chose 'low'; both are scored because the choice moves
+// bid; 'high' rests at the ask level. The default is 'low'; both are scored because the choice moves
 // the ranking - it shifts only the REACHED rows, so contenders with different reach rates move apart.
 export const BAIL_MODES = ['low', 'high'];
 
@@ -120,13 +111,8 @@ const mean = xs => (xs && xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length 
 const pctf = (v, d = 2) => (v == null ? '—' : `${v >= 0 ? '+' : ''}${(v * 100).toFixed(d)}%`);
 const rate = v => (v == null ? '—' : `${(v * 100).toFixed(0)}%`);
 
-/* The contender registry. `baseline` marks a reference line, never a candidate for the default.
- * `askStar+fold` is the DEPLOYABLE policy chunk 5 would ship — the surface where it prices, reach-fold
- * where it refuses — and it is the only key that scores on every origin. Bare `askStar` gates its own
- * pool, so the two answer different questions and both are reported. */
+/* The contender registry. `baseline` marks a reference line (a ruler), never an estimator. */
 export const CONTENDERS = Object.freeze([
-  { key: 'askStar', baseline: false },
-  { key: 'askStar+fold', baseline: false },
   { key: 'pressure', baseline: false },
   { key: 'asym', baseline: false },
   { key: 'reachFold', baseline: false },
@@ -134,12 +120,6 @@ export const CONTENDERS = Object.freeze([
   { key: 'quickSell*', baseline: true },
 ]);
 export const CONTENDER_KEYS = CONTENDERS.map(c => c.key);
-export const ESTIMATOR_POOL_KEYS = CONTENDER_KEYS.filter(k => k !== 'askStar+fold');
-export const DEPLOYABLE_POOL_KEYS = CONTENDER_KEYS.filter(k => k !== 'askStar');
-export const INCUMBENT_KEYS = ['pressure', 'asym', 'reachFold'];
-// The policies under test. They are judged by `verdict`, and nothing here can "retire" a policy that
-// was never deployed — a nomination against one is a category error, not a finding.
-export const ARM_KEYS = ['askStar', 'askStar+fold'];
 // Nominations that were EXECUTED (the retirement shipped). A re-run still re-applies the criterion —
 // the annotation keeps a fresh NOMINATED row from reading as an open action item.
 export const EXECUTED_RETIREMENTS = Object.freeze({ pressure: '2026-08-30' });
@@ -178,7 +158,7 @@ export function liveAt(series, cut, { bandBuckets = BAND_PROXY_BUCKETS } = {}) {
   };
 }
 
-/* The reach-fold ask off a synthetic quote row — the same reconstruction read-exit-surface prints. */
+/* The reach-fold ask off a synthetic quote row. */
 export function foldAskAt({ stats, live }) {
   if (!live || live.quickBuy == null || live.quickSell == null) return null;
   if (!stats || !Array.isArray(stats.his) || !stats.his.length || !Array.isArray(stats.days) || !stats.days.length) return null;
@@ -193,7 +173,22 @@ export function foldAskAt({ stats, live }) {
   return est && Number.isFinite(est.estSell) ? est.estSell : null;
 }
 
-/* Every non-surface contender's ask at one origin. PURE — the caller supplies the series and the cut. */
+/* refHigh (median of the last refN daily highs) and disp (IQR of `nights` daily highs) as of `at`,
+ * from complete days strictly before it. Pass a series already cut at the origin: firstIndexAfter
+ * keeps a bucket stamped AT `at`. */
+export function referenceAt(series, at, { nights = DEFAULT_NIGHTS, refN = REF_N } = {}) {
+  const cut = firstIndexAfter(series, at);
+  if (cut <= 0) return null;
+  const view = series.slice(0, cut).map(p => ({ ...p, timestamp: p.ts }));
+  const st = windowStats(view, { nights, wStart: 0, wEnd: 24, now: new Date(at * 1000) });
+  if (!st || st.days.length < nights) return null;
+  const refHigh = recentQuant(st.days, 'ask', 0.5, refN);
+  const disp = iqr(st.days.map(([, n]) => n.hi));
+  if (!Number.isFinite(refHigh) || !Number.isFinite(disp) || disp <= 0) return null;
+  return { refHigh, disp };
+}
+
+/* Every incumbent's ask at one origin. PURE — the caller supplies the series and the cut. */
 export function incumbentAsksAt({ series, cut, nights = DEFAULT_NIGHTS, now }) {
   const statsSeries = series.slice(0, cut).map(r => ({ ...r, timestamp: r.ts }));
   const stats = windowStats(statsSeries, { nights, wStart: 0, wEnd: 0, now });
@@ -217,15 +212,15 @@ export function incumbentAsksAt({ series, cut, nights = DEFAULT_NIGHTS, now }) {
 
 /* One origin's record: every contender's ask plus the forward outcome per horizon; built once, read at
  * every (horizon, delayCost). EC2: no `forming` below — a replay origin scores completed-days labels. */
-export function buildOriginRecord({ series, itemId, ts, horizons, delayCostFracs = [0], nights = DEFAULT_NIGHTS, ladderZ = LADDER_Z_STEP }) {
+export function buildOriginRecord({ series, itemId, ts, horizons, nights = DEFAULT_NIGHTS, ladderZ = LADDER_Z_STEP }) {
   const cut = readableCut(series, ts);
-  if (!cut) return null;
+  if (cut < 2) return null;
   const now = new Date(ts * 1000);
-  const surface = buildReachSurface(series.slice(0, cut), { nights, now });
-  if (!surface || !Number.isFinite(surface.refHigh) || !(surface.disp > 0)) return null;
+  const ref = referenceAt(series.slice(0, cut), ts, { nights });
+  if (!ref) return null;
 
   const { asks, stats, live, guardBound } = incumbentAsksAt({ series, cut, nights, now });
-  asks['refHigh*'] = surface.refHigh;
+  asks['refHigh*'] = ref.refHigh;
   const fc = stats && stats.days ? floorCeilingTrack(stats.days) : null;
 
   const byH = {};
@@ -235,13 +230,7 @@ export function buildOriginRecord({ series, itemId, ts, horizons, delayCostFracs
     const bail = endLowWithin(series, ts, H);
     const bailHigh = endHighWithin(series, ts, H);
     if (top == null || bail == null) continue;
-    const star = {}; let refused = null;
-    for (const f of delayCostFracs) {
-      const s = askStar(surface, H, { delayCost: f * surface.refHigh });
-      if (f === delayCostFracs[0]) refused = s ? s.refused : 'no scorable cell at this horizon';
-      star[f] = (s && !s.refused) ? s.ask : null;
-    }
-    const rec = { top, bail, bailHigh, star, starRefused: refused };
+    const rec = { top, bail, bailHigh };
     if (covers(series, ts + 2 * H * HOUR)) {
       rec.top2 = maxHighWithin(series, ts + H * HOUR, H);
       rec.bail2 = endLowWithin(series, ts + H * HOUR, H);
@@ -252,7 +241,7 @@ export function buildOriginRecord({ series, itemId, ts, horizons, delayCostFracs
   if (!Object.keys(byH).length) return null;
 
   return {
-    itemId, ts, refHigh: surface.refHigh, disp: surface.disp, ladderZ,
+    itemId, ts, refHigh: ref.refHigh, disp: ref.disp, ladderZ,
     volDay: live.volDay, liqClass: liqClassOf(live.volDay), asymGuardBound: !!guardBound,
     fcDir: fc ? fc.classification : 'unknown',
     asks, byH,
@@ -274,7 +263,7 @@ export function scoreAsk(rec, H, ask, delayCostFrac = 0, bailMode = 'low') {
 }
 
 /* The one-step ladder: on a miss, relist ladderZ dispersions lower for a second window of H. Sizes
- * Option E's headroom — a single-shot score is a FLOOR on a relist policy, never its ceiling. */
+ * relist headroom — a single-shot score is a FLOOR on a relist policy, never its ceiling. */
 export function scoreLadder(rec, H, ask, delayCostFrac = 0, bailMode = 'low') {
   const o = rec.byH[H];
   if (!o || o.top2 == null || o.bail2 == null || ask == null || !(ask > 0)) return null;
@@ -288,11 +277,8 @@ export function scoreLadder(rec, H, ask, delayCostFrac = 0, bailMode = 'low') {
 }
 
 /* One contender's ask at one origin and horizon. The ONE place a key becomes a price. */
-export function askOf(rec, H, key, delayCostFrac = 0) {
-  const o = rec.byH[H];
-  if (!o) return null;
-  if (key === 'askStar') return o.star[delayCostFrac] ?? null;
-  if (key === 'askStar+fold') return o.star[delayCostFrac] ?? rec.asks.reachFold ?? null;
+export function askOf(rec, H, key) {
+  if (!rec.byH[H]) return null;
   return rec.asks[key] ?? null;
 }
 
@@ -304,7 +290,7 @@ export function matchedRows(records, H, keys, delayCostFrac = 0, bailMode = 'low
     if (!rec.byH[H]) continue;
     const per = {}; let ok = true;
     for (const k of keys) {
-      const ask = askOf(rec, H, k, delayCostFrac);
+      const ask = askOf(rec, H, k);
       const sc = scoreAsk(rec, H, ask, delayCostFrac, bailMode);
       if (!sc) { ok = false; break; }
       per[k] = { ask, z: (ask - rec.refHigh) / rec.disp, ...sc };
@@ -336,14 +322,13 @@ export function summarize(rows, keys) {
  * zero, so for any contender whose ask does not move with the cost, mean edge is
  * `edge(0) + delayCostFrac x reachRate` — an identity, verified to 1e-12 against the sweep. The sweep
  * therefore carries no information the reach column does not already have, and a sweep that stops
- * short of the crossing reports "no crossover" when there is one. `askStar`/`askStar+fold` are the
- * exception (their ask is re-derived at every cost) and are excluded here, not solved. */
+ * short of the crossing reports "no crossover" when there is one. Every contender's ask is fixed in
+ * the cost, so every one is solved. */
 export function crossoverClosed(h2h) {
   const lead = h2h.stats[0];
   if (!lead) return null;
   const out = [];
   for (const c of h2h.stats.slice(1)) {
-    if (ARM_KEYS.includes(c.key) || ARM_KEYS.includes(lead.key)) continue;
     const dr = c.reachRate - lead.reachRate;
     if (!(dr > 0)) continue;
     const at = (lead.meanEdge - c.meanEdge) / dr;
@@ -367,8 +352,7 @@ export function thinIndependent(records, H) {
 
 /* ── The acceptance check ─────────────────────────────────────────────────────────────────────────
  * How far the RECOMPUTED contender sits from the ask that estimator actually logged, over the
- * overlapping (itemId, ts) rows. This is the only bound on the reconstruction swap, and it covers the
- * incumbents only — askStar was never deployed, so it has no logged counterpart to diverge from. */
+ * overlapping (itemId, ts) rows. This is the only bound on the reconstruction swap. */
 export const ACCEPTANCE_FIELDS = Object.freeze({
   pressure: s => (s.reachable && Number.isFinite(s.reachable.ask) ? s.reachable.ask : null),
   asym: s => (s.asym && Number.isFinite(s.asym.ask) ? s.asym.ask : null),
@@ -422,7 +406,7 @@ export const CELL_OF = rec => `${rec.liqClass} × ${rec.fcDir}`;
 
 /* The head-to-head at one spec. `best` is the highest mean edge among the non-baseline contenders;
  * every other contender is reported as a DEFICIT against it with a paired cluster interval. */
-export function headToHead(records, H, delayCostFrac = 0, keys = ESTIMATOR_POOL_KEYS, bailMode = 'low', { withDeficits = false } = {}) {
+export function headToHead(records, H, delayCostFrac = 0, keys = CONTENDER_KEYS, bailMode = 'low', { withDeficits = false } = {}) {
   const rows = matchedRows(records, H, keys, delayCostFrac, bailMode);
   if (!rows.length) return { H, delayCostFrac, bailMode, keys, n: 0, items: 0, rows: [], stats: [], best: null, topOverall: null, baselineWins: false, deficits: [] };
   const stats = summarize(rows, keys);
@@ -438,48 +422,17 @@ export function headToHead(records, H, delayCostFrac = 0, keys = ESTIMATOR_POOL_
   };
 }
 
-/* The pre-registered verdict, computed rather than argued. */
-const bestOf = (h2h, allowed) => {
-  const s = h2h.stats.filter(x => allowed.includes(x.key));
-  return s.length ? s[0].key : null;
-};
-
-/* One arm of the criterion: does `key` beat the best incumbent, with the same sign across horizons
- * and no era flip. Run for both bare askStar and the deployable askStar+fold. */
-export function armVerdict(key, decisive, sensitivities, eraHalves) {
-  const bestIncumbent = bestOf(decisive, INCUMBENT_KEYS);
-  const ci = bestIncumbent ? pairedClusterCI(decisive.rows, key, bestIncumbent) : null;
-  const clearOfZero = !!ci && (ci.lo > 0 || ci.hi < 0);
-  const sign = ci ? Math.sign(ci.point) : 0;
-  const signOf = h => {
-    const inc = bestOf(h, INCUMBENT_KEYS);
-    if (!inc) return 0;
-    const c = pairedClusterCI(h.rows, key, inc);
-    return c ? Math.sign(c.point) : 0;
-  };
-  const agreeing = sensitivities.filter(s => sign !== 0 && signOf(s) === sign).length;
-  const eraSigns = eraHalves.map(signOf);
-  const eraFlip = eraSigns.length === 2 && eraSigns[0] !== 0 && eraSigns[1] !== 0 && eraSigns[0] !== eraSigns[1];
-  const mine = decisive.stats.find(x => x.key === key);
-  const beatsBaselines = !!mine && BASELINE_KEYS.every(b => {
-    const ref = decisive.stats.find(x => x.key === b);
-    return !ref || mine.meanEdge >= ref.meanEdge;
-  });
-  return { key, bestIncumbent, ci, clearOfZero, sign, agreeing, eraSigns, eraFlip, beatsBaselines,
-    beats: clearOfZero && sign > 0 && agreeing >= 2 && !eraFlip };
-}
-
 /* The pre-registered RETIREMENT criterion, applied to every contender rather than argued per estimator:
  * a deficit against the best contender whose cluster CI clears zero at the decisive spec AND whose sign
  * repeats in at least 2 of the 3 sensitivity horizons. Reference lines are excluded (they are rulers, not
  * estimators), and so is any contender whose reconstruction the acceptance check could not bound — an
  * unbounded reconstruction cannot retire a deployed estimator, whatever its deficit looks like. This
- * NOMINATES; executing one is a separate, human-reviewed change (pressure's was, 2026-08-30 — see the
- * EXECUTED block in the header), and a nomination is not a retirement. */
-export function retirementTable(decisive, sensitivities, eraHalves, unbounded = new Set(), { invalidated = false, resolutionFloor = null } = {}) {
+ * NOMINATES; executing one is a separate, human-reviewed change (see the EXECUTED block in the header),
+ * and a nomination is not a retirement. */
+export function retirementTable(decisive, sensitivities, eraHalves, unbounded = new Set(), { resolutionFloor = null } = {}) {
   const best = decisive.best;
   return decisive.stats
-    .filter(x => x.key !== best && !BASELINE_KEYS.includes(x.key) && !ARM_KEYS.includes(x.key))
+    .filter(x => x.key !== best && !BASELINE_KEYS.includes(x.key))
     .map(x => {
       const ci = pairedClusterCI(decisive.rows, x.key, best);
       const clear = !!ci && (ci.lo > 0 || ci.hi < 0);
@@ -496,8 +449,7 @@ export function retirementTable(decisive, sensitivities, eraHalves, unbounded = 
       // A deficit under the reconstruction's own resolution is not a measurement. Nothing may be
       // retired on a gap smaller than the noise in the instrument that measured it.
       const underFloor = !!ci && resolutionFloor != null && Math.abs(ci.point) < resolutionFloor;
-      const blockedBy = invalidated ? 'the run VERDICT is INVALIDATED — no retirement is licensed off it'
-        : unbounded.has(x.key) ? 'reconstruction UNBOUNDED — too few overlapping rows to bound it'
+      const blockedBy = unbounded.has(x.key) ? 'reconstruction UNBOUNDED — too few overlapping rows to bound it'
         : underFloor ? 'the deficit is SMALLER than the reconstruction resolution floor — not a measurement'
         : (eraSigns[0] && eraSigns[1] && eraSigns[0] !== eraSigns[1]) ? 'the sign flips between era halves'
         : null;
@@ -505,20 +457,6 @@ export function retirementTable(decisive, sensitivities, eraHalves, unbounded = 
         nominated: !blockedBy && clear && sign < 0 && agreeing >= 2,
         executed: EXECUTED_RETIREMENTS[x.key] ?? null };
     });
-}
-
-/* The pre-registered branch, computed rather than argued. The estimator arm is what the plan
- * pre-registered; the deployable arm is what chunk 5 would actually ship, and BOTH must clear before
- * a default swap is licensed — a stricter bar than the plan set, never a looser one. */
-export function verdict(estimatorArm, deployableArm) {
-  const anyFlip = estimatorArm.eraFlip || deployableArm.eraFlip;
-  const both = estimatorArm.beats && deployableArm.beats;
-  const branch = anyFlip
-    ? 'INVALIDATED — the sign flips between era halves; the pooled headline is void and no retirement is licensed'
-    : both
-      ? 'askStar BEATS the best incumbent on both arms — the chunk-5 default swap is licensed'
-      : 'NULL BRANCH — the surface ships as a DESCRIPTION layer, the chunk-5 default swap is CANCELLED, and the plan headline claim is downgraded';
-  return { estimatorArm, deployableArm, anyFlip, beats: both, branch };
 }
 
 // --- CLI (guarded) --------------------------------------------------------------------------------
@@ -618,7 +556,7 @@ async function main() {
     let kept = 0;
     for (let ts = from; ts <= to; ts += strideH * HOUR) {
       funnel.originsTried++;
-      const rec = buildOriginRecord({ series, itemId: id, ts, horizons, delayCostFracs: dcFracs, nights: DEFAULT_NIGHTS });
+      const rec = buildOriginRecord({ series, itemId: id, ts, horizons, nights: DEFAULT_NIGHTS });
       if (rec) { records.push(rec); kept++; }
     }
     funnel.originsKept += kept;
@@ -631,44 +569,27 @@ async function main() {
 
   const dc0 = dcFracs[0];
   const bailMode = a.bail === 'high' ? 'high' : 'low';
-  const h2h = (recs, H, f, keys, bm = bailMode, opts) => headToHead(recs, H, f, keys, bm, opts);
-  const decisive = h2h(records, decisiveH, dc0, ESTIMATOR_POOL_KEYS, bailMode, { withDeficits: true });
-  const deployable = h2h(records, decisiveH, dc0, DEPLOYABLE_POOL_KEYS, bailMode, { withDeficits: true });
-  const sensE = SENSITIVITY_H.filter(x => x !== decisiveH).map(H => h2h(records, H, dc0, ESTIMATOR_POOL_KEYS));
-  const sensD = SENSITIVITY_H.filter(x => x !== decisiveH).map(H => h2h(records, H, dc0, DEPLOYABLE_POOL_KEYS));
+  const h2h = (recs, H, f, bm = bailMode, opts) => headToHead(recs, H, f, CONTENDER_KEYS, bm, opts);
+  const decisive = h2h(records, decisiveH, dc0, bailMode, { withDeficits: true });
+  const sens = SENSITIVITY_H.filter(x => x !== decisiveH).map(H => h2h(records, H, dc0));
   const mid = median(records.map(r => r.ts));
   const halves = [records.filter(r => r.ts <= mid), records.filter(r => r.ts > mid)];
-  const eraE = halves.map(rs => h2h(rs, decisiveH, dc0, ESTIMATOR_POOL_KEYS));
-  const eraD = halves.map(rs => h2h(rs, decisiveH, dc0, DEPLOYABLE_POOL_KEYS));
-  const thinned = h2h(thinIndependent(records, decisiveH), decisiveH, dc0, DEPLOYABLE_POOL_KEYS);
-  const v = verdict(armVerdict('askStar', decisive, sensE, eraE), armVerdict('askStar+fold', deployable, sensD, eraD));
-  const retirement = retirementTable(deployable, sensD, eraD, unbounded, { invalidated: v.anyFlip, resolutionFloor });
-  const crossover = crossoverClosed(deployable);
+  const era = halves.map(rs => h2h(rs, decisiveH, dc0));
+  const thinned = h2h(thinIndependent(records, decisiveH), decisiveH, dc0);
+  const retirement = retirementTable(decisive, sens, era, unbounded, { resolutionFloor });
+  const crossover = crossoverClosed(decisive);
 
-  const refusedRecs = records.filter(r => r.byH[decisiveH] && r.byH[decisiveH].star[dc0] == null);
-  const refusedSet = new Set(refusedRecs);
-  const noStar = ESTIMATOR_POOL_KEYS.filter(k => k !== 'askStar');
-  const refusedH2H = refusedRecs.length ? h2h(refusedRecs, decisiveH, dc0, noStar) : null;
-  const pricedH2H = refusedRecs.length ? h2h(records.filter(r => !refusedSet.has(r)), decisiveH, dc0, noStar) : null;
-  const refusalReasons = {};
-  for (const r of refusedRecs) {
-    const k = (r.byH[decisiveH].starRefused || 'unknown').split(':')[0];
-    refusalReasons[k] = (refusalReasons[k] || 0) + 1;
-  }
-
-  // The sweep runs on the DEPLOYABLE pool, whose membership does not move with delayCost: bare askStar
-  // refuses different origins at different costs, so a sweep over its pool compares different markets.
   const sweep = dcFracs.map(f => {
-    const h = h2h(records, decisiveH, f, DEPLOYABLE_POOL_KEYS);
+    const h = h2h(records, decisiveH, f);
     return { f, best: h.best, topOverall: h.topOverall, n: h.n, stats: h.stats };
   });
   const flip = sweep.find(s => s.topOverall !== sweep[0].topOverall);
-  const byBail = BAIL_MODES.map(bm => h2h(records, decisiveH, dc0, DEPLOYABLE_POOL_KEYS, bm));
+  const byBail = BAIL_MODES.map(bm => h2h(records, decisiveH, dc0, bm));
 
-  const ladder = DEPLOYABLE_POOL_KEYS.map(k => {
+  const ladder = CONTENDER_KEYS.map(k => {
     const xs = [];
-    for (const r of deployable.rows) {
-      const sc = scoreLadder(r.rec, decisiveH, askOf(r.rec, decisiveH, k, dc0), dc0, bailMode);
+    for (const r of decisive.rows) {
+      const sc = scoreLadder(r.rec, decisiveH, askOf(r.rec, decisiveH, k), dc0, bailMode);
       if (sc) xs.push({ single: r.per[k].netFrac, ladder: sc.netFrac });
     }
     return { key: k, n: xs.length, singleNet: mean(xs.map(x => x.single)), ladderNet: mean(xs.map(x => x.ladder)),
@@ -676,9 +597,9 @@ async function main() {
   });
 
   const byCell = new Map();
-  for (const r of deployable.rows) { const c = CELL_OF(r.rec); if (!byCell.has(c)) byCell.set(c, []); byCell.get(c).push(r); }
+  for (const r of decisive.rows) { const c = CELL_OF(r.rec); if (!byCell.has(c)) byCell.set(c, []); byCell.get(c).push(r); }
   const cells = [...byCell.entries()].map(([key, rs]) => ({
-    key, n: rs.length, items: new Set(rs.map(r => r.rec.itemId)).size, stats: summarize(rs, DEPLOYABLE_POOL_KEYS),
+    key, n: rs.length, items: new Set(rs.map(r => r.rec.itemId)).size, stats: summarize(rs, CONTENDER_KEYS),
   })).sort((x, y) => y.n - x.n);
 
   if (asJson) {
@@ -686,27 +607,23 @@ async function main() {
       topOverall: h.topOverall, baselineWins: h.baselineWins, stats: h.stats,
       deficits: (h.deficits || []).map(d => ({ key: d.key, ci: d.ci })) });
     console.log(JSON.stringify({
-      app: 'the-coffer-exit-ev-backtest', version: 1,
+      app: 'the-coffer-exit-ev-backtest', version: 2,
       params: { nItems, strideH, decisiveH, minRows, warmupDays, dcFracs, bailMode, nights: DEFAULT_NIGHTS },
       funnel, acceptance, acceptanceRows: accRows.length, resolutionFloor, unbounded: [...unbounded], asymGuardRate: guardRate(records),
-      decisive: strip(decisive), deployable: strip(deployable),
-      sensitivities: { estimator: sensE.map(strip), deployable: sensD.map(strip) },
-      eraHalves: { estimator: eraE.map(strip), deployable: eraD.map(strip) },
-      thinned: strip(thinned),
-      refused: { n: refusedRecs.length, reasons: refusalReasons, h2h: refusedH2H ? strip(refusedH2H) : null, priced: pricedH2H ? strip(pricedH2H) : null },
-      sweep, flipAt: flip ? flip.f : null, crossover, byBail: byBail.map(strip), ladder, cells, verdict: v, retirement,
-      caveat: 'reached != filled; recomputed reconstructions, not the deployed estimators; one 92-day era',
+      decisive: strip(decisive), sensitivities: sens.map(strip), eraHalves: era.map(strip), thinned: strip(thinned),
+      sweep, flipAt: flip ? flip.f : null, crossover, byBail: byBail.map(strip), ladder, cells, retirement,
+      caveat: 'reached != filled; recomputed reconstructions, not the deployed estimators; one archive era',
     }, null, 2));
     return;
   }
 
   console.log(`\n── join-exit-ev — realized net of "list at ask for H, else bail" over the 1h archive ──`);
   console.log(`pool ${funnel.itemsWithRecords}/${funnel.items} item(s) with at least ${minRows} 1h rows · ${funnel.originsKept}/${funnel.originsTried} origins kept · every ${strideH}h from day ${warmupDays}`);
-  console.log(`decisive H=${decisiveH}h · delayCost ${dc0 * 100}% of reference · reference = median of the last 3 daily highs`);
+  console.log(`decisive H=${decisiveH}h · delayCost ${dc0 * 100}% of reference · reference = median of the last ${REF_N} daily highs`);
   console.log(`bail on a miss: the last avg${bailMode === "high" ? "High" : "Low"} print in the window (--bail low|high)`);
 
   console.log(`\n## ACCEPTANCE — how far each RECOMPUTED contender sits from the ask it actually logged`);
-  console.log(`Read this before any head-to-head number below. askStar was never deployed, so it has NO row here.`);
+  console.log(`Read this before any head-to-head number below.`);
   acceptanceTable(acceptance, accRows.length).forEach(l => console.log(l));
   console.log(`  asym ordering guard bound on ${rate(guardRate(records))} of origins — where it binds, the asym contender IS quickSell*.`);
   console.log(`  reachFold's row is CONDITIONED: it scores only logged rows where the reach relief did not fire, and`);
@@ -717,19 +634,14 @@ async function main() {
     console.log(`  value (hourly average vs a live print). Read no head-to-head gap narrower than that as real.`);
   }
 
-  console.log(`\n## DECISIVE (estimator arm) — H=${decisiveH}h, the ${decisive.n} origin(s) over ${decisive.items} item(s) that askStar consented to price`);
+  console.log(`\n## DECISIVE — H=${decisiveH}h, the ${decisive.n} origin(s) over ${decisive.items} item(s) where every contender priced`);
   statsTable(decisive, unbounded).forEach(l => console.log(l));
   console.log(`  edge = realized net minus the bail branch, as a fraction of the reference price. The bail is the`);
   console.log(`  same price for every contender at an origin, so the ranking lives entirely in this column.`);
   if (decisive.baselineWins) console.log(`  NOTE: ${decisive.topOverall} is a REFERENCE LINE and it outscores every estimator here.`);
   deficitLines(decisive).forEach(l => console.log(l));
 
-  console.log(`\n## DEPLOYABLE arm — askStar+fold over ALL ${deployable.n} origin(s) / ${deployable.items} item(s) (surface where it prices, reach-fold where it refuses)`);
-  statsTable(deployable, unbounded).forEach(l => console.log(l));
-  if (deployable.baselineWins) console.log(`  NOTE: ${deployable.topOverall} is a REFERENCE LINE and it outscores every estimator here.`);
-  deficitLines(deployable).forEach(l => console.log(l));
-
-  console.log(`\n## PER CELL (liqClass x fcTrack classification), deployable arm — a retirement needs a cell at n>=${MIN_CELL_N}`);
+  console.log(`\n## PER CELL (liqClass x fcTrack classification) — cells under n=${MIN_CELL_N} are noise; retirementTable reads the pooled spec, not these`);
   for (const c of cells) {
     if (c.n < MIN_CELL_N) continue;
     console.log(`  ${c.key.padEnd(26)} n=${String(c.n).padStart(5)} items=${String(c.items).padStart(3)}${topIsBaseline(c.stats) ? ' *' : '  '} ` + c.stats.map(s => `${s.key} ${pctf(s.meanEdge, 3)}`).join(' · '));
@@ -742,18 +654,14 @@ async function main() {
   console.log(`  shallow in items is one price path measured many times, not a sample.`);
 
   console.log(`\n## SENSITIVITY — the same matched comparison at other horizons`);
-  console.log(`  estimator arm — consent is the share of origins askStar agreed to price at that horizon:`);
-  const consentAt = H => { const d = [deployable, ...sensD].find(x => x.H === H); return d && d.n ? ([decisive, ...sensE].find(x => x.H === H).n / d.n) : null; };
-  for (const s of [decisive, ...sensE].sort((x, y) => x.H - y.H)) console.log(`    H=${String(s.H).padStart(3)}h n=${String(s.n).padStart(5)} consent=${rate(consentAt(s.H))} top=${s.topOverall}  ${edgeLine(s)}`);
-  console.log(`  deployable arm:`);
-  for (const s of [deployable, ...sensD].sort((x, y) => x.H - y.H)) console.log(`    H=${String(s.H).padStart(3)}h n=${String(s.n).padStart(5)} top=${s.topOverall}  ${edgeLine(s)}`);
+  for (const s of [decisive, ...sens].sort((x, y) => x.H - y.H)) console.log(`  H=${String(s.H).padStart(3)}h n=${String(s.n).padStart(5)} top=${s.topOverall}  ${edgeLine(s)}`);
 
-  console.log(`\n## ERA HALVES — a sign flip here voids the pooled headline`);
-  eraE.forEach((h, i) => console.log(`  estimator  half ${i + 1}: n=${h.n} top=${h.topOverall}  ${edgeLine(h)}`));
-  eraD.forEach((h, i) => console.log(`  deployable half ${i + 1}: n=${h.n} top=${h.topOverall}  ${edgeLine(h)}`));
+  console.log(`\n## ERA HALVES — a sign flip here blocks a retirement`);
+  era.forEach((h, i) => console.log(`  half ${i + 1}: n=${h.n} top=${h.topOverall}  ${edgeLine(h)}`));
 
-  console.log(`\n## INDEPENDENT WINDOWS — origins thinned to non-overlapping ${decisiveH}h outcomes, deployable arm`);
-  console.log(`  n=${thinned.n} over ${thinned.items} item(s) top=${thinned.topOverall}  ${edgeLine(thinned)}`);
+  console.log(`\n## INDEPENDENT WINDOWS — origins thinned to non-overlapping ${decisiveH}h outcomes`);
+  console.log(strideH >= decisiveH ? `  no-op: the ${strideH}h stride already spaces origins ≥ ${decisiveH}h apart, so this repeats the decisive run`
+    : `  n=${thinned.n} over ${thinned.items} item(s) top=${thinned.topOverall}  ${edgeLine(thinned)}`);
 
   console.log(`\n## delayCost SWEEP — the cost of waiting at which the winner changes (the rStar idiom)`);
   for (const s of sweep) console.log(`  ${String((s.f * 100).toFixed(1)).padStart(4)}% of ref  n=${String(s.n).padStart(5)}  top=${s.topOverall}  ` + s.stats.slice(0, 3).map(e => `${e.key} ${pctf(e.meanEdge, 3)}`).join(' · '));
@@ -761,31 +669,21 @@ async function main() {
     : `  ${sweep[0].topOverall} wins at every point SWEPT — which is not the same as no crossover; see below.`);
   if (crossover) {
     console.log(`  SOLVED, not swept: on a miss the edge is exactly zero, so a fixed-ask contender's mean edge is`);
-    console.log(`  edge(0) + delayCostFrac x reachRate — an identity, which makes the sweep above almost redundant.`);
+    console.log(`  edge(0) + delayCostFrac x reachRate — an identity, which makes the sweep above redundant.`);
     console.log(crossover.first
       ? `  ⇒ ${crossover.first.key} overtakes ${crossover.lead} at delayCost ${(crossover.first.at * 100).toFixed(2)}% of the reference price.`
-      : `  ⇒ no fixed-ask contender ever overtakes ${crossover.lead}: none of them reaches more often.`);
-    console.log(`  ${ARM_KEYS.join('/')} are EXCLUDED from that solve — their ask is re-derived at every cost, so only the sweep speaks for them.`);
-  }
-
-  if (refusedH2H) {
-    console.log(`\n## WHERE askStar REFUSED — ${refusedRecs.length} origin(s) it declined to price`);
-    console.log(`  reasons: ${Object.entries(refusalReasons).map(([k, n]) => `${k} x${n}`).join(' · ')}`);
-    console.log(`  refused n=${String(refusedH2H.n).padStart(5)}  ${edgeLine(refusedH2H)}`);
-    if (pricedH2H) console.log(`  priced  n=${String(pricedH2H.n).padStart(5)}  ${edgeLine(pricedH2H)}`);
-    console.log(`  The estimator arm is CONDITIONED on askStar pricing. These two lines say whether that`);
-    console.log(`  condition selects an easier market; the deployable arm is the one that does not.`);
+      : `  ⇒ no contender ever overtakes ${crossover.lead}: none of them reaches more often.`);
   }
 
   console.log(`\n## BAIL CONVENTION — what a never-reached ask is worth at H, and it moves the ranking`);
   for (const b of byBail) console.log(`  bail avg${b.bailMode === 'high' ? 'High (rest at the ask level)' : 'Low (cross into a standing bid)'} n=${b.n} top=${b.topOverall}  ${edgeLine(b)}`);
-  console.log(`  Chunk 1 chose the avgLow bail. A bail shifts only the REACHED rows, so contenders that reach at`);
+  console.log(`  The default is the avgLow bail. A bail shifts only the REACHED rows, so contenders that reach at`);
   console.log(`  different rates move apart under it — this is a real sensitivity, not a restatement.`);
 
-  console.log(`\n## ONE-STEP LADDER — relist ${LADDER_Z_STEP}z lower for a second ${decisiveH}h window on a miss (Option E headroom)`);
+  console.log(`\n## ONE-STEP LADDER — relist ${LADDER_Z_STEP}z lower for a second ${decisiveH}h window on a miss`);
   for (const l of ladder) console.log(`  ${l.key.padEnd(13)} n=${String(l.n).padStart(5)}  single ${pctf(l.singleNet, 2)} -> ladder ${pctf(l.ladderNet, 2)}  (lift ${pctf(l.lift, 3)})`);
 
-  console.log(`\n## RETIREMENT NOMINATIONS — the pre-registered criterion applied, deployable arm`);
+  console.log(`\n## RETIREMENT NOMINATIONS — the pre-registered criterion applied`);
   for (const r of retirement) {
     const ciTxt = r.ci ? `${pctf(r.ci.point, 3)} [${pctf(r.ci.lo, 3)}, ${pctf(r.ci.hi, 3)}]` : 'no interval';
     console.log(`  ${r.key.padEnd(13)} vs ${r.best}: ${ciTxt} · clear ${r.clear} · same sign in ${r.agreeing}/${r.horizonSigns.length} horizon(s) · era ${JSON.stringify(r.eraSigns)}`);
@@ -795,20 +693,10 @@ async function main() {
       : 'not nominated'}`);
   }
 
-  console.log(`\n## VERDICT — against the criterion pre-registered in this file header`);
-  for (const arm of [v.estimatorArm, v.deployableArm]) {
-    console.log(`  ${arm.key} vs best incumbent (${arm.bestIncumbent}):`);
-    const denom = arm.key === 'askStar' ? sensE.length : sensD.length;
-    if (arm.ci) console.log(`    ${pctf(arm.ci.point, 3)} [${pctf(arm.ci.lo, 3)}, ${pctf(arm.ci.hi, 3)}] over ${arm.ci.items} item(s) · clear of zero ${arm.clearOfZero} · same sign in ${arm.agreeing}/${denom} sensitivity horizon(s) · era signs ${JSON.stringify(arm.eraSigns)}`);
-    else console.log(`    no interval — too few items`);
-    console.log(`    beats incumbents: ${arm.beats} · beats every reference line: ${arm.beatsBaselines}`);
-  }
-  console.log(`  ⇒ ${v.branch}`);
-
   console.log(`\n⚠ REACHED IS NOT FILLED — queue position is invisible in a bucketed aggregate, so every reach rate`);
   console.log(`  here bounds a real offer from ABOVE, and it flatters the HIGH asks most. Origins overlap unless`);
   console.log(`  thinned, and every origin of an item shares one price path, so the effective n is far below the`);
-  console.log(`  row count; read the item counts, not the origin counts. One 92-day era, one update cycle. Every`);
+  console.log(`  row count; read the item counts, not the origin counts. One archive era, one update cycle. Every`);
   console.log(`  contender is a RECONSTRUCTION — the acceptance table above is the only bound on that swap.`);
 }
 
