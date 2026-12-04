@@ -23,7 +23,7 @@
     ".claude/skills/scan/SKILL.md": 28547,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
-    "docs/BACKLOG.md": 12199
+    "docs/BACKLOG.md": 12470
   },
   "allowances": [
     {
@@ -150,6 +150,13 @@
       "from": 11943,
       "to": 12199,
       "reason": "Ben 2026-12-04: add the daily 5m hole-fill chore and the wiki v1->v2 move",
+      "date": "2026-12-04"
+    },
+    {
+      "file": "docs/BACKLOG.md",
+      "from": 12199,
+      "to": 12470,
+      "reason": "Ben 2026-12-04: restore the fuller wording of the hole-fill and v2 lines",
       "date": "2026-12-04"
     }
   ]
