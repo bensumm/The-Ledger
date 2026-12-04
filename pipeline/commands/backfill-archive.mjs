@@ -40,6 +40,13 @@ import { API, jget, sleep } from '../lib/market/marketfetch.mjs';
 
 const GRAIN_STEP = { '1h': 3600, '5m': 300 };   // bucket spacing per grain (mirrors archive.GRAINS)
 
+export const MAX_CONSEC_FAIL = 6;
+export function failureBackoff(consecFails) {
+  if (consecFails <= 0) return { waitMs: 0, stop: false };
+  if (consecFails >= MAX_CONSEC_FAIL) return { waitMs: 0, stop: true };
+  return { waitMs: 1000 * 2 ** consecFails, stop: false };
+}
+
 function parseArgs(argv) {
   const a = { days: 30, grain: '1h', dryRun: false, limit: Infinity, pace: 80 };
   for (let i = 0; i < argv.length; i++) {
@@ -140,7 +147,7 @@ async function main() {
     const est = Math.round((todo.length * (a.pace + 1800)) / 1000 / 60);
     console.log(`\nfetching ${todo.length} bucket(s) oldest-first at ${a.pace}ms pace (~${est} min at the measured ~1.9s/bucket)…`);
 
-    let done = 0;
+    let done = 0, consec = 0, stopped = false;
     for (const w of todo) {
       let resp = null;
       try { resp = await jget(`${API}/${a.grain}?timestamp=${w}`); }
@@ -150,8 +157,15 @@ async function main() {
       if (!resp || !resp.data || !Object.keys(resp.data).length) {
         // Distinguish "the wiki genuinely has no data for this slot" from "the request failed" — the
         // first is a real historical gap we must stop re-requesting, the second is worth a re-run.
-        if (resp && resp.data) empty++; else failed++;
+        if (resp && resp.data) { empty++; consec = 0; }
+        else {
+          failed++; consec++;
+          const b = failureBackoff(consec);
+          if (b.stop) { stopped = true; done++; break; }
+          await sleep(b.waitMs);
+        }
       } else {
+        consec = 0;
         // Trust the API-supplied bucket ts when present (archive invariant 3: store the real key).
         const bts = Number.isFinite(resp.timestamp) ? resp.timestamp : w;
         try { db.append(a.grain, bts, resp.data); filled++; }
@@ -165,6 +179,7 @@ async function main() {
     console.log('');
 
     const after = windows.filter(w => !db.hasBucket(a.grain, w)).length;
+    if (stopped) console.log(`\nSTOPPED after ${MAX_CONSEC_FAIL} consecutive failed requests (backing off the wiki); re-run later.`);
     console.log(`\ndone — filled ${filled}, wiki-empty ${empty}, failed ${failed}${skipped ? `, deferred ${skipped} (--limit)` : ''}`);
     console.log(`coverage now ${windows.length - after}/${windows.length} over the last ${a.days}d`);
     if (failed) console.log('re-run to retry the failed buckets (already-stored ones are skipped).');

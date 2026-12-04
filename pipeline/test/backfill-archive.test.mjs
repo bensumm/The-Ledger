@@ -17,11 +17,13 @@
  *   5. holeRuns: merges CONTIGUOUS missing buckets, splits on a gap, returns ascending — this is what
  *      turns 1012 bare timestamps into a legible 51-run report.
  *   6. holeRuns: tolerates a descending input (the caller filters a descending window list).
+ *   7. failureBackoff: consecutive failed requests back off exponentially and stop the run at the cap,
+ *      so a struggling wiki API is never hit at full pace.
  */
 process.env.TZ = 'UTC';   // pin BEFORE any Date use; every `now` below is injected explicitly too
 
 import assert from 'node:assert/strict';
-import { windowsFor, holeRuns, spanLine } from '../commands/backfill-archive.mjs';
+import { windowsFor, holeRuns, spanLine, failureBackoff, MAX_CONSEC_FAIL } from '../commands/backfill-archive.mjs';
 
 let n = 0;
 function ok(name, fn) { fn(); n++; console.log('  ✓ ' + name); }
@@ -88,6 +90,16 @@ ok('spanLine: states the real depth in days, and says so plainly on a cold grain
   const o = Math.floor(Date.UTC(2026, 4, 29, 3, 0, 0) / 1000), nw = o + 10 * 86400 + 12 * HOUR;
   assert.equal(spanLine('1h', o, nw, 252), 'span /1h: 2026-05-29T03:00:00Z → 2026-06-08T15:00:00Z (10.5d) · 252 bucket(s) stored');
   assert.match(spanLine('5m', null, null, 0), /empty/);
+});
+
+// ── 7. failureBackoff: courtesy to the wiki ────────────────────────────────────────────────────
+ok('failureBackoff: no wait before any failure; 2s, 4s, 8s… then STOP at the cap', () => {
+  assert.deepEqual(failureBackoff(0), { waitMs: 0, stop: false });
+  assert.deepEqual(failureBackoff(1), { waitMs: 2000, stop: false });
+  assert.deepEqual(failureBackoff(2), { waitMs: 4000, stop: false });
+  for (let k = 1; k < MAX_CONSEC_FAIL; k++) assert.equal(failureBackoff(k).stop, false, `failure ${k} keeps going`);
+  assert.equal(failureBackoff(MAX_CONSEC_FAIL).stop, true, 'the cap stops the run');
+  assert.ok(failureBackoff(MAX_CONSEC_FAIL - 1).waitMs <= 60000, 'the longest wait stays under a minute');
 });
 
 console.log(`All ${n} checks passed.`);

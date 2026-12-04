@@ -29,6 +29,8 @@
 - SC5 delete `--admission legacy` (unified is the default).
 - Capital-conditioned fetch reserves (fixed slot counts bypass the capital-aware rank).
 - Guards derive scope from a registry, refuse a zero-length read, and report their own count.
+- Daily 5m hole-fill (Ben 12-04): `backfill-archive.mjs --grain 5m --days 1` in `chores.mjs`, so holes never again need a 16k-request repair. S
+- Wiki API v1 → v2 (Ben 12-04; v1 "may be removed"): both `marketfetch` files; check v2's decimal averages. M
 
 ## Ideas (each needs a decision it would change before it becomes a plan)
 

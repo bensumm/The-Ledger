@@ -23,7 +23,7 @@
     ".claude/skills/scan/SKILL.md": 28547,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
-    "docs/BACKLOG.md": 11943
+    "docs/BACKLOG.md": 12199
   },
   "allowances": [
     {
@@ -143,6 +143,13 @@
       "from": 28543,
       "to": 28547,
       "reason": "Ben 2026-12-04: BT22",
+      "date": "2026-12-04"
+    },
+    {
+      "file": "docs/BACKLOG.md",
+      "from": 11943,
+      "to": 12199,
+      "reason": "Ben 2026-12-04: add the daily 5m hole-fill chore and the wiki v1->v2 move",
       "date": "2026-12-04"
     }
   ]

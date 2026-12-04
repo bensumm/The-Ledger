@@ -8,6 +8,14 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-04 — `backfill-archive.mjs` backs off the wiki on failed requests (no APP_VERSION bump: pipeline-only)
+
+The wiki publishes no rate limit but asks for reasonable use. A failed request used to be counted and the next one
+sent at full pace, so an outage would have kept getting hit about once a second. Consecutive failures now wait 2s, 4s,
+8s, 16s and 32s (`failureBackoff`), and the sixth stops the run with a re-run note. A success or a genuinely empty slot
+resets the count. Ran on a simulated outage (a preloaded rejecting `fetch`): the waits and the stop matched.
+`backfill-archive.test.mjs` pins the schedule. A daily 5m hole-fill chore and the v1 → v2 API move went to BACKLOG.
+
 ## 2026-12-04 — BT22: an own offer's print is not market behaviour (encoded, no provisional) (no APP_VERSION bump: pipeline-only)
 
 Ben's resting bid is often the top bid and his resting ask the lowest ask, so the live instasell or instabuy prints
