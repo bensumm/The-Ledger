@@ -38,14 +38,13 @@ ok('ownFillDeltas: a fill that beat its price crossed (sells grossed up from net
   const M = [B(1000, 8, 'complete', 2, 200), B(2000, 8, 'complete', 3, 300)];
   assert.deepEqual(ownFillDeltas(7, M).map(o => [o.at, o.from, o.qty]), [[900, 900, 2], [1800, 1800, 3]]);
 });
-ok('subtractOwn: a crossed fill comes off the other side; the spill skips buckets priced where the fill could not print', () => {
+ok('subtractOwn: a crossed fill comes off the other side; the spill is by time only', () => {
   const m5 = [0, 300, 600].map((t, i) => ({ timestamp: t, lowPriceVolume: 10, highPriceVolume: 10, avgLowPrice: [99, 110, 100][i], avgHighPrice: [120, 105, 101][i] }));
   const x = subtractOwn(m5, { buy: [{ at: 600, from: 600, qty: 4, price: 100, crossed: true }] });
   assert.deepEqual(x.map(b => [b.lowPriceVolume, b.highPriceVolume]), [[10, 10], [10, 10], [10, 6]], 'a crossing buy thins the instabuy side');
   const y = subtractOwn(m5, { buy: [{ at: 600, from: 0, qty: 15, price: 100 }] });
-  assert.deepEqual(y.map(b => b.lowPriceVolume), [5, 10, 0], 'spill skips the 110 bucket (a 100 bid cannot print there) and takes 99');
-  const z = subtractOwn(m5, { sell: [{ at: 600, from: 0, qty: 15, price: 104 }] });
-  assert.deepEqual(z.map(b => b.highPriceVolume), [10, 5, 0], 'a 104 ask spills into the 105 bucket and stops when absorbed');
-  assert.deepEqual(subtractOwn(m5, { sell: [{ at: 600, from: 0, qty: 30, price: 106 }] }).map(b => b.highPriceVolume), [0, 10, 0], 'a 106 ask skips 105, takes 120');
+  assert.deepEqual(y.map(b => b.lowPriceVolume), [10, 5, 0], 'the spill drains the next bucket back whatever its average price');
+  const s = subtractOwn(m5, { sell: [{ at: 600, from: 600, qty: 3, price: 100, crossed: true }] });
+  assert.deepEqual(s.map(b => [b.lowPriceVolume, b.highPriceVolume]), [[10, 10], [10, 10], [7, 10]], 'a crossing sell thins the instasell side');
 });
 console.log(`levelvol: ${pass} passed`);

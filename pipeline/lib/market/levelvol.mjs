@@ -88,18 +88,17 @@ export function ownFillDeltas(itemId, events, type = 'buy') {
 }
 
 // A resting buy or a crossing sell prints as instasell (low) volume; a resting sell or a crossing buy as instabuy (high).
-// What the logged bucket cannot absorb spills back toward `from`, only into buckets whose price that fill could print at.
+// What the logged bucket cannot absorb spills back toward `from` (a bucket's average price cannot say where a fill printed).
 export function subtractOwn(m5, { buy = [], sell = [] } = {}) {
-  const rule = (list, crossed, key, atOrUnder) => list.filter(o => !!o.crossed === crossed).map(o => ({ ...o, key, atOrUnder }));
-  const low = [...rule(buy, false, 'avgLowPrice', true), ...rule(sell, true, 'avgLowPrice', false)].sort((a, b) => a.at - b.at);
-  const high = [...rule(sell, false, 'avgHighPrice', false), ...rule(buy, true, 'avgHighPrice', true)].sort((a, b) => a.at - b.at);
+  const side = (list, crossed) => list.filter(o => !!o.crossed === crossed);
+  const low = [...side(buy, false), ...side(sell, true)].sort((a, b) => a.at - b.at);
+  const high = [...side(sell, false), ...side(buy, true)].sort((a, b) => a.at - b.at);
   const take = (rows, vkey, own) => {
-    const v = new Map(rows.map(b => [b.timestamp, b[vkey] || 0])), byT = new Map(rows.map(b => [b.timestamp, b]));
-    const fits = (o, b) => !fin(o.price) || !fin(b[o.key]) || (o.atOrUnder ? b[o.key] <= o.price : b[o.key] >= o.price);
+    const v = new Map(rows.map(b => [b.timestamp, b[vkey] || 0]));
     for (const o of own) {
       let left = o.qty;
       for (let t = o.at; left > 0 && t >= o.from; t -= 300) {
-        if (!v.has(t) || (t !== o.at && !fits(o, byT.get(t)))) continue;
+        if (!v.has(t)) continue;
         const x = Math.min(left, v.get(t)); v.set(t, v.get(t) - x); left -= x;
       }
     }

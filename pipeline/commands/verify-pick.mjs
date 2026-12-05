@@ -288,7 +288,7 @@ export function fieldsFrom({ itemId = null, name, bid, ask, niche = null, trio, 
   return {
     itemId, name, bid, ask, niche, bond, own: latest && book ? ownOfferPrint(itemId, { low: latest.low, high: latest.high }, book, +now) : null, base: isBigTicketUnit(bid) ? baseRange(deep, latest) : null, be: breakEven(bid), net: netMargin(bid, ask), maxBuy: trio?.exit?.maxBuy, live, fold: trio?.fold ?? null, limit, seriesCachedAgeMs: trio?.seriesCachedAgeMs ?? null,
     trail24: series?.length ? trailLow24(series, now) : null,
-    trailSized: series?.length ? atBand(trailSized(subtractOwn(m5, { buy: ownFillDeltas(itemId, ownEvents ?? book?.events) }), { trail: trailLow24(series, now), size: trailSize ?? limit?.remaining, endSec: Math.floor(+now / 300000) * 300 }), bid, trailLow24(series, now)) : null,
+    trailSized: series?.length ? atBand(trailSized(subtractOwn(m5, { buy: ownFillDeltas(itemId, ownEvents ?? book?.events), sell: ownFillDeltas(itemId, ownEvents ?? book?.events, 'sell') }), { trail: trailLow24(series, now), size: trailSize ?? limit?.remaining, endSec: Math.floor(+now / 300000) * 300 }), bid, trailLow24(series, now)) : null,
     track: st ? formatFloorCeiling(floorCeilingTrack(st.days, { forming: st.forming }), fmt) : null,
     day: st && { bid: dayLeg('bid', bid), ask: dayLeg('ask', ask), todayLow: st.forming?.low ?? null },
     peak: trio ? { resolved: trio.window?.resolvedFrom === 'peak', window: trio.window, level: pk?.level, gap: pk?.user?.gap ?? null, rarelyPrints: trio.exit?.rarelyPrints,

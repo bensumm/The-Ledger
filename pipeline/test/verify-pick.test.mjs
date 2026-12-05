@@ -328,4 +328,13 @@ ok('trailSized: own fills come off the bucket they landed in, so they never coun
   assert.equal(trailSized(subtractOwn(m5, { buy: [o(12, 10, 16)] }), { trail: 100, size: 10, endSec: end }).bid, 104, 'a fill logged at login spills back to where it filled (101, 15h ago)');
   assert.equal(trailSized(subtractOwn(m5, { buy: [o(12, 10, 14)] }), { trail: 100, size: 10, endSec: end }).bid, 103, 'but never before the previous log line of the slot');
 });
+ok('fieldsFrom: a crossed own sell (a dump into bids) never counts as trail cover', () => {
+  const now = new Date(Date.UTC(2026, 11, 5, 12, 30)), e0 = Math.floor(Date.UTC(2026, 11, 5, 12) / 1000);
+  const m5 = [2, 3, 4, 5].map(h => ({ timestamp: e0 - h * 3600, avgLowPrice: 990 + h, lowPriceVolume: 10 }));
+  const ser = [{ timestamp: e0 - 3600, avgLowPrice: 980 }];
+  const dump = [{ ts: e0 - 2 * 3600 - 60, slot: 1, type: 'sell', state: 'placed', itemId: 1, price: 900, qty: 10, filled: 0, spent: 0 }, { ts: e0 - 2 * 3600, slot: 1, type: 'sell', state: 'complete', itemId: 1, price: 900, qty: 10, filled: 10, spent: 9920 }];
+  const at = ownEvents => fieldsFrom({ itemId: 1, name: 'x', bid: 2000, ask: 2100, series: ser, m5, trailSize: 10, ownEvents, now }).trailSized;
+  assert.equal(at([]).bid, 995, 'cover (3 × 10 net of the heaviest hour) reached at 995 with all four hours');
+  assert.equal(at(dump).bid, null, 'the dumped 10 come off the 992 bucket, so 24h no longer covers it');
+});
 console.log(`verify-pick: ${pass} passed`);

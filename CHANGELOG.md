@@ -12,9 +12,10 @@ For anything older or not captured here, the commit history + `git show <sha>` i
 
 `mergeM5` (archive 5m + live tail) and the own-fill deltas move to `levelvol.mjs`; new `subtractOwn` takes own buys off
 the instasell volume and own sells off the instabuy volume, spilling a logged-out fill back to its slot's previous log
-line (only into buckets priced where that fill could print; the bound is the slot's last line for any item). A fill
-that beat its own price crossed the spread and comes off the other side (an at-touch cross stays invisible). Manual
-lines are one trade each. verify-pick's trail column calls it (output identical on five live items); validate-item now excludes own fills on
+line for any item, by time only (a bucket's average price cannot say where a fill printed: a price filter rejected the
+right bucket 30-40% of the time and was dropped). A fill that beat its own price crossed the spread and comes off the
+other side (an at-touch cross stays invisible). Manual lines are one trade each. verify-pick's trail column subtracts
+both sides (output identical on five live items, frozen data, re-measured after the review fixes); validate-item now excludes own fills on
 both legs, so an item you traded reads slightly thinner (Vial: dip floor covered 2/8 blocks, was 3/8).
 
 ## 2026-12-04 — SZF1: volume-at-level helpers move to levelvol.mjs (no behaviour change)

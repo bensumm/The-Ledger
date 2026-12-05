@@ -50,8 +50,8 @@ it; none keeps a private copy.
   them. No behaviour change. Files: `levelvol.mjs` (new), `validate-item.mjs`, its test, new `levelvol.test.mjs`.
   Verify: `validate-item` stdout byte-identical on a fixture series before/after; dead-export and import guards green.
 - **SZF2 — the data the frontier needs.** `levelvol.mjs` gains an 8-day 5m series per item: archive 5m plus the live
-  5m tail, deduped by timestamp (`mergeM5`), with own fills subtracted (`ownFillDeltas` + `subtractOwn`: buys off the low
-  side, sells off the high side, logged-out fills spilled back).
+  5m tail, deduped by timestamp (`mergeM5`), with own fills subtracted (`ownFillDeltas` + `subtractOwn`: resting buys and
+  crossed sells off the low side, resting sells and crossed buys off the high side, logged-out fills spilled back by time).
   Files: `levelvol.mjs`, `verify-pick.mjs` (import back), tests. Verify: fixture with an archive/live overlap counts each
   bucket once; own-fill tests move unchanged and pass; a live read on one liquid item and one big ticket.
 - **SZF3 — trail column onto the frontier.** Trail bid = max(trail24, `frontier(blocks, size, 6).bid`), capped at the band
