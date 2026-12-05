@@ -8,6 +8,12 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-04 — verify-pick prints the trailing-24h bid beside the band bid (no APP_VERSION bump: pipeline-only)
+
+Every verify line now carries `trail24 X→Y ±net`: the min avgLow of the 24 completed hours before now (EPL2e's trail24
+arm) and the net at that bid. The verify row logs it as `trail24`. Inform-only (Ben 2026-12-04: "just print both bids");
+provisional `bid-trail-premium`, decided by EPL2e.
+
 ## 2026-12-04 — EPL2e scorer `join-trail-bid.mjs`, frozen blind (no APP_VERSION bump: pipeline-only)
 
 The registered test of a bid at the trailing-24h low against EPL2's band bid, on items under 1m (Ben's ruling; the

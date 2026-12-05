@@ -186,9 +186,16 @@ const baseToken = b => {
   return [`base ${b.n}d live p${fin(b.pos) ? Math.round(b.pos * 100) : '—'} ${a === lo ? '↗' : '↘'} ${fmt(a[0])} (${md(a[1])}) → ${fmt(z[0])} (${md(z[1])})`];
 };
 const SHOWN = { FAIL: 'NOT NOW' };
+export function trailLow24(series, now = new Date()) {
+  const end = Math.floor(+now / 1000 / 3600) * 3600;
+  let low = null;
+  for (const b of series || []) if (b.timestamp >= end - 24 * 3600 && b.timestamp < end && fin(b.avgLowPrice) && (low == null || b.avgLowPrice < low)) low = b.avgLowPrice;
+  return low;
+}
+const trailToken = f => (fin(f.trail24) ? [`trail24 ${fmt(f.trail24)}→${fmt(f.ask)} ${signed(netMargin(f.trail24, f.ask))}`] : []);
 export function formatLine(f, j) {
   const left = fin(f.limit?.remaining) ? `${fmt(f.limit.remaining)} left` : 'limit left —';
-  return [`${SHOWN[j.status] ?? j.status} ${f.name} ${fmt(f.bid)}→${fmt(f.ask)} ${signed(f.net)} BE ${fmt(f.be)}`,
+  return [`${SHOWN[j.status] ?? j.status} ${f.name} ${fmt(f.bid)}→${fmt(f.ask)} ${signed(f.net)} BE ${fmt(f.be)}`, ...trailToken(f),
     `reach bid ${reach(f.day?.bid)} ask ${reach(f.day?.ask)} (peak ask ${reach(f.peak?.ask)})`, left, ...baseToken(f.base), ...(f.seriesCachedAgeMs == null ? [] : [cachedAgeToken(f.seriesCachedAgeMs)]),
     ...j.fails, ...(j.warns.length ? ['warn: ' + j.warns.join('; ')] : []), ...(j.unknowns.length ? ['unknown: ' + j.unknowns.join('; ')] : [])].join(' · ');
 }
@@ -223,7 +230,7 @@ export function verifyEntry(f, j, { ownOffers = null } = {}) {
     peak: pk ? { resolved: !!pk.resolved, window: pk.resolved ? [pk.window.start, pk.window.end] : null, level: pk.level ?? null, gap: pk.gap ?? null,
       rarelyPrints: pk.rarelyPrints ?? null, bid: legRow(pk.bid), ask: legRow(pk.ask) } : null,
     fold: f.fold ? { estSell: f.fold.estSell ?? null, listAt: fin(f.fold.estSellForward) ? Math.round(f.fold.estSellForward) : null } : null,
-    limitLeft: f.limit?.remaining ?? null,
+    limitLeft: f.limit?.remaining ?? null, trail24: f.trail24 ?? null,
     decay: f.decay ? { fracs: f.decay.perDay.map(d => fin(d.frac) ? Math.round(d.frac * 1000) / 1000 : null), decaying: f.decay.decaying } : null,
     fade: f.fade ? { trigger: f.fade.trigger, hours: f.fade.hours } : null,
     ...(ownOffers ? { ownOffers } : {}),
@@ -255,6 +262,7 @@ export function fieldsFrom({ itemId = null, name, bid, ask, niche = null, trio, 
   const pk = trio?.windowScored?.peak;
   return {
     itemId, name, bid, ask, niche, bond, own: latest && book ? ownOfferPrint(itemId, { low: latest.low, high: latest.high }, book, +now) : null, base: isBigTicketUnit(bid) ? baseRange(deep, latest) : null, be: breakEven(bid), net: netMargin(bid, ask), maxBuy: trio?.exit?.maxBuy, live, fold: trio?.fold ?? null, limit, seriesCachedAgeMs: trio?.seriesCachedAgeMs ?? null,
+    trail24: series?.length ? trailLow24(series, now) : null,
     track: st ? formatFloorCeiling(floorCeilingTrack(st.days, { forming: st.forming }), fmt) : null,
     day: st && { bid: dayLeg('bid', bid), ask: dayLeg('ask', ask), todayLow: st.forming?.low ?? null },
     peak: trio ? { resolved: trio.window?.resolvedFrom === 'peak', window: trio.window, level: pk?.level, gap: pk?.user?.gap ?? null, rarelyPrints: trio.exit?.rarelyPrints,

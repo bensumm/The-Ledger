@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { parsePick, judge, formatLine, formatWhy, fieldsFrom, RULES, noLivePrint, askNeverReached, staleLivePrint, sellEarlyTrigger, bidPullingAway, foldUnderBreakEven,
+import { trailLow24, parsePick, judge, formatLine, formatWhy, fieldsFrom, RULES, noLivePrint, askNeverReached, staleLivePrint, sellEarlyTrigger, bidPullingAway, foldUnderBreakEven,
   fadingBidAboveTodaysLow, askRarelyReached, noMarginAfterTax, bidAboveMaxBuy, askAbovePeakLevel, staleReach, bidNotTouched, buyLimitSpent, peakWindowMissing, bondFee, noListedLimit, trioArgs, nicheUnfolded, WARN_RULES, dumpRefusal, scanCandidates, scanReport, mapLimit, verifyEntry, ownOffersOn } from '../commands/verify-pick.mjs';
 import { breakEven, maxBuyForExit, QUICK_FRESH_MIN } from '../../js/quotecore.js';
 import { netMargin } from '../../js/money-math.js';
@@ -267,4 +267,13 @@ for (const a of [[], ['Soul rune'], ['Soul rune@371:395', 'junk'], ['--why'], ['
     const r = spawnSync(process.execPath, [CLI, ...a], { encoding: 'utf8' });
     assert.equal(r.status, 1); assert.match(r.stderr, /usage/);
   });
+ok('trail24: the min avgLow of the 24 completed hours before now, printed beside the bid with its net', () => {
+  const now = new Date(Date.UTC(2026, 11, 5, 12, 30)), end = Date.UTC(2026, 11, 5, 12) / 1000;
+  const ser = [{ timestamp: end - 25 * 3600, avgLowPrice: 900 }, { timestamp: end - 24 * 3600, avgLowPrice: 980 }, { timestamp: end - 3600, avgLowPrice: 990 }, { timestamp: end, avgLowPrice: 950 }, { timestamp: end - 7200, avgLowPrice: null }];
+  assert.equal(trailLow24(ser, now), 980, 'the hour 25h back and the forming hour are outside; a null low is skipped');
+  assert.equal(trailLow24([], now), null);
+  const line = formatLine({ name: 'x', bid: 1000, ask: 1100, net: 78, be: 1021, trail24: 980 }, judge({ name: 'x', bid: 1000, ask: 1100 }));
+  assert.ok(line.includes(`trail24 980→1,100 +${netMargin(980, 1100)} ·`), line);
+  assert.ok(!formatLine({ name: 'x', bid: 1, ask: 2 }, judge({ name: 'x', bid: 1, ask: 2 })).includes('trail24'), 'no series → no token');
+});
 console.log(`verify-pick: ${pass} passed`);

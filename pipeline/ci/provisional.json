@@ -162,5 +162,13 @@
     "files": [
       "pipeline/commands/join-trail-bid.mjs"
     ]
+  },
+  {
+    "id": "bid-trail-premium",
+    "decideBy": "2027-02-28",
+    "passTest": "EPL2e (join-trail-bid.mjs) decides it: WIN keeps the trail24 token on verify-pick lines and reopens EPL3; NULL deletes the token; FILL-FRAGILE or not yet run leaves it to this date, then Ben decides",
+    "files": [
+      "pipeline/commands/verify-pick.mjs"
+    ]
   }
 ]
