@@ -11,7 +11,9 @@ For anything older or not captured here, the commit history + `git show <sha>` i
 ## 2026-12-04 — verify-pick prints the trailing-24h bid beside the band bid (no APP_VERSION bump: pipeline-only)
 
 Every verify line now carries `trail24 X→Y ±net`: the min avgLow of the 24 completed hours before now (EPL2e's trail24
-arm) and the net at that bid. The verify row logs it as `trail24`. Inform-only (Ben 2026-12-04: "just print both bids");
+arm) and the net at that bid. The verify row logs it as `trail24`. `--scan` ends with a side-by-side top-8 by gp per window
+(net/u × the scan's units) at each bid, so the items each bid brings to the top are visible; the official order is
+unchanged. Inform-only (Ben 2026-12-04: "just print both bids");
 provisional `bid-trail-premium`, decided by EPL2e.
 
 ## 2026-12-04 — EPL2e scorer `join-trail-bid.mjs`, frozen blind (no APP_VERSION bump: pipeline-only)

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { trailLow24, parsePick, judge, formatLine, formatWhy, fieldsFrom, RULES, noLivePrint, askNeverReached, staleLivePrint, sellEarlyTrigger, bidPullingAway, foldUnderBreakEven,
+import { trailLow24, bidOrders, parsePick, judge, formatLine, formatWhy, fieldsFrom, RULES, noLivePrint, askNeverReached, staleLivePrint, sellEarlyTrigger, bidPullingAway, foldUnderBreakEven,
   fadingBidAboveTodaysLow, askRarelyReached, noMarginAfterTax, bidAboveMaxBuy, askAbovePeakLevel, staleReach, bidNotTouched, buyLimitSpent, peakWindowMissing, bondFee, noListedLimit, trioArgs, nicheUnfolded, WARN_RULES, dumpRefusal, scanCandidates, scanReport, mapLimit, verifyEntry, ownOffersOn } from '../commands/verify-pick.mjs';
 import { breakEven, maxBuyForExit, QUICK_FRESH_MIN } from '../../js/quotecore.js';
 import { netMargin } from '../../js/money-math.js';
@@ -247,7 +247,8 @@ ok('--scan report: clean PASS, PASS ⚠, then one tally line; --all adds the FAI
   const rs = [res({ maxBuy: 999, name: 'F1' }), res({ peak: peak({ gap: 5, level: 1095 }), name: 'W' }), res({ limit: null, name: 'U' }), res({ name: 'P' }, { grade: null, mode: 'band' }), res({ maxBuy: null, net: 0, name: 'F2' })];
   const out = scanReport(rs);
   assert.match(out[0], /^PASS P .* · band —$/); assert.match(out[1], /^PASS ⚠ W .*warn: .* · churn B$/);
-  assert.equal(out[2], 'NOT NOW 2: bid above max buy 1, no margin after tax 1 · UNKNOWN 1: U'); assert.equal(out.length, 3);
+  assert.equal(out[2], 'NOT NOW 2: bid above max buy 1, no margin after tax 1 · UNKNOWN 1: U');
+  assert.deepEqual(out.slice(3), bidOrders(rs), 'the bid-order block closes the report');
   assert.equal(scanReport(rs, { all: true }).filter(l => /^NOT NOW F/.test(l)).length, 2);
 });
 ok('--scan says so when nothing passes', () => {
@@ -275,5 +276,13 @@ ok('trail24: the min avgLow of the 24 completed hours before now, printed beside
   const line = formatLine({ name: 'x', bid: 1000, ask: 1100, net: 78, be: 1021, trail24: 980 }, judge({ name: 'x', bid: 1000, ask: 1100 }));
   assert.ok(line.includes(`trail24 980→1,100 +${netMargin(980, 1100)} ·`), line);
   assert.ok(!formatLine({ name: 'x', bid: 1, ask: 2 }, judge({ name: 'x', bid: 1, ask: 2 })).includes('trail24'), 'no series → no token');
+});
+ok('bidOrders: the top by gp/window at each bid, side by side, tagged with status', () => {
+  const r = (name, net, trail24, units, status = 'PASS') => ({ row: { units }, f: { name, net, ask: 1100, trail24 }, j: { status } });
+  const lines = bidOrders([r('A', 50, 1060, 100), r('B', 40, 900, 100, 'FAIL'), r('C', 60, null, 10), r('D', 99, 900, null)]);
+  assert.equal(lines.length, 4);
+  assert.ok(lines[1].startsWith('  1. A +5,000 (PASS) | B +') && lines[1].includes('(NOT NOW)'), lines[1]);
+  assert.ok(lines[3].startsWith('  3. C +600 (PASS) | ') && lines[3].endsWith('| '), 'no trail24 → absent from the trail column; no units → absent from both');
+  assert.deepEqual(bidOrders([r('D', 99, 900, null)]), []);
 });
 console.log(`verify-pick: ${pass} passed`);

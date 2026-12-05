@@ -335,6 +335,16 @@ const ruleWords = r => r.name.replace(/([A-Z])/g, ' $1').toLowerCase();
 const leadingReason = f => ruleWords(RULES.find(r => !WARN_RULES.has(r) && r(f).fail));
 
 // results: [{ row, f, j }]
+export function bidOrders(results, k = 8) {
+  const tag = j => SHOWN[j.status] ?? j.status, rows = results.filter(x => fin(x.row?.units) && x.row.units > 0);
+  const by = gp => rows.map(x => ({ x, gp: gp(x) })).filter(r => fin(r.gp)).sort((a, b) => b.gp - a.gp).slice(0, k);
+  const band = by(({ f, row }) => f.net * row.units), trail = by(({ f, row }) => (fin(f.trail24) ? netMargin(f.trail24, f.ask) * row.units : null));
+  if (!band.length) return [];
+  const cell = r => (r ? `${r.x.f.name} ${signed(r.gp)} (${tag(r.x.j)})` : '');
+  return ['top by gp/window — band bid | trail24 bid (descriptive; the official order stays the band bid)',
+    ...Array.from({ length: Math.max(band.length, trail.length) }, (_, i) => `  ${i + 1}. ${cell(band[i])} | ${cell(trail[i])}`)];
+}
+
 export function scanReport(results, { all = false, why = false } = {}) {
   const of = s => results.filter(x => x.j.status === s);
   const passes = of('PASS'), fails = of('FAIL'), unknowns = of('UNKNOWN');
@@ -347,6 +357,7 @@ export function scanReport(results, { all = false, why = false } = {}) {
     ...passes.filter(x => !x.j.warns.length).flatMap(line), ...passes.filter(x => x.j.warns.length).flatMap(line),
     `${SHOWN.FAIL} ${fails.length}${tally ? ': ' + tally : ''} · UNKNOWN ${unknowns.length}${unknowns.length ? ': ' + unknowns.map(x => x.f.name).join(', ') : ''}`,
     ...(all ? fails.flatMap(line) : []),
+    ...bidOrders(results),
   ];
 }
 
