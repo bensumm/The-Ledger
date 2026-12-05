@@ -1,8 +1,8 @@
 {
   "plans": 5,
   "docs": {
-    "CLAUDE.md": 18221,
-    "README.md": 76269,
+    "CLAUDE.md": 18357,
+    "README.md": 76509,
     "PLAN.md": 6064,
     "pipeline/MONITORING.md": 63939,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -158,6 +158,20 @@
       "to": 12470,
       "reason": "Ben 2026-12-04: restore the fuller wording of the hole-fill and v2 lines",
       "date": "2026-12-04"
+    },
+    {
+      "file": "CLAUDE.md",
+      "from": 18221,
+      "to": 18357,
+      "reason": "SCP2 join-verify-outcomes ask row (Ben approved 2026-12-04)",
+      "date": "2026-12-05"
+    },
+    {
+      "file": "README.md",
+      "from": 76269,
+      "to": 76509,
+      "reason": "SCP2 join-verify-outcomes registry + test entries (Ben approved 2026-12-04)",
+      "date": "2026-12-05"
     }
   ]
 }

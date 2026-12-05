@@ -138,5 +138,13 @@
       "pipeline/lib/market/hourly-lmh.mjs",
       "js/windowread.mjs"
     ]
+  },
+  {
+    "id": "join-verify-outcomes",
+    "decideBy": "2027-02-28",
+    "passTest": "SCP2 (join-verify-outcomes.mjs) is run from a worktree at its FROZEN-AT (with --db, --model, --ledger and --archive-dir from the main checkout) once rows have their 72h tail (last scorable row about 2027-02-25); its verdict lines drive SCP3 and decide the verify-pick and ask-reach-decay entries; if it has not run, Ben decides",
+    "files": [
+      "pipeline/commands/join-verify-outcomes.mjs"
+    ]
   }
 ]

@@ -8,6 +8,14 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-04 — SCP2 scorer `join-verify-outcomes.mjs`, frozen blind (no APP_VERSION bump: pipeline-only)
+
+The registered test for PLAN-SCAN-PRECISION: it scores verify-pick's logged verdicts against what each pick then did
+on the 1h archive, at 2/6/24/72h. Max-hour fill is primary, with strict and EF1 as bounds (R-SCP-1 amended pre-data:
+EF1 over-filled Ben's real offers). The cells, the verdicts and a decision table for SCP3 are fixed in its header.
+Built and self-tested on synthetic data only; it runs from a worktree at its `FROZEN-AT` once the rows have their 72h
+tail (provisional `join-verify-outcomes`, decide by 2027-02-28).
+
 ## 2026-12-04 — `backfill-archive.mjs` backs off the wiki on failed requests (no APP_VERSION bump: pipeline-only)
 
 The wiki publishes no rate limit but asks for reasonable use. A failed request used to be counted and the next one

@@ -55,8 +55,14 @@ bid's 69%, with no edge. One deep fill does not overturn a rate (brief item 4).
 
 - R-SCP-1 (horizons ruled by Ben 2026-12-03): a pitched pick is scored at 2h, 6h, 24h and 72h after the verdict:
   did the bid fill by each, then did the ask, and the pair's net after tax. Ben's offers rarely stay up past 6h,
-  so the short horizons carry the bid read and 72h mostly serves big-ticket exits. The fill rule is the EPL2d model
-  through `expectedfill.mjs`, with touch as a labelled sensitivity. The 72h tail sets the last scorable row.
+  so the short horizons carry the bid read and 72h mostly serves big-ticket exits. The 72h tail sets the last
+  scorable row.
+  - **Fill rule, amended pre-data 2026-12-04 (accepted by Ben 2026-12-04).** Before: the EPL2d model through
+    `expectedfill.mjs`. Now: max-hour on the EPL2d cell (the running max of each hour's fill chance) is the primary,
+    with strict and EF1 as bounds.
+  - Why: on 1,048 of Ben's real offers EF1 over-predicted fills, worse with exposure (78% vs 48% on 8–24h rests),
+    while max-hour was close to calibrated (PLAN-ENTRY-PLACEMENT, EPL2e's fill-model note).
+  - A separation whose sign flips under either bound is FILL-FRAGILE.
 - R-SCP-2: Ben writes "the owner's fail list" (SCP0); the seed is the current gating rules.
 - R-SCP-3: no new gate ships without a measured gain; a rule or note that separates nothing is deleted.
 - R-SCP-4: BT22 (own-offer prints) lands first; rows it flags are excluded from SCP2's scoring.
@@ -87,7 +93,7 @@ profile is consumed; price labels go where the quote line is built.
 - **SCP4 — the quote names its price.** "not profitably buyable now" and `dwell FILL-NOW` say they judge the
   live price (`at live 6.5k`), so a PASS at a patient bid no longer reads as contradicted. Text only: an encoded
   fix, no provisional. Files: `quote-items.mjs`, `emit.mjs`, their tests.
-- **SCP2 — the scorer** (pre-registered and frozen blind on synthetic data, before it sees any real row). Forward
+- **SCP2 — the scorer** (BUILT 2026-12-04: `join-verify-outcomes.mjs`, frozen at its `FROZEN-AT`; pre-registered and frozen blind on synthetic data, before it sees any real row). Forward
   on SCP1's rows: the pace rules (`sellEarlyTrigger`, `bidPullingAway`, `fadingBidAboveTodaysLow`) need `/latest`
   prints and cannot be replayed from the archive; the rest only if `frozen-market.mjs` reproduces the trio. Cluster
   unit item-day (`cluster-ci.mjs`); a 72h outcome tail means the last scorable row is ~3 days before the deadline.
