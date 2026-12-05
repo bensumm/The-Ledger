@@ -1,6 +1,6 @@
 # PLAN-SIZE-FRONTIER — size from what the market trades at your price
 
-Status: drafted 2026-12-04, not started; `validate-item.mjs` landed in ba5f472, so SZF1 is unblocked.
+Status: SZF1 shipped 7c1c6ee; SZF2 in progress (2026-12-05).
 
 ## Context / diagnosis
 
@@ -49,7 +49,8 @@ it; none keeps a private copy.
   them. No behaviour change. Files: `levelvol.mjs` (new), `validate-item.mjs`, its test, new `levelvol.test.mjs`.
   Verify: `validate-item` stdout byte-identical on a fixture series before/after; dead-export and import guards green.
 - **SZF2 — the data the frontier needs.** `levelvol.mjs` gains an 8-day 5m series per item: archive 5m plus the live
-  5m tail, deduped by timestamp, with own buy fills subtracted (`ownBuyDeltas` and its spill move here from verify-pick).
+  5m tail, deduped by timestamp (`mergeM5`), with own fills subtracted (`ownFillDeltas` + `subtractOwn`: buys off the low
+  side, sells off the high side, logged-out fills spilled back).
   Files: `levelvol.mjs`, `verify-pick.mjs` (import back), tests. Verify: fixture with an archive/live overlap counts each
   bucket once; own-fill tests move unchanged and pass; a live read on one liquid item and one big ticket.
 - **SZF3 — trail column onto the frontier.** Trail bid = max(trail24, `frontier(blocks, size, 6).bid`), capped at the band

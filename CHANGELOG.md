@@ -8,6 +8,13 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-05 — SZF2: one own-fill exclusion for every volume-at-level read
+
+`mergeM5` (archive 5m + live tail) and the own-fill deltas move to `levelvol.mjs`; new `subtractOwn` takes own buys off
+the instasell volume and own sells off the instabuy volume, spilling a logged-out fill back to its slot's previous log
+line. verify-pick's trail column calls it (output identical on five live items); validate-item now excludes own fills on
+both legs, so an item you traded reads slightly thinner (Vial: dip floor covered 2/8 blocks, was 3/8).
+
 ## 2026-12-04 — SZF1: volume-at-level helpers move to levelvol.mjs (no behaviour change)
 
 `rollingBlocks`, `unitsAt`, `kOfN`, `sizeLevel`, `frontier`, `timeToFill` and their constants move from `validate-item.mjs`

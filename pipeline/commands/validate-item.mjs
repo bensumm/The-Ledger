@@ -12,7 +12,7 @@ import { fieldsFrom, judge, RULES, WARN_RULES, SHOWN, runTrio, readLog, readPrin
 import { windowStats, floorCeilingTrack, reachMarginTrigger } from '../../js/windowread.mjs';
 import { breakEven, isBigTicketUnit, grossFromNet } from '../../js/quotecore.js';
 import { netMargin, isBond } from '../../js/money-math.js';
-import { BLOCKS, FILL_K, TTF_CAP_H, rollingBlocks, unitsAt, kOfN, timeToFill, sizeLevel, frontier, px, vol, beyond } from '../lib/market/levelvol.mjs';
+import { BLOCKS, FILL_K, TTF_CAP_H, rollingBlocks, unitsAt, kOfN, timeToFill, sizeLevel, frontier, px, vol, beyond, mergeM5, ownFillDeltas, subtractOwn } from '../lib/market/levelvol.mjs';
 
 const USAGE = 'usage: node pipeline/commands/validate-item.mjs "<item>" [--bid B] [--ask A] [--size S | --units n] [--sizes 5000,10000]';
 export const RECENT = 3, PROBE_SEC = 15 * 60, PROBE_DAYS = 3;
@@ -78,7 +78,6 @@ export function probePairs(events, itemId, { sinceSec = 0, gapSec = PROBE_SEC } 
   return out;
 }
 
-const mergeM5 = (arch, live) => [...new Map([...arch, ...(live || [])].map(b => [b.timestamp, b])).values()].sort((a, b) => a.timestamp - b.timestamp);
 
 
 function parseCli(argv) {
@@ -101,9 +100,10 @@ async function main() {
   let archive = null;
   try { archive = openArchive(undefined, { readonly: true }); } catch {}
   const now = new Date(), endSec = Math.floor(+now / 300000) * 300;
-  const m5 = mergeM5(archive ? archiveSeries(archive, id, '5m', { from: endSec - (BLOCKS + 1) * DAY, to: endSec }) : [], m5live);
+  const log = readLog(), book = readPrintBook(), ownEv = log.events ?? book?.events;
+  const m5 = subtractOwn(mergeM5(archive ? archiveSeries(archive, id, '5m', { from: endSec - (BLOCKS + 1) * DAY, to: endSec }) : [], m5live),
+    { buy: ownFillDeltas(id, ownEv, 'buy'), sell: ownFillDeltas(id, ownEv, 'sell') });
   const blocks = rollingBlocks(m5, endSec), lv = rungLevels(blocks);
-  const log = readLog(), book = readPrintBook();
   const mid = fin(latest?.low) && fin(latest?.high) ? (latest.low + latest.high) / 2 : (o.bid ?? latest?.low ?? 0);
   const big = isBigTicketUnit(mid);
   const sizes = o.sizes ?? (big ? [1, 2, 3] : [5000, 10000]), S = o.size ?? sizes[0];

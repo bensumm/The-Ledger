@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { trailLow24, trailSized, ownBuyDeltas, TRAIL_COVER_K, bidOrders, parsePick, judge, formatLine, formatWhy, fieldsFrom, RULES, noLivePrint, askNeverReached, staleLivePrint, sellEarlyTrigger, bidPullingAway, foldUnderBreakEven,
+import { subtractOwn } from '../lib/market/levelvol.mjs';
+import { trailLow24, trailSized, TRAIL_COVER_K, bidOrders, parsePick, judge, formatLine, formatWhy, fieldsFrom, RULES, noLivePrint, askNeverReached, staleLivePrint, sellEarlyTrigger, bidPullingAway, foldUnderBreakEven,
   fadingBidAboveTodaysLow, askRarelyReached, noMarginAfterTax, bidAboveMaxBuy, askAbovePeakLevel, staleReach, bidNotTouched, buyLimitSpent, peakWindowMissing, bondFee, noListedLimit, trioArgs, nicheUnfolded, WARN_RULES, dumpRefusal, scanCandidates, scanReport, mapLimit, verifyEntry, ownOffersOn } from '../commands/verify-pick.mjs';
 import { breakEven, maxBuyForExit, QUICK_FRESH_MIN } from '../../js/quotecore.js';
 import { netMargin } from '../../js/money-math.js';
@@ -317,22 +318,14 @@ ok('trailSized: lift-only to where 24h 5m volume less its heaviest hour covers k
   assert.equal(trailSized([b(25, 50, 999), ...spread], { trail: 100, size: 10, endSec: end }).bid, 103, 'buckets older than 24h are out');
   assert.equal(trailSized(spread, { trail: 100, size: null, endSec: end }), null);
 });
-ok('ownBuyDeltas: filled deltas per slot episode in 5m buckets; a re-placed offer restarts its count', () => {
-  const ev = [{ ts: 1000, slot: 1, type: 'buy', state: 'placed', itemId: 7, price: 50, filled: 0 }, { ts: 1100, slot: 1, type: 'buy', state: 'partial', itemId: 7, price: 50, filled: 40 },
-    { ts: 1400, slot: 1, type: 'buy', state: 'cancelled', itemId: 7, price: 50, filled: 60 }, { ts: 1500, slot: 1, type: 'buy', state: 'placed', itemId: 7, price: 50, filled: 0 },
-    { ts: 1600, slot: 1, type: 'buy', state: 'partial', itemId: 7, price: 50, filled: 25 }, { ts: 1600, slot: 2, type: 'sell', state: 'partial', itemId: 7, price: 60, filled: 99 },
-    { ts: 1600, slot: 3, type: 'buy', state: 'partial', itemId: 8, price: 60, filled: 99 }];
-  assert.deepEqual(ownBuyDeltas(7, ev), [{ at: 900, from: 900, qty: 40 }, { at: 1200, from: 900, qty: 20 }, { at: 1500, from: 1500, qty: 25 }]);
-  assert.deepEqual(ownBuyDeltas(7, null), []);
-});
 ok('trailSized: own fills come off the bucket they landed in, so they never count as cover', () => {
   const end = 1_800_000_000 - (1_800_000_000 % 3600), b = (hAgo, px, v) => ({ timestamp: end - hAgo * 3600, avgLowPrice: px, lowPriceVolume: v });
   const m5 = [b(20, 100, 10), b(15, 101, 10), b(10, 102, 10), b(5, 103, 10), b(2, 104, 10)];
   assert.equal(trailSized(m5, { trail: 100, size: 10, endSec: end }).bid, 103);
   const o = (hAgo, qty, fromH = hAgo) => ({ at: end - hAgo * 3600, from: end - fromH * 3600, qty });
-  assert.equal(trailSized(m5, { trail: 100, size: 10, endSec: end, own: [o(15, 10)] }).bid, 104, 'an own fill removed from 101 pushes cover up a level');
-  assert.equal(trailSized(m5, { trail: 100, size: 10, endSec: end, own: [o(15, 999)] }).bid, 104, 'never negative');
-  assert.equal(trailSized(m5, { trail: 100, size: 10, endSec: end, own: [o(12, 10, 16)] }).bid, 104, 'a fill logged at login spills back to where it filled (101, 15h ago)');
-  assert.equal(trailSized(m5, { trail: 100, size: 10, endSec: end, own: [o(12, 10, 14)] }).bid, 103, 'but never before the previous log line of the slot');
+  assert.equal(trailSized(subtractOwn(m5, { buy: [o(15, 10)] }), { trail: 100, size: 10, endSec: end }).bid, 104, 'an own fill removed from 101 pushes cover up a level');
+  assert.equal(trailSized(subtractOwn(m5, { buy: [o(15, 999)] }), { trail: 100, size: 10, endSec: end }).bid, 104, 'never negative');
+  assert.equal(trailSized(subtractOwn(m5, { buy: [o(12, 10, 16)] }), { trail: 100, size: 10, endSec: end }).bid, 104, 'a fill logged at login spills back to where it filled (101, 15h ago)');
+  assert.equal(trailSized(subtractOwn(m5, { buy: [o(12, 10, 14)] }), { trail: 100, size: 10, endSec: end }).bid, 103, 'but never before the previous log line of the slot');
 });
 console.log(`verify-pick: ${pass} passed`);

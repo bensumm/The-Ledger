@@ -237,7 +237,7 @@ One line per file; `git ls-files` is the truth, this is the purpose index. A mod
 - `pipeline/lib/market/expectedfill.mjs` — the placement harness round trip with fills counted as probabilities (EF1)
 - `pipeline/lib/market/fill-surface.mjs` — keying/feature layer and inversion (`loadSurface`, `askAtFillRate`, `itemFeaturesFromSeries`) of the measured ask-fill surface
 - `pipeline/lib/market/fillmodel.mjs` — pure EPL2d fill model: chance real trades in an hour reached a level beyond that hour's average
-- `pipeline/lib/market/levelvol.mjs` — pure volume-at-level over rolling 24h blocks of 5m buckets: units at or beyond a level, the level covering a size, the size frontier (k of n blocks), time to fill; the one home for validate-item and (per PLAN-SIZE-FRONTIER) verify-pick's trail column and the scan's size line
+- `pipeline/lib/market/levelvol.mjs` — volume-at-level over rolling 24h blocks of 5m: archive+live merge, own fills subtracted (logged-out spilled back), units at a level, size level, frontier (k of n blocks), time to fill; one home for validate-item, verify-pick's trail and (PLAN-SIZE-FRONTIER) scan size line
 - `pipeline/lib/market/reachfill.mjs` — pure EPL2f reach model: an hour's reach from the item's trailing-72h 5m excursions shrunk to the EPL2d cell, hours combined as a max; consumed by EPL2e
 - `pipeline/lib/market/forward-reach.mjs` — one-line re-export shim of `js/forward-reach.mjs`
 - `pipeline/lib/market/guideanchor.mjs` — YP1 guide re-anchor model fed by `.guide-history.jsonl` (premise dead for new data: `docs/BACKLOG.md`)

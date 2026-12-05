@@ -65,3 +65,32 @@ export function frontier(blocks, size, k = FILL_K) {
   return { size, bid, ask, net: fin(bid) && fin(ask) && ask >= breakEven(bid) ? netMargin(bid, ask) : null };
 }
 
+
+// Archive 5m plus the live 5m tail, one row per bucket (live wins).
+export const mergeM5 = (arch, live) => [...new Map([...arch, ...(live || [])].map(b => [b.timestamp, b])).values()].sort((a, b) => a.timestamp - b.timestamp);
+
+// Own fills of one side (filled deltas per slot episode): logged at `at`, filled somewhere in [from, at] (a logged-out fill logs at login).
+export function ownFillDeltas(itemId, events, type = 'buy') {
+  const out = [], last = new Map();
+  for (const e of (events || []).filter(x => x && x.itemId === itemId && x.type === type).sort((a, b) => a.ts - b.ts)) {
+    const key = `${e.slot}|${e.price}`, p = last.get(e.slot), prev = p && p.key === key && e.state !== 'placed' ? p.filled : 0;
+    const d = (e.filled || 0) - prev, at = Math.floor(e.ts / 300) * 300;
+    if (d > 0) out.push({ at, from: Math.floor((p?.ts ?? e.ts) / 300) * 300, qty: d });
+    last.set(e.slot, { key, filled: Math.max(prev, e.filled || 0), ts: e.ts });
+  }
+  return out;
+}
+
+// Own buys come off the instasell (low) volume, own sells off the instabuy (high) volume; what a bucket cannot absorb
+// spills back bucket by bucket to the fill's `from`.
+export function subtractOwn(m5, { buy = [], sell = [] } = {}) {
+  const take = (rows, key, own) => {
+    const v = new Map(rows.map(b => [b.timestamp, b[key] || 0]));
+    for (const o of own) {
+      let left = o.qty;
+      for (let t = o.at; left > 0 && t >= o.from; t -= 300) if (v.has(t)) { const x = Math.min(left, v.get(t)); v.set(t, v.get(t) - x); left -= x; }
+    }
+    return rows.map(b => ({ ...b, [key]: v.get(b.timestamp) }));
+  };
+  return take(take(m5 || [], 'lowPriceVolume', buy), 'highPriceVolume', sell);
+}

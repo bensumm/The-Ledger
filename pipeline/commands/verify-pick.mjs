@@ -24,6 +24,7 @@ import { netMargin, isBond } from '../../js/money-math.js';
 import { MODE_KEYS } from '../../js/flip-niches.mjs';
 import { open as openArchive } from '../lib/market/archive.mjs';
 import { history1h, deepRange } from '../lib/market/archive-series.mjs';
+import { ownFillDeltas, subtractOwn } from '../lib/market/levelvol.mjs';
 
 const TRIO = path.join(path.dirname(fileURLToPath(import.meta.url)), 'read-window-range.mjs');
 const USAGE = `usage: node pipeline/commands/verify-pick.mjs "<item>@<bid>:<ask>[@<flip-niche>]" [...more] [--why]   niche: ${MODE_KEYS.join('|')} (default band)
@@ -194,14 +195,9 @@ export function trailLow24(series, now = new Date()) {
 }
 export const TRAIL_COVER_K = 3;
 // Lift-only: the lowest 5m level whose at-or-under volume, minus the heaviest hour's share, covers k × size; never under trail.
-export function trailSized(m5, { trail, size, endSec, k = TRAIL_COVER_K, own = null }) {
+export function trailSized(m5, { trail, size, endSec, k = TRAIL_COVER_K }) {
   if (!fin(trail) || !fin(size) || size <= 0 || !m5?.length) return null;
-  const vol = new Map(m5.map(b => [b.timestamp, b.lowPriceVolume || 0]));
-  for (const o of own || []) {
-    let left = o.qty;
-    for (let t = o.at; left > 0 && t >= o.from; t -= 300) if (vol.has(t)) { const x = Math.min(left, vol.get(t)); vol.set(t, vol.get(t) - x); left -= x; }
-  }
-  const rows = m5.map(b => ({ ...b, lowPriceVolume: vol.get(b.timestamp) }))
+  const rows = m5
     .filter(b => b.timestamp >= endSec - 86400 && b.timestamp < endSec && fin(b.avgLowPrice) && b.lowPriceVolume > 0).sort((a, b) => a.avgLowPrice - b.avgLowPrice);
   const byHour = new Map();
   let total = 0, covered = 0;
@@ -275,17 +271,6 @@ function logVerdicts(rows, params) {
 export function readPrintBook() { const b = readOwnBook(REPO_DIR), live = readLiveBook(); return live ? { ...b, offers: live } : b; }
 
 const atBand = (s, bid, trail) => (s && fin(s.bid) && fin(bid) && s.bid >= bid ? { ...s, bid, atBand: true, above: trail > bid } : s);
-// Own buy fills (filled deltas per slot episode): logged at `at`, filled somewhere in [from, at] (a logged-out fill logs at login).
-export function ownBuyDeltas(itemId, events) {
-  const out = [], last = new Map();
-  for (const e of (events || []).filter(x => x && x.itemId === itemId && x.type === 'buy').sort((a, b) => a.ts - b.ts)) {
-    const key = `${e.slot}|${e.price}`, p = last.get(e.slot), prev = p && p.key === key && e.state !== 'placed' ? p.filled : 0;
-    const d = (e.filled || 0) - prev, at = Math.floor(e.ts / 300) * 300;
-    if (d > 0) out.push({ at, from: Math.floor((p?.ts ?? e.ts) / 300) * 300, qty: d });
-    last.set(e.slot, { key, filled: Math.max(prev, e.filled || 0), ts: e.ts });
-  }
-  return out;
-}
 
 export function fieldsFrom({ itemId = null, name, bid, ask, niche = null, trio, series, m5 = null, trailSize = null, ownEvents = null, latest, limit, bond = false, deep = null, book = null, now = new Date() }) {
   const ageMin = t => fin(t) ? (now / 1000 - t) / 60 : null;
@@ -303,7 +288,7 @@ export function fieldsFrom({ itemId = null, name, bid, ask, niche = null, trio, 
   return {
     itemId, name, bid, ask, niche, bond, own: latest && book ? ownOfferPrint(itemId, { low: latest.low, high: latest.high }, book, +now) : null, base: isBigTicketUnit(bid) ? baseRange(deep, latest) : null, be: breakEven(bid), net: netMargin(bid, ask), maxBuy: trio?.exit?.maxBuy, live, fold: trio?.fold ?? null, limit, seriesCachedAgeMs: trio?.seriesCachedAgeMs ?? null,
     trail24: series?.length ? trailLow24(series, now) : null,
-    trailSized: series?.length ? atBand(trailSized(m5, { trail: trailLow24(series, now), size: trailSize ?? limit?.remaining, endSec: Math.floor(+now / 300000) * 300, own: ownBuyDeltas(itemId, ownEvents ?? book?.events) }), bid, trailLow24(series, now)) : null,
+    trailSized: series?.length ? atBand(trailSized(subtractOwn(m5, { buy: ownFillDeltas(itemId, ownEvents ?? book?.events) }), { trail: trailLow24(series, now), size: trailSize ?? limit?.remaining, endSec: Math.floor(+now / 300000) * 300 }), bid, trailLow24(series, now)) : null,
     track: st ? formatFloorCeiling(floorCeilingTrack(st.days, { forming: st.forming }), fmt) : null,
     day: st && { bid: dayLeg('bid', bid), ask: dayLeg('ask', ask), todayLow: st.forming?.low ?? null },
     peak: trio ? { resolved: trio.window?.resolvedFrom === 'peak', window: trio.window, level: pk?.level, gap: pk?.user?.gap ?? null, rarelyPrints: trio.exit?.rarelyPrints,
