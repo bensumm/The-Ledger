@@ -8,6 +8,13 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-05 — 5m archive holes refill themselves
+
+`chores.mjs` runs `backfill-archive.mjs --grain 5m --days 2 --limit 400` detached every 6h from the read-time sync
+(BACKLOG item, Ben 12-05). Routine reads fetch only the 5m leading edge, so about 6% of recent buckets went missing on
+every item; one held the 6,040-unit Vial dump behind a 3-minute fill, invisible to every volume read. One wiki request
+per missing bucket. Pipeline-only: no APP_VERSION bump.
+
 ## 2026-12-05 — the frontier's cushion gets a tripwire
 
 Post-hoc re-score of SZF5's offers with the frontier built at 2× and 3× the offer size (decides nothing): within-2h

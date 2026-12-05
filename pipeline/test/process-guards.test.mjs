@@ -7,7 +7,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { dueChores, runChores, isLinkedWorktree } from '../lib/config/chores.mjs';
+import { dueChores, runChores, isLinkedWorktree, HOLEFILL_ARGS } from '../lib/config/chores.mjs';
 import { runBackup, defaultDest } from '../commands/backup-data.mjs';
 import { checkDocs, checkProvisional, docBytes } from '../ci/lint-budget.mjs';
 import { open as openArchive } from '../lib/market/archive.mjs';
@@ -17,12 +17,17 @@ const ok = (name, fn) => { fn(); pass++; console.log('  ✓ ' + name); };
 const H = 3600e3, D = 24 * H;
 
 ok('chores: fresh state does nothing', () => {
-  assert.deepEqual(dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H, pruneAge: H }), { runBackup: false, runPrune: false, notices: [] });
+  assert.deepEqual(dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H, pruneAge: H }), { runBackup: false, runPrune: false, runHoleFill: false, notices: [] });
 });
 ok('chores: the archive prune runs once a day, and on a first run', () => {
   assert.equal(dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H, pruneAge: 25 * H }).runPrune, true);
   assert.equal(dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H, pruneAge: null }).runPrune, true);
   assert.equal(dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H, pruneAge: 23 * H }).runPrune, false);
+});
+ok('chores: the 5m hole-fill runs every 6h over 2 days, capped', () => {
+  const at = h => dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H, holeFillAge: h }).runHoleFill;
+  assert.deepEqual([at(7 * H), at(null), at(5 * H)], [true, true, false]);
+  assert.deepEqual(HOLEFILL_ARGS, ['--grain', '5m', '--days', '2', '--limit', '400']);
 });
 ok('chores: never backed up runs; a recent failed attempt is not retried at once', () => {
   assert.equal(dueChores({ backupAge: null, attemptAge: null, outcomesAge: D, noticeAge: H }).runBackup, true);
