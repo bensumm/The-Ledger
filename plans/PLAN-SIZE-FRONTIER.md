@@ -1,6 +1,6 @@
 # PLAN-SIZE-FRONTIER — size from what the market trades at your price
 
-Status: SZF1 shipped 7c1c6ee; SZF2 in progress (2026-12-05).
+Status: SZF1 shipped 7c1c6ee; SZF2 built (2026-12-05).
 
 ## Context / diagnosis
 
@@ -29,10 +29,11 @@ or the capital pool. Today:
 
 ## Existing scaffolding (not greenfield)
 
-- `validate-item.mjs` exports `rollingBlocks`, `unitsAt`, `kOfN`, `sizeLevel`, `frontier`, `timeToFill`, `speedGrid`
-  (`BLOCKS = 8`, `FILL_K = 6`, `TTF_CAP_H = 24`).
-- `verify-pick.mjs`: `ownBuyDeltas` (own fills per slot episode, logged-out fills spilled back to the slot's previous log
-  line), `trailSized`, `TRAIL_COVER_K`, `atBand`, `trailLow24` (EPL2e's frozen arm: never changes).
+- `pipeline/lib/market/levelvol.mjs` (SZF1/SZF2): `rollingBlocks`, `unitsAt`, `kOfN`, `sizeLevel`, `frontier`, `timeToFill`,
+  `mergeM5`, `ownFillDeltas`, `subtractOwn` (`BLOCKS = 8`, `FILL_K = 6`, `TTF_CAP_H = 24`). `validate-item.mjs` keeps
+  `rungLevels` and `speedGrid`.
+- `verify-pick.mjs`: `trailSized`, `TRAIL_COVER_K`, `atBand` (SZF3 replaces the first two), `trailLow24` (EPL2e's frozen arm:
+  never changes).
 - 5m archive grain from 2026-06-27 (`pipeline/lib/market/archive.mjs`); live `fetchTs(id, '5m')` spans about 30h only,
   so 8 blocks need the archive.
 - Prototypes: `../coffer-reports/2026-12-04-size-frontier/` (SPEC.md, sizegrid, ttf, ttf-any, lvlvol).

@@ -69,28 +69,41 @@ export function frontier(blocks, size, k = FILL_K) {
 // Archive 5m plus the live 5m tail, one row per bucket (live wins).
 export const mergeM5 = (arch, live) => [...new Map([...arch, ...(live || [])].map(b => [b.timestamp, b])).values()].sort((a, b) => a.timestamp - b.timestamp);
 
-// Own fills of one side (filled deltas per slot episode): logged at `at`, filled somewhere in [from, at] (a logged-out fill logs at login).
+// Own fills of one side, per slot episode: logged at `at`, filled in [from, at], from = the slot's previous log line for any
+// item (a logged-out fill logs at login). Manual slots (8+) are one trade per line. `crossed`: the fill beat its own
+// price, so it took the other side of the book (an at-touch cross is invisible and stays uncrossed).
 export function ownFillDeltas(itemId, events, type = 'buy') {
-  const out = [], last = new Map();
-  for (const e of (events || []).filter(x => x && x.itemId === itemId && x.type === type).sort((a, b) => a.ts - b.ts)) {
-    const key = `${e.slot}|${e.price}`, p = last.get(e.slot), prev = p && p.key === key && e.state !== 'placed' ? p.filled : 0;
-    const d = (e.filled || 0) - prev, at = Math.floor(e.ts / 300) * 300;
-    if (d > 0) out.push({ at, from: Math.floor((p?.ts ?? e.ts) / 300) * 300, qty: d });
-    last.set(e.slot, { key, filled: Math.max(prev, e.filled || 0), ts: e.ts });
+  const out = [], last = new Map(), lastAny = new Map();
+  for (const e of (events || []).filter(x => x && (x.type === 'buy' || x.type === 'sell')).sort((a, b) => a.ts - b.ts)) {
+    const anyTs = lastAny.get(e.slot);
+    lastAny.set(e.slot, e.ts);
+    if (e.itemId !== itemId || e.type !== type) { last.delete(e.slot); continue; }
+    const manual = e.slot >= 8, key = `${e.slot}|${e.price}`, p = last.get(e.slot), cont = !manual && p && p.key === key && e.state !== 'placed';
+    const prev = cont ? p.filled : 0, prevGp = cont ? p.gp : 0, gp = (e.spent || 0) + (e.worthNet ? e.taxAmt || 0 : 0);
+    const d = (e.filled || 0) - prev, at = Math.floor(e.ts / 300) * 300, avg = (gp - prevGp) / d;
+    if (d > 0) out.push({ at, from: manual ? at : Math.floor((anyTs ?? e.ts) / 300) * 300, qty: d, price: e.price, crossed: e.spent > 0 && (type === 'buy' ? avg < e.price : avg > e.price) });
+    last.set(e.slot, { key, filled: Math.max(prev, e.filled || 0), gp: Math.max(prevGp, gp) });
   }
   return out;
 }
 
-// Own buys come off the instasell (low) volume, own sells off the instabuy (high) volume; what a bucket cannot absorb
-// spills back bucket by bucket to the fill's `from`.
+// A resting buy or a crossing sell prints as instasell (low) volume; a resting sell or a crossing buy as instabuy (high).
+// What the logged bucket cannot absorb spills back toward `from`, only into buckets whose price that fill could print at.
 export function subtractOwn(m5, { buy = [], sell = [] } = {}) {
-  const take = (rows, key, own) => {
-    const v = new Map(rows.map(b => [b.timestamp, b[key] || 0]));
+  const rule = (list, crossed, key, atOrUnder) => list.filter(o => !!o.crossed === crossed).map(o => ({ ...o, key, atOrUnder }));
+  const low = [...rule(buy, false, 'avgLowPrice', true), ...rule(sell, true, 'avgLowPrice', false)].sort((a, b) => a.at - b.at);
+  const high = [...rule(sell, false, 'avgHighPrice', false), ...rule(buy, true, 'avgHighPrice', true)].sort((a, b) => a.at - b.at);
+  const take = (rows, vkey, own) => {
+    const v = new Map(rows.map(b => [b.timestamp, b[vkey] || 0])), byT = new Map(rows.map(b => [b.timestamp, b]));
+    const fits = (o, b) => !fin(o.price) || !fin(b[o.key]) || (o.atOrUnder ? b[o.key] <= o.price : b[o.key] >= o.price);
     for (const o of own) {
       let left = o.qty;
-      for (let t = o.at; left > 0 && t >= o.from; t -= 300) if (v.has(t)) { const x = Math.min(left, v.get(t)); v.set(t, v.get(t) - x); left -= x; }
+      for (let t = o.at; left > 0 && t >= o.from; t -= 300) {
+        if (!v.has(t) || (t !== o.at && !fits(o, byT.get(t)))) continue;
+        const x = Math.min(left, v.get(t)); v.set(t, v.get(t) - x); left -= x;
+      }
     }
-    return rows.map(b => ({ ...b, [key]: v.get(b.timestamp) }));
+    return rows.map(b => ({ ...b, [vkey]: v.get(b.timestamp) }));
   };
-  return take(take(m5 || [], 'lowPriceVolume', buy), 'highPriceVolume', sell);
+  return take(take(m5 || [], 'lowPriceVolume', low), 'highPriceVolume', high);
 }
