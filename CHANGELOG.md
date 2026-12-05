@@ -8,6 +8,15 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-05 — SZF5 FAIL: the scan's fills cell is deleted
+
+The frozen SZF5 test (71b9b07) ran once on 2,513 logged offers over 240 items. CALIB passed (54% fill by the predicted
+median, Kaplan–Meier, item-weighted), SHARE passed (65% vs 45% within 2h), RANK failed: Harrell's C 0.62 for the
+frontier against 0.70 for the retired `~N clear` knee's qty / 24h volume ordering, in buys, sells and both halves. Per
+the pre-registered rule the scan's `fills` cell and levelvol `sizeAtBid` are deleted, provisional `size-frontier`
+with them; the no-cushion default reopens. validate-item and the verify-pick trail keep the frontier (not what SZF5
+decided). scan skill 4.14. Pipeline-only: no APP_VERSION bump.
+
 ## 2026-12-05 — SZF5: the size frontier's registered test against real offers
 
 `join-frontier-outcomes.mjs` scores levelvol as of each logged offer's placement (archive 5m, own earlier fills out)

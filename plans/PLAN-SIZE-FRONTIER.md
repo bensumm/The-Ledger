@@ -1,6 +1,7 @@
 # PLAN-SIZE-FRONTIER — size from what the market trades at your price
 
-Status: SZF1 shipped 7c1c6ee; SZF2 shipped 33d89db..989a190; SZF3 shipped f941803; SZF3b shipped a234c15/154aa93; SZF4 shipped dedbef4/80ee381; SZF5 scorer built (`join-frontier-outcomes.mjs`, 2026-12-05).
+Status: SZF1 shipped 7c1c6ee; SZF2 shipped 33d89db..989a190; SZF3 shipped f941803; SZF3b shipped a234c15/154aa93; SZF4 shipped dedbef4/80ee381; SZF5 FAIL (frozen 71b9b07, run 2026-12-05: CALIB 54% pass, Harrell's C 0.62 vs
+the knee's 0.70 fail, SHARE pass): SZF4's `fills` cell deleted, the no-cushion veto reopens.
 
 ## Context / diagnosis
 
@@ -82,7 +83,8 @@ it; none keeps a private copy.
 - **SZF6 — speed in the ranking (Ben 2026-12-05, after SZF5).** Ben: the scan should prioritise items that can move
   quickly, in a good buying window now. Only after SZF5 passes (ranking on a fill time known to run slow would reorder on
   a biased number): a gp-per-hour or fill-time-vs-usual term in the digest order, shown first as a side-by-side on one
-  saved scan, like the trail column.
+  saved scan, like the trail column. SZF5 failed, so not on the frontier; its run ranked fill time best by qty / 24h
+  volume (C 0.70): Ben's call whether SZF6 uses that.
 
 ## Encoding boundary
 

@@ -74,7 +74,6 @@ import { estimateRank, rankScore, ESTIMATORS, estSampleN, fmtTtf, asymEstimate, 
 import { loadMapping, loadGuide, loadAll24h, loadAll24hRolling, rolling24FromTs1h, loadAllLatest, loadBands, loadDaily, loadDailyRangeBulk, fetchTsCached, TS_TTL_1H, pruneCache } from '../lib/market/marketfetch.mjs';   // loadDailyRangeBulk (PLAN-LANE-ADMISSION Chunk A) — zero-fetch per-item daily intraday range powering Path-A's console sort. No `sleep` import (SP1): the two worker-pool bounds ARE the throttle.
 import { parseArgs, parseGp, mdTable, stdCells, writeLastReport, RANK_TABLE_HEADERS } from '../lib/render/cli.mjs';   // writeLastReport — AO1 agent-readable dump
 import { resolve, loadPipelineConfig, refusePublishIfNonNeutral, shadowModelsOf } from '../lib/market/compose.mjs';   // PC1 — the flag>config>default precedence resolver + the ONE publish-refusal guard; PC3 — shadowModelsOf pools the default-shadow sell models
-import { mergeM5, ownFillDeltas, subtractOwn, sizeAtBid, BLOCKS } from '../lib/market/levelvol.mjs';
 import { open as openArchive } from '../lib/market/archive.mjs';   // AF5b — READONLY handle for --archive-regime's 6h read (open() runs schema DDL unless readonly; never take that path on the live DB)
 import { sixHourReader, archiveSeries, LIVE_TS6H_BUCKETS, REGIME_MIN_6H_BUCKETS } from '../lib/market/archive-series.mjs';   // archiveSeries = the ts→timestamp adapter the digest's dislocation read takes long 1h history through; AF5b — the ONE 6h seam, its 365-bucket pin (phase() depth stability) and the depth floor below which it serves live.
 import { renderReport, renderHtmlTable } from '../lib/render/render.mjs';   // VZ4a (PLAN-VIZ-LAYER) — the ONE render layer: a niche's table + footer notes build a screen-report printed via renderReport. renderHtmlTable = the Stage-2 HTML twin published into screen.json for the app's Scan tab.
@@ -2219,16 +2218,6 @@ let TRACK_INDEX = null;   // admission.mjs track-record boost index (built from 
 // below), read ONCE here too so the band stack's watch reserve (PP-R) can give a watchlisted item a fetch
 // slot. Empty set (absent/unreadable watchlist.json) ⇒ no reserve ⇒ byte-identical.
 let WATCHLIST_IDS = new Set();
-function digestFrontier(archive, live5m, unitsOf) {
-  if (!archive) return () => null;
-  let events = [];
-  try { events = JSON.parse(readFileSync(join(REPO_ROOT, 'fills.json'), 'utf8')).events || []; } catch { /* no fills: nothing to subtract */ }
-  const end = Math.floor(Date.now() / 300000) * 300;
-  return r => {
-    const m5 = mergeM5(archiveSeries(archive, r.id, '5m', { from: end - (BLOCKS + 1) * 86400, to: end }), live5m.get(r.id) || []);
-    return sizeAtBid(subtractOwn(m5, { buy: ownFillDeltas(r.id, events, 'buy'), sell: ownFillDeltas(r.id, events, 'sell') }), { bid: r.bid, size: unitsOf(r), endSec: end });
-  };
-}
 function loadBuysByItem() {
   try { return buysByItem(JSON.parse(readFileSync(join(REPO_ROOT, 'fills.json'), 'utf8')).events || []); }
   catch { return new Map(); }   // absent/unreadable fills.json → no limit context (validator degrades to pass)
@@ -2641,17 +2630,16 @@ async function main() {
   // appears even under the AO1 quiet default (console.log is a no-op there) — its own gate, independent of
   // --verbose. It DOES ride the last-report dump; the scope lock it stays behind is screen.json / the app.
   let digestRows = null, diffLine = null, partial = [];
-  const sizeOf = (r, frontier = null) => sizeDigestRow(r, { capital: VALUE_CAPITAL, bought: limitWindow({ buys: BUYS_BY_ITEM.get(r.id), limit: r.limit }).boughtInWindow, frontier });
+  const sizeOf = r => sizeDigestRow(r, { capital: VALUE_CAPITAL, bought: limitWindow({ buys: BUYS_BY_ITEM.get(r.id), limit: r.limit }).boughtInWindow });
   if (DIGEST) {
     const wfHd = wfArchive();
     const dislocFn = wfHd ? ((id, name) => formatDislocation(
       dislocationRead({ series1h: archiveSeries(wfHd, id, '1h', { days: 120 }), name, limit: map.byId[id]?.limit ?? null }), { fmt: fmtP })) : null;
     const sel = selectDigestRows(DIGEST_ROWS);
     const prevScan = readDigestPrev(digestPrevPath(), digestScope());
-    const frontierOf = digestFrontier(wfHd, series5m, r => sizeOf(r).units);
     digestRows = buildDigestRows([...sel.main, ...sel.bigExtra], {
       prevOf: id => prevScan?.rows[id]?.verdict ?? null,
-      sizeOf: r => sizeOf(r, frontierOf(r)),
+      sizeOf,
     });
     const bandWins = bands ? Object.values(bands).reduce((m, b) => Math.max(m, b.tradedWin), 0) : N_WIN;
     partial = [
