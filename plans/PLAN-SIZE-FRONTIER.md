@@ -58,12 +58,19 @@ it; none keeps a private copy.
   covered on fewer than 6 of 8 blocks. Files: `verify-pick.mjs`, its test, `provisional.json` (`bid-trail-premium`
   passTest). Verify: on one saved scan dump, list every row whose trail bid moves, with direction; mutation on k fails a
   test. Behaviour change: report the diff to Ben before landing.
+- **SZF3b — time to fill as Ben places offers.** `timeToFill` gains a start mode: replay from the placement's clock hour on
+  each prior block (Ben 2026-12-05), not from every hour; an offer priced at or through the live print is an instant
+  fill, outside the replay. Anchor: Vial, 25 completed offers 11-30..12-04, actual inside the same-hour 7-day range on
+  19, faster on 17, the every-hour median far too slow on timed asks (7,899 × 3,030: 1.0h actual, 16.3h every-hour,
+  14.7h same-hour). Files: `levelvol.mjs`, `validate-item.mjs`, tests. Verify: fixture with a diurnal series where the
+  two modes differ; instant-fill fixture; validate-item diff reported to Ben.
 - **SZF4 — the scan's size line.** Replace `~N clear` with the frontier read: the largest size in {limit, limit/2, limit/4}
   whose frontier bid is at or under the quoted bid, with its median time to fill. Shown, never binding, as `clear` is
   today. Files: `digest-extras.mjs`, `emit.mjs` if the line renders there, tests, scan skill (`version:` bump),
   `provisional.json` entry `size-frontier`. Verify: golden digest line on a fixture; live scan read.
-- **SZF5 — measure it.** Join real buy offers (fills.json episodes) to the frontier's predicted time to fill at the
-  offer's price and size, as of placement. Pre-registered before looking: PASS if the predicted median is within ±50% of
+- **SZF5 — measure it.** Join real buy and sell offers (fills.json episodes) to the frontier's predicted time to fill
+  (SZF3b's same-hour replay, instant fills scored apart) at the offer's price and size, as of placement; cancelled
+  offers are censored at their cancel time, never dropped. Pre-registered before looking: PASS if the predicted median is within ±50% of
   the realised fill time on at least 60% of 30+ offers, and beats the `~N clear` knee's ranking of the same offers.
   PASS promotes SZF4 and settles the cushion; FAIL deletes SZF4's line and reopens the veto above. Files: a `join-*`
   command (`@ask` tag), test.
