@@ -14,7 +14,8 @@ Bug fix to the trail24 display and the `--scan` side-by-side: the cheapest hour'
 the order (churn) or one seller's dump (Armadyl crossbow: 22 of 23 units in one hour), so the trail column promised gp
 the market would not give. The trail bid is now lifted (never deepened, capped at the band bid) to the lowest 5m level
 where 24h volume at or under it, after dropping the heaviest hour, covers 3× the order (scan units, or limit left on a
-single verify). Own buy fills (per 5m bucket, from the exchange log or fills.json) are subtracted from the cover. Lines read
+single verify). Own buy fills (from the exchange log or fills.json) are subtracted from the cover; a fill logged at login spills back to
+the buckets since its slot's previous log line, where it really filled. Lines read
 `lifted X`, `lifted to the band bid`, `above the band bid` or `thin: 24h covers A of B`; the verify row logs `trailBid`. trail24 itself (EPL2e's arm) is unchanged.
 
 ## 2026-12-04 — verify-pick prints the trailing-24h bid beside the band bid (no APP_VERSION bump: pipeline-only)

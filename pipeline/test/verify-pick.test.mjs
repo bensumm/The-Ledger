@@ -316,18 +316,21 @@ ok('trailSized: lift-only to where 24h 5m volume less its heaviest hour covers k
   assert.equal(trailSized(spread, { trail: 100, size: null, endSec: end }), null);
 });
 ok('ownBuyDeltas: filled deltas per slot episode in 5m buckets; a re-placed offer restarts its count', () => {
-  const ev = [{ ts: 1000, slot: 1, type: 'buy', state: 'placed', itemId: 7, price: 50, filled: 0 }, { ts: 1100, slot: 1, type: 'buy', state: 'updated', itemId: 7, price: 50, filled: 40 },
+  const ev = [{ ts: 1000, slot: 1, type: 'buy', state: 'placed', itemId: 7, price: 50, filled: 0 }, { ts: 1100, slot: 1, type: 'buy', state: 'partial', itemId: 7, price: 50, filled: 40 },
     { ts: 1400, slot: 1, type: 'buy', state: 'cancelled', itemId: 7, price: 50, filled: 60 }, { ts: 1500, slot: 1, type: 'buy', state: 'placed', itemId: 7, price: 50, filled: 0 },
-    { ts: 1600, slot: 1, type: 'buy', state: 'updated', itemId: 7, price: 50, filled: 25 }, { ts: 1600, slot: 2, type: 'sell', state: 'updated', itemId: 7, price: 60, filled: 99 },
-    { ts: 1600, slot: 3, type: 'buy', state: 'updated', itemId: 8, price: 60, filled: 99 }];
-  assert.deepEqual([...ownBuyDeltas(7, ev)], [[900, 40], [1200, 20], [1500, 25]]);
-  assert.equal(ownBuyDeltas(7, null).size, 0);
+    { ts: 1600, slot: 1, type: 'buy', state: 'partial', itemId: 7, price: 50, filled: 25 }, { ts: 1600, slot: 2, type: 'sell', state: 'partial', itemId: 7, price: 60, filled: 99 },
+    { ts: 1600, slot: 3, type: 'buy', state: 'partial', itemId: 8, price: 60, filled: 99 }];
+  assert.deepEqual(ownBuyDeltas(7, ev), [{ at: 900, from: 900, qty: 40 }, { at: 1200, from: 900, qty: 20 }, { at: 1500, from: 1500, qty: 25 }]);
+  assert.deepEqual(ownBuyDeltas(7, null), []);
 });
 ok('trailSized: own fills come off the bucket they landed in, so they never count as cover', () => {
   const end = 1_800_000_000 - (1_800_000_000 % 3600), b = (hAgo, px, v) => ({ timestamp: end - hAgo * 3600, avgLowPrice: px, lowPriceVolume: v });
   const m5 = [b(20, 100, 10), b(15, 101, 10), b(10, 102, 10), b(5, 103, 10), b(2, 104, 10)];
   assert.equal(trailSized(m5, { trail: 100, size: 10, endSec: end }).bid, 103);
-  assert.equal(trailSized(m5, { trail: 100, size: 10, endSec: end, own: new Map([[end - 15 * 3600, 10]]) }).bid, 104, 'an own fill removed from 101 pushes cover up a level');
-  assert.equal(trailSized(m5, { trail: 100, size: 10, endSec: end, own: new Map([[end - 15 * 3600, 999]]) }).bid, 104, 'never negative');
+  const o = (hAgo, qty, fromH = hAgo) => ({ at: end - hAgo * 3600, from: end - fromH * 3600, qty });
+  assert.equal(trailSized(m5, { trail: 100, size: 10, endSec: end, own: [o(15, 10)] }).bid, 104, 'an own fill removed from 101 pushes cover up a level');
+  assert.equal(trailSized(m5, { trail: 100, size: 10, endSec: end, own: [o(15, 999)] }).bid, 104, 'never negative');
+  assert.equal(trailSized(m5, { trail: 100, size: 10, endSec: end, own: [o(12, 10, 16)] }).bid, 104, 'a fill logged at login spills back to where it filled (101, 15h ago)');
+  assert.equal(trailSized(m5, { trail: 100, size: 10, endSec: end, own: [o(12, 10, 14)] }).bid, 103, 'but never before the previous log line of the slot');
 });
 console.log(`verify-pick: ${pass} passed`);

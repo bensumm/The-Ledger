@@ -196,7 +196,12 @@ export const TRAIL_COVER_K = 3;
 // Lift-only: the lowest 5m level whose at-or-under volume, minus the heaviest hour's share, covers k × size; never under trail.
 export function trailSized(m5, { trail, size, endSec, k = TRAIL_COVER_K, own = null }) {
   if (!fin(trail) || !fin(size) || size <= 0 || !m5?.length) return null;
-  const rows = m5.map(b => ({ ...b, lowPriceVolume: Math.max(0, (b.lowPriceVolume || 0) - (own?.get(b.timestamp) || 0)) }))
+  const vol = new Map(m5.map(b => [b.timestamp, b.lowPriceVolume || 0]));
+  for (const o of own || []) {
+    let left = o.qty;
+    for (let t = o.at; left > 0 && t >= o.from; t -= 300) if (vol.has(t)) { const x = Math.min(left, vol.get(t)); vol.set(t, vol.get(t) - x); left -= x; }
+  }
+  const rows = m5.map(b => ({ ...b, lowPriceVolume: vol.get(b.timestamp) }))
     .filter(b => b.timestamp >= endSec - 86400 && b.timestamp < endSec && fin(b.avgLowPrice) && b.lowPriceVolume > 0).sort((a, b) => a.avgLowPrice - b.avgLowPrice);
   const byHour = new Map();
   let total = 0, covered = 0;
@@ -270,14 +275,14 @@ function logVerdicts(rows, params) {
 function readPrintBook() { const b = readOwnBook(REPO_DIR), live = readLiveBook(); return live ? { ...b, offers: live } : b; }
 
 const atBand = (s, bid, trail) => (s && fin(s.bid) && fin(bid) && s.bid >= bid ? { ...s, bid, atBand: true, above: trail > bid } : s);
-// Own buy fills per 5m bucket (filled deltas per slot episode), subtracted from market cover so they never count.
+// Own buy fills (filled deltas per slot episode): logged at `at`, filled somewhere in [from, at] (a logged-out fill logs at login).
 export function ownBuyDeltas(itemId, events) {
-  const out = new Map(), last = new Map();
+  const out = [], last = new Map();
   for (const e of (events || []).filter(x => x && x.itemId === itemId && x.type === 'buy').sort((a, b) => a.ts - b.ts)) {
     const key = `${e.slot}|${e.price}`, p = last.get(e.slot), prev = p && p.key === key && e.state !== 'placed' ? p.filled : 0;
     const d = (e.filled || 0) - prev, at = Math.floor(e.ts / 300) * 300;
-    if (d > 0) out.set(at, (out.get(at) || 0) + d);
-    last.set(e.slot, { key, filled: Math.max(prev, e.filled || 0) });
+    if (d > 0) out.push({ at, from: Math.floor((p?.ts ?? e.ts) / 300) * 300, qty: d });
+    last.set(e.slot, { key, filled: Math.max(prev, e.filled || 0), ts: e.ts });
   }
   return out;
 }
