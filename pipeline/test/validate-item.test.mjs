@@ -1,6 +1,6 @@
 /* validate-item.test.mjs — rolling 24h slicing, time-to-fill replay, size frontier, speed grid, peak re-verify, probes. */
 import assert from 'node:assert/strict';
-import { rungLevels, speedGrid, honestStatus, probePairs } from '../commands/validate-item.mjs';
+import { rungLevels, speedGrid, honestStatus, probePairs, INSTANT, throughLive } from '../commands/validate-item.mjs';
 import { rollingBlocks, kOfN, unitsAt, timeToFill, sizeLevel, frontier, BLOCKS } from '../lib/market/levelvol.mjs';
 import { netMargin } from '../../js/money-math.js';
 
@@ -39,16 +39,25 @@ ok('units at a level count only buckets at or beyond it', () => {
   assert.equal(unitsAt(blocks[0].rows, 'ask', 160), 1010);
 });
 
-ok('time to fill: cumulative volume reaches size; a full 24h horizon per start; never fills → >24h', () => {
+ok('time to fill: replayed from the time of day of endSec on each prior day; a full 24h horizon per start; never fills → >24h', () => {
   const flat = [];
   for (let t = END - 9 * DAY; t < END; t += 300) flat.push(bar(t, 100, 100));
   const r = timeToFill(flat, { side: 'bid', level: 100, size: 1200, endSec: END });
-  assert.equal(r.starts, 7 * 24);
+  assert.equal(r.starts, BLOCKS);
   assert.equal(r.median, 1);
   assert.equal(r.within4, 1);
   const none = timeToFill(flat, { side: 'bid', level: 99, size: 1, endSec: END });
   assert.equal(none.median, Infinity);
   assert.equal(none.within24, 0);
+  const diurnal = [];
+  for (let t = END - 9 * DAY; t < END; t += 300) diurnal.push(bar(t, 100, ((t - END) % DAY + DAY) % DAY < 2 * 3600 ? 100 : 1));
+  assert.equal(timeToFill(diurnal, { side: 'bid', level: 100, size: 1200, endSec: END }).median, 1, 'a start at the busy hour of day fills in an hour');
+  assert.ok(timeToFill(diurnal, { side: 'bid', level: 100, size: 1200, endSec: END + 12 * 3600 }).median > 10, 'the same series from a quiet hour takes far longer');
+});
+ok('instant: a level at or through the live print fills on placement', () => {
+  const lt = { low: 100, high: 110 };
+  assert.deepEqual([throughLive('bid', 110, lt), throughLive('bid', 109, lt), throughLive('ask', 100, lt), throughLive('ask', 101, lt), throughLive('bid', 999, null)], [true, false, true, false, false]);
+  assert.deepEqual([INSTANT.median, INSTANT.within24, INSTANT.instant], [0, 1, true]);
 });
 
 ok('size frontier: per-block size level, the 6th best of 8 on each leg', () => {
@@ -60,6 +69,9 @@ ok('size frontier: per-block size level, the 6th best of 8 on each leg', () => {
   const big = frontier(blocks, 500);
   assert.deepEqual([big.bid, big.ask], [150, 160]);
   assert.equal(frontier(blocks, 5000).bid, null);
+  const today = [{ rows: [{ timestamp: 0, avgLowPrice: 120, lowPriceVolume: 10, avgHighPrice: 130, highPriceVolume: 10 }] }, ...Array.from({ length: 7 }, () => ({ rows: [{ timestamp: 0, avgLowPrice: 90, lowPriceVolume: 10, avgHighPrice: 200, highPriceVolume: 10 }] }))];
+  assert.deepEqual([frontier(today, 10).bid, frontier(today, 10).ask], [120, 130], 'today must cover too: cheaper (and richer) old days never vouch alone');
+  assert.equal(frontier([{ rows: [] }, ...today.slice(1)], 10).bid, null, 'nothing traded today → no frontier');
 });
 
 ok('speed grid: pairs with net > 0 only, marks the gp/hour-best and gp/flip-best rows', () => {

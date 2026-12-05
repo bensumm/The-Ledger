@@ -193,15 +193,13 @@ export function trailLow24(series, now = new Date()) {
   for (const b of series || []) if (b.timestamp >= end - 24 * 3600 && b.timestamp < end && fin(b.avgLowPrice) && (low == null || b.avgLowPrice < low)) low = b.avgLowPrice;
   return low;
 }
-// Lift-only: the size must have traded at or under the bid today AND on ≥ k of the n rolling days (older, cheaper days
-// cannot vouch alone on a rising item); never under trail24.
+// Lift-only to the frontier bid (the size traded at or under it today and on ≥ k of n days); never under trail24.
 export function trailFrontier(m5, { trail, size, endSec, k = FILL_K, n = BLOCKS }) {
   if (!fin(trail) || !fin(size) || size <= 0 || !m5?.length) return null;
   const blocks = rollingBlocks(m5, endSec, n), seen = blocks.filter(b => b.rows.length > 0).length;
   if (seen < k) return { bid: null, short: true, seen, need: k, n };
-  const days = blocks.filter(b => fin(sizeLevel(b.rows, 'bid', size))).length, fr = frontier(blocks, size, k).bid, today = sizeLevel(blocks[0].rows, 'bid', size);
-  if (!fin(fr) || !fin(today)) return { bid: null, days, today: fin(today), need: k, n };
-  const lvl = Math.max(fr, today);
+  const days = blocks.filter(b => fin(sizeLevel(b.rows, 'bid', size))).length, lvl = frontier(blocks, size, k).bid;
+  if (!fin(lvl)) return { bid: null, days, today: fin(sizeLevel(blocks[0].rows, 'bid', size)), need: k, n };
   return { bid: Math.max(trail, lvl), lifted: lvl > trail, days, need: k, n };
 }
 const trailToken = f => {

@@ -29,12 +29,13 @@ export function kOfN(blocks, side, k) {
   return ex.length >= k ? ex[k - 1] : null;
 }
 
-// Replay: from every whole-hour start in [end − 8×24h, end − 24h) (a full 24h horizon each), hours until the units
-// traded at-or-beyond L reach size. Infinity = not within TTF_CAP_H.
+// Replay as if placed at endSec's time of day on each of the n prior days (a full 24h horizon each), hours until the
+// units traded at-or-beyond L reach size. Infinity = not within TTF_CAP_H. An offer through the live print is the caller's.
 export function timeToFill(m5, { side, level, size, endSec, n = BLOCKS }) {
   const rows = m5.filter(b => beyond(px(b, side), side, level) && vol(b, side) > 0).sort((a, b) => a.timestamp - b.timestamp);
   const t = [];
-  for (let st = Math.ceil((endSec - n * DAY) / H) * H; st < endSec - TTF_CAP_H * H; st += H) {
+  for (let d = 1; d <= n; d++) {
+    const st = endSec - d * DAY;
     let c = 0, done = Infinity;
     for (const b of rows) {
       if (b.timestamp < st) continue;
@@ -56,10 +57,13 @@ export function sizeLevel(rows, side, size) {
   for (const b of sorted) { c += vol(b, side); if (c >= size) return px(b, side); }
   return null;
 }
+// The k-th best block's size level, and today's (block 0) must cover too: older, cheaper days never vouch alone.
 export function frontier(blocks, size, k = FILL_K) {
   const best = side => {
     const lv = blocks.map(b => sizeLevel(b.rows, side, size)).filter(fin).sort((a, b) => side === 'bid' ? a - b : b - a);
-    return lv.length >= k ? lv[k - 1] : null;
+    const today = blocks.length ? sizeLevel(blocks[0].rows, side, size) : null;
+    if (lv.length < k || !fin(today)) return null;
+    return side === 'bid' ? Math.max(lv[k - 1], today) : Math.min(lv[k - 1], today);
   };
   const bid = best('bid'), ask = best('ask');
   return { size, bid, ask, net: fin(bid) && fin(ask) && ask >= breakEven(bid) ? netMargin(bid, ask) : null };

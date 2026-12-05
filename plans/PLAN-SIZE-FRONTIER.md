@@ -1,6 +1,6 @@
 # PLAN-SIZE-FRONTIER — size from what the market trades at your price
 
-Status: SZF1 shipped 7c1c6ee; SZF2 shipped 33d89db..989a190; SZF3 built (2026-12-05).
+Status: SZF1 shipped 7c1c6ee; SZF2 shipped 33d89db..989a190; SZF3 shipped f941803; SZF3b built, with the today rule moved into `frontier` (2026-12-05).
 
 ## Context / diagnosis
 
@@ -55,13 +55,14 @@ it; none keeps a private copy.
   bucket once; own-fill tests move unchanged and pass; a live read on one liquid item and one big ticket.
 - **SZF3 — trail column onto the frontier.** Trail bid = max(trail24, `frontier(blocks, size, 6).bid`, today's size level),
   capped at the band bid. Ben 2026-12-05: today must cover too (older, cheaper days vouched alone for a rising item:
-  Gourmet impling jar, typical low 4,700 → 5,880 over the week). Follow-up, unscheduled: score each day's level relative to
-  its own median low, which would fix the same trend bias in validate-item's frontier. Delete `trailSized`, `TRAIL_COVER_K` and the heaviest-hour rule. `thin` now says which test failed (fewer than 6 of 8 days,
+  Gourmet impling jar, typical low 4,700 → 5,880 over the week). Ben 2026-12-05: the today rule lives in levelvol's `frontier`, so
+  validate-item's chosen bid and size table follow it too (ask side: today must clear at or above it). Follow-up,
+  unscheduled: score each day's level relative to its own median low. Delete `trailSized`, `TRAIL_COVER_K` and the heaviest-hour rule. `thin` now says which test failed (fewer than 6 of 8 days,
   or not today); under 6 days of 5m history reads as short history, never thin. Files: `verify-pick.mjs`, its test, `provisional.json` (`bid-trail-premium`
   passTest). Verify: on one saved scan dump, list every row whose trail bid moves, with direction; mutation on k fails a
   test. Behaviour change: report the diff to Ben before landing.
-- **SZF3b — time to fill as Ben places offers.** `timeToFill` gains a start mode: replay from the placement's clock hour on
-  each prior block (Ben 2026-12-05), not from every hour; an offer priced at or through the live print is an instant
+- **SZF3b — time to fill as Ben places offers.** `timeToFill` replays from the placement's time of day on each prior block
+  (Ben 2026-12-05), replacing the every-hour starts; an offer priced at or through the live print is an instant
   fill, outside the replay. Anchor: Vial, 25 completed offers 11-30..12-04, actual inside the same-hour 7-day range on
   19, faster on 17, the every-hour median far too slow on timed asks (7,899 × 3,030: 1.0h actual, 16.3h every-hour,
   14.7h same-hour). Files: `levelvol.mjs`, `validate-item.mjs`, tests. Verify: fixture with a diurnal series where the

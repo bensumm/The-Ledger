@@ -8,6 +8,15 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-05 — SZF3b: time to fill from the same time of day; the frontier needs today too
+
+levelvol's `timeToFill` replays as if the offer were placed at the current time of day on each of the 8 prior days
+(was: from every whole hour, which ran far too slow on Ben's timed Vial offers). validate-item scores a level at or
+through the live print as `instant`, outside the replay. `frontier` itself now requires today's 24h block to cover the
+size (bid: at or under; ask: at or above), so validate-item's chosen bid and size table stop letting cheaper old days
+vouch for a rising item (Gourmet impling jar: chose 5,067 under a 5,725 day low; now 5,560 with no edge at size).
+verify-pick's trail reads the same `frontier`. Pipeline-only: no APP_VERSION bump.
+
 ## 2026-12-05 — SZF3: the trail column sizes on the frontier; validate-item touches read raw prints
 
 verify-pick's trail bid is now lift-only to the level where the units traded at or under it today and on 6 of the 8
