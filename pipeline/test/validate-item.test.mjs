@@ -1,6 +1,7 @@
 /* validate-item.test.mjs — rolling 24h slicing, time-to-fill replay, size frontier, speed grid, peak re-verify, probes. */
 import assert from 'node:assert/strict';
-import { rollingBlocks, kOfN, rungLevels, unitsAt, timeToFill, sizeLevel, frontier, speedGrid, honestStatus, probePairs, BLOCKS } from '../commands/validate-item.mjs';
+import { rungLevels, speedGrid, honestStatus, probePairs } from '../commands/validate-item.mjs';
+import { rollingBlocks, kOfN, unitsAt, timeToFill, sizeLevel, frontier, BLOCKS } from '../lib/market/levelvol.mjs';
 import { netMargin } from '../../js/money-math.js';
 
 let pass = 0;

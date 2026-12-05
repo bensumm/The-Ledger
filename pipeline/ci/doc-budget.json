@@ -2,7 +2,7 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 18570,
-    "README.md": 77339,
+    "README.md": 77656,
     "PLAN.md": 6064,
     "pipeline/MONITORING.md": 63939,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -227,6 +227,13 @@
       "from": 13501,
       "to": 13819,
       "reason": "Ben 12-04 approved: one-off dump blurb backlog line (+~400)",
+      "date": "2026-12-05"
+    },
+    {
+      "file": "README.md",
+      "from": 77339,
+      "to": 77656,
+      "reason": "Ben 12-05 approved: levelvol.mjs registry entry (SZF1)",
       "date": "2026-12-05"
     }
   ]

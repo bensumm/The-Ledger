@@ -8,6 +8,12 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-04 — SZF1: volume-at-level helpers move to levelvol.mjs (no behaviour change)
+
+`rollingBlocks`, `unitsAt`, `kOfN`, `sizeLevel`, `frontier`, `timeToFill` and their constants move from `validate-item.mjs`
+to `pipeline/lib/market/levelvol.mjs`, the one home PLAN-SIZE-FRONTIER builds on. validate-item stdout diffed identical
+before/after on two live items.
+
 ## 2026-12-04 — validate-item deep read, pace freshness 60m, verify labels (APP_VERSION 0.76.12)
 - **`validate-item.mjs`** (provisional `validate-item`): the questions Ben asked by hand on every pick, in one
   read. Bid and ask rungs over 8 rolling 24h blocks (units at each level, time to fill from every hourly start),

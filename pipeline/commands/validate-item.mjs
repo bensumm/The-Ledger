@@ -12,9 +12,10 @@ import { fieldsFrom, judge, RULES, WARN_RULES, SHOWN, runTrio, readLog, readPrin
 import { windowStats, floorCeilingTrack, reachMarginTrigger } from '../../js/windowread.mjs';
 import { breakEven, isBigTicketUnit, grossFromNet } from '../../js/quotecore.js';
 import { netMargin, isBond } from '../../js/money-math.js';
+import { BLOCKS, FILL_K, TTF_CAP_H, rollingBlocks, unitsAt, kOfN, timeToFill, sizeLevel, frontier, px, vol, beyond } from '../lib/market/levelvol.mjs';
 
 const USAGE = 'usage: node pipeline/commands/validate-item.mjs "<item>" [--bid B] [--ask A] [--size S | --units n] [--sizes 5000,10000]';
-export const BLOCKS = 8, RECENT = 3, FILL_K = 6, TTF_CAP_H = 24, PROBE_SEC = 15 * 60, PROBE_DAYS = 3;
+export const RECENT = 3, PROBE_SEC = 15 * 60, PROBE_DAYS = 3;
 const DAY = 86400, H = 3600;
 const fin = Number.isFinite;
 const fmt = n => fin(n) ? Math.round(n).toLocaleString('en-US') : '—';
@@ -22,27 +23,6 @@ const signed = n => fin(n) ? (n < 0 ? '−' : '+') + fmt(Math.abs(n)) : '—';
 const kfmt = n => !fin(n) ? '—' : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'm' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : fmt(n);
 const hrs = h => h == null ? '—' : h === Infinity ? `>${TTF_CAP_H}` : h.toFixed(1);
 
-// Rolling 24h blocks: block 0 = [end − 24h, end), block i ends i×24h earlier. Never calendar days.
-export function rollingBlocks(m5, endSec, n = BLOCKS) {
-  return Array.from({ length: n }, (_, i) => {
-    const to = endSec - i * DAY, from = to - DAY;
-    return { from, to, rows: m5.filter(b => b.timestamp >= from && b.timestamp < to) };
-  });
-}
-const px = (b, side) => side === 'bid' ? b.avgLowPrice : b.avgHighPrice;
-const vol = (b, side) => (side === 'bid' ? b.lowPriceVolume : b.highPriceVolume) || 0;
-const beyond = (p, side, L) => fin(p) && (side === 'bid' ? p <= L : p >= L);
-export const unitsAt = (rows, side, L) => rows.reduce((s, b) => s + (beyond(px(b, side), side, L) ? vol(b, side) : 0), 0);
-const extreme = (rows, side) => {
-  const ps = rows.filter(b => vol(b, side) > 0 && fin(px(b, side))).map(b => px(b, side));
-  return ps.length ? (side === 'bid' ? Math.min(...ps) : Math.max(...ps)) : null;
-};
-
-// The level reached in at least k of the blocks (bid: k-th lowest block low; ask: k-th highest block high).
-export function kOfN(blocks, side, k) {
-  const ex = blocks.map(b => extreme(b.rows, side)).filter(fin).sort((a, b) => side === 'bid' ? a - b : b - a);
-  return ex.length >= k ? ex[k - 1] : null;
-}
 export function rungLevels(blocks) {
   const n = blocks.length, q = f => Math.ceil(f * n), recent = blocks.slice(0, RECENT);
   return {
@@ -51,41 +31,6 @@ export function rungLevels(blocks) {
   };
 }
 
-// Replay: from every whole-hour start in [end − 8×24h, end − 24h) (a full 24h horizon each), hours until the units
-// traded at-or-beyond L reach size. Infinity = not within TTF_CAP_H.
-export function timeToFill(m5, { side, level, size, endSec, n = BLOCKS }) {
-  const rows = m5.filter(b => beyond(px(b, side), side, level) && vol(b, side) > 0).sort((a, b) => a.timestamp - b.timestamp);
-  const t = [];
-  for (let st = Math.ceil((endSec - n * DAY) / H) * H; st < endSec - TTF_CAP_H * H; st += H) {
-    let c = 0, done = Infinity;
-    for (const b of rows) {
-      if (b.timestamp < st) continue;
-      if (b.timestamp >= st + TTF_CAP_H * H) break;
-      c += vol(b, side);
-      if (c >= size) { done = (b.timestamp + 300 - st) / H; break; }
-    }
-    t.push(done);
-  }
-  if (!t.length) return null;
-  const s = [...t].sort((a, b) => a - b), w = h => t.filter(x => x <= h).length / t.length;
-  return { median: s[Math.floor(s.length / 2)], within4: w(4), within24: w(TTF_CAP_H), starts: t.length };
-}
-
-// Per block, the level at which cumulative volume first covers size; the frontier is the k-th best of those.
-export function sizeLevel(rows, side, size) {
-  const sorted = rows.filter(b => vol(b, side) > 0 && fin(px(b, side))).sort((a, b) => side === 'bid' ? px(a, side) - px(b, side) : px(b, side) - px(a, side));
-  let c = 0;
-  for (const b of sorted) { c += vol(b, side); if (c >= size) return px(b, side); }
-  return null;
-}
-export function frontier(blocks, size, k = FILL_K) {
-  const best = side => {
-    const lv = blocks.map(b => sizeLevel(b.rows, side, size)).filter(fin).sort((a, b) => side === 'bid' ? a - b : b - a);
-    return lv.length >= k ? lv[k - 1] : null;
-  };
-  const bid = best('bid'), ask = best('ask');
-  return { size, bid, ask, net: fin(bid) && fin(ask) && ask >= breakEven(bid) ? netMargin(bid, ask) : null };
-}
 
 // Speed vs margin: each level's fill-time distribution once (ttf(side, L)), combined per pair with net > 0.
 export function speedGrid(bids, asks, ttf, size) {
