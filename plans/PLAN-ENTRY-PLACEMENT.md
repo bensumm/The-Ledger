@@ -8,10 +8,10 @@ the band bid's 69%).** EPL2c is frozen and deferred (Ben 2026-12-02: parked with
 arms, ruling 10; it runs from its worktree when resumed); EPL2d won; EF1 is built and EPL2b is
 frozen (first run at an archive end ≥ 2026-12-30 09h UTC). **2026-12-04 (Ben): EPL1 revived as EPL1-R (the bid's
 premium over a rolling low, as a WARN) and EPL2e registered (a shallow bid at a rolling low, conditioned on the dip
-still ahead); the window length is itself the experiment.** Chunk prefix `EPL`.
+still ahead); the window length is itself the experiment.** **2026-12-05: EPL4, the price card (measured fill rates by placement zone; feeds SZF6b2).** Chunk prefix `EPL`.
 
 **Decision it changes:** which bid `/scan` quotes, and whether a pick with a high bid is pitched at all.
-**Answer (EPL2): no effect.** The quoted bid stays the band bid until EPL2e reports. EPL2's script moves to `pipeline/experiments/`, and
+**Answer (EPL2): no effect.** The quoted bid stays the band bid until EPL2e reports; EPL4 (2026-12-05) prints a measured fill rate per placement zone and feeds the ranking re-test, never moving the bid on its own. EPL2's script moves to `pipeline/experiments/`, and
 its `@ask` is reworded to point at the result, only after EPL2b's verdict: EPL2b imports it.
 
 ## Context / diagnosis
@@ -479,10 +479,58 @@ from July. So the cell scores timing relative to the class, not the market.
   cushion). Ship as a shown comparison first: today's bid beside the deep bid, with both fill rates.
 - Verification is written when EPL2's shape is known.
 
+### EPL4 — the price card: measured fill rates by placement zone (Ben 2026-12-05; cut down after two reviews)
+
+**Why.** SZF6b found no ranking beat net × size, and post-hoc the reason was the input: net/u is measured at Ben's bid
+against the 24h median ask, so a deep bid scores high because it never fills (era 1 median net 853/u never-filled vs
+86/u sold). The ranking needs a fill probability at the level actually quoted.
+
+**What two reviews ruled out (2026-12-05).** A replay predictor: `levelvol.timeToFill` already is one and FAILED SZF5
+(C 0.62 vs 0.70), and a replay-picked level scored by a replay wins by construction (EPL2's post-hoc p25 "win"). A
+fitted per-depth model with a Brier gate: era 2 is too thin (no large cell reaches 15 units on 8 items) and calibration
+shifts by era, so it would declare nearly every cell dead. Depth has not paid anyway (band 58% vs deep 31%; EPL2 p25
+null), so the candidate levels collapse to live, band and frontier.
+
+**PC1 — the rate table (decides now; parameter-free; pinned before it runs).** A `join-*` command (`@ask` tag) over
+`campaigns.mjs`. Unit: a campaign's FIRST offer (a deep bid repriced up and then filled is not a deep fill). Outcome:
+complete within H = 24h, every class; a cancel or reprice before completion is a failure (what the gp records: Ben pulls
+offers that are not filling, median about 0.5h), with Kaplan–Meier completion (cancels censored) printed beside it as the
+upper bound, and the censored share; t = median time to complete among offers that completed, floored at 5 min (the
+archive grain). Zone as of
+placement, from the 5m archive with own fills subtracted: a buy reads live = the last avgLow print within 1h and band =
+the 2h avgLow minimum; a sell, avgHigh and the 2h maximum; zones through-live, live-to-band, beyond-band, a level in two
+zones taking the shallower; no print within 1h → excluded, counted. Cells: class (churn <100k, mid, large ≥
+`BIG_TICKET_GP`) × side × zone, both eras pooled, item-clustered interval, each era's rate printed beside it. A cell under
+15 units on 8 items prints `thin` and takes the same side × zone pooled over classes, rate and t together; still thin → no rate, excluded and counted.
+The ordering (shallower completes more) is checked per era; an era that reverses it is printed, never hidden. Era 2's
+crude rates were seen by the 2026-12-05 review: PRIOR LOOK.
+
+**PC2 — surfacing.** validate-item prints the zone and its rate on its own labelled line, apart from the frontier table (speed is its own
+signal, 84fa945): `completes before pulled ~X% (KM ≤ Y%, n)` for the default bid and ask: the rate is Ben's
+realised one, not the market's 24h fill.
+No default level changes on its own (EPL3 stays closed). `provisional.json` entry `price-card` (decide-by 2027-03-31):
+PC3 fail, or the ordering reversed in both eras, deletes this line and the table.
+
+**PC3 — SZF6b2 (frozen).** SZF6b's frame and units (merged positions). Each position's zones come from its earliest
+campaign's first offer: the bid zone from its bid, the ask zone from SZF6b's askEst (median avgHigh of the prior 24h)
+against the placement-time sell-side live and band. (e) = netMargin(bid, askEst) × P_bid × P_ask × size ÷ (t_bid + t_ask), a ranking score whose order is what Spearman
+reads (it does not mirror SZF6b's hours term by term). Rates and t are pooled-era
+as in PC1, recomputed leave-one-item-out with the floor and fallback applied after the item is removed. Against the
+current scan rank (d) and net × size: pass → SZF6c's side-by-side on one saved scan, then the scan ranks on (e) and the
+screen's reach-fraction P (`js/estimators/families.mjs`) retires from the pipeline rank (one P, not two); fail → the
+scan rank stays. SZF6b's unit and row builders move to a lib first,
+with their tests (SZF6b2 reuses them); then `join-rank-outcomes.mjs` is deleted at SZF6b2's freeze.
+
+**Retires.** At PC3 pass: the pipeline rank's reach-fraction P. EPL1-R's WARN goes if the beyond-band rate says the
+same thing. If the ordering fails in both eras, the table and its line are deleted.
+
+**Honesty.** Pooled rates hide an item's own soft day (the boots); only items and levels Ben chose; era-2 rates differ
+from era 1 (churn through-live completions fell sharply), so the pooled number is a blend, printed with both parts.
+
 ## Encoding boundary
 
 Encode: the trailing-low premium on the PASS line (EPL1-R; placement dropped by EPL2). Stays judgment: how many small bids to run, sizing, and
-whether to skip a warned pick. Retire: nothing (EPL3 closed).
+whether to skip a warned pick. Retire: nothing (EPL3 closed); EPL4 lists its own.
 
 ## Bookkeeping
 
@@ -498,5 +546,5 @@ scratch numbers above were tried two ways and are a reason to register a test, n
 
 ## Verification of the whole
 
-EPL1-R changes no PASS or FAIL. EPL2 produced the null; EPL3 is closed unless EPL2e wins. EPL2b likewise
+EPL1-R changes no PASS or FAIL. EPL2 produced the null; EPL3 is closed unless EPL2e wins. EPL4 decides on its pooled table now; its ranking test is SZF6b2. EPL2b likewise
 produces its own line; Ben decides EPL3b from it. EPL2c decides the reverse lane at its decide-by.
