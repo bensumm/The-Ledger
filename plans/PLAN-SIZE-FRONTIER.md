@@ -20,7 +20,7 @@ or the capital pool. Today:
 
 - Ben 2026-12-04: size comes from the market frontier; the limit and capital still CAP it (a buy never exceeds the 4h
   limit), the frontier informs it.
-- Ben 2026-12-04: the shared coverage test is **days covered, k = 6** (`frontier`, k-th best of 8 rolling 24h blocks).
+- Ben 2026-12-04: the shared coverage test is **days covered, k = 6** (`frontier`, k-th best of 8 rolling 24h blocks; today must cover too, Ben 2026-12-05).
   The trail column switches onto it, replacing the heaviest-hour rule.
 - Ben 2026-12-04: this work gets its own plan file.
 - **Proposed default, flagged for veto: no unit multiplier on top of k = 6.** `frontier` needs 1× the size per block on 6

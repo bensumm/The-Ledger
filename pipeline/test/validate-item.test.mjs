@@ -55,8 +55,9 @@ ok('time to fill: replayed from the time of day of endSec on each prior day; a f
   assert.ok(timeToFill(diurnal, { side: 'bid', level: 100, size: 1200, endSec: END + 12 * 3600 }).median > 10, 'the same series from a quiet hour takes far longer');
 });
 ok('instant: a level at or through the live print fills on placement', () => {
-  const lt = { low: 100, high: 110 };
-  assert.deepEqual([throughLive('bid', 110, lt), throughLive('bid', 109, lt), throughLive('ask', 100, lt), throughLive('ask', 101, lt), throughLive('bid', 999, null)], [true, false, true, false, false]);
+  const lt = { low: 100, high: 110, lowTime: 1000, highTime: 1000 }, at = (side, L, x = lt, now = 1600) => throughLive(side, L, x, now);
+  assert.deepEqual([at('bid', 110), at('bid', 109), at('ask', 100), at('ask', 101), at('bid', 999, null)], [true, false, true, false, false]);
+  assert.deepEqual([at('bid', 110, lt, 1000 + 15 * 60), at('bid', 110, lt, 1001 + 15 * 60), at('ask', 100, { low: 100 })], [true, false, false], 'a print older than 15m (or undated) proves nothing');
   assert.deepEqual([INSTANT.median, INSTANT.within24, INSTANT.instant], [0, 1, true]);
 });
 
