@@ -8,6 +8,15 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-05 — SZF5: the size frontier's registered test against real offers
+
+`join-frontier-outcomes.mjs` scores levelvol as of each logged offer's placement (archive 5m, own earlier fills out)
+against the offer's realised fill time: CALIB (Kaplan–Meier on realised ÷ predicted, item-weighted, cancels censored: 35–65%
+fill by the predicted median), RANK (Harrell's C ≥ 0.55 and beats the retired `~N clear`
+knee), SHARE (covered offers complete within 2h ≥15 points more often). The plan's ±50%-on-60% placeholder was replaced
+before the freeze (Ben): a correct median scores about 0.27 on it. Rule frozen before any frontier prediction met an
+outcome; the Vial anchor that chose the replay is excluded. Pipeline-only: no APP_VERSION bump.
+
 ## 2026-12-05 — SZF4: the scan's size line reads the frontier, not ~N clear
 
 Each digest row's size cell drops `~N clear` (0.5% of day volume, unvalidated) for `fills all|½|¼ ~Xh`: the largest

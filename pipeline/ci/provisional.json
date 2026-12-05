@@ -174,7 +174,7 @@
   {
     "id": "size-frontier",
     "decideBy": "2027-03-31",
-    "passTest": "SZF5 (PLAN-SIZE-FRONTIER): the predicted median hours to fill at the offer's price and size, as of placement, is within ±50% of realised on at least 60% of 30+ real offers (cancels censored) and beats the retired ~N clear knee's ranking of the same offers; PASS keeps the scan's fills cell, FAIL deletes it",
+    "passTest": "SZF5 (join-frontier-outcomes.mjs, PLAN-SIZE-FRONTIER), frozen: a Kaplan-Meier, item-weighted 35-65% of real offers fill by the predicted median (cancels censored) and Harrell's C >= 0.55 beats the retired ~N clear knee's; PASS keeps the scan's fills cell (the share word per its SHARE line), FAIL deletes it, INSUFFICIENT waits to this date",
     "files": [
       "pipeline/lib/render/digest-extras.mjs"
     ]

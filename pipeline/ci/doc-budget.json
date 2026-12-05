@@ -1,8 +1,8 @@
 {
   "plans": 5,
   "docs": {
-    "CLAUDE.md": 18570,
-    "README.md": 77656,
+    "CLAUDE.md": 18711,
+    "README.md": 78053,
     "PLAN.md": 6064,
     "pipeline/MONITORING.md": 63939,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -234,6 +234,20 @@
       "from": 77339,
       "to": 77656,
       "reason": "Ben 12-05 approved: levelvol.mjs registry entry (SZF1)",
+      "date": "2026-12-05"
+    },
+    {
+      "file": "CLAUDE.md",
+      "from": 18570,
+      "to": 18711,
+      "reason": "SZF5 join-frontier-outcomes @ask row (Ben 2026-12-05)",
+      "date": "2026-12-05"
+    },
+    {
+      "file": "README.md",
+      "from": 77656,
+      "to": 78053,
+      "reason": "SZF5 join-frontier-outcomes registry entries (Ben 2026-12-05)",
       "date": "2026-12-05"
     }
   ]

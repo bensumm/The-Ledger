@@ -1,6 +1,6 @@
 # PLAN-SIZE-FRONTIER — size from what the market trades at your price
 
-Status: SZF1 shipped 7c1c6ee; SZF2 shipped 33d89db..989a190; SZF3 shipped f941803; SZF3b shipped a234c15/154aa93; SZF4 built (2026-12-05).
+Status: SZF1 shipped 7c1c6ee; SZF2 shipped 33d89db..989a190; SZF3 shipped f941803; SZF3b shipped a234c15/154aa93; SZF4 shipped dedbef4/80ee381; SZF5 scorer built (`join-frontier-outcomes.mjs`, 2026-12-05).
 
 ## Context / diagnosis
 
@@ -73,8 +73,9 @@ it; none keeps a private copy.
   `provisional.json` entry `size-frontier`. Verify: golden digest line on a fixture; live scan read.
 - **SZF5 — measure it.** Join real buy and sell offers (fills.json episodes) to the frontier's predicted time to fill
   (SZF3b's same-hour replay, instant fills scored apart) at the offer's price and size, as of placement; cancelled
-  offers are censored at their cancel time, never dropped. Pre-registered before looking: PASS if the predicted median is within ±50% of
-  the realised fill time on at least 60% of 30+ offers, and beats the `~N clear` knee's ranking of the same offers.
+  offers are censored at their cancel time, never dropped. Pre-registered before looking (Ben 2026-12-05 replaced the ±50%-on-60% placeholder,
+  which a correct median scores about 0.27 on): PASS if a Kaplan–Meier, item-weighted 35–65% fill by the predicted median
+  (cancels censored) and Harrell's C ≥ 0.55 beats the `~N clear` knee's; the share word is decided by covered vs uncovered at 2h.
   PASS promotes SZF4 and settles the cushion; FAIL deletes SZF4's line and reopens the veto above. Files: a `join-*`
   command (`@ask` tag), test.
 
@@ -97,7 +98,7 @@ APP_VERSION bump unless a chunk touches `js/`. EPL2e is untouched: `trailLow24` 
 
 ## Honesty
 
-Placeholders: `BLOCKS = 8`, `FILL_K = 6`, `TTF_CAP_H = 24`, the no-cushion default, SZF5's ±50% / 60% / 30 bar. The
+Placeholders: `BLOCKS = 8`, `FILL_K = 6`, `TTF_CAP_H = 24`, the no-cushion default, SZF5's 35–65% / C 0.55 / 30 bar. The
 frontier assumes front of queue at your price, so real fills run slower; one seller and many are indistinguishable;
 avgLow buckets count the whole bucket at its average. SZF5 is the only thing that turns any of it into a measurement,
 and it accrues data from Ben's real offers.
