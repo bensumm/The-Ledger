@@ -1,7 +1,7 @@
 # PLAN-SIZE-FRONTIER — size from what the market trades at your price
 
 Status: SZF1 shipped 7c1c6ee; SZF2 shipped 33d89db..989a190; SZF3 shipped f941803; SZF3b shipped a234c15/154aa93; SZF4 shipped dedbef4/80ee381; SZF5 FAIL (frozen 71b9b07, run 2026-12-05: CALIB 54% pass, Harrell's C 0.62 vs
-the knee's 0.70 fail, SHARE pass): SZF4's `fills` cell deleted, the no-cushion veto reopens. SZF6 re-scoped 2026-12-05: SZF6a is the existing campaigns.mjs; next is SZF6b's freeze.
+the knee's 0.70 fail, SHARE pass): SZF4's `fills` cell deleted, the no-cushion veto reopens. SZF6 re-scoped 2026-12-05: SZF6a is the existing campaigns.mjs; SZF6b frozen f80aad0, run 2026-12-05: no candidate passed; Ben kept the current scan rank over the net × size default (post-hoc, net at the bid ranks never-filling deep bids high); the re-test moves to PLAN-ENTRY-PLACEMENT's price card (SZF6b2).
 
 ## Context / diagnosis
 

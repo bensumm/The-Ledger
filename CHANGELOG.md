@@ -30,6 +30,15 @@ Owner-approved package; each item removes or demotes output, none adds a claim.
 Dead-code deletions in `js/` (`rebidAdvice`, `rebidBar`, `fmtTtf`) change no app behaviour: no APP_VERSION bump.
 Smoke test passed. The quotecore edit moves SZF5's frozen deps: run it from a worktree at its frozen commit or `--post-hoc`.
 
+## 2026-12-05 — SZF6b ran: no ranking beat net × size; the current scan rank stays
+
+The frozen ranking test (`join-rank-outcomes.mjs`, f80aad0) scored 511 buy positions on realised gp per slot-hour: no
+candidate passed its bootstrap/Holm bar, PACE at entry NO, FAST-FILL NO. A post-hoc pressure test showed net × size
+itself near zero by cancellation: net measured at the bid against the 24h median ask ranks deep, never-filling bids
+high; the scan's logged rank led on four days of rows; the fast-fill gap vanished once matched on bid depth. Owner
+decision: keep the current scan rank (frozen default overridden, reason recorded) and build a price card first
+(PLAN-ENTRY-PLACEMENT), then re-test the ranking on its expected net. Run output and scripts: `../coffer-reports/2026-12-05-exit-pricing-miss/`.
+
 ## 2026-12-05 — The frontier answers price for size only: validate-item drops its fill times
 
 Owner, 2026-12-05: each signal has one job. The frontier says what price a size trades at; speed is a separate signal,

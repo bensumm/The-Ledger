@@ -158,7 +158,7 @@
   {
     "id": "join-rank-outcomes",
     "decideBy": "2027-03-31",
-    "passTest": "SZF6b (join-rank-outcomes.mjs) runs once from a worktree at its FROZEN-AT and decides on that data: a passing candidate is adopted in SZF6c (a side-by-side on one saved scan, the frontier capping size); otherwise the decision is net x size with no time term, and the command is deleted after SZF6c. PACE and FAST-FILL YES go to Ben as doctrine candidates; NO changes nothing",
+    "passTest": "SZF6b ran 2026-12-05 (FROZEN-AT f80aad0): no candidate passed; the frozen default (net x size) was overridden by Ben (post-hoc: net at the bid ranks never-filling deep bids high) and the current scan rank stays. Delete this command when the price card's ranking re-test (SZF6b2, PLAN-ENTRY-PLACEMENT) freezes",
     "files": [
       "pipeline/commands/join-rank-outcomes.mjs"
     ]
