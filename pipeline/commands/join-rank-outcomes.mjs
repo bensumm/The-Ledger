@@ -3,7 +3,7 @@
 // @ask "run the SZF6b test", "which ranking earns the most gp per slot-hour?" => [--json path]
 // @read read the verdict lines
 /* join-rank-outcomes.mjs — SZF6b (plans/PLAN-SIZE-FRONTIER.md), read-only over fills.json, suggestions.jsonl and the 5m archive.
- * FROZEN-AT: (placeholder)
+ * FROZEN-AT: f80aad0
  * PRE-REGISTERED RULE (owner-approved; frozen blind: no candidate score was compared with an outcome before the freeze):
  *   Unit: a POSITION: same-item buy campaigns (campaignBase, not manual) merged when one is placed inside another's window [first
  *     offer tsOpen, last offer tsClose], transitively; placement = the earliest, bid = the qty-weighted first price, qty = the sum
