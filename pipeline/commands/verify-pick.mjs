@@ -185,7 +185,7 @@ const baseToken = b => {
   const [a, z] = b.floorDay <= b.ceilingDay ? [lo, hi] : [hi, lo];
   return [`base ${b.n}d live p${fin(b.pos) ? Math.round(b.pos * 100) : '—'} ${a === lo ? '↗' : '↘'} ${fmt(a[0])} (${md(a[1])}) → ${fmt(z[0])} (${md(z[1])})`];
 };
-const SHOWN = { FAIL: 'NOT NOW' };
+export const SHOWN = { PASS: '✅ PASS', FAIL: '⚠ NOT NOW', UNKNOWN: '❓ UNKNOWN' };
 export function trailLow24(series, now = new Date()) {
   const end = Math.floor(+now / 1000 / 3600) * 3600;
   let low = null;
@@ -272,7 +272,7 @@ function logVerdicts(rows, params) {
   logSuggestions('verify', { params: { ...params, warnRules: RULES.filter(r => WARN_RULES.has(r)).map(r => r.name) } }, rows.filter(x => x.f.itemId != null).map(({ f, j }) => verifyEntry(f, j, { ownOffers: ownOffersOn(book, f.itemId) })));
 }
 
-function readPrintBook() { const b = readOwnBook(REPO_DIR), live = readLiveBook(); return live ? { ...b, offers: live } : b; }
+export function readPrintBook() { const b = readOwnBook(REPO_DIR), live = readLiveBook(); return live ? { ...b, offers: live } : b; }
 
 const atBand = (s, bid, trail) => (s && fin(s.bid) && fin(bid) && s.bid >= bid ? { ...s, bid, atBand: true, above: trail > bid } : s);
 // Own buy fills (filled deltas per slot episode): logged at `at`, filled somewhere in [from, at] (a logged-out fill logs at login).
@@ -315,13 +315,13 @@ export function fieldsFrom({ itemId = null, name, bid, ask, niche = null, trio, 
 }
 
 export const trioArgs = (id, { bid, ask, niche }) => [String(id), '--ask', String(ask), '--bid', String(bid), '--exit', String(ask), '--window', 'peak', '--profile', '--json', ...(TRIO_NICHES.includes(niche) ? ['--niche', niche] : [])];
-async function runTrio(id, p) {
+export async function runTrio(id, p) {
   const { stdout } = await promisify(execFile)(process.execPath, [TRIO, ...trioArgs(id, p)], { maxBuffer: 1 << 26, timeout: 60000 });
   return JSON.parse(stdout).items[0];
 }
 
 // null (limit UNKNOWN) when no desktop log was read; regenerate() exits the process on a missing dir.
-function readLog() {
+export function readLog() {
   if (!fs.existsSync(LOG_DIR)) return {};
   try {
     const r = regenerate({ write: false, warn: false });
@@ -389,14 +389,14 @@ export function bidOrders(results, k = 8) {
 export function scanReport(results, { all = false, why = false } = {}) {
   const of = s => results.filter(x => x.j.status === s);
   const passes = of('PASS'), fails = of('FAIL'), unknowns = of('UNKNOWN');
-  const line = ({ row, f, j }) => [formatLine(f, j).replace(/^PASS/, j.warns.length ? 'PASS ⚠' : 'PASS') + ` · ${row.mode} ${row.grade ?? '—'}`, ...(why ? [formatWhy(f)] : [])];
+  const line = ({ row, f, j }) => [formatLine(f, j) + ` · ${row.mode} ${row.grade ?? '—'}`, ...(why ? [formatWhy(f)] : [])];
   const counts = new Map();
   for (const { f } of fails) counts.set(leadingReason(f), (counts.get(leadingReason(f)) || 0) + 1);
   const tally = [...counts].sort((a, b) => b[1] - a[1]).map(([r, k]) => `${r} ${k}`).join(', ');
   return [
     ...(passes.length ? [] : [`⚠ nothing clears at screen prices (${results.length} checked${unknowns.length ? `, ${unknowns.length} UNKNOWN` : ''})`]),
     ...passes.filter(x => !x.j.warns.length).flatMap(line), ...passes.filter(x => x.j.warns.length).flatMap(line),
-    `${SHOWN.FAIL} ${fails.length}${tally ? ': ' + tally : ''} · UNKNOWN ${unknowns.length}${unknowns.length ? ': ' + unknowns.map(x => x.f.name).join(', ') : ''}`,
+    `${SHOWN.FAIL} ${fails.length}${tally ? ': ' + tally : ''} · ${SHOWN.UNKNOWN} ${unknowns.length}${unknowns.length ? ': ' + unknowns.map(x => x.f.name).join(', ') : ''}`,
     ...(all ? fails.flatMap(line) : []),
     ...bidOrders(results),
   ];

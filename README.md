@@ -89,6 +89,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
 - `set-scan-analysis.mjs` — Attaches a judgment blurb to the published screen.json
 - `sync-fills.mjs` — Rebuilds fills/positions/offers from the RuneLite logs; local and zero-git
 - `trigger-alerts.mjs` — Emits market alert events as JSON lines
+- `validate-item.mjs` — Deep validation of one pick: bid/ask rungs over rolling 24h blocks, time to fill, size frontier, verdict in words
 - `verify-pick.mjs` — One verdict line per pick: fresh trio at your bid and ask, print age, break-even, buy limit
 - `watch-log.mjs` — Local log-watcher daemon
 - `watch-positions.mjs` — Adaptive live monitor of positions and offers
@@ -189,6 +190,7 @@ One line per file; `git ls-files` is the truth, this is the purpose index. A mod
 - `pipeline/commands/declare-reverse-flip.mjs` — sole agent-writer of `reverse-flip-state.json` (`set`, `advance`, `clear`, `list`; `beRebuy = soldEach - tax(soldEach)`); `COFFER_REVERSE_FLIP_PATH` is for tests only
 - `pipeline/commands/derive-cash.mjs` — bare derives idle cash from the anchor; `<amount>` overwrites the anchor
 - `pipeline/commands/verify-pick.mjs` — named FAIL rules over `read-window-range.mjs --json` plus a full-day read, one verdict line per `item@bid:ask[@flip-niche]`; `--scan [N]` checks the last screen dump's digest and lane rows; logs one `verify` row per pick
+- `pipeline/commands/validate-item.mjs` — deep validation of one pick over 8 rolling 24h blocks (5m archive + live 5m): bid/ask rungs with time to fill, size frontier, speed vs margin, verdict in words, next-day projection, own 1-unit probes; full verify (trio) for your pair and the peak-level pair only; inform-only, writes nothing
 - `pipeline/commands/read-window-range.mjs` — time-of-day range read: bid/ask reach and placement in an hour window, `--profile` diurnal dip/peak, `--trajectory`/`--lookback`, `--hourly [--days N]`, `--json`; descriptive and inform-only; `fold:` line reuses `estimatePair`
 - `pipeline/commands/read-trajectory.mjs` — one-word preset that re-execs `read-window-range.mjs --trajectory`
 - `pipeline/commands/read-buy-limits.mjs` — buy-limit read (limit, bought this 4h window, remaining, when it frees) off `fills.json` and the mapping; no market fetch

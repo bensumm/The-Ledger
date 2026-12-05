@@ -653,8 +653,8 @@ export function liveAgeTag(ageMin, { freshMin = LIVE_FRESH_MIN_FALLBACK } = {}) 
   if (ageMin == null || !Number.isFinite(ageMin) || ageMin < 0) return ' (age n/a)';
   // TWO separate requirements, and it is easy to satisfy either one by breaking the other:
   //   (a) the tag's fresh/stale word must match the RAW-age gate used elsewhere. `staleLo`/`staleHi`
-  //       (read-window-range.mjs) are computed as `rawAge > QUICK_FRESH_MIN` and drive askExitRead's pace
-  //       REFUSAL. Comparing the tag on a ROUNDED age breaks this: at a raw 15.4 the tag reads ' (15m
+  //       (read-window-range.mjs) are computed as `rawAge > QUICK_FRESH_MIN` (the fade read's refusal; pace
+  //       uses the looser PACE_FRESH_MIN, so a '⚠ 40m old' tag beside a pace read is intended). Comparing the tag on a ROUNDED age breaks this: at a raw 15.4 the tag reads ' (15m
   //       ago)' while the pace line on the SAME read reads 'live print 15m stale' — opposite verdicts,
   //       one line apart.
   //   (b) a given displayed minute must not appear on both sides of the bar across reads. Comparing raw
@@ -750,6 +750,7 @@ export function askExitRead(stats, { ask = null, stats5m = null, recentN = RECEN
 export const MARGIN_NIGHTS = 7;      // recent days considered for the cushion trend
 export const MARGIN_MIN_DAYS = 4;    // fewer scored recent days than this ⇒ trend null; also the floor passed to projectTrajectory's own fit
 export const MARGIN_FADE_FRAC = 0.003; // |older→newer cushion delta| ≥ this × level flips stable→fading/extending (PLACEHOLDER, F1; 0.3% keeps night-to-night noise from over-firing "fading")
+export const PACE_FRESH_MIN = 60;    // a pace read accepts a /latest print up to this old (thin big-tickets; the 64-min godsword stays stale) (PLACEHOLDER)
 export const PACE_TOL_FRAC = 0.001;  // live within this × level of the hour median counts as on-pace (PLACEHOLDER)
 
 export function reachMargin(days, side, level, { recentN = RECENT_NIGHTS, marginN = MARGIN_NIGHTS, minDays = MARGIN_MIN_DAYS, profile = null, live = null, now = new Date() } = {}) {
@@ -781,16 +782,16 @@ export function reachMargin(days, side, level, { recentN = RECENT_NIGHTS, margin
   return { side, level, trend, cushionNow, cushionFrom, cushionTo, cushionSlope, reachedRecent, nRecent: recent.length, perDay: recent, pace: pace() };
 
   // today's pace vs the reaching-day median at THIS hour-of-day (closure over side/level/live/profile/now)
-  // STALE-LIVE GUARD: `live` may carry the driving side's freshness (staleLo/staleHi + loAgeMin/hiAgeMin,
-  // set by the caller from row.quickStale/row.quoteAgeMin). A pace read off a stale /latest print is a
-  // FALSE "lagging/ahead" signal — the number isn't today's live price (the 64-min godsword anchor).
-  // When the driving side is stale we return a {stale} marker instead of a bogus comparison.
+  // STALE-LIVE GUARD: the driving side's print age (loAgeMin/hiAgeMin) is judged against PACE_FRESH_MIN; the
+  // caller's staleLo/staleHi is the fallback when no age is passed. A stale print returns a {stale} marker,
+  // never a false lagging/ahead read (the 64-min godsword anchor).
   function pace() {
     if (!profile || !Array.isArray(profile.hours) || !live) return null;
     const h = now.getHours();
     const row = profile.hours.find(x => x.h === h);
     if (!row || !(row.n > 0)) return null;
-    const stale = side === 'bid' ? live.staleLo : live.staleHi;
+    const age = side === 'bid' ? live.loAgeMin : live.hiAgeMin;
+    const stale = Number.isFinite(age) ? age > PACE_FRESH_MIN : (side === 'bid' ? live.staleLo : live.staleHi);
     if (stale) return { hour: h, stale: true, ageMin: side === 'bid' ? (live.loAgeMin ?? null) : (live.hiAgeMin ?? null), n: row.n };
     const liveNow = side === 'bid' ? live.lo : live.hi;
     const medianAtHour = side === 'bid' ? row.lowRecent : row.hiRecent;

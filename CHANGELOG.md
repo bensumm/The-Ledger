@@ -8,6 +8,20 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-04 — validate-item deep read, pace freshness 60m, verify labels (APP_VERSION 0.76.12)
+- **`validate-item.mjs`** (provisional `validate-item`): the questions Ben asked by hand on every pick, in one
+  read. Bid and ask rungs over 8 rolling 24h blocks (units at each level, time to fill from every hourly start),
+  a full verify of the pair plus an automatic re-verify at the peak-window level, the size frontier (P(both legs
+  ≤24h), and size with time shown with its doubled hours), a speed-vs-margin grid, the failing rule in words, the
+  next-day projection, and own 1-unit probes at gross. verify-pick now exports `runTrio`, `readLog`,
+  `readPrintBook` and `SHOWN` so it reuses them instead of copying them.
+- **`PACE_FRESH_MIN = 60`** (`js/windowread.mjs`, provisional `pace-fresh-60`): pace judges the print's
+  age against 60m. Before this, the 15m live-edge bar blanked thin big tickets to UNKNOWN (BACKLOG bug 21,
+  removed). It also moves verify-pick's gating sell-early trigger and the held-lot fade trigger. The fade-entry
+  read and the stale-print tag keep 15m on purpose. BT20's per-item scaled bar supersedes it.
+- **verify-pick labels**: ✅ PASS / ⚠ NOT NOW / ❓ UNKNOWN. A warned PASS keeps ✅ and its `warn:` clause.
+  Nothing parses the label text; rows store `status`.
+
 ## 2026-12-04 — trail24 bid sized to real volume (no APP_VERSION bump: pipeline-only)
 
 Bug fix to the trail24 display and the `--scan` side-by-side: the cheapest hour's average often carried a sliver of

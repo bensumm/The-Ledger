@@ -365,8 +365,8 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
 - Defect: `typicalGapMin` (`js/quotecore.js:394`) divides the 5m series length by its populated points, but
   `/timeseries` omits no-trade windows (stated for the 1h series at `marketfetch.mjs:332`; every cached 5m series
   shows the same), so the ratio is always 1 and the gap always 5 min: the thin-item stale scaling has never fired, and
-  every item gets the flat 90-min bar. `QUICK_FRESH_MIN` (15 min) blanks the pace read for a side whose last print is
-  older, which on a thin big ticket is most hours.
+  every item gets the flat 90-min bar. Pace had blanked on prints past `QUICK_FRESH_MIN` (15 min); since 2026-12-04 it
+  uses a flat interim `PACE_FRESH_MIN` (60 min, `js/windowread.mjs`, provisional `pace-fresh-60`), which this scaled bar replaces.
 - Fix: the gap per side = the series' time span ÷ that side's prints (instabuy prints for the sell side, instasell
   prints for the buy side), capped as now. Stale bar = max(90, 3 × side gap); quick-fresh bar = max(15, 3 × side gap).
   The quick-fresh bar rises for most big tickets, not only thin ones (a godsword-class gap is well above 5 min): that

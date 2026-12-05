@@ -26,7 +26,7 @@ left. One session, one sweep: a lead for SCP2's room cell, not a finding.
 
 **Confirmed in code (2026-12-03):**
 - `judge` (`verify-pick.mjs:157-162`): FAIL (shown NOT NOW) if any gating rule fails, else UNKNOWN on a gating
-  unknown, else PASS. `WARN_RULES` (`:153`) never change status; `--scan` labels a warned PASS `PASS ⚠` (`:288`).
+  unknown, else PASS. `WARN_RULES` (`:153`) never change status; a warned PASS prints `✅ PASS … warn:` (labels since 2026-12-04: ✅ PASS / ⚠ NOT NOW / ❓ UNKNOWN).
   The bid-side ⚠⚠ "market pulling away" (`:69`) is a warning; the ask-side ⚠⚠ `sellEarlyTrigger` (`:68`) gates.
   `bidNotTouched` and `staleReach` are warnings. Of the Vial NOT NOWs, 7,501 was over its max buy (7,496,
   `bidAboveMaxBuy`); the gating rule behind 7,455 is not in the brief (it quotes only a `bidNotTouched` warning). A

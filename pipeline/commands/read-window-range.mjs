@@ -45,7 +45,7 @@ import path from 'node:path';
 import { loadMapping, fetchTsCachedAged, TS_TTL_1H, cachedAgeToken, fetchLatest, rolling24FromTs1h } from '../lib/market/marketfetch.mjs';   // rolling24FromTs1h: the TRUE trailing-24h units/d composed from the IN-HAND 1h series (never the broken /24h) — feeds the avg-bound deep/thin split at zero new fetch
 import { parseArgs, parseGp } from '../lib/render/cli.mjs';
 import { windowStats, trajectoryRead, floorCeilingTrack, formatFloorCeiling, fmtHoldHorizon, quantLow, quantHigh, touchedDays, reachedDays, placement, recencySplit, recentQuant, RECENT_NIGHTS, hourProfile, deriveDiurnalRange, askExitRead, reachMargin, reachMarginTrigger, realityClause, computeReality, avgBoundRead, formatAvgBound, MARGIN_MIN_DAYS, FIVE_MIN_MIN_DAYS } from '../../js/windowread.mjs';   // PLAN-DRIFT-VS-CRASH — floorCeilingTrack/formatFloorCeiling: the phase-aligned floor+ceiling slope-asymmetry read printed under the --profile trajectory block; AC4a: placement = price→percentile for --ask/--bid; PLAN-POSITIONS-WINDOW-READ: askExitRead = the shared ask-side typical-exit assembly (this CLI + quote-items --positions render from ONE definition); reachMargin = the fade check (cushion trend + today's pace), symmetric ask/bid; FIVE_MIN_MIN_DAYS moved into windowread as its one home 
-import { maxBuyForExit, breakEven, QUICK_FRESH_MIN, phase } from '../../js/quotecore.js';   // #9 (PLAN-WINDOW-CLEAR B3): --exit back-solves the max profitable buy from an intended exit ask; QUICK_FRESH_MIN gates the stale-live pace guard; `phase` feeds diurnalForecast's post-shock-shape REFUSAL through driftExitFrom's ctx — see the FORECAST-GUARD note below
+import { maxBuyForExit, breakEven, QUICK_FRESH_MIN, phase } from '../../js/quotecore.js';   // #9 (PLAN-WINDOW-CLEAR B3): --exit back-solves the max profitable buy from an intended exit ask; QUICK_FRESH_MIN sets staleLo/staleHi (the pace guard itself judges the passed ages against PACE_FRESH_MIN); `phase` feeds diurnalForecast's post-shock-shape REFUSAL through driftExitFrom's ctx — see the FORECAST-GUARD note below
 import { netMargin } from '../../js/money-math.js';   // PLAN-ESTIMATOR-HONEST-SELL E3: the HONEST best-case margin at the raw exit (never BE-clamped) for the three-part fold line
 import { open as openArchive } from '../lib/market/archive.mjs';   // AC4a: read-only 5m-grain reach where the Tier-1 archive has coverage (degrades to 1h-only when it doesn't)
 import { history1h, deepRange } from '../lib/market/archive-series.mjs';   // --lookback: the deep DESCRIPTIVE per-day table (PLAN-ARCHIVE-HISTORY HD1)
@@ -516,7 +516,7 @@ for (const want of positionals) {
   // both the ask-side (via aer) and the --bid render below share it. PURE — no fetch (series already in hand).
   const profMargin = prof;   // the ONE per-item hourProfile hoisted above
   // thread /latest print ages + staleness so the reachMargin pace read refuses a stale tick (the
-  // 64-min godsword anchor) — same QUICK_FRESH_MIN bar quote-items.mjs uses. Reuses the ONE `_liveAge`
+  // 64-min godsword anchor) against PACE_FRESH_MIN. Reuses the ONE `_liveAge`
   // hoisted with the live-now line above.
   const _loAge = latest ? _liveAge(latest.lowTime) : null, _hiAge = latest ? _liveAge(latest.highTime) : null;
   const liveNow = latest ? { lo: latest.low ?? null, hi: latest.high ?? null,

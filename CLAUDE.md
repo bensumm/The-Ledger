@@ -102,6 +102,7 @@ import `js/quotecore.js`, so their numbers match the app's.
 | "is the loop running?", "stop the loop" | `run-loop.mjs --status \| --mute` — caveat above |
 | "what can I reverse-flip?", "sell a keep into the peak", "harvest a held item" | `screen-flip-niches.mjs --mode reverse` — reverse: the regime read is INVERTED (rising is bad), inform-only, owned keeps only |
 | "sync", "refresh the book", "I sold a keep first" (scan and positions already do it; a sold keep is tracked as awaitingRebuy) | `sync-fills.mjs` — --publish pushes to main: only when Ben asks |
+| "validate X", "check X like we did sweets" | `validate-item.mjs "<item>" [--bid B] [--ask A] [--size S]` — inform-only |
 | "verify X at bid/ask", "is this pick still good?", "re-check my picks" | `verify-pick.mjs "<item>@<bid>:<ask>[@<flip-niche>]" [...] [--why]` — run in the same turn as the rec; pitch only a PASS (no fill guarantee) |
 | "verify the whole scan", "does anything clear?" | `verify-pick.mjs --scan [N] [--all]` — caveat above |
 | "watch/monitor my positions", "run a flipping session", "keep an eye on X" | `watch-positions.mjs ["<item>" ...]` |

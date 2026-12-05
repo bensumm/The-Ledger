@@ -1,8 +1,8 @@
 {
   "plans": 5,
   "docs": {
-    "CLAUDE.md": 18445,
-    "README.md": 76893,
+    "CLAUDE.md": 18570,
+    "README.md": 77339,
     "PLAN.md": 6064,
     "pipeline/MONITORING.md": 63939,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -10,7 +10,7 @@
     "docs/FLOW.md": 15498,
     "docs/GLOSSARY.md": 13001,
     "docs/LORE.md": 11935,
-    "docs/MARKET-ANALYSIS.md": 99729,
+    "docs/MARKET-ANALYSIS.md": 99718,
     "docs/PLANNING.md": 6651,
     "docs/SIGNAL-AUDIT.md": 44343,
     "docs/SKILL-TRIAGE.md": 18461,
@@ -23,7 +23,7 @@
     ".claude/skills/scan/SKILL.md": 28547,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
-    "docs/BACKLOG.md": 12470
+    "docs/BACKLOG.md": 13501
   },
   "allowances": [
     {
@@ -192,6 +192,34 @@
       "from": 76716,
       "to": 76893,
       "reason": "EPL2e join-trail-bid registry + test entries (Ben approved 2026-12-04)",
+      "date": "2026-12-05"
+    },
+    {
+      "file": "docs/BACKLOG.md",
+      "from": 12470,
+      "to": 13600,
+      "reason": "Ben 2026-12-04: deep validation + size frontier ideas, bug 24 (bug 21 fixed and removed)",
+      "date": "2026-12-05"
+    },
+    {
+      "file": "docs/BACKLOG.md",
+      "from": 13402,
+      "to": 13501,
+      "reason": "Ben 2026-12-04: speed-vs-margin added to the deep validation idea",
+      "date": "2026-12-05"
+    },
+    {
+      "file": "README.md",
+      "from": 76863,
+      "to": 77339,
+      "reason": "Ben 2026-12-04: validate-item.mjs registry entry",
+      "date": "2026-12-05"
+    },
+    {
+      "file": "CLAUDE.md",
+      "from": 18445,
+      "to": 18570,
+      "reason": "Ben 2026-12-04: validate-item.mjs ask row",
       "date": "2026-12-05"
     }
   ]

@@ -95,10 +95,10 @@ ok('noLivePrint: a missing live price is UNKNOWN; an old one only warns (placeho
   assert.deepEqual(noLivePrint(base()), {});
   const j = judge(base({ live: { ...base().live, lowAgeMin: 40 } }));
   assert.equal(j.status, 'PASS'); assert.match(j.warns.join(), /stale live print: instasell 40m old/);
-  const stale = { live: { ...base().live, highAgeMin: 48 } }, noPace = { pace: { stale: true, ageMin: 48 } };
+  const stale = { live: { ...base().live, highAgeMin: 70 } }, noPace = { pace: { stale: true, ageMin: 70 } };
   const u = judge(base({ ...stale, peak: peak({ ask: leg({ rm: rm(noPace) }) }), day: day({ ask: leg({ rm: rm(noPace) }) }) }));
   assert.equal(u.status, 'UNKNOWN', 'an old instabuy blanks the sell-early pace: still UNKNOWN');
-  assert.match(u.unknowns.join(), /no live pace to test the ⚠⚠ trigger \(instabuy print 48m old\)/);
+  assert.match(u.unknowns.join(), /no live pace to test the ⚠⚠ trigger \(instabuy print 70m old\)/);
   const k = judge(base({ peak: peak({ rarelyPrints: true, ask: leg({ hit: 2, n: 13 }) }) }));
   assert.equal(k.status, 'PASS'); assert.match(k.warns.join(), /ask reached only 2\/13/);
   assert.deepEqual(askNeverReached(base({ day: day({ ask: leg({ hit: 2, n: 14 }) }) })), {}, 'two days is the warning tier, not the block');
@@ -110,7 +110,7 @@ ok('peakWindowMissing: a fallback window is UNKNOWN, never a pass', () => {
   assert.deepEqual(peakWindowMissing(base()), {});
 });
 ok('a stale pace (unevaluable trigger) is UNKNOWN, not a quiet pass', () => {
-  assert.equal(judge(base({ day: day({ ask: leg({ rm: rm({ pace: { stale: true, ageMin: 40 } }) }) }) })).status, 'UNKNOWN');
+  assert.equal(judge(base({ day: day({ ask: leg({ rm: rm({ pace: { stale: true, ageMin: 70 } }) }) }) })).status, 'UNKNOWN');
 });
 ok('an exactly-at-bar print is fresh; a fading bid at today’s low is not a fail', () => {
   assert.deepEqual(staleLivePrint(base({ live: { ...base().live, lowAgeMin: QUICK_FRESH_MIN } })), {});
@@ -160,11 +160,11 @@ for (const s of ['', 'Soul rune', 'Soul rune@371', '@371:395', 'Soul rune@x:395'
   ok(`parsePick refuses ${JSON.stringify(s)}`, () => assert.equal(parsePick(s), null));
 
 ok('one line per pick, with the fields in order', () => {
-  assert.equal(formatLine(base(), judge(base())), 'PASS Test rune 1,000→1,100 +78 BE 1,021 · reach bid 12/14 ask 12/14 (peak ask 12/14) · 10,000 left');
+  assert.equal(formatLine(base(), judge(base())), '✅ PASS Test rune 1,000→1,100 +78 BE 1,021 · reach bid 12/14 ask 12/14 (peak ask 12/14) · 10,000 left');
   const f = base({ maxBuy: 999 }), x = formatLine(f, judge(f));
-  assert.match(x, /^NOT NOW /); assert.ok(!x.includes('\n'));
+  assert.match(x, /^⚠ NOT NOW /); assert.ok(!x.includes('\n'));
   const u = formatLine({ name: 'x', bid: 1, ask: 2 }, judge({ name: 'x', bid: 1, ask: 2 }));
-  assert.match(u, /^UNKNOWN x 1→2 — BE — · reach bid — ask —/); assert.ok(!u.includes('\n'));
+  assert.match(u, /^❓ UNKNOWN x 1→2 — BE — · reach bid — ask —/); assert.ok(!u.includes('\n'));
 });
 ok('--why survives a missing block and names every rule', () => {
   for (const f of [base(), { name: 'x', bid: 1, ask: 2 }]) for (const r of RULES) assert.ok(formatWhy(f).includes(r.name), r.name);
@@ -190,7 +190,9 @@ ok('fieldsFrom reads the trio and scores the full local day, hour 23 included', 
   assert.equal(f.day.bid.n, 14); assert.equal(f.day.bid.hit, 14);
   assert.equal(fieldsFrom({ ...inputs, ask: 1123 }).day.ask.hit, 14);
   assert.equal(f.live.lowAgeMin, 2); assert.equal(f.live.highAgeMin, 30);
-  assert.equal(f.day.ask.rm.pace.stale, true);
+  assert.equal(f.day.ask.rm.pace.stale, undefined, 'a 30-min instabuy is inside PACE_FRESH_MIN: pace is read');
+  const old = fieldsFrom({ ...inputs, latest: { ...inputs.latest, highTime: nowSec - 70 * 60 } });
+  assert.equal(old.day.ask.rm.pace.stale, true, 'a 70-min instabuy stays stale');
   assert.equal(f.be, breakEven(1000)); assert.equal(f.net, netMargin(1000, 1100));
 });
 for (const [name, o] of [['trio', { trio: null }], ['series', { series: null }], ['points in the series', { series: [] }], ['latest', { latest: null }], ['limit', { limit: null }]])
@@ -243,13 +245,13 @@ ok('--scan counts bonds and unpriced rows instead of checking them; no size keep
   assert.deepEqual(scanCandidates({ laneRows: [L(1, 'band', { units: null }), L(2, 'band', { units: 0, netEach: 9 })] }, 1).picks.map(r => r.itemId), [1]);
 });
 const res = (o, row) => { const f = base(o); return { row: L(1, 'churn', row), f, j: judge(f) }; };
-ok('--scan report: clean PASS, PASS ⚠, then one tally line; --all adds the FAIL lines', () => {
+ok('--scan report: clean PASS, then warned PASS, then one tally line; --all adds the FAIL lines', () => {
   const rs = [res({ maxBuy: 999, name: 'F1' }), res({ peak: peak({ gap: 5, level: 1095 }), name: 'W' }), res({ limit: null, name: 'U' }), res({ name: 'P' }, { grade: null, mode: 'band' }), res({ maxBuy: null, net: 0, name: 'F2' })];
   const out = scanReport(rs);
-  assert.match(out[0], /^PASS P .* · band —$/); assert.match(out[1], /^PASS ⚠ W .*warn: .* · churn B$/);
-  assert.equal(out[2], 'NOT NOW 2: bid above max buy 1, no margin after tax 1 · UNKNOWN 1: U');
+  assert.match(out[0], /^✅ PASS P .* · band —$/); assert.match(out[1], /^✅ PASS W .*warn: .* · churn B$/);
+  assert.equal(out[2], '⚠ NOT NOW 2: bid above max buy 1, no margin after tax 1 · ❓ UNKNOWN 1: U');
   assert.deepEqual(out.slice(3), bidOrders(rs), 'the bid-order block closes the report');
-  assert.equal(scanReport(rs, { all: true }).filter(l => /^NOT NOW F/.test(l)).length, 2);
+  assert.equal(scanReport(rs, { all: true }).filter(l => /^⚠ NOT NOW F/.test(l)).length, 2);
 });
 ok('--scan says so when nothing passes', () => {
   assert.match(scanReport([res({ net: 0 })])[0], /nothing clears at screen prices \(1 checked\)/);
@@ -293,10 +295,10 @@ ok('bidOrders: the top by gp/window at each bid, side by side, tagged with statu
   const r = (name, net, trail24, units, status = 'PASS', lifted = false) => ({ row: { units }, f: { name, net, ask: 1100, trail24, trailSized: trail24 == null ? null : { bid: trail24, lifted } }, j: { status } });
   const lines = bidOrders([r('A', 50, 1060, 100), r('B', 40, 900, 100, 'FAIL'), r('C', 60, null, 10), r('D', 99, 900, null)]);
   assert.equal(lines.length, 4);
-  assert.ok(lines[1].startsWith('  1. A +5,000 (PASS) | B +') && lines[1].includes('(NOT NOW)'), lines[1]);
-  assert.ok(lines[3].startsWith('  3. C +600 (PASS) | ') && lines[3].endsWith('| '), 'no trail24 → absent from the trail column; no units → absent from both');
+  assert.ok(lines[1].startsWith('  1. A +5,000 (✅ PASS) | B +') && lines[1].includes('(⚠ NOT NOW)'), lines[1]);
+  assert.ok(lines[3].startsWith('  3. C +600 (✅ PASS) | ') && lines[3].endsWith('| '), 'no trail24 → absent from the trail column; no units → absent from both');
   assert.deepEqual(bidOrders([r('D', 99, 900, null)]), []);
-  assert.ok(bidOrders([r('A', 50, 1060, 100, 'PASS', true)])[1].endsWith(`| A +${(netMargin(1060, 1100) * 100).toLocaleString('en-US')} @1,060↑ (PASS)`), 'a lifted trail bid shows the price used');
+  assert.ok(bidOrders([r('A', 50, 1060, 100, 'PASS', true)])[1].endsWith(`| A +${(netMargin(1060, 1100) * 100).toLocaleString('en-US')} @1,060↑ (✅ PASS)`), 'a lifted trail bid shows the price used');
   const thin = { row: { units: 100 }, f: { name: 'T', net: 50, ask: 1100, trail24: 900, trailSized: { bid: null } }, j: { status: 'PASS' } };
   assert.ok(bidOrders([thin])[1].endsWith('| '), 'a thin trail level leaves the trail column');
 });
