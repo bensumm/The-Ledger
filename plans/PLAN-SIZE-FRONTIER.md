@@ -41,8 +41,8 @@ or the capital pool. Today:
 ## Target architecture
 
 One home: `pipeline/lib/market/levelvol.mjs` owns volume-at-level (blocks, units at or beyond a level, size level,
-frontier, time to fill) and own-fill exclusion. `validate-item.mjs`, `verify-pick.mjs` and the scan's size line import
-it; none keeps a private copy.
+frontier, time to fill) and own-fill exclusion. `validate-item.mjs` and `verify-pick.mjs` import it; none keeps a
+private copy.
 
 ## Staged chunks
 
@@ -90,7 +90,7 @@ it; none keeps a private copy.
 
 Encoded: coverage, frontier level, time to fill, own-fill exclusion. Judgment, stays Ben's: concentration (putting more
 capital into the best-understood item), printed as information beside the frontier, never a cap. No skill prose rule is
-retired by SZF1–SZF3; SZF4 replaces the scan skill's reading of `~N clear` (triage: encode).
+retired by SZF1–SZF3; SZF4 replaced the scan skill's reading of `~N clear`; SZF5's FAIL swapped it for `% of 24h vol`.
 
 ## Bookkeeping
 
@@ -102,8 +102,8 @@ APP_VERSION bump unless a chunk touches `js/`. EPL2e is untouched: `trailLow24` 
 
 Placeholders: `BLOCKS = 8`, `FILL_K = 6`, `TTF_CAP_H = 24`, the no-cushion default, SZF5's 35–65% / C 0.55 / 30 bar. The
 frontier assumes front of queue at your price, so real fills run slower; one seller and many are indistinguishable;
-avgLow buckets count the whole bucket at its average. SZF5 is the only thing that turns any of it into a measurement,
-and it accrues data from Ben's real offers.
+avgLow buckets count the whole bucket at its average. SZF5 measured it on Ben's real offers (status line);
+`BLOCKS`, `FILL_K` and the cushion stay unmeasured.
 
 ## Verification
 

@@ -147,7 +147,7 @@ async function main() {
     const u = blocks.map(b => unitsAt(b.rows, side, L));
     return { hit: raw.filter(b => b.rows.some(x => vol(x, side) > 0 && beyond(px(x, side), side, L))).length,
       recent: raw.slice(0, RECENT).filter(b => b.rows.some(x => vol(x, side) > 0 && beyond(px(x, side), side, L))).length,
-      units: `${kfmt(median(u))} med · ≥S ${u.filter(x => x >= S).length}/${BLOCKS}`, ttf: ttfAt(side, L) };
+      units: `${kfmt(median(u))} med · ≥S ${u.filter(x => x >= S).length}/${BLOCKS}`, ttf: ttfAt(side, L, S, side === 'bid') };
   };
   const pct = x => fin(x) ? Math.round(x * 100) + '%' : '—';
   const dedupe = rows => rows.filter(([, L], i) => fin(L) && rows.findIndex(([, M]) => M === L) === i).map(([, L]) => [rows.filter(([, M]) => M === L).map(x => x[0]).join(' = '), L]);

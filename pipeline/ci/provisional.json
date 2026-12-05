@@ -164,9 +164,18 @@
     ]
   },
   {
+    "id": "size-day-share",
+    "decideBy": "2027-01-31",
+    "passTest": "re-score qty / 24h volume (SZF5's knee) on offers placed after 2026-12-05 only, a post-hoc join-frontier-outcomes run: Harrell's C >= 0.60 on >= 30 offers keeps the scan's % of 24h vol cell; under it deletes dayShare and vol24Of; too few offers, Ben decides",
+    "files": [
+      "pipeline/lib/render/digest-extras.mjs",
+      "pipeline/commands/screen-flip-niches.mjs"
+    ]
+  },
+  {
     "id": "bid-trail-premium",
     "decideBy": "2027-02-28",
-    "passTest": "EPL2e (join-trail-bid.mjs) decides it: WIN keeps the trail24 token (and its lift-only volume cover, trailFrontier: the units traded at or under the bid today and on FILL_K = 6 of 8 days, judgment numbers that SZF5 measures) and reopens EPL3; NULL deletes both; FILL-FRAGILE or not yet run leaves it to this date, then Ben decides. EPL2e is size-blind (per-setup eNetFrac): say so beside its verdict",
+    "passTest": "EPL2e (join-trail-bid.mjs) decides it: WIN keeps the trail24 token (and its lift-only volume cover, trailFrontier: the units traded at or under the bid today and on FILL_K = 6 of 8 days, judgment numbers) and reopens EPL3; NULL deletes both; FILL-FRAGILE or not yet run leaves it to this date, then Ben decides. EPL2e is size-blind (per-setup eNetFrac): say so beside its verdict",
     "files": [
       "pipeline/commands/verify-pick.mjs"
     ]

@@ -8,6 +8,13 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-05 — review fixes after SZF5
+
+validate-item's ASK rungs never print "instant": they are a round trip's exit leg, so they replay (an ask under a fresh
+live low read instant, against the table's own footer). The `% of 24h vol` cell gets a provisional entry
+(`size-day-share`): its C 0.70 was picked after SZF5's result on the same offers, so it is re-scored on later offers.
+Stale plan and provisional text from before the FAIL fixed. Pipeline-only: no APP_VERSION bump.
+
 ## 2026-12-05 — the scan's size line shows units as a % of 24h volume
 
 Each digest row ends with `N% of 24h vol`: the shown units ÷ both sides' 5m units over the last 24h, the ordering that
