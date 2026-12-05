@@ -259,7 +259,7 @@ ok('run(synthetic): end to end on the fixture market, nothing real', () => {
   assert.ok(r.lines.some(l => l === `RANK DECISION: ${NO_PASS}`));
   assert.ok(!r.lines.some(l => /INCONCLUSIVE|UNDERPOWERED|re-run/i.test(l)), 'every verdict decides now');
 });
-ok('DEPS = the static import closure; the placeholder parses as unfrozen', () => {
+ok('DEPS = the static import closure; the placeholder parses as unfrozen; the study is pinned', () => {
   const closure = new Set(), visit = rel => {
     if (closure.has(rel)) return;
     closure.add(rel);
@@ -269,6 +269,7 @@ ok('DEPS = the static import closure; the placeholder parses as unfrozen', () =>
   visit('pipeline/commands/join-rank-outcomes.mjs');
   closure.delete('pipeline/commands/join-rank-outcomes.mjs');
   assert.equal([...closure].sort().join('\n'), [...DEPS].sort().join('\n'));
-  assert.equal(frozenAt(fs.readFileSync(path.join(ROOT, 'pipeline/commands/join-rank-outcomes.mjs'), 'utf8')), null);
+  assert.equal(frozenAt(' * FROZEN-AT: (placeholder)'), null);
+  assert.match(frozenAt(fs.readFileSync(path.join(ROOT, 'pipeline/commands/join-rank-outcomes.mjs'), 'utf8')) ?? '', /^[0-9a-f]{7,40}$/, 'the study is pinned');
 });
 console.log(`join-rank-outcomes: ${pass} passed`);
