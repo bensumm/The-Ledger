@@ -30,6 +30,15 @@ Owner-approved package; each item removes or demotes output, none adds a claim.
 Dead-code deletions in `js/` (`rebidAdvice`, `rebidBar`, `fmtTtf`) change no app behaviour: no APP_VERSION bump.
 Smoke test passed. The quotecore edit moves SZF5's frozen deps: run it from a worktree at its frozen commit or `--post-hoc`.
 
+## 2026-12-05 — EPC1: first-offer completion rates by placement zone (the price card table)
+
+`join-zone-fills.mjs` (PLAN-ENTRY-PLACEMENT EPL4) measures, from Ben's real offers, how often a campaign's first offer
+completes within 24h by class × side × zone (through-live, live-to-band, beyond-band at placement). A pull counts as a
+failure; a same-price cancel-and-re-place (a resize or relist) stays one unit. Both eras pooled, each era printed, the
+ordering checked per era; offers from 2026-12-05 08:00 UTC (Ben now rests bids longer) are a separate group. Run 2:
+ordering holds in both eras; beyond-band buys complete about 1 in 5 in every class. Feeds SZF6b2 (EPC3). Kaplan–Meier
+was built and deleted: its risk set fell under 10 in every cell. Pipeline-only: no APP_VERSION bump.
+
 ## 2026-12-05 — SZF6b ran: no ranking beat net × size; the current scan rank stays
 
 The frozen ranking test (`join-rank-outcomes.mjs`, f80aad0) scored 511 buy positions on realised gp per slot-hour: no

@@ -91,7 +91,7 @@ Open. Proposed defaults, flagged for veto:
 4. **No default bid change until EPL2e clears its bar** (EPL2 was null). *Default: yes.*
 6. **EPL1-R is ruling 3's premium family, not ruling 1's placement.** It measures the bid above a trailing low, not
    where the bid sits among 14 daily lows. *Default: yes; flagged for veto.*
-5. **Plan slot.** Three plans are open (ceiling five).
+5. **Plan slot.** Five plans are open (ceiling five).
 
 ## Staged chunks
 
@@ -491,11 +491,10 @@ fitted per-depth model with a Brier gate: era 2 is too thin (no large cell reach
 shifts by era, so it would declare nearly every cell dead. Depth has not paid anyway (band 58% vs deep 31%; EPL2 p25
 null), so the candidate levels collapse to live, band and frontier.
 
-**PC1 — the rate table (decides now; parameter-free; pinned before it runs).** A `join-*` command (`@ask` tag) over
+**EPC1 — the rate table (decides now; parameter-free; pinned before it runs).** A `join-*` command (`@ask` tag) over
 `campaigns.mjs`. Unit: a campaign's FIRST offer (a deep bid repriced up and then filled is not a deep fill). Outcome:
 complete within H = 24h, every class; a cancel or reprice before completion is a failure (what the gp records: Ben pulls
-offers that are not filling, median about 0.5h), with Kaplan–Meier completion (cancels censored) printed beside it as the
-upper bound, and the censored share; t = median time to complete among offers that completed, floored at 5 min (the
+offers that are not filling, median about 0.5h), with the censored (pulled before 24h) share printed; t = median time to complete among offers that completed, floored at 5 min (the
 archive grain). Zone as of
 placement, from the 5m archive with own fills subtracted: a buy reads live = the last avgLow print within 1h and band =
 the 2h avgLow minimum; a sell, avgHigh and the 2h maximum; zones through-live, live-to-band, beyond-band, a level in two
@@ -503,28 +502,32 @@ zones taking the shallower; no print within 1h → excluded, counted. Cells: cla
 `BIG_TICKET_GP`) × side × zone, both eras pooled, item-clustered interval, each era's rate printed beside it. A cell under
 15 units on 8 items prints `thin` and takes the same side × zone pooled over classes, rate and t together; still thin → no rate, excluded and counted.
 The ordering (shallower completes more) is checked per era; an era that reverses it is printed, never hidden. Era 2's
-crude rates were seen by the 2026-12-05 review: PRIOR LOOK.
+crude rates were seen by the 2026-12-05 review: PRIOR LOOK. A cancel then a re-place within REPRICE_GAP at the SAME
+price, item and side is one unit (a relist, not a pull), completing if that chain completes within 24h of the first
+placement; a different price still fails it; the stitched count is printed (definition set after run 1 was seen, from
+Ben's 2026-12-05 relist ruling). Behaviour boundary: offers placed on or
+after 2026-12-05 08:00 UTC (Ben began leaving bids resting longer) are a separate descriptive group, never pooled.
 
-**PC2 — surfacing.** validate-item prints the zone and its rate on its own labelled line, apart from the frontier table (speed is its own
-signal, 84fa945): `completes before pulled ~X% (KM ≤ Y%, n)` for the default bid and ask: the rate is Ben's
+**EPC2 — surfacing.** validate-item prints the zone and its rate on its own labelled line, apart from the frontier table (speed is its own
+signal, 84fa945): `completes before pulled ~X% (n)` for the default bid and ask: the rate is Ben's
 realised one, not the market's 24h fill.
 No default level changes on its own (EPL3 stays closed). `provisional.json` entry `price-card` (decide-by 2027-03-31):
-PC3 fail, or the ordering reversed in both eras, deletes this line and the table.
+EPC3 fail, or the ordering reversed in both eras, deletes this line and the table.
 
-**PC3 — SZF6b2 (frozen).** SZF6b's frame and units (merged positions). Each position's zones come from its earliest
+**EPC3 — SZF6b2 (frozen).** SZF6b's frame and units (merged positions). Each position's zones come from its earliest
 campaign's first offer: the bid zone from its bid, the ask zone from SZF6b's askEst (median avgHigh of the prior 24h)
 against the placement-time sell-side live and band. (e) = netMargin(bid, askEst) × P_bid × P_ask × size ÷ (t_bid + t_ask), a ranking score whose order is what Spearman
 reads (it does not mirror SZF6b's hours term by term). Rates and t are pooled-era
-as in PC1, recomputed leave-one-item-out with the floor and fallback applied after the item is removed. Against the
+as in EPC1, recomputed leave-one-item-out with the floor and fallback applied after the item is removed. Against the
 current scan rank (d) and net × size: pass → SZF6c's side-by-side on one saved scan, then the scan ranks on (e) and the
 screen's reach-fraction P (`js/estimators/families.mjs`) retires from the pipeline rank (one P, not two); fail → the
 scan rank stays. SZF6b's unit and row builders move to a lib first,
 with their tests (SZF6b2 reuses them); then `join-rank-outcomes.mjs` is deleted at SZF6b2's freeze.
 
-**Retires.** At PC3 pass: the pipeline rank's reach-fraction P. EPL1-R's WARN goes if the beyond-band rate says the
+**Retires.** At EPC3 pass: the pipeline rank's reach-fraction P. EPL1-R's WARN goes if the beyond-band rate says the
 same thing. If the ordering fails in both eras, the table and its line are deleted.
 
-**Honesty.** Pooled rates hide an item's own soft day (the boots); only items and levels Ben chose; era-2 rates differ
+**Honesty.** A buy "through-live" blends bids at live (~41%) with bids >1% above it (~80%). Pooled rates hide an item's own soft day (the boots); only items and levels Ben chose; era-2 rates differ
 from era 1 (churn through-live completions fell sharply), so the pooled number is a blend, printed with both parts.
 
 ## Encoding boundary

@@ -91,6 +91,7 @@ import `js/quotecore.js`, so their numbers match the app's.
 | "run the EPL2c test" | `join-reverse-placement.mjs [--json path]` — powered from 2027-02 |
 | "run the EPL2e test" | `join-trail-bid.mjs [--json path]` — read the verdict line |
 | "do verify-pick's warnings mean anything?", "score the verify rows", "run the SCP2 test" | `join-verify-outcomes.mjs [--json path]` |
+| "how often do my bids fill by zone?", "the price card" | `join-zone-fills.mjs [--json path]` — pulls fail; read both eras |
 | "how's X?", "quote X", "what's X doing?", "check X and Y" | `quote-items.mjs "<item>" [...]` |
 | "show my open lots", "last closed flips", "what did I do with X?", "lots of X" | `read-book.mjs --lots [N] [--item "<item or id>"]` — offline after the local sync: lots only, no live fetch; times are local |
 | "can I buy more X?", "how much limit left?", "when does it reset?" | `read-buy-limits.mjs ["<item>" ...]` |

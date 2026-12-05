@@ -222,5 +222,13 @@
     "files": [
       "pipeline/commands/validate-item.mjs"
     ]
+  },
+  {
+    "id": "price-card",
+    "decideBy": "2027-03-31",
+    "passTest": "EPC3 (SZF6b2) fail, or the ordering reversed in both eras, deletes the table and its validate-item line",
+    "files": [
+      "pipeline/commands/join-zone-fills.mjs"
+    ]
   }
 ]

@@ -1,8 +1,8 @@
 {
   "plans": 5,
   "docs": {
-    "CLAUDE.md": 18854,
-    "README.md": 78319,
+    "CLAUDE.md": 18991,
+    "README.md": 78558,
     "PLAN.md": 6064,
     "pipeline/MONITORING.md": 63939,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -262,6 +262,20 @@
       "from": 78053,
       "to": 78319,
       "reason": "SZF6b join-rank-outcomes registry lines (owner-approved 2026-12-05, +266)",
+      "date": "2026-12-05"
+    },
+    {
+      "file": "CLAUDE.md",
+      "from": 18854,
+      "to": 18991,
+      "reason": "EPL4 join-zone-fills @ask registry row (owner-approved 2026-12-05, +137)",
+      "date": "2026-12-05"
+    },
+    {
+      "file": "README.md",
+      "from": 78319,
+      "to": 78558,
+      "reason": "EPL4 join-zone-fills registry entries (owner-approved 2026-12-05, +239)",
       "date": "2026-12-05"
     }
   ]
