@@ -264,6 +264,11 @@ random 150 from EPL2d's universe. Their hours from 2026-10-15 on are scored with
 - Reported beside it, deciding nothing: the max-vs-independence result on the same items.
 - Confirmed → the reach part ships as specified. Not confirmed → EPL2e keeps max-hour on the EPL2d cell.
 
+**Result (run once 2026-12-04, after the 5m backfill): CONFIRMED.** On 148 scored items (1.53M item-hours), the
+reach source scored Brier .127 against the cell's .157. ΔBrier was −.029, interval [−.034, −.025]. Mean reach was
+25.5% predicted, 24.6% real; the cell predicted 28.4%. Reported only: reach × max beat cell × max at every rest length
+from 1h to 24h, and independence lost from 3h on. Output: `reach\confirm-result.txt` in the scratch folder.
+
 **Build after confirmation.**
 - `pipeline/lib/market/reachfill.mjs` (pure): item-local excursions, per-hour reach, exposure reach (the max), and the
   conversion step once its form is measured.
