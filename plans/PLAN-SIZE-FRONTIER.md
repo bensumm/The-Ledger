@@ -84,7 +84,7 @@ it; none keeps a private copy.
   quickly, in a good buying window now. Only after SZF5 passes (ranking on a fill time known to run slow would reorder on
   a biased number): a gp-per-hour or fill-time-vs-usual term in the digest order, shown first as a side-by-side on one
   saved scan, like the trail column. SZF5 failed, so not on the frontier; its run ranked fill time best by qty / 24h
-  volume (C 0.70): Ben's call whether SZF6 uses that.
+  volume (C 0.70), now back on the scan's size line as `% of 24h vol` (Ben 2026-12-05); SZF6 would rank on it.
 
 ## Encoding boundary
 

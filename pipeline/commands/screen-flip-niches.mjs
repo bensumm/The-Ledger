@@ -2630,7 +2630,9 @@ async function main() {
   // appears even under the AO1 quiet default (console.log is a no-op there) — its own gate, independent of
   // --verbose. It DOES ride the last-report dump; the scope lock it stays behind is screen.json / the app.
   let digestRows = null, diffLine = null, partial = [];
-  const sizeOf = r => sizeDigestRow(r, { capital: VALUE_CAPITAL, bought: limitWindow({ buys: BUYS_BY_ITEM.get(r.id), limit: r.limit }).boughtInWindow });
+  const since = Math.floor(Date.now() / 1000) - 86400;
+  const vol24Of = id => { const m = series5m.get(id); return m?.length ? m.filter(b => b.timestamp >= since).reduce((s, b) => s + (b.lowPriceVolume || 0) + (b.highPriceVolume || 0), 0) : null; };
+  const sizeOf = r => sizeDigestRow(r, { capital: VALUE_CAPITAL, bought: limitWindow({ buys: BUYS_BY_ITEM.get(r.id), limit: r.limit }).boughtInWindow, vol24: vol24Of(r.id) });
   if (DIGEST) {
     const wfHd = wfArchive();
     const dislocFn = wfHd ? ((id, name) => formatDislocation(

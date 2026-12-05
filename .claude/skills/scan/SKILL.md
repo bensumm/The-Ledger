@@ -1,6 +1,6 @@
 ---
 name: scan
-version: 4.14
+version: 4.15
 description: Screen the GE market for flip opportunities and apply Ben's judgment layer over the rated output. Triggers — "find me flips", "any opportunities", "what should I buy", "screen the market", "anything in <flip-niche>", "scan".
 ---
 
@@ -56,7 +56,7 @@ node pipeline/commands/screen-flip-niches.mjs --digest --mode all [--capital <gp
 | `soft-buy` | Buy-side clock. `@floor` / `+X%` = where live sits against the dip floor, **not an instruction to delay**: a resting bid goes in at the floor level now; dip hours are for an attended take. `▲ favorable` is a prompt. Any `▽ caution` on an `@floor` row means it is not a discount until you have read why (floor breaking = knife; exit side fading = floor of a fading day). |
 | `verdict` | A triage word (`fill-now`, `mirage top`, `weak deploy`, `starter / hold-to-next-peak`, `low-conviction`), never an order and never a verification. |
 | `per-item notes` | `↕` ask-reach decay, `◇` dislocation. Relay an item's notes with its row. A `◇` measured-yield line stands even on a falling-labelled item. `◇ elevated` is a caution, never a credit. |
-| `size per 4h window` | The buy size: units and gp for ONE window, what binds (`limit` / `capital`), `xNw` windows to fill the deploy column. `limit unknown` and `PLACEHOLDER capital` are printed when true: say so. |
+| `size per 4h window` | The buy size: units and gp for ONE window, what binds (`limit` / `capital`), `xNw` windows to fill the deploy column, `% of 24h vol` = lower fills faster (an ordering, not a time). `limit unknown` and `PLACEHOLDER capital` are printed when true: say so. |
 | `<lane>: N shown · N rejected · N crowded out` | A `⚠ X beats digest row Y (… never fetched)` tail is a real edge that lost its fetch slot: name X on that lane's line and quote it if capital needs a home. |
 | `Δ vs Nm ago` | Change against the last same-scope scan. `no change` on a looped scan: say so and skip the digest. |
 | `coverage:` | Every lane has a slot (`NOT RUN` if it did not run). Source for the per-lane lines in §4. |
@@ -64,7 +64,7 @@ node pipeline/commands/screen-flip-niches.mjs --digest --mode all [--capital <gp
 **Rows — `read-rows.mjs`, offline, reads the dump the scan just wrote**
 
 ```
-node pipeline/commands/read-rows.mjs screen --digest [--item "<name>"]     # numeric: bid, ask, netEach, be, limit, units, gp, windows, bound, prev
+node pipeline/commands/read-rows.mjs screen --digest [--item "<name>"]     # numeric: bid, ask, netEach, be, limit, units, gp, windows, bound, dayShare, prev
 node pipeline/commands/read-rows.mjs screen --item "<name>" [--mode band]   # its row in any lane (value and watchlist too) and its note lines
 node pipeline/commands/read-rows.mjs screen --drops [--item "<name>"]       # rejects by reason, winners-filtered, crowded out; with --item, why that item is gone
 node pipeline/commands/read-rows.mjs screen --list                          # lanes and exact column names

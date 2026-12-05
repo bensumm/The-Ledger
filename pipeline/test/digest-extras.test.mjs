@@ -14,7 +14,7 @@ const R = { id: 1, name: 'X', nicheKey: 'band', grade: 'A', verdict: 'fill-now',
 test('digestRows: numeric, and null where unknown', () => {
   const [d] = buildDigestRows([R], { prevOf: () => 'mirage top' });
   assert.deepEqual(d, { itemId: 1, name: 'X', mode: 'band', grade: 'A', verdict: 'fill-now', bid: 1000, ask: 1100, netEach: 78, roi: 7.8,
-    be: 1021, reachHit: 2, reachDays: 3, reachBasis: 'recent', limit: 100, units: null, gp: null, windows: null, bound: null, prev: 'mirage top' });
+    be: 1021, reachHit: 2, reachDays: 3, reachBasis: 'recent', limit: 100, units: null, gp: null, windows: null, bound: null, dayShare: null, prev: 'mirage top' });
   const [n] = buildDigestRows([{ id: 2, name: 'Y' }]);
   for (const k of ['bid', 'ask', 'netEach', 'roi', 'be', 'reachHit', 'reachDays', 'limit', 'units', 'gp', 'windows', 'bound', 'prev']) assert.equal(n[k], null, k);
 });
@@ -51,18 +51,24 @@ test('reach counts follow the basis the fraction was read on', () => {
 
 const size = (over, opts = {}) => sizeDigestRow({ ...R, ...over }, { capital: 1e9, ...opts });
 test('size: buy limit or capital binds', () => {
-  assert.deepEqual(size({}), { units: 100, gp: 100_000, windows: 3, bound: 'buy-limit' });
-  assert.deepEqual(size({}, { capital: 30_500 }), { units: 30, gp: 30_000, windows: 9, bound: 'capital' });
+  assert.equal(size({}, { vol24: 400 }).dayShare, 0.25, 'units ÷ both sides\' 24h volume');
+  assert.equal(size({}, { vol24: 0 }).dayShare, null);
+  const vl = v => sizeLine(buildDigestRows([R], { sizeOf: r => sizeDigestRow(r, { capital: 1e9, vol24: v }) }));
+  assert.match(vl(400), /X 100u 100k x3w limit 25% of 24h vol$/);
+  assert.match(vl(40_000), /limit 0\.3% of 24h vol$/);
+  assert.match(vl(null), /x3w limit$/);
+  assert.deepEqual(size({}), { units: 100, gp: 100_000, windows: 3, bound: 'buy-limit', dayShare: null });
+  assert.deepEqual(size({}, { capital: 30_500 }), { units: 30, gp: 30_000, windows: 9, bound: 'capital', dayShare: null });
 });
 test('size: what was bought in the window comes off this window only', () => {
-  assert.deepEqual(size({}, { bought: 70 }), { units: 30, gp: 30_000, windows: 4, bound: 'buy-limit' });
-  assert.deepEqual(size({}, { bought: 100 }), { units: 0, gp: 0, windows: 3, bound: 'buy-limit' });
+  assert.deepEqual(size({}, { bought: 70 }), { units: 30, gp: 30_000, windows: 4, bound: 'buy-limit', dayShare: null });
+  assert.deepEqual(size({}, { bought: 100 }), { units: 0, gp: 0, windows: 3, bound: 'buy-limit', dayShare: null });
 });
 test('size: thin, capital-less and unknown inputs never invent a size', () => {
-  assert.deepEqual(size({ volDay: 113 }), { units: 100, gp: 100_000, windows: 3, bound: 'buy-limit' });
-  assert.deepEqual(size({}, { capital: 0 }), { units: 0, gp: 0, windows: null, bound: 'capital' });
-  assert.deepEqual(size({ bid: null }), { units: null, gp: null, windows: null, bound: null });
-  assert.deepEqual(size({ limit: null }, { capital: 30_500 }), { units: 30, gp: 30_000, windows: 9, bound: 'capital' });
+  assert.deepEqual(size({ volDay: 113 }), { units: 100, gp: 100_000, windows: 3, bound: 'buy-limit', dayShare: null });
+  assert.deepEqual(size({}, { capital: 0 }), { units: 0, gp: 0, windows: null, bound: 'capital', dayShare: null });
+  assert.deepEqual(size({ bid: null }), { units: null, gp: null, windows: null, bound: null, dayShare: null });
+  assert.deepEqual(size({ limit: null }, { capital: 30_500 }), { units: 30, gp: 30_000, windows: 9, bound: 'capital', dayShare: null });
   assert.equal(size({ deployUnits: 0.4 }).windows, null);
   assert.equal(size({ deployUnits: 100 }).windows, 1);
 });

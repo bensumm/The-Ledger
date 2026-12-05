@@ -8,6 +8,12 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-05 — the scan's size line shows units as a % of 24h volume
+
+Each digest row ends with `N% of 24h vol`: the shown units ÷ both sides' 5m units over the last 24h, the ordering that
+beat the frontier in SZF5 (Harrell's C 0.70 vs 0.62 over 2,109 real offers; lower fills faster). An ordering, not a
+fill time. Ben 2026-12-05. scan skill 4.15. Pipeline-only: no APP_VERSION bump.
+
 ## 2026-12-05 — SZF5 FAIL: the scan's fills cell is deleted
 
 The frozen SZF5 test (71b9b07) ran once on 2,513 logged offers over 240 items. CALIB passed (54% fill by the predicted
