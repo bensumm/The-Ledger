@@ -1,26 +1,26 @@
 {
   "plans": 5,
   "docs": {
-    "CLAUDE.md": 18991,
-    "README.md": 78558,
-    "PLAN.md": 6064,
+    "CLAUDE.md": 18982,
+    "README.md": 78556,
+    "PLAN.md": 6291,
     "pipeline/MONITORING.md": 63939,
     "pipeline/FILLS-PIPELINE.md": 74685,
     "docs/ARCHITECTURE.md": 18712,
     "docs/FLOW.md": 15498,
     "docs/GLOSSARY.md": 13001,
     "docs/LORE.md": 11935,
-    "docs/MARKET-ANALYSIS.md": 99718,
+    "docs/MARKET-ANALYSIS.md": 99687,
     "docs/PLANNING.md": 6651,
-    "docs/SIGNAL-AUDIT.md": 44343,
+    "docs/SIGNAL-AUDIT.md": 44328,
     "docs/SKILL-TRIAGE.md": 18461,
     ".claude/skills/analyze/SKILL.md": 7248,
     ".claude/skills/book/SKILL.md": 6436,
     ".claude/skills/cleanup/SKILL.md": 12095,
     ".claude/skills/morning/SKILL.md": 15550,
     ".claude/skills/overnight/SKILL.md": 16944,
-    ".claude/skills/positions/SKILL.md": 19438,
-    ".claude/skills/scan/SKILL.md": 28547,
+    ".claude/skills/positions/SKILL.md": 19308,
+    ".claude/skills/scan/SKILL.md": 28529,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
     "docs/BACKLOG.md": 13819
@@ -276,6 +276,13 @@
       "from": 78319,
       "to": 78558,
       "reason": "EPL4 join-zone-fills registry entries (owner-approved 2026-12-05, +239)",
+      "date": "2026-12-05"
+    },
+    {
+      "file": "PLAN.md",
+      "from": 6064,
+      "to": 6291,
+      "reason": "SIZE-FRONTIER fold: SZF used ids + shipped shas (owner-approved 2026-12-05, +227)",
       "date": "2026-12-05"
     }
   ]

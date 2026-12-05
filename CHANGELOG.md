@@ -30,6 +30,15 @@ Owner-approved package; each item removes or demotes output, none adds a claim.
 Dead-code deletions in `js/` (`rebidAdvice`, `rebidBar`, `fmtTtf`) change no app behaviour: no APP_VERSION bump.
 Smoke test passed. The quotecore edit moves SZF5's frozen deps: run it from a worktree at its frozen commit or `--post-hoc`.
 
+## 2026-12-05 — Fold PLAN-SIZE-FRONTIER
+
+Every chunk has an outcome: SZF1–SZF3b shipped (levelvol.mjs is the one home for volume at a level; the trail column
+and validate-item read the k = 6 of 8 frontier with today covering); SZF4's fills cell was deleted when SZF5 FAILED
+(C 0.62 vs the knee's 0.70; the `% of 24h vol` cell stays, provisional size-day-share); SZF6a reused campaigns.mjs; SZF6b ran with no winner and the current scan rank stays.
+The ranking re-test moves to PLAN-ENTRY-PLACEMENT as SZF6b2 (EPC3). Rulings now live in levelvol.mjs's header; the
+median-low follow-up is a BACKLOG line; leftovers keep their provisional decide-by dates. Plan text:
+`git show e07f895:plans/PLAN-SIZE-FRONTIER.md`.
+
 ## 2026-12-05 — EPC1: first-offer completion rates by placement zone (the price card table)
 
 `join-zone-fills.mjs` (PLAN-ENTRY-PLACEMENT EPL4) measures, from Ben's real offers, how often a campaign's first offer

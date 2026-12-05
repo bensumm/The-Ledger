@@ -39,7 +39,9 @@
 - Falling-liquid appendix predicate: two-sided liquid, `BIG_TICKET_GP`, dropped ONLY on trend or knife.
 - One-sided staleness: read WHICH side is quiet. Stale instabuy on a live instasell = no buyers, maybe a below-market buy; stale instasell = no sellers, a bid will not fill. Decides whether a thin item with a quiet buy side is pitched instead of dropped.
 - Deep validation read (Ben 12-04, built as `validate-item.mjs`): bid/ask rungs with units traded at each level, net, pace and a verify per exact pair (auto re-verify at the peak level); size frontier (5k/10k or 1/2/3 units, price for size and share of 24h volume, no fill time since 12-05; big-ticket concentration line); failing rule in words; next-day projection; own probes at gross. Own lookbacks are rolling 24h; reused verify reads stay local-day. Next: run it on `--scan` survivors and retire the scan skill's warning-to-pitch lines (SCP3). Spec: `../coffer-reports/2026-12-04-validate-deep/SPEC.md`.
-- Size from the volume frontier: now `plans/PLAN-SIZE-FRONTIER.md` (SZF1–SZF5).
+- Size from the volume frontier: PLAN-SIZE-FRONTIER folded 2026-12-05 (CHANGELOG; rulings: `levelvol.mjs` header).
+  Open, unscheduled: score each day's frontier level against that day's own median low (a rising item's old,
+  cheaper days vouch for a level today no longer reaches; Gourmet impling jar 4,700 → 5,880).
 - One-off dump blurb (Ben 12-04, experimental): flag a trail low when its cheapest hour holds ≥80% of the 24h volume within 2% of it, it was reached on ≤1 of the 14 prior days, and it sits ≥3 robust sigma and ≥2% under the 14-day median daily low. Fires on 3.2% of item-days (1.5% liquid big tickets); flagged lows came back within 72h 33% vs 62% for equal-depth unconcentrated lows (N 5,187 / 6,036, item-days cluster). Market-wide days tag as update shock. Ships provisional; thresholds frozen. Study: `../coffer-reports/2026-12-04-trail24-handoff/archive-check/`.
 - Rebuild a rebid read once the engine is tuned (the /positions Rebid advisory printed "oscillates, rebid viable" with no prices; deleted).
 - LEAN, unmeasured: `node -e` < 10% of shell calls, `/scan` ≤ 18k and `/positions` ≤ 14k tokens.

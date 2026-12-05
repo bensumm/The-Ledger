@@ -1,5 +1,7 @@
 // Volume at a price level over rolling 24h blocks of 5m buckets: units at or beyond a level, the level that covers a
 // size, the size frontier (today and k of n blocks), and time to fill (no surface prints it). One home (PLAN-SIZE-FRONTIER).
+// Rulings (Ben 2026-12-04/05): coverage is k = 6 of 8 rolling days and today must cover; the frontier CAPS size, never
+// the size term; no unit multiplier (SZF5 failed, so the cushion stays open: provisional frontier-cushion).
 import { breakEven } from '../../../js/quotecore.js';
 import { netMargin } from '../../../js/money-math.js';
 

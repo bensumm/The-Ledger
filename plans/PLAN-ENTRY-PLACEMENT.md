@@ -519,7 +519,7 @@ campaign's first offer: the bid zone from its bid, the ask zone from SZF6b's ask
 against the placement-time sell-side live and band. (e) = netMargin(bid, askEst) × P_bid × P_ask × size ÷ (t_bid + t_ask), a ranking score whose order is what Spearman
 reads (it does not mirror SZF6b's hours term by term). Rates and t are pooled-era
 as in EPC1, recomputed leave-one-item-out with the floor and fallback applied after the item is removed. Against the
-current scan rank (d) and net × size: pass → SZF6c's side-by-side on one saved scan, then the scan ranks on (e) and the
+current scan rank (d) and net × size: pass → a side-by-side on one saved scan, then the scan ranks on (e) and the
 screen's reach-fraction P (`js/estimators/families.mjs`) retires from the pipeline rank (one P, not two); fail → the
 scan rank stays. SZF6b's unit and row builders move to a lib first,
 with their tests (SZF6b2 reuses them); then `join-rank-outcomes.mjs` is deleted at SZF6b2's freeze.
