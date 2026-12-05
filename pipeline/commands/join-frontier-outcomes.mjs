@@ -3,7 +3,7 @@
 // @ask "run the SZF5 test", "does the size frontier predict fill time?" => [--json path]
 // @read read the verdict lines
 /* join-frontier-outcomes.mjs — SZF5 (plans/PLAN-SIZE-FRONTIER.md), read-only over fills.json and the 5m archive.
- * FROZEN-AT: <to be filled>
+ * FROZEN-AT: 71b9b07
  * PRE-REGISTERED RULE (frozen blind: no prediction was compared with an outcome before the freeze):
  *   Offers: every logged GE episode (slot < 8: a `placed` line, then the same slot, item, side and price until
  *     `complete` or `cancelled`), placed from FIRST_TS, both sides. A `placed` line repeating the open episode's item,
