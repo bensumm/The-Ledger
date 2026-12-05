@@ -3,7 +3,7 @@
 // @ask "run the EPL2e test" => [--json path]
 // @read read the verdict line
 /* join-trail-bid.mjs — EPL2e (plans/PLAN-ENTRY-PLACEMENT.md), read-only over the 1h and 5m archive.
- * FROZEN-AT: <to be filled>. A real run refuses unless this file and DEPS match that commit: run it from a worktree at
+ * FROZEN-AT: 3afe689. A real run refuses unless this file and DEPS match that commit: run it from a worktree at
  *   that commit with --db and --model pointing at the main checkout. At the placeholder only --synthetic runs, on a
  *   non-archive --db.
  * PRE-REGISTERED RULE (frozen blind: no EPL2e arm outcome was computed before the freeze):
