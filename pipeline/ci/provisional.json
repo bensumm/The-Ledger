@@ -172,6 +172,15 @@
     ]
   },
   {
+    "id": "held-ask-frontier",
+    "decideBy": "2027-02-28",
+    "passTest": "the /positions volume frontier ask line and its clauses: on sell offers placed after 2026-12-05, binned by ask vs the last hour's instabuy print (0-0.5%, 0.5-1%, 1-2%, 2-4%, >4%), asks at or under the frontier ask at placement complete within 2h at least 8 points more often than asks above it, stratified over bins with >= 5 of each and total weight >= 100 (post-hoc baseline 2026-12-05: 59% vs 48%, weight 192); otherwise delete the line and formatAskFrontier. Never scored on raw at-or-under vs above: lower asks fill faster regardless",
+    "files": [
+      "pipeline/lib/render/emit.mjs",
+      "pipeline/commands/quote-items.mjs"
+    ]
+  },
+  {
     "id": "size-day-share",
     "decideBy": "2027-01-31",
     "passTest": "re-score qty / 24h volume (SZF5's knee) on offers placed after 2026-12-05 only, a post-hoc join-frontier-outcomes run: Harrell's C >= 0.60 on >= 30 offers keeps the scan's % of 24h vol cell; under it deletes dayShare and vol24Of; too few offers, Ben decides",

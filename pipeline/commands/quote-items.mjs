@@ -44,6 +44,7 @@ import { warmOverride } from '../lib/market/warm-term-structure.mjs';   // COD-4
 import { loadWatchlistIds } from '../lib/config/watchlist.mjs';
 import { open as openArchive } from '../lib/market/archive.mjs';
 import { archiveSeries } from '../lib/market/archive-series.mjs';
+import { askFrontierRead, BLOCKS } from '../lib/market/levelvol.mjs';
 import { dislocationRead, formatDislocation } from '../lib/signal/dislocation.mjs';
 import { loadMapping, loadGuide, fetchItemInputs, loadSnapshot, loadDaily, loadAll24hWarm, fetchTsCached, TS_TTL_1H, vol24FromInputs } from '../lib/market/marketfetch.mjs';   // SF-3 — warm-only bulk /24h read (fetch-free class convergence); fetchTsCached — Proposal C's targeted 1h read; vol24FromInputs (PLAN-VOL24) — corrected per-item rolling-24h volume off the in-hand ts1h
 import { staleExitRead, STALE_EXIT_RECENT_FRAC } from '../lib/timing/staleexit.mjs';   // Proposal C — stale declared-exit auto-flag (inform-only)
@@ -59,7 +60,7 @@ import { buysByItem, limitWindow } from '../lib/capital/limits.mjs';   // LM1 �
 import { termStructure } from '../../js/termstructure.mjs';   // P3 — term structure / durable floor for floorValidator
 import { loadGuideHistory, guideUpdates, guideAnchorModel, guideAnchorLine } from '../lib/market/guideanchor.mjs';   // YP1 advisory
 import { buildItemContext, renderHeldVerdict, renderPathLine, staleBookBanner } from '../lib/market/item-context.mjs';   // P0 — the shared context chain + held-verdict renderer; P4b — the shared dominant-path line; COD-4 — the shared positions.json-age banner
-import { formatTimedLap, formatAsymFill, asymClassRateNote, dwellSellClassRateNote, formatReachMargin, formatDwell, formatExitRungs, heldListAt } from '../lib/render/emit.mjs';   // PLAN-DIURNAL-TIMING DT3 — the ONE shared diurnalTimedLap renderer (also DT2's screen call site); formatAsymFill — the shared ◆ asym fill clause pair (screen emits the same line)
+import { formatTimedLap, formatAsymFill, asymClassRateNote, dwellSellClassRateNote, formatReachMargin, formatDwell, formatExitRungs, heldListAt, formatAskFrontier } from '../lib/render/emit.mjs';   // PLAN-DIURNAL-TIMING DT3 — the ONE shared diurnalTimedLap renderer (also DT2's screen call site); formatAsymFill — the shared ◆ asym fill clause pair (screen emits the same line)
 import { loadState, ALERT_PERSIST_MS } from '../lib/thesis/watchstate.mjs';   // P0 — READ the watch loop's cross-pass state (conviction timers; quote never writes it)
 import { loadHoldThesis, pruneHoldThesis, episodeThesis } from '../lib/thesis/holdthesis.mjs';   // P0 — declared-hold-thesis (silences expected-underwater), READ-ONLY
 import { ownFillNote, ownPaceSkip } from '../lib/thesis/ownfill.mjs';   // BT18
@@ -720,6 +721,8 @@ async function runPositions() {
   let dailyPos = {};
   try { ({ series: dailyPos } = await loadDaily(28, 6, { noFetch: true })); } catch { dailyPos = {}; }
   const planLots = [];
+  let ownEvents = [];
+  try { ownEvents = JSON.parse(fs.readFileSync(FILLS, 'utf8')).events || []; } catch { ownEvents = []; }
   const rows = [], notes = [], sugg = [], staleRisk = [], convLines = [], pathLines = [], rebidLines = [];
   const rfMarks = new Map(), rfInfoById = {};   // RF4: in-hand marks/rows for any reverse-flip item that overlaps the held set (no new fetch)
   for (const { itemId, qty, cost, avgCost, buyTs, fillTs, episodeTs, lots } of groups) {
@@ -977,6 +980,12 @@ async function runPositions() {
         });
         if (dwellHeldText) notes.push({ kind: 'dwell', itemId, text: `${name}: ${dwellHeldText}` });
       }
+    }
+    {
+      const endSec = Math.floor(nowMs / 300000) * 300;
+      const arch5m = snap?.archive ? archiveSeries(snap.archive, itemId, '5m', { from: endSec - (BLOCKS + 1) * 86400, to: endSec }) : [];
+      const faText = formatAskFrontier(askFrontierRead({ arch5m, live5m: inp.ts5m, events: ownEvents, itemId, qty, endSec }), { qty, ask: askFromSnapshot(offers, itemId)?.price ?? null, fmt: fmtP });
+      if (faText) notes.push({ kind: 'askFrontier', itemId, text: `${name}: ${faText}` });
     }
     // multi-day trajectory (shape + floor/ceiling + live position) — the fang under-read fix; zero fetch.
     // Chunk 5: the drift-adjusted exit level off the in-hand ts1h (the profile is computed from the series

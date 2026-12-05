@@ -302,6 +302,17 @@ export function formatAsymFill(ae, ap, { fmt: fmtFn = fmtP } = {}) {
   return { bidTxt, askTxt };
 }
 
+export function formatAskFrontier(fa, { qty, ask, fmt }) {
+  if (!fa) return null;
+  if (fa.short) return `volume frontier ask: only ${fa.seen} of ${fa.n} days of 5m history`;
+  if (fa.ask == null) return `volume frontier ask: none, ${fmt(qty)} ${fa.today ? `traded on only ${fa.days} of ${fa.n} days (need ${fa.k})` : 'not traded in the last 24h'}`;
+  const sliding = fa.drift != null && fa.drift < -0.01;
+  const slide = sliding ? ` · the last 6h run ${Math.round(-fa.drift * 100)}% under the last 24h: it still holds the older peak, a ceiling, and does not hold an ask up` : '';
+  const mine = ask == null ? '' : ask > fa.ask ? ` · your ask ${fmt(ask)} is above it`
+    : ` · your ask ${fmt(ask)} is at or under it${sliding ? '' : ': a lagging pace alone is no reason to step it down'}`;
+  return `volume frontier ask ${fmt(fa.ask)}: ${fmt(qty)} traded at or above it in the last 24h and on ≥${fa.k} of ${fa.n} days (front of queue; no fill time)${mine}${slide}`;
+}
+
 /* formatDwell({ fillNow, restDay, side }, { fmt }) → string | null — the ⇄ dwell line: FILL-NOW
  * (live edges, per-TIME) vs REST-DAY (full-day distribution levels + reality clauses, per-FLIP).
  * PURE; no execution verb (formatAsymFill's rule binds); a DECLARED exit is labelled, never claused;

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import { mergeM5, ownFillDeltas, subtractOwn } from '../lib/market/levelvol.mjs';
+import { mergeM5, ownFillDeltas, subtractOwn, askFrontierRead } from '../lib/market/levelvol.mjs';
 
 let pass = 0;
 const ok = (name, fn) => { fn(); pass++; console.log('  ✓ ' + name); };
@@ -46,5 +46,17 @@ ok('subtractOwn: a crossed fill comes off the other side; the spill is by time o
   assert.deepEqual(y.map(b => b.lowPriceVolume), [10, 5, 0], 'the spill drains the next bucket back whatever its average price');
   const s = subtractOwn(m5, { sell: [{ at: 600, from: 600, qty: 3, price: 100, crossed: true }] });
   assert.deepEqual(s.map(b => [b.lowPriceVolume, b.highPriceVolume]), [[10, 10], [10, 10], [7, 10]], 'a crossing sell thins the instasell side');
+});
+ok('askFrontierRead: the k-th best day capped by today, own sells out, short history and an untraded today say so', () => {
+  const end = 30 * 86400, day = (d, p) => Array.from({ length: 288 }, (_, i) => ({ timestamp: end - (d + 1) * 86400 + i * 300, avgHighPrice: i === 0 ? p : null, highPriceVolume: i === 0 ? 10 : 0, lowPriceVolume: 0 }));
+  const week = today => [day(0, today), ...Array.from({ length: 7 }, (_, d) => day(d + 1, 101 + d))].flat();
+  const live = week(100);
+  assert.deepEqual(askFrontierRead({ arch5m: [], live5m: live, events: [], itemId: 1, qty: 10, endSec: end }), { ask: 100, days: 8, today: true, drift: null, k: 6, n: 8 }, 'today (100) caps the 6th best day; one print in 24h, none in the last 6h');
+  assert.equal(askFrontierRead({ arch5m: [], live5m: week(110), events: [], itemId: 1, qty: 10, endSec: end }).ask, 103, 'the 6th best of 110, 107…101 is 103');
+  const late = [...live, { timestamp: end - 600, avgHighPrice: 90, highPriceVolume: 1, lowPriceVolume: 0 }];
+  assert.equal(askFrontierRead({ arch5m: [], live5m: late, events: [], itemId: 1, qty: 10, endSec: end }).drift.toFixed(3), '-0.100', 'last 6h median 90 against the 24h median 100 (upper of two)');
+  const sold = [{ ts: end - 86400 + 60, slot: 1, type: 'sell', state: 'placed', itemId: 1, price: 100, qty: 4, filled: 0 }, { ts: end - 86400 + 200, slot: 1, type: 'sell', state: 'complete', itemId: 1, price: 100, qty: 4, filled: 4, spent: 400, worthNet: false }];
+  assert.equal(askFrontierRead({ arch5m: [], live5m: live, events: sold, itemId: 1, qty: 10, endSec: end }).today, false, 'own sells come off today');
+  assert.deepEqual(askFrontierRead({ arch5m: [], live5m: live.slice(0, 288 * 3), events: [], itemId: 1, qty: 10, endSec: end }), { ask: null, short: true, seen: 3, n: 8 });
 });
 console.log(`levelvol: ${pass} passed`);

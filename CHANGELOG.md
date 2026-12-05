@@ -8,6 +8,17 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-05 — /positions shows the volume frontier ask; pace alone no longer steps an ask down
+
+Each held lot gets a `⧉` line: the highest ask its quantity traded at or above in the last 24h and on ≥6 of 8 days,
+own fills out (`askFrontierRead` in levelvol), and whether the live ask sits at or under it; when it does, the line says
+a lagging pace alone is no reason to step the ask down, unless the last 6h run more than 1% under the last 24h (then the
+frontier still holds the older peak and the line says so). Script output, not skill prose. Trigger: the Purple sweets exit, priced down to 4,100 off
+hourly averages while the frontier read about 4,249; the owner's 4,149 filled in 7 minutes on one 10,000-unit buyer.
+Post-hoc on SZF5's sell offers (decides nothing): matched on distance from the last hour's instabuy, asks at or under the
+frontier completed within 2h 59% vs 48% above it (stratified weight 192); at or under it, 54% of 70 when the last 6h ran
+>1% under the last 24h, 69% of 384 when steady. Scripts: `../coffer-reports/2026-12-05-exit-pricing-miss/scripts/`. Provisional `held-ask-frontier`. Pipeline-only: no APP_VERSION bump.
+
 ## 2026-12-05 — 5m archive holes refill themselves
 
 `chores.mjs` runs `backfill-archive.mjs --grain 5m --days 2 --limit 400` detached every 6h from the read-time sync

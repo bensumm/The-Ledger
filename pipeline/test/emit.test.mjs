@@ -19,7 +19,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fmtP } from '../../js/money-format.js';
-import { heldNoteBlock, heldListAt, formatAsymFill, formatExitRungs, asymClassRateNote,
+import { heldNoteBlock, heldListAt, formatAsymFill, formatExitRungs, asymClassRateNote, formatAskFrontier,
   ASYM_RT_24H_PCT, ASYM_RT_24H_BIG_PCT, ASYM_MEASURED_ROWS } from '../lib/render/emit.mjs';
 
 let pass = 0;
@@ -256,6 +256,21 @@ ok('EC5: every rung clearing BE -> no warning; null BE -> no mark and no BE term
   assert.doesNotMatch(formatExitRungs(as, 30_520_000, fmtP), /⚠/);
   assert.doesNotMatch(formatExitRungs(as, null, fmtP), /⚠|BE/);
   assert.match(fs.readFileSync(new URL('../commands/quote-items.mjs', import.meta.url), 'utf8'), /formatExitRungs\(as, be, fmt\)/, 'the held-lot call site passes break-even');
+});
+
+ok('formatAskFrontier: the exit price, the pace clause only when the ask is at or under it, and why it is missing', () => {
+  const o = { qty: 990, fmt: fmtP }, fa = { ask: 4249, days: 8, today: true, k: 6, n: 8 };
+  assert.match(formatAskFrontier(fa, { ...o, ask: 4149 }), /frontier ask 4,249: 990 traded .* ≥6 of 8 days .* your ask 4,149 is at or under it: a lagging pace alone/);
+  assert.match(formatAskFrontier(fa, { ...o, ask: 4249 }), /at or under it/);
+  assert.match(formatAskFrontier(fa, { ...o, ask: 4250 }), /your ask 4,250 is above it$/);
+  assert.doesNotMatch(formatAskFrontier(fa, { ...o, ask: null }), /your ask/);
+  assert.match(formatAskFrontier({ ask: null, days: 4, today: true, k: 6, n: 8 }, o), /none, 990 traded on only 4 of 8 days \(need 6\)/);
+  assert.match(formatAskFrontier({ ask: null, days: 7, today: false, k: 6, n: 8 }, o), /none, 990 not traded in the last 24h/);
+  assert.match(formatAskFrontier({ ask: null, short: true, seen: 3, n: 8 }, o), /only 3 of 8 days/);
+  assert.match(formatAskFrontier({ ...fa, drift: -0.03 }, { ...o, ask: 4149 }), /is at or under it · the last 6h run 3% under the last 24h: .* does not hold an ask up$/);
+  assert.match(formatAskFrontier({ ...fa, drift: -0.03 }, { ...o, ask: null }), /days \(front of queue; no fill time\) · the last 6h run 3% under/, 'the slide shows with no ask listed');
+  assert.match(formatAskFrontier({ ...fa, drift: -0.005 }, { ...o, ask: 4149 }), /a lagging pace alone/, 'a sub-1% slide still protects');
+  assert.equal(formatAskFrontier(null, o), null);
 });
 
 console.log(`\nAll ${pass} checks passed.`);
