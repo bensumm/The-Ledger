@@ -1,6 +1,6 @@
 # PLAN-SIZE-FRONTIER — size from what the market trades at your price
 
-Status: SZF1 shipped 7c1c6ee; SZF2 built (2026-12-05).
+Status: SZF1 shipped 7c1c6ee; SZF2 shipped 33d89db..989a190; SZF3 built (2026-12-05).
 
 ## Context / diagnosis
 
@@ -32,8 +32,7 @@ or the capital pool. Today:
 - `pipeline/lib/market/levelvol.mjs` (SZF1/SZF2): `rollingBlocks`, `unitsAt`, `kOfN`, `sizeLevel`, `frontier`, `timeToFill`,
   `mergeM5`, `ownFillDeltas`, `subtractOwn` (`BLOCKS = 8`, `FILL_K = 6`, `TTF_CAP_H = 24`). `validate-item.mjs` keeps
   `rungLevels` and `speedGrid`.
-- `verify-pick.mjs`: `trailSized`, `TRAIL_COVER_K`, `atBand` (SZF3 replaces the first two), `trailLow24` (EPL2e's frozen arm:
-  never changes).
+- `verify-pick.mjs`: `trailFrontier` (SZF3), `atBand`, `trailLow24` (EPL2e's frozen arm: never changes).
 - 5m archive grain from 2026-06-27 (`pipeline/lib/market/archive.mjs`); live `fetchTs(id, '5m')` spans about 30h only,
   so 8 blocks need the archive.
 - Prototypes: `../coffer-reports/2026-12-04-size-frontier/` (SPEC.md, sizegrid, ttf, ttf-any, lvlvol).
@@ -54,9 +53,11 @@ it; none keeps a private copy.
   crossed sells off the low side, resting sells and crossed buys off the high side, logged-out fills spilled back by time).
   Files: `levelvol.mjs`, `verify-pick.mjs` (import back), tests. Verify: fixture with an archive/live overlap counts each
   bucket once; own-fill tests move unchanged and pass; a live read on one liquid item and one big ticket.
-- **SZF3 — trail column onto the frontier.** Trail bid = max(trail24, `frontier(blocks, size, 6).bid`), capped at the band
-  bid. Delete `trailSized`, `TRAIL_COVER_K` and the heaviest-hour rule. Token words unchanged; `thin` now means the size is
-  covered on fewer than 6 of 8 blocks. Files: `verify-pick.mjs`, its test, `provisional.json` (`bid-trail-premium`
+- **SZF3 — trail column onto the frontier.** Trail bid = max(trail24, `frontier(blocks, size, 6).bid`, today's size level),
+  capped at the band bid. Ben 2026-12-05: today must cover too (older, cheaper days vouched alone for a rising item:
+  Gourmet impling jar, typical low 4,700 → 5,880 over the week). Follow-up, unscheduled: score each day's level relative to
+  its own median low, which would fix the same trend bias in validate-item's frontier. Delete `trailSized`, `TRAIL_COVER_K` and the heaviest-hour rule. `thin` now says which test failed (fewer than 6 of 8 days,
+  or not today); under 6 days of 5m history reads as short history, never thin. Files: `verify-pick.mjs`, its test, `provisional.json` (`bid-trail-premium`
   passTest). Verify: on one saved scan dump, list every row whose trail bid moves, with direction; mutation on k fails a
   test. Behaviour change: report the diff to Ben before landing.
 - **SZF3b — time to fill as Ben places offers.** `timeToFill` gains a start mode: replay from the placement's clock hour on

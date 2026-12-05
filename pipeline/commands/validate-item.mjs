@@ -101,9 +101,11 @@ async function main() {
   try { archive = openArchive(undefined, { readonly: true }); } catch {}
   const now = new Date(), endSec = Math.floor(+now / 300000) * 300;
   const log = readLog(), book = readPrintBook(), ownEv = log.events ?? book?.events;
-  const m5 = subtractOwn(mergeM5(archive ? archiveSeries(archive, id, '5m', { from: endSec - (BLOCKS + 1) * DAY, to: endSec }) : [], m5live),
+  const m5raw = mergeM5(archive ? archiveSeries(archive, id, '5m', { from: endSec - (BLOCKS + 1) * DAY, to: endSec }) : [], m5live);
+  // Touches read the raw series (an own fill proves the price got there); units, fills and the frontier read it net of own fills.
+  const m5 = subtractOwn(m5raw,
     { buy: ownFillDeltas(id, ownEv, 'buy'), sell: ownFillDeltas(id, ownEv, 'sell') });
-  const blocks = rollingBlocks(m5, endSec), lv = rungLevels(blocks);
+  const blocks = rollingBlocks(m5, endSec), raw = rollingBlocks(m5raw, endSec), lv = rungLevels(raw);
   const mid = fin(latest?.low) && fin(latest?.high) ? (latest.low + latest.high) / 2 : (o.bid ?? latest?.low ?? 0);
   const big = isBigTicketUnit(mid);
   const sizes = o.sizes ?? (big ? [1, 2, 3] : [5000, 10000]), S = o.size ?? sizes[0];
@@ -118,7 +120,7 @@ async function main() {
 
   const limit = log.buys ? limitWindow({ buys: log.buys.get(id) || [], limit: limitN }) : null;
   const deep = archive && isBigTicketUnit(bid) ? history1h(archive, id, series, { days: BASE_LOOKBACK_DAYS + 1 }) : null;
-  const fieldsAt = (a, trio = null) => fieldsFrom({ itemId: id, name: r.name, bid, ask: a, niche: 'band', trio, series, m5: m5live, trailSize: S, ownEvents: log.events ?? null, latest, limit, bond: isBond(id), deep, book, now });
+  const fieldsAt = (a, trio = null) => fieldsFrom({ itemId: id, name: r.name, bid, ask: a, niche: 'band', trio, series, m5: m5raw, trailSize: S, ownEvents: log.events ?? null, latest, limit, bond: isBond(id), deep, book, now });
   const verify = async (a, early = null) => { const trio = await (early ?? or(runTrio(id, { bid, ask: a, niche: 'band' }))); const f = fieldsAt(a, trio); return { f, j: judge(f), trio }; };
   const main = await verify(ask, trioEarly);
   const peakLevel = main.trio?.windowScored?.peak?.level ?? null;
@@ -135,8 +137,8 @@ async function main() {
   };
   const block = (side, L) => {
     const u = blocks.map(b => unitsAt(b.rows, side, L));
-    return { hit: blocks.filter(b => b.rows.some(x => vol(x, side) > 0 && beyond(px(x, side), side, L))).length,
-      recent: blocks.slice(0, RECENT).filter(b => b.rows.some(x => vol(x, side) > 0 && beyond(px(x, side), side, L))).length,
+    return { hit: raw.filter(b => b.rows.some(x => vol(x, side) > 0 && beyond(px(x, side), side, L))).length,
+      recent: raw.slice(0, RECENT).filter(b => b.rows.some(x => vol(x, side) > 0 && beyond(px(x, side), side, L))).length,
       units: `${kfmt(median(u))} med · ≥S ${u.filter(x => x >= S).length}/${BLOCKS}`, ttf: ttfAt(side, L) };
   };
   const pct = x => fin(x) ? Math.round(x * 100) + '%' : '—';
@@ -212,7 +214,7 @@ async function main() {
     const d = new Date(p.ts * 1000);
     out.push(`- ${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}: bought @ ${fmt(p.buy)} (the ask side) · sold @ ${fmt(p.sell)} gross${p.sellWorth != null ? ` (worth ${fmt(p.sellWorth)} + tax ${fmt(p.sell - p.sellWorth)})` : ''} (the top bid)`);
   }
-  out.push('', `(${((Date.now() - t0) / 1000).toFixed(1)}s · fills assume front of queue at your price; own prints are in the volume)`);
+  out.push('', `(${((Date.now() - t0) / 1000).toFixed(1)}s · fills assume front of queue at your price; own fills are out of units and fill times, kept in touches)`);
   console.log(out.join('\n'));
 }
 

@@ -23,8 +23,8 @@ import { breakEven, QUICK_FRESH_MIN, isBigTicketUnit } from '../../js/quotecore.
 import { netMargin, isBond } from '../../js/money-math.js';
 import { MODE_KEYS } from '../../js/flip-niches.mjs';
 import { open as openArchive } from '../lib/market/archive.mjs';
-import { history1h, deepRange } from '../lib/market/archive-series.mjs';
-import { ownFillDeltas, subtractOwn } from '../lib/market/levelvol.mjs';
+import { history1h, deepRange, archiveSeries } from '../lib/market/archive-series.mjs';
+import { ownFillDeltas, subtractOwn, rollingBlocks, sizeLevel, frontier, mergeM5, BLOCKS, FILL_K } from '../lib/market/levelvol.mjs';
 
 const TRIO = path.join(path.dirname(fileURLToPath(import.meta.url)), 'read-window-range.mjs');
 const USAGE = `usage: node pipeline/commands/verify-pick.mjs "<item>@<bid>:<ask>[@<flip-niche>]" [...more] [--why]   niche: ${MODE_KEYS.join('|')} (default band)
@@ -193,27 +193,23 @@ export function trailLow24(series, now = new Date()) {
   for (const b of series || []) if (b.timestamp >= end - 24 * 3600 && b.timestamp < end && fin(b.avgLowPrice) && (low == null || b.avgLowPrice < low)) low = b.avgLowPrice;
   return low;
 }
-export const TRAIL_COVER_K = 3;
-// Lift-only: the lowest 5m level whose at-or-under volume, minus the heaviest hour's share, covers k × size; never under trail.
-export function trailSized(m5, { trail, size, endSec, k = TRAIL_COVER_K }) {
+// Lift-only: the size must have traded at or under the bid today AND on ≥ k of the n rolling days (older, cheaper days
+// cannot vouch alone on a rising item); never under trail24.
+export function trailFrontier(m5, { trail, size, endSec, k = FILL_K, n = BLOCKS }) {
   if (!fin(trail) || !fin(size) || size <= 0 || !m5?.length) return null;
-  const rows = m5
-    .filter(b => b.timestamp >= endSec - 86400 && b.timestamp < endSec && fin(b.avgLowPrice) && b.lowPriceVolume > 0).sort((a, b) => a.avgLowPrice - b.avgLowPrice);
-  const byHour = new Map();
-  let total = 0, covered = 0;
-  for (const b of rows) {
-    const h = Math.floor(b.timestamp / 3600);
-    byHour.set(h, (byHour.get(h) || 0) + b.lowPriceVolume); total += b.lowPriceVolume;
-    covered = total - Math.max(...byHour.values());
-    if (covered >= k * size) return { bid: Math.max(trail, b.avgLowPrice), lifted: b.avgLowPrice > trail, covered, need: k * size };
-  }
-  return { bid: null, lifted: false, covered, need: k * size };
+  const blocks = rollingBlocks(m5, endSec, n), seen = blocks.filter(b => b.rows.length > 0).length;
+  if (seen < k) return { bid: null, short: true, seen, need: k, n };
+  const days = blocks.filter(b => fin(sizeLevel(b.rows, 'bid', size))).length, fr = frontier(blocks, size, k).bid, today = sizeLevel(blocks[0].rows, 'bid', size);
+  if (!fin(fr) || !fin(today)) return { bid: null, days, today: fin(today), need: k, n };
+  const lvl = Math.max(fr, today);
+  return { bid: Math.max(trail, lvl), lifted: lvl > trail, days, need: k, n };
 }
 const trailToken = f => {
   if (!fin(f.trail24)) return [];
   const s = f.trailSized, at = bid => `→${fmt(f.ask)} ${signed(netMargin(bid, f.ask))}`;
   if (!s) return [`trail24 ${fmt(f.trail24)} (unsized: no 5m data or limit)`];
-  if (s.bid == null) return [`trail24 ${fmt(f.trail24)} thin: 24h covers ${fmt(s.covered)} of ${fmt(s.need)}`];
+  if (s.short) return [`trail24 ${fmt(f.trail24)} (only ${s.seen} of ${s.n} days of 5m history)`];
+  if (s.bid == null) return [`trail24 ${fmt(f.trail24)} thin: ${s.today === false ? 'size not covered today' : `size covered on ${s.days} of ${s.n} days (need ${s.need})`}`];
   return [`trail24 ${fmt(f.trail24)}${s.atBand ? (s.above ? ' above the band bid' : ' lifted to the band bid') : s.lifted ? ` lifted ${fmt(s.bid)}` : ''}${s.atBand ? '' : at(s.bid)}`];
 };
 export function formatLine(f, j) {
@@ -288,7 +284,7 @@ export function fieldsFrom({ itemId = null, name, bid, ask, niche = null, trio, 
   return {
     itemId, name, bid, ask, niche, bond, own: latest && book ? ownOfferPrint(itemId, { low: latest.low, high: latest.high }, book, +now) : null, base: isBigTicketUnit(bid) ? baseRange(deep, latest) : null, be: breakEven(bid), net: netMargin(bid, ask), maxBuy: trio?.exit?.maxBuy, live, fold: trio?.fold ?? null, limit, seriesCachedAgeMs: trio?.seriesCachedAgeMs ?? null,
     trail24: series?.length ? trailLow24(series, now) : null,
-    trailSized: series?.length ? atBand(trailSized(subtractOwn(m5, { buy: ownFillDeltas(itemId, ownEvents ?? book?.events), sell: ownFillDeltas(itemId, ownEvents ?? book?.events, 'sell') }), { trail: trailLow24(series, now), size: trailSize ?? limit?.remaining, endSec: Math.floor(+now / 300000) * 300 }), bid, trailLow24(series, now)) : null,
+    trailSized: series?.length ? atBand(trailFrontier(subtractOwn(m5, { buy: ownFillDeltas(itemId, ownEvents ?? book?.events), sell: ownFillDeltas(itemId, ownEvents ?? book?.events, 'sell') }), { trail: trailLow24(series, now), size: trailSize ?? limit?.remaining, endSec: Math.floor(+now / 300000) * 300 }), bid, trailLow24(series, now)) : null,
     track: st ? formatFloorCeiling(floorCeilingTrack(st.days, { forming: st.forming }), fmt) : null,
     day: st && { bid: dayLeg('bid', bid), ask: dayLeg('ask', ask), todayLow: st.forming?.low ?? null },
     peak: trio ? { resolved: trio.window?.resolvedFrom === 'peak', window: trio.window, level: pk?.level, gap: pk?.user?.gap ?? null, rarelyPrints: trio.exit?.rarelyPrints,
@@ -320,7 +316,9 @@ async function checkPick(p, { map, buys, ownEvents = null, latest = fetchLatest,
   const r = map?.resolve(p.item);
   if (!r) return { name: p.item + ' (not in the item mapping)', bid: p.bid, ask: p.ask, be: breakEven(p.bid), net: netMargin(p.bid, p.ask) };
   const or = v => v.catch(() => null);
-  const [live, series, m5, trio] = await Promise.all([or(latest(r.id)), or(fetchTs(r.id, '1h')), or(fetchTs(r.id, '5m')), or(runTrio(r.id, p))]);
+  const [live, series, m5live, trio] = await Promise.all([or(latest(r.id)), or(fetchTs(r.id, '1h')), or(fetchTs(r.id, '5m')), or(runTrio(r.id, p))]);
+  const end = Math.floor(Date.now() / 300000) * 300;
+  const m5 = archive ? mergeM5(archiveSeries(archive, r.id, '5m', { from: end - (BLOCKS + 1) * 86400, to: end }), m5live) : m5live;
   const deep = archive && isBigTicketUnit(p.bid) ? history1h(archive, r.id, series, { days: BASE_LOOKBACK_DAYS + 1 }) : null;
   return fieldsFrom({ itemId: r.id, name: r.name, bid: p.bid, ask: p.ask, niche: p.niche, trio, series, m5, trailSize: p.size ?? null, ownEvents, latest: live, bond: isBond(r.id), deep, book,
     limit: buys && limitWindow({ buys: buys.get(r.id) || [], limit: map.byId[r.id]?.limit ?? null }) });
@@ -367,7 +365,7 @@ export function bidOrders(results, k = 8) {
   const band = by(({ f, row }) => f.net * row.units), trail = by(({ f, row }) => (fin(f.trailSized?.bid) ? netMargin(f.trailSized.bid, f.ask) * row.units : null));
   if (!band.length) return [];
   const cell = (r, lift) => (r ? `${r.x.f.name} ${signed(r.gp)}${lift && r.x.f.trailSized.lifted ? ` @${fmt(r.x.f.trailSized.bid)}↑` : ''} (${tag(r.x.j)})` : '');
-  return [`top by gp/window — band bid | trail24 bid, lifted until 24h volume less its heaviest hour covers ${TRAIL_COVER_K}× the units (descriptive; the official order stays the band bid)`,
+  return [`top by gp/window — band bid | trail24 bid, lifted until the units traded at or under it today and on ≥${FILL_K} of ${BLOCKS} days (descriptive; the official order stays the band bid)`,
     ...Array.from({ length: Math.max(band.length, trail.length) }, (_, i) => `  ${i + 1}. ${cell(band[i])} | ${cell(trail[i], true)}`)];
 }
 

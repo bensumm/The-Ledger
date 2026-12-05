@@ -8,6 +8,16 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-05 — SZF3: the trail column sizes on the frontier; validate-item touches read raw prints
+
+verify-pick's trail bid is now lift-only to the level where the units traded at or under it today and on 6 of the 8
+rolling days (`trailFrontier`, levelvol's `frontier` at k = 6, 8 days of archive + live 5m), never under trail24, capped
+at the band bid. It replaces the 24h rule (3× the units net of the heaviest hour; `trailSized` and `TRAIL_COVER_K`
+deleted). Today must cover too, so older cheaper days cannot vouch alone on a rising item. On one saved scan (65 rows),
+29 trail bids moved, mostly down toward trail24; `thin` now names the failed test, short history reads apart.
+validate-item's touch counts and rung levels read the raw series (an own fill proves the price got there); units, fill
+times and the frontier stay net of own fills. Pipeline-only: no APP_VERSION bump.
+
 ## 2026-12-05 — SZF2: one own-fill exclusion for the levelvol reads (validate-item, verify-pick trail)
 
 `mergeM5` (archive 5m + live tail) and the own-fill deltas move to `levelvol.mjs`; new `subtractOwn` takes own buys off
