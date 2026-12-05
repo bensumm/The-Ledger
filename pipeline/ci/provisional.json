@@ -174,10 +174,12 @@
   {
     "id": "held-ask-frontier",
     "decideBy": "2027-02-28",
-    "passTest": "the /positions volume frontier ask line and its clauses: on sell offers placed after 2026-12-05, binned by ask vs the last hour's instabuy print (0-0.5%, 0.5-1%, 1-2%, 2-4%, >4%), asks at or under the frontier ask at placement complete within 2h at least 8 points more often than asks above it, stratified over bins with >= 5 of each and total weight >= 100 (post-hoc baseline 2026-12-05: 59% vs 48%, weight 192); otherwise delete the line and formatAskFrontier. Never scored on raw at-or-under vs above: lower asks fill faster regardless",
+    "passTest": "the /positions volume frontier ask line and its clauses: on sell offers placed after 2026-12-05, binned by ask vs the last hour's instabuy print (0-0.5%, 0.5-1%, 1-2%, 2-4%, >4%), asks at or under the frontier ask at placement complete within 2h at least 8 points more often than asks above it, stratified over bins with >= 5 of each and total weight >= 100 (post-hoc baseline 2026-12-05: 59% vs 48%, weight 192); otherwise delete the line, askFrontierNote (its validate-item and read-window-range prints too) and formatAskFrontier. Never scored on raw at-or-under vs above: lower asks fill faster regardless",
     "files": [
       "pipeline/lib/render/emit.mjs",
-      "pipeline/commands/quote-items.mjs"
+      "pipeline/commands/quote-items.mjs",
+      "pipeline/commands/validate-item.mjs",
+      "pipeline/commands/read-window-range.mjs"
     ]
   },
   {
@@ -200,7 +202,7 @@
   {
     "id": "pace-fresh-60",
     "decideBy": "2027-02-28",
-    "passTest": "Pace reads on /latest prints aged 15-60 min (PACE_FRESH_MIN) call the outcome no worse than reads under 15 min, on PX5's rows (PX1's if PX5 is unbuilt); otherwise back to 15. It also moves verify-pick's gating sellEarlyTrigger (UNKNOWN -> PASS/FAIL on those prints) and the held-lot fade trigger; the fade-entry read and the stale-print tag keep QUICK_FRESH_MIN on purpose. SCP2 rows split at 2026-12-04 (bar not logged per row). BT20's scaled bar (fresh-gap-scaled) supersedes it",
+    "passTest": "Pace reads on /latest prints aged 15-60 min (PACE_FRESH_MIN) call the outcome no worse than reads under 15 min, on PX5's rows (PX1's if PX5 is unbuilt); otherwise back to 15. It also moves verify-pick's sellEarlyTrigger warning (untestable -> fired or not on those prints) and the held-lot fade trigger; the fade-entry read and the stale-print tag keep QUICK_FRESH_MIN on purpose. SCP2 rows split at 2026-12-04 (bar not logged per row). BT20's scaled bar (fresh-gap-scaled) supersedes it",
     "files": [
       "js/windowread.mjs"
     ]

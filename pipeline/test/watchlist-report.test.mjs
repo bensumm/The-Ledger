@@ -139,6 +139,11 @@ test('every row carries the (thin) confidence marker under the no-extra call', a
   for (const r of rows) assert.match(r.cells[1].t, /\(thin\)$/);
 });
 
+test('the rank cell prints score, net and P only: no unmeasured ttf~ time claim', async () => {
+  const { rows } = await buildWatchlistReport(loopArgs());
+  for (const r of rows) { const t = r.cells.at(-2).t; assert.match(t, / · net .* P~\d\.\d\d$/); assert.ok(!t.includes('ttf~'), t); }
+});
+
 test('KNOWN DEFECT, pinned not fixed: absent v24 renders as a one-sided BOOK', async () => {
   // watchlistNote reads `d?.highPriceVolume || 0`, so `d === undefined` (item absent from v24) is
   // indistinguishable from a real one-sided book and reports an uncrossable ghost-spread — a market

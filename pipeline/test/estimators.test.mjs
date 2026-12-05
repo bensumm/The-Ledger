@@ -22,7 +22,7 @@ import { driftExitFrom } from '../../js/forecast.mjs';   // PLAN-ESTIMATOR-HONES
 import {
   estimatorFor, ESTIMATORS, ESTIMATOR_FAMILIES,
   pFillIntraday, ttfIntraday, pFillValue, ttfValue, pFillRising, ttfRising, churnLapUnits,
-  quotedPair, rankScore, estimateRank, fmtTtf, askReachFactor, asymEstimate,
+  quotedPair, rankScore, estimateRank, askReachFactor, asymEstimate,
   estimatePair, estPairCells, estConfLean, EST_REACH_SAT_FRAC, EST_FADE_DISCOUNT, EST_HEADERS, SELL_TOP_MODELS,
   reachRelief, dayHighFrom5m, REACH_RELIEF_MAX, REACH_DEBIAS_MAX_FRAC,   // PLAN-LIQUIDITY-REACH
   reachFraction,   // RB-3 (PLAN-RECENCY-BASIS): the ONE recency-basis rule (full default / recent opt-in)
@@ -630,13 +630,6 @@ ok('estimatePair degrades honestly: no reads ⇒ the model-free edge; no live pa
   assert.equal(cells.length, 4);
   assert.ok(cells[0].t.includes('(–)') && cells[1].t.includes('(–)'), 'no-read confidence token rendered');
   assert.equal(estPairCells(null).length, 4, 'null estimate renders em-dash cells, never throws');
-});
-
-ok('fmtTtf renders compact minutes/hours/days', () => {
-  assert.equal(fmtTtf(30 * 60), '30m');
-  assert.equal(fmtTtf(3 * 3600), '3h');
-  assert.equal(fmtTtf(3 * 86400), '3d');
-  assert.equal(fmtTtf(null), '—');
 });
 
 /* --- PLAN-LIQUIDITY-REACH: liquidity/size-conditioned reach relief + the de-biased top -------------- */

@@ -13,6 +13,10 @@ import { windowStats, floorCeilingTrack, reachMarginTrigger } from '../../js/win
 import { breakEven, isBigTicketUnit, grossFromNet, QUICK_FRESH_MIN } from '../../js/quotecore.js';
 import { netMargin, isBond } from '../../js/money-math.js';
 import { BLOCKS, FILL_K, TTF_CAP_H, rollingBlocks, unitsAt, kOfN, timeToFill, sizeLevel, frontier, px, vol, beyond, mergeM5, ownFillDeltas, subtractOwn } from '../lib/market/levelvol.mjs';
+import { askFrontierNote } from '../lib/render/emit.mjs';
+import { readOpenPositions } from '../lib/reconstruct/positions.mjs';
+import { REPO_DIR } from '../lib/paths.mjs';
+import path from 'node:path';
 
 const USAGE = 'usage: node pipeline/commands/validate-item.mjs "<item>" [--bid B] [--ask A] [--size S | --units n] [--sizes 5000,10000]';
 export const RECENT = 3, PROBE_SEC = 15 * 60, PROBE_DAYS = 3;
@@ -88,6 +92,12 @@ export function probePairs(events, itemId, { sinceSec = 0, gapSec = PROBE_SEC } 
 
 
 
+// Open qty in positions.json (0 when not held or unreadable): sizes the held-lot volume frontier ask.
+function heldQtyOf(itemId) {
+  const { groups } = readOpenPositions(path.join(REPO_DIR, 'positions.json'));
+  return (groups || []).find(g => g.itemId === itemId)?.qty ?? 0;
+}
+
 function parseCli(argv) {
   const A = parseArgs(argv), item = argv.find((a, i) => !a.startsWith('--') && (i === 0 || !argv[i - 1].startsWith('--')));
   const num = k => A[k] == null ? null : parseGp(A[k]);
@@ -159,8 +169,9 @@ async function main() {
 
   const pace = rm => { const p = rm?.pace; return !p ? '—' : p.stale ? `stale ${Math.ceil(p.ageMin ?? 0)}m` : `${p.onPace ? 'on' : 'OFF'} (${fmt(p.liveNow)} vs ${fmt(p.medianAtHour)})`; };
   const dayRules = f => {
-    const t = reachMarginTrigger(f.day?.ask?.rm), fails = [noMarginAfterTax(f).fail, askNeverReached(f).fail, t ? 'sell-early (all-day)' : null].filter(Boolean);
-    return 'day rules: ' + (fails.length ? fails.join('; ') : 'ok');
+    const fails = [noMarginAfterTax(f).fail, askNeverReached(f).fail].filter(Boolean);
+    const warn = reachMarginTrigger(f.day?.ask?.rm) ? ' (warn: sell-early, all-day)' : '';
+    return 'day rules: ' + (fails.length ? fails.join('; ') : 'ok') + warn;
   };
   const askRows = dedupe([['your ask', ask], ['peak-window level', peakLevel], ['every block', lv.ask.everyDay], ['~75% blocks', lv.ask.q75], ['~50% blocks', lv.ask.q50], [`recent ${RECENT} ~50%`, lv.ask.recent50]]);
   out.push('', `### ASK rungs (clear ${fmt(S)}, net from bid ${fmt(bid)})`);
@@ -171,6 +182,8 @@ async function main() {
       return [k, fmt(A), x.hit, x.recent, x.units, ttfh(x.ttf), signed(netMargin(bid, A)), pace(f.day?.ask?.rm), `${f.day?.ask?.rm?.trend ?? '—'} ${signed(f.day?.ask?.rm?.cushionNow)}`, status];
     })));
   out.push(`full verify (read-window-range trio): your pair${atPeak ? ` and the peak-level pair ${fmt(bid)}→${fmt(peakLevel)}` : ''}; other rows: day-level reads only. * = verify-pick's local-day reads (14 calendar days), not the rolling blocks.`);
+  const heldQty = heldQtyOf(id);
+  if (heldQty) { const fa = askFrontierNote({ archive, live5m: m5live, events: ownEv, itemId: id, qty: heldQty, ask, nowMs: +now }); if (fa) out.push(`held ×${fmt(heldQty)}: ${fa}`); }
 
   out.push('', `### SIZE frontier (fill today and on ≥${FILL_K}/${BLOCKS} blocks, both legs)`);
   const leg = (side, L, size) => ttfAt(side, L, size, side === 'bid'), legH = (side, L, size) => leg(side, L, size)?.median;

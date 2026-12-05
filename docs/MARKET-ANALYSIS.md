@@ -526,7 +526,7 @@ bumps `APP_VERSION`.
 
 ### Rank + grade
 The per-thesis column is `Rank net·P/ttf` (P6b): **rank = net after tax × P(fill at the quoted pair)
-÷ (TTF + K)** (`estimateRank`/`rankScore` in `js/estimators/families.mjs`), at the ONE pair the thesis posts. `expGpDay` survives only
+÷ (TTF + K)**; the cell omits TTF (`estimateRank`/`rankScore` in `js/estimators/families.mjs`), at the ONE pair the thesis posts. `expGpDay` survives only
 as the cheap pre-fetch pool orderer + the 250k pre-filter. Grade letters (`rating.mjs`) are
 placeholder cutoffs.
 - **TTF SATURATES (G5, PLAN-GRADE-REWORK):** the fill-speed term is `1/(days + TTF_SAT_DAYS)`, not a raw
@@ -985,8 +985,7 @@ response an agent needs). Current per-script behavior (facts, not doctrine):
   a false lagging-pace read, 2026-07-21). The reach-margin `pace` read uses its own bar (`PACE_FRESH_MIN`, 60m, `js/windowread.mjs`) and prints
   `pace n/a (live Nm stale)` past it, never a bogus comparison.
   `--positions` adds Held@/Break-even/Verdict + the shared `item-context.mjs` chain (offers book,
-  read-only watch-state + hold thesis, `renderHeldVerdict`, the read-only `Paths` block, the rebid
-  advisory, the stale-declared-exit flag). Verdict vocabulary: `pipeline/MONITORING.md` step 4.
+  read-only watch-state + hold thesis, `renderHeldVerdict`, the stale-declared-exit flag). Verdict vocabulary: `pipeline/MONITORING.md` step 4.
 - **`screen-flip-niches.mjs`** — one gate stack (above) + `--mode` swaps the step-3 edge; TWO render-stage
   net>0 surface gates drop any row that cannot make money. The
   first reads the after-tax net at the thesis's POSTED pair (`er.net`, the raw basis the rank is built on).

@@ -53,33 +53,29 @@ ok('a null net renders as n/a, never a fabricated number', () => {
 });
 
 // --- formatDwell, positions sell leg (side ask) --------------------------------------------------
-ok('positions sell leg: nets vs cost, asym rest-day rung with tally', () => {
+ok('positions sell leg: REST-DAY only (FILL-NOW was the Quick sell), nets vs cost', () => {
   const s = formatDwell({
-    fillNow: { sell: 3_885, net: -12 },
     restDay: { ask: 4_050, askHit: 11, askN: 14, askReality: null, net: 153 },
     side: 'ask',
   });
   assert.equal(s,
-    'dwell (sell): FILL-NOW @3,885 net −12/u vs cost'
-    + ' | REST-DAY @4,050 (printed 11/14d) net +153/u vs cost'
+    'dwell (sell): REST-DAY @4,050 (printed 11/14d) net +153/u vs cost'
     + ' — resting all day? price the REST-DAY rung (touched ≠ filled)');
 });
 ok('a DECLARED exit carries its label and never a reality clause (item-context refusal)', () => {
   const s = formatDwell({
-    fillNow: { sell: 3_885, net: -12 },
     restDay: { ask: 4_200, askHit: 6, askN: 14, askReality: null, askLabel: 'declared exit', net: 296 },
     side: 'ask',
   });
   assert.ok(s.includes('REST-DAY @4,200 (declared exit — printed 6/14d)'));
   assert.ok(!s.includes('⚠'));
 });
-ok('positions leg null-degrades without a live or rest-day ask', () => {
-  assert.equal(formatDwell({ fillNow: { sell: null }, restDay: { ask: 4_050 }, side: 'ask' }), null);
-  assert.equal(formatDwell({ fillNow: { sell: 3_885 }, restDay: { ask: null }, side: 'ask' }), null);
+ok('positions leg null-degrades without a rest-day ask, and never prints FILL-NOW', () => {
+  assert.equal(formatDwell({ restDay: { ask: null }, side: 'ask' }), null);
+  assert.ok(!formatDwell({ fillNow: { sell: 3_885, net: -12 }, restDay: { ask: 4_050, net: 1 }, side: 'ask' }).includes('FILL-NOW'));
 });
 ok('a null-net (no cost basis) sell leg gets the verify-vs-BE tail, not the routing imperative', () => {
   const s = formatDwell({
-    fillNow: { sell: 140, net: null },
     restDay: { ask: 139, askHit: 12, askN: 14, askReality: null, net: null },
     side: 'ask',
   });
@@ -98,7 +94,6 @@ ok('dwellSellClassRateNote is the ask-leg footer — conditional stated, big-tic
 });
 ok('a sub-BE rest-day rung NEVER gets the routing imperative — the BE floor line replaces it', () => {
   const s = formatDwell({
-    fillNow: { sell: 3_885, net: -200 },
     restDay: { ask: 3_950, askHit: 13, askN: 14, askReality: null, net: -120 },
     side: 'ask',
   });

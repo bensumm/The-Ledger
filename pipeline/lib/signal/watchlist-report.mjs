@@ -8,7 +8,7 @@ import { computeQuote } from '../../../js/quotecore.js';
 import { tax } from '../../../js/money-math.js';
 import { fmt, fmtP } from '../../../js/money-format.js';
 import { FLIP_NICHES } from '../../../js/flip-niches.mjs';
-import { estimateRank, fmtTtf, estSampleN } from './estimators.mjs';
+import { estimateRank, estSampleN } from './estimators.mjs';
 import { expUnits } from './gatecandidates.mjs';
 import { rateItem, CONF_THIN_N_FLOOR } from './rating.mjs';
 import { stdCells, RANK_TABLE_HEADERS } from '../render/cli.mjs';
@@ -106,7 +106,7 @@ export async function buildWatchlistReport({
     const std = stdCells(name, row);
     const gradeCell = thin ? { t: r.grade, title: `thin: ~${limitVol}/day two-sided — size in units, expect slow fills` } : { t: r.grade };
     if (r.thinConfidence) { gradeCell.t = gradeCell.t + ' (thin)'; gradeCell.title = (gradeCell.title ? gradeCell.title + '; ' : '') + `thin confidence: the fill call rests on only ${er.pFill.n} day(s) of reach evidence (< ${CONF_THIN_N_FLOOR})`; }
-    const rankCell = { t: `${fmtP(r.score)} · net ${fmt(er.net || 0)} P~${er.pFill.value.toFixed(2)} ttf~${fmtTtf(er.ttf.value)}`, c: 'mini' };
+    const rankCell = { t: `${fmtP(r.score)} · net ${fmt(er.net || 0)} P~${er.pFill.value.toFixed(2)}`, c: 'mini' };
     const cells = [std[0], gradeCell, ...std.slice(1), rankCell, { t: watchlistNote(row, d, bands, id, limit, { floor, gpFloor, minGpd }), c: 'mini' }];
     rows.push({ id, cells });
     sugg.push(suggestionEntry(row, { itemId: id, cls: liqClass(row), volDay: row.volDay, volSrc: volSrcLabel, verdict: r.grade, grade: r.grade, cappedBy: r.cappedBy, posture, ...estFields(er) }));   // SF-3: volDay follows VOL_SOURCE · AZ-forward: grade logged explicitly · R7: THIN cap only

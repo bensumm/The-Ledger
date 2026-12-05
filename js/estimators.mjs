@@ -6,8 +6,8 @@
  *
  * The split (one concept per file; full doctrine + evidence comments live in each):
  *   ./estimators/families.mjs  the P(fill)/TTF family estimators (pFill/ttf families, churnLapUnits), the
- *                              ESTIMATORS registry + estimatorFor, quotedPair, rankScore, estimateRank,
- *                              fmtTtf. Carries the module's founding header (why gp/d was demoted, the
+ *                              ESTIMATORS registry + estimatorFor, quotedPair, rankScore, estimateRank.
+ *                              Carries the module's founding header (why gp/d was demoted, the
  *                              price-basis principle, the family list, PURITY).
  *   ./estimators/reach.mjs     the reach-conditioning helpers: reachRelief (+ its liquidity/size
  *                              constants), dayHighFrom5m, askReachFactor, asymEstimate.

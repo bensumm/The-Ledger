@@ -32,11 +32,11 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runLocalSync } from '../lib/reconstruct/sync-invoke.mjs';   // AR1 — the ONE shared "always sync first" (SY1) invocation
 import { ensure as ensureDaemons } from '../daemons/manager.mjs';   // PLAN-DAEMON-SUBSYSTEM Chunk 5 — opportunistic cache-warm hook
-import { computeQuote, QUOTE_HEADERS, isOvernightNow, phase, pressureText, askHeadroomText, rebidAdvice, maxBuyForExit, isBigTicketLot, QUICK_FRESH_MIN } from '../../js/quotecore.js';   // BIG_TICKET_GP (PLAN-POSITIONS-WINDOW-READ) — the ≥10m whole-lot bar that gates the auto ask-side window-clear read
+import { computeQuote, QUOTE_HEADERS, isOvernightNow, phase, pressureText, askHeadroomText, maxBuyForExit, isBigTicketLot, QUICK_FRESH_MIN } from '../../js/quotecore.js';   // BIG_TICKET_GP (PLAN-POSITIONS-WINDOW-READ) — the ≥10m whole-lot bar that gates the auto ask-side window-clear read
 import { diurnalForecast, whenBuyable, whenSellable, fmtEta, driftExitFrom } from '../../js/forecast.mjs';   // #6 (PF1) — the "buyable/sellable in ~Xh" forecast lines off the in-hand hourProfile; driftExitFrom (PLAN-OSCILLATION-CYCLE Chunk 5) — the drift-adjusted exit LEVEL folded into the trajectory note
 import { tax, netMargin } from '../../js/money-math.js';   // netMargin — the dwell line's rest-day/per-lot nets (the ONE tax impl, bond-aware)
-import { fmtP, fmt, fmtHour, fmtHourRange } from '../../js/money-format.js';
-import { hourProfile, deriveDiurnalRange, diurnalTimedLap, softBuyRead, formatSoftBuy, displayFitNights, windowStats, trajectoryRead, floorCeilingTrack, formatFloorCeiling, asymPair, touchedDays, reachedDays, recencySplit, windowClear, windowClearDiverges, placement, askExitRead, realityClause, computeReality, askReachDecayNote, liveAgeTag } from '../../js/windowread.mjs';   // softBuyRead/formatSoftBuy — per-held-lot ⏳ soft-buy timing (ADD-while-holding); PLAN-DRIFT-VS-CRASH — floorCeilingTrack/formatFloorCeiling: the phase-aligned floor+ceiling slope-asymmetry read folded under the trajectory line (both quote surfaces); COD-4 — diurnal BID/ASK timing off the now-in-hand 1h series; PART II — asym deep-bid/high-reach-ask pair off the same series; PLAN-OUTPUT-TABLE — touch/reach counts (+ RC1 recent-3 split) feed the est confidence; PLAN-WINDOW-CLEAR B2 — within-window clear read + divergence flag; placement — the percentile read read-window-range.mjs surfaces (PLAN-QUOTE-PLACEMENT: fold it onto the quote itself, zero new fetch); PLAN-DIURNAL-TIMING DT3 — diurnalTimedLap replaces the inline hourProfile+deriveDiurnalRange diurnal NOTE computation (prof/dr themselves stay — they still feed extraEst.diurnal, windowClear's peak window, pushTrajectory, and the forward E4 inputs); PLAN-DIURNAL-TRIAGE DT3 — askReachDecayNote, the shared compact ask-reach-decay note (replaced the deleted hourly-drift note)
+import { fmtP, fmt, fmtHour } from '../../js/money-format.js';
+import { hourProfile, deriveDiurnalRange, diurnalTimedLap, softBuyRead, formatSoftBuy, displayFitNights, windowStats, trajectoryRead, floorCeilingTrack, formatFloorCeiling, asymPair, touchedDays, reachedDays, recencySplit, windowClear, windowClearDiverges, placement, askExitRead, realityClause, computeReality, askReachDecayNote, liveAgeTag, windowReliability } from '../../js/windowread.mjs';   // softBuyRead/formatSoftBuy — per-held-lot ⏳ soft-buy timing (ADD-while-holding); PLAN-DRIFT-VS-CRASH — floorCeilingTrack/formatFloorCeiling: the phase-aligned floor+ceiling slope-asymmetry read folded under the trajectory line (both quote surfaces); COD-4 — diurnal BID/ASK timing off the now-in-hand 1h series; PART II — asym deep-bid/high-reach-ask pair off the same series; PLAN-OUTPUT-TABLE — touch/reach counts (+ RC1 recent-3 split) feed the est confidence; PLAN-WINDOW-CLEAR B2 — within-window clear read + divergence flag; placement — the percentile read read-window-range.mjs surfaces (PLAN-QUOTE-PLACEMENT: fold it onto the quote itself, zero new fetch); PLAN-DIURNAL-TIMING DT3 — diurnalTimedLap replaces the inline hourProfile+deriveDiurnalRange diurnal NOTE computation (prof/dr themselves stay — they still feed extraEst.diurnal, windowClear's peak window, pushTrajectory, and the forward E4 inputs); PLAN-DIURNAL-TRIAGE DT3 — askReachDecayNote, the shared compact ask-reach-decay note (replaced the deleted hourly-drift note)
 import { askReachDecay, fadeEntryRead } from '../lib/market/hourly-lmh.mjs';   // DT3 — the ask-reach decay read (is the intended ask sliding out of reach?), folded onto every price-recommendation surface (bare quote + held/watched positions), reusing the already-fetched 1h series. Replaced the deleted hourlyDrift slope read — see hourly-lmh.mjs's tombstone. HF4 — fadeEntryRead feeds the soft-buy 'fading-day' cue.
 import { asymEstimate, estimatePair, estPairCells, estConfLean, EST_HEADERS, dayHighFrom5m, SELL_TOP_MODELS } from '../lib/signal/estimators.mjs';   // PART II — the asymmetric-fill inform read (P_ask weight / P_bid optionality); PLAN-OUTPUT-TABLE — the reconciliation Est. buy/sell pair (default view; --raw restores Quick/Optimistic); PC3 — SELL_TOP_MODELS validates --est-sell
 import { FLIP_NICHES } from '../../js/flip-niches.mjs';     // PART II — the neutral band thesis for the asym read (same convention as screen's watchlist rank)
@@ -44,7 +44,6 @@ import { warmOverride } from '../lib/market/warm-term-structure.mjs';   // COD-4
 import { loadWatchlistIds } from '../lib/config/watchlist.mjs';
 import { open as openArchive } from '../lib/market/archive.mjs';
 import { archiveSeries } from '../lib/market/archive-series.mjs';
-import { askFrontierRead, BLOCKS } from '../lib/market/levelvol.mjs';
 import { dislocationRead, formatDislocation } from '../lib/signal/dislocation.mjs';
 import { loadMapping, loadGuide, fetchItemInputs, loadSnapshot, loadDaily, loadAll24hWarm, fetchTsCached, TS_TTL_1H, vol24FromInputs } from '../lib/market/marketfetch.mjs';   // SF-3 — warm-only bulk /24h read (fetch-free class convergence); fetchTsCached — Proposal C's targeted 1h read; vol24FromInputs (PLAN-VOL24) — corrected per-item rolling-24h volume off the in-hand ts1h
 import { staleExitRead, STALE_EXIT_RECENT_FRAC } from '../lib/timing/staleexit.mjs';   // Proposal C — stale declared-exit auto-flag (inform-only)
@@ -59,8 +58,8 @@ import { runValidators, flags, leanValidators, durableFloorRead } from '../../js
 import { buysByItem, limitWindow } from '../lib/capital/limits.mjs';   // LM1 — per-item 4h buy-limit window (regime-line + limitValidator)
 import { termStructure } from '../../js/termstructure.mjs';   // P3 — term structure / durable floor for floorValidator
 import { loadGuideHistory, guideUpdates, guideAnchorModel, guideAnchorLine } from '../lib/market/guideanchor.mjs';   // YP1 advisory
-import { buildItemContext, renderHeldVerdict, renderPathLine, staleBookBanner } from '../lib/market/item-context.mjs';   // P0 — the shared context chain + held-verdict renderer; P4b — the shared dominant-path line; COD-4 — the shared positions.json-age banner
-import { formatTimedLap, formatAsymFill, asymClassRateNote, dwellSellClassRateNote, formatReachMargin, formatDwell, formatExitRungs, heldListAt, formatAskFrontier } from '../lib/render/emit.mjs';   // PLAN-DIURNAL-TIMING DT3 — the ONE shared diurnalTimedLap renderer (also DT2's screen call site); formatAsymFill — the shared ◆ asym fill clause pair (screen emits the same line)
+import { buildItemContext, renderHeldVerdict, staleBookBanner } from '../lib/market/item-context.mjs';   // P0 — the shared context chain + held-verdict renderer; COD-4 — the shared positions.json-age banner
+import { formatTimedLap, formatAsymFill, asymClassRateNote, dwellSellClassRateNote, formatReachMargin, formatDwell, formatWindowExit, heldListAt, askFrontierNote } from '../lib/render/emit.mjs';   // PLAN-DIURNAL-TIMING DT3 — the ONE shared diurnalTimedLap renderer (also DT2's screen call site); formatAsymFill — the shared ◆ asym fill clause pair (screen emits the same line)
 import { loadState, ALERT_PERSIST_MS } from '../lib/thesis/watchstate.mjs';   // P0 — READ the watch loop's cross-pass state (conviction timers; quote never writes it)
 import { loadHoldThesis, pruneHoldThesis, episodeThesis } from '../lib/thesis/holdthesis.mjs';   // P0 — declared-hold-thesis (silences expected-underwater), READ-ONLY
 import { ownFillNote, ownPaceSkip } from '../lib/thesis/ownfill.mjs';   // BT18
@@ -192,11 +191,12 @@ const EST_EXPLAINER = `(Est. buy/sell are ESTIMATES — reach-folded, PLACEHOLDE
 // on the multi-item positions surface so each block stays tied to its item.
 // PLAN-OSCILLATION-CYCLE Chunk 5: `prof`+`ctx` fold the drift-adjusted exit LEVEL into the SAME combined
 // note (driftExitFrom, NO fetch; degrade ⇒ clause omitted). Display-only, direction-agnostic — never a verdict/gate.
-function pushTrajectory(notes, days, { liveRef = null, label = '', prof = null, ctx = null, forming = null } = {}) {
+// @test-only: exported so render.test.mjs can pin exact-gp prints; production calls it in-module.
+export function pushTrajectory(notes, days, { liveRef = null, label = '', prof = null, ctx = null, forming = null } = {}) {
   const tr = trajectoryRead(days, { liveRef });
   if (!tr) return null;
   notes.push(`  ${label ? label + ': ' : ''}trajectory (14d window low/high, oldest→newest):`);
-  for (const [key, n] of tr.scored) notes.push(`    ${key}  low ${fmt(n.low)}  high ${fmt(n.hi)}`);
+  for (const [key, n] of tr.scored) notes.push(`    ${key}  low ${fmtP(n.low)}  high ${fmtP(n.hi)}`);
   // PLAN-DRIFT-VS-CRASH + R6: the floor/ceiling slope-asymmetry + floor-break read, now ALSO carrying
   // trajectoryRead's retired band + livePos + the oscillation qualifier — one combined note. EC2:
   // `forming` = windowStats().forming feeds the contradiction read; todayKey = the hand-built-days guard.
@@ -204,7 +204,7 @@ function pushTrajectory(notes, days, { liveRef = null, label = '', prof = null, 
   // Chunk 5: the drift-adjusted exit level, off the in-hand prof+days (zero fetch); null when no profile/ctx
   // or the forecast degrades — formatFloorCeiling then omits the clause (honest degrade).
   const dae = (prof && ctx) ? driftExitFrom(prof, days, ctx) : null;
-  const fcText = formatFloorCeiling(fc, fmt, { label, live: { ref: tr.liveRef, pos: tr.livePos, floor: tr.floor, ceiling: tr.ceiling }, drift: dae });
+  const fcText = formatFloorCeiling(fc, fmtP, { label, live: { ref: tr.liveRef, pos: tr.livePos, floor: tr.floor, ceiling: tr.ceiling }, drift: dae });
   if (fcText) notes.push({ kind: 'fcTrack', text: fcText });
   return fc;   // hand the floorCeilingTrack read back so the caller can thread it into pushSoftBuy's floor-aware @floor cue (no recompute)
 }
@@ -281,7 +281,7 @@ export function buildQuoteReport({
   headers = [], rows = [],
   estExplainer = null,    // items non-RAW: the standing Est. explainer line
   notes = [],             // flat, ordered typed note items (strings also accepted)
-  convLines = [], pathLines = [], rebidLines = [], lateNightLine = null,   // positions extra blocks
+  convLines = [], lateNightLine = null,   // positions extra blocks
   reverseFlipLines = [],  // RF4 — the additive reverse-flip pending block (positions; [] on an empty store → no section)
 } = {}) {
   const sections = [];
@@ -306,8 +306,6 @@ export function buildQuoteReport({
     sections.push({ type: 'table', headers, rows, blank: false });
     sections.push({ type: 'notes', items: noteItems, blank: true, keepEmpty: true });
     if (convLines.length) sections.push({ type: 'lines', lines: ['', 'Conviction (shared watch-state):', ...convLines], blank: false });
-    if (pathLines.length) sections.push({ type: 'lines', lines: ['', 'Paths (persistence-gated dominant per held lot — decision support, placeholder weights):', ...pathLines], blank: false });
-    if (rebidLines.length) sections.push({ type: 'lines', lines: ['', 'Rebid advisory (cut-and-rebid friction bar + multi-week trajectory — support, never overrides the verdict):', ...rebidLines], blank: false });
     if (lateNightLine) sections.push({ type: 'lines', lines: ['', lateNightLine], blank: false });
     if (reverseFlipLines.length) sections.push({ type: 'lines', lines: reverseFlipLines, blank: false });
   } else {
@@ -715,15 +713,10 @@ async function runPositions() {
   const headers = [...QUOTE_HEADERS, 'Held@', 'Break-even', 'Verdict'];
   const hist = loadGuideHistory(GUIDE_HISTORY);   // YP1 advisory (gated → silent until history accrues)
   const buysByItemMap = loadBuysByItem();   // LM1: per-item 4h buy-limit windows (regime-line + limitValidator — accumulation awareness on a held lot)
-  // COD-3: read-only daily mids (noFetch — zero network) → the multi-week trajectory SHAPE the rebid
-  // advisory reads. Cold archive → { hasData:false } → trajectory 'unknown' → the friction-bar branch
-  // (the arithmetic still governs). Best-effort: any archive error leaves it empty.
-  let dailyPos = {};
-  try { ({ series: dailyPos } = await loadDaily(28, 6, { noFetch: true })); } catch { dailyPos = {}; }
   const planLots = [];
   let ownEvents = [];
   try { ownEvents = JSON.parse(fs.readFileSync(FILLS, 'utf8')).events || []; } catch { ownEvents = []; }
-  const rows = [], notes = [], sugg = [], staleRisk = [], convLines = [], pathLines = [], rebidLines = [];
+  const rows = [], notes = [], sugg = [], staleRisk = [], convLines = [];
   const rfMarks = new Map(), rfInfoById = {};   // RF4: in-hand marks/rows for any reverse-flip item that overlaps the held set (no new fetch)
   for (const { itemId, qty, cost, avgCost, buyTs, fillTs, episodeTs, lots } of groups) {
     const name = map.byId[itemId]?.name || ('#' + itemId);
@@ -749,10 +742,6 @@ async function runPositions() {
         // conviction covers underwater/breakdown/thesis persistence off the shared state.
         watchStatePrior: priorState['held:' + itemId] || null, nowMs, thesisEntry, ownLots: lots, ownBook,
       },
-      // P4b: the path stage — weigh the lot's thesis-paths + run the persistence gate off the SAME
-      // shared watch-state entry watch-positions.mjs persists. READ-ONLY here (P0 contract): quote renders the
-      // armed/current path state but never saves it — only the watch loop writes the state file.
-      paths: { watchStatePrior: priorState['held:' + itemId] || null, nowMs },
     });
     const row = ctx.market.row;
     const be = ctx.position.be;
@@ -807,10 +796,6 @@ async function runPositions() {
       convLines.push(`  ${name}: ${ctx.position.mv && ctx.position.mv.action === 'CUT' && ctx.position.mv.gate === 2 ? 'CUT (2h-break) covered' : 'expected-underwater'} — silenced above declared tripwire ${fmtP(ctx.position.thesis?.tripwire)} (per hold thesis).`);
     else if (g && g.escalate && g.reason === 'cut-candidate')
       convLines.push(`  ${name}: CUT-CANDIDATE confirmed — underwater sustained ~${heldMin(d && d.underwaterMs)}m (≥ ${persistMin}m) through a liquid window.`);
-    // P4b: the shared dominant-path line (same renderPathLine watch-positions.mjs's note block uses) — the
-    // persistence-gated path read off the SAME state, so the two surfaces agree on the current path.
-    const pl = renderPathLine(ctx);
-    if (pl) pathLines.push(`  ${name}: ${pl}`);
     // Bar E ask-headroom (inform-only, PLAN Bar-E-signal): on a HELD lot the verdict's "list @ X" is a
     // FLOOR, not a ceiling — surface upside above it so the ask ladders UP, not down. Class 1 = the robust
     // p90 shaved a TRADED in-band top (askHeadroomText); Class 2 = a live breakup above the 2h band (the
@@ -890,24 +875,12 @@ async function runPositions() {
         if (!aer) {
           notes.push({ kind: 'windowExit', itemId, text: `${name}: window read unavailable — no 1h series this pass` });
         } else {
-          const peakWinTxt = (drH && drH.peakWindow) ? ` · peak window ${fmtHourRange(drH.peakWindow.startH, drH.peakWindow.endH)}` : '';
-          const as = aer.askSide;
-          const parts = [];
-          if (aer.ask) {
-            const rc = aer.ask.recency || {};
-            parts.push(`list ${fmt(aer.ask.level)} reached ${aer.ask.reachedDays}/${aer.ask.nDays}d (recent ${rc.recentHit ?? '—'}/${rc.recentDays ?? '—'}) · placement ${pct(aer.ask.placement)} of the ${aer.ask.nDays}-day daily-HIGH distribution`);
-          }
-          parts.push(formatExitRungs(as, be, fmt));
           // live instabuy — ALWAYS carries its AGE via the shared liveAgeTag: `(Nm ago)` when
           // fresh, `⚠ Nm old` past QUICK_FRESH_MIN. Never read a stale print as a live tick (the godsword
           // 39.75m@64m lesson) — and, equally, never mistake an unchanged-but-current price for a stale one.
-          if (row.quickSell != null) parts.push(`live instabuy ${fmt(row.quickSell)}${liveAgeTag(row.quoteAgeMin?.sell, { freshMin: QUICK_FRESH_MIN })}`);
-          if (aer.grain5m) parts.push(`5m-grain reached ${aer.grain5m.reachedDays}/${aer.grain5m.nDays} · ${pct(aer.grain5m.placement)}`);
           // reach-margin FADE clause — cushion trend + today's pace (emit.mjs owns the wording).
           const askRm = aer.ask && aer.ask.reachMargin, ownAsk = ownPaceSkip(ctx.position.ownPrint, askRm);
-          const rmText = formatReachMargin(ownAsk && askRm ? { ...askRm, pace: null } : askRm);
-          if (rmText) parts.push(rmText);
-          if (ownAsk) parts.push(`pace n/a — ${ownAsk.text}`);
+          const rmText = formatReachMargin(ownAsk && askRm ? { ...askRm, pace: null } : askRm, { fmt: fmtP });
           // PLAN-DIURNAL-RECENCY-GUARD — flag when the profile's PEAK level is spike-inflated/stale, so a
           // held-lot exit anchored to an unreachable peak (the leather 4,375 anchor) shows its typical.
           //
@@ -920,9 +893,11 @@ async function runPositions() {
           // exact "one number wearing another's conditions" defect this guard exists to prevent, and the
           // one `item-context.mjs` refuses by never clausing a DECLARED exitPrice.
           const peakLvl = profH && profH.peak ? profH.peak.level : null;
-          const exitRC = realityClause(profH && profH.peak && profH.peak.reality, { side: 'ask', fmt, style: 'exit' });
-          const peakTxt = `${peakWinTxt}${peakWinTxt && peakLvl != null ? ` · peak level ${fmt(peakLvl)}${exitRC ? ' ' + exitRC : ''}` : ''}`;
-          notes.push({ kind: 'windowExit', itemId, text: `${name}: window-clear — ${parts.join(' · ')}${peakTxt}  (touched ≠ filled, ~${aer.nDays}d — a guide)`,
+          const exitRC = realityClause(profH && profH.peak && profH.peak.reality, { side: 'ask', fmt: fmtP, style: 'exit' });
+          const weText = formatWindowExit({ aer, be, live: row.quickSell ?? null, liveTag: liveAgeTag(row.quoteAgeMin?.sell, { freshMin: QUICK_FRESH_MIN }),
+            rmText, ownPaceText: ownAsk ? ownAsk.text : null, peakWindow: drH && drH.peakWindow, peakLevel: peakLvl, exitRC,
+            hoursOk: windowReliability(inp.ts1h).reliable !== false, fmt: fmtP });
+          notes.push({ kind: 'windowExit', itemId, text: `${name}: ${weText}`,
             data: { list, live: row.quickSell ?? null, peakWindow: (drH && drH.peakWindow) ? drH.peakWindow : null, ...aer } });
           // WC1: the lean forward record for F1 — the surfaced rung + both reach signals off the SAME aer.
           windowExitShadowVal = windowExitShadow(aer, {
@@ -963,13 +938,9 @@ async function runPositions() {
       const apHeld = astHeld ? asymPair(astHeld) : null;
       const declaredHeld = (thesisEntry && typeof thesisEntry.exitPrice === 'number' && Number.isFinite(thesisEntry.exitPrice)) ? thesisEntry.exitPrice : null;
       const restAsk = declaredHeld ?? (apHeld ? apHeld.highReachAsk : null);
-      if (restAsk != null && row.quickSell != null && astHeld && astHeld.his && astHeld.his.length) {
+      if (restAsk != null && astHeld && astHeld.his && astHeld.his.length) {
         const boptHeld = row.bond ? { bond: true, guide: row.guide } : undefined;
         const dwellHeldText = formatDwell({
-          fillNow: {
-            sell: row.quickSell, net: netMargin(avgCost, row.quickSell, boptHeld),
-            sellTag: row.quickStale?.sell ? liveAgeTag(row.quoteAgeMin?.sell, { freshMin: QUICK_FRESH_MIN }) : '',
-          },
           restDay: {
             ask: restAsk, ...(declaredHeld != null ? { askHit: reachedDays(astHeld.his, restAsk), askN: astHeld.his.length } : {}),
             askReality: declaredHeld != null ? null : computeReality(astHeld.days, restAsk, 'ask'),
@@ -982,9 +953,7 @@ async function runPositions() {
       }
     }
     {
-      const endSec = Math.floor(nowMs / 300000) * 300;
-      const arch5m = snap?.archive ? archiveSeries(snap.archive, itemId, '5m', { from: endSec - (BLOCKS + 1) * 86400, to: endSec }) : [];
-      const faText = formatAskFrontier(askFrontierRead({ arch5m, live5m: inp.ts5m, events: ownEvents, itemId, qty, endSec }), { qty, ask: askFromSnapshot(offers, itemId)?.price ?? null, fmt: fmtP });
+      const faText = askFrontierNote({ archive: snap?.archive ?? null, live5m: inp.ts5m, events: ownEvents, itemId, qty, ask: askFromSnapshot(offers, itemId)?.price ?? null, nowMs });
       if (faText) notes.push({ kind: 'askFrontier', itemId, text: `${name}: ${faText}` });
     }
     // multi-day trajectory (shape + floor/ceiling + live position) — the fang under-read fix; zero fetch.
@@ -1001,19 +970,6 @@ async function runPositions() {
     // decision lives. inp.ts1h is in hand (fetched at the vol24 parity step above), so this is zero new fetch.
     // fcHeld (the floorCeilingTrack just computed) drives the @floor floor-aware cue — caution on a breaking floor.
     pushSoftBuy(notes, { ts1h: inp.ts1h, live: row.quickBuy ?? null, itemId, fc: fcHeld, durable: durableFloorRead(vres), row });
-    // COD-3: on a CUT-family verdict (CUT / CUT-CANDIDATE / LIST-TO-CLEAR), surface the cut-and-rebid
-    // advisory so the agent stops re-deriving the friction arithmetic. TRAJECTORY-AWARE:
-    // rebidAdvice reads the multi-week shape — a KNIFE says don't rebid; an OSCILLATING faller says rebid
-    // at the diurnal trough & sell the daily peak; else the friction bar (tax + ½-spread below the clear)
-    // governs. diurnal is null here (this booked-lots view doesn't fetch the 1h series) → the oscillating
-    // branch names the diurnal dip/peak qualitatively; the friction bar (the SOLID half) is always exact.
-    // Inform-grade decision SUPPORT — it never overrides momVerdict.
-    if (/^(CUT|LIST-TO-CLEAR)/.test(v) && row.quickSell != null) {
-      const trajectory = (termStructure(dailyPos[itemId]) || {}).trajectory || null;
-      const spread = (row.quickSell != null && row.quickBuy != null) ? row.quickSell - row.quickBuy : 0;
-      const adv = rebidAdvice({ clear: row.quickSell, spread, trajectory, diurnal: null });
-      rebidLines.push(`  ${name}: ${adv.why}`);
-    }
     // S2 morning-staleness watch (informational only — the Verdict column above is UNCHANGED). A resting
     // SELL is at risk of being stale/underwater by morning if it can't clear at profit now (instabuy <
     // break-even) or the market is weakening (falling regime / live 2h breakdown).
@@ -1025,7 +981,7 @@ async function runPositions() {
   // VZ3: build the report + render it ONCE (byte-identical to the prior console.log sequence). The
   // header, the SHARED stale-book banner (item-context.mjs staleBookBanner —
   // COD-4, so watch/quote word the stale-book warning identically), the table, the typed note block,
-  // and the conviction/paths/rebid/late-night blocks all become ordered report sections.
+  // and the conviction/late-night blocks all become ordered report sections.
   const lateNightLine = (isOvernightNow() && staleRisk.length)
     ? `ℹ Late-night: ${staleRisk.length} held position(s) may be stale/underwater by morning — re-verdict at the morning liquid window (${staleRisk.join(', ')}).`
     : null;
@@ -1041,7 +997,7 @@ async function runPositions() {
     staleBanner: staleBookBanner(ageMin),
     headers, rows,
     notes,
-    convLines, pathLines, rebidLines, lateNightLine,
+    convLines, lateNightLine,
     reverseFlipLines,
   });
   console.log(renderReport(report));   // no-op unless --verbose

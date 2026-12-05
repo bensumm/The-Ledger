@@ -19,7 +19,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fmtP } from '../../js/money-format.js';
-import { heldNoteBlock, heldListAt, formatAsymFill, formatExitRungs, asymClassRateNote, formatAskFrontier,
+import { askFrontierRead } from '../lib/market/levelvol.mjs';
+import { heldNoteBlock, heldListAt, formatAsymFill, formatExitRungs, asymClassRateNote, formatAskFrontier, askFrontierNote,
+  formatWindowExit, formatDiurnalLine, formatReachMargin,
   ASYM_RT_24H_PCT, ASYM_RT_24H_BIG_PCT, ASYM_MEASURED_ROWS } from '../lib/render/emit.mjs';
 
 let pass = 0;
@@ -255,7 +257,34 @@ ok('EC5: every rung clearing BE -> no warning; null BE -> no mark and no BE term
   const as = { q50: 31_000_000, q75: 32_000_000, everyDay: 30_600_000, recent50: null };
   assert.doesNotMatch(formatExitRungs(as, 30_520_000, fmtP), /⚠/);
   assert.doesNotMatch(formatExitRungs(as, null, fmtP), /⚠|BE/);
-  assert.match(fs.readFileSync(new URL('../commands/quote-items.mjs', import.meta.url), 'utf8'), /formatExitRungs\(as, be, fmt\)/, 'the held-lot call site passes break-even');
+  assert.match(fs.readFileSync(new URL('../commands/quote-items.mjs', import.meta.url), 'utf8'), /formatWindowExit\(\{ aer, be,/, 'the held-lot call site passes break-even');
+  assert.match(fs.readFileSync(new URL('../commands/quote-items.mjs', import.meta.url), 'utf8'), /hoursOk: windowReliability\(inp\.ts1h\)\.reliable !== false, fmt: fmtP \}\)/, 'the window-clear line prints exact gp');
+});
+
+const weAer = { nDays: 14, ask: { level: 7_812, reachedDays: 9, nDays: 14, placement: 0.6, recency: { recentHit: 2, recentDays: 3 } },
+  askSide: { q50: 7_843, q75: 7_801, everyDay: 7_750, recent50: 7_820 }, grain5m: null };
+const weArgs = { aer: weAer, be: 7_790, live: 7_805, peakWindow: { startH: 18, endH: 22 }, peakLevel: 7_861, fmt: fmtP };
+ok('formatWindowExit: a reliable profile names the peak window; prices under 10k print exact gp', () => {
+  const t = formatWindowExit(weArgs);
+  assert.match(t, /peak window 18:00–22:00/);
+  assert.match(t, /list 7,812 .* ~50% 7,843 .* live instabuy 7,805 .* peak level 7,861/);
+  assert.doesNotMatch(t, /\d\.\dk/, 'no abbreviated price under 10k');
+});
+ok('formatWindowExit: an UNRELIABLE profile keeps the peak LEVEL and names no window', () => {
+  const t = formatWindowExit({ ...weArgs, hoursOk: false });
+  assert.doesNotMatch(t, /peak window \d|18:00/);
+  assert.match(t, /peak level 7,861 \(hourly profile UNRELIABLE: no peak window\)/);
+});
+ok('formatDiurnalLine: levels always; dip/peak hours only on a reliable profile', () => {
+  const prof = { dip: { startH: 3, endH: 6, level: 7_702 }, peak: { startH: 18, endH: 22, level: 7_861 }, amplitudePct: 0.02, trendPerDay: -12 };
+  assert.match(formatDiurnalLine(prof), /^diurnal: dip 03:00–06:00.* 7,702 · peak 18:00–22:00.* 7,861 · amp 2\.0% · trend -12\/day$/);
+  const u = formatDiurnalLine(prof, { hoursOk: false });
+  assert.equal(u, 'diurnal: dip level 7,702 · peak level 7,861 (hourly profile UNRELIABLE: no window named) · amp 2.0% · trend -12/day');
+});
+ok('formatReachMargin: the cushion prints through the formatter it is given', () => {
+  const rm = { cushionNow: 1_234, trend: 'fading', cushionFrom: 2_345, cushionTo: 1_234, nRecent: 3, pace: null };
+  assert.match(formatReachMargin(rm, { fmt: fmtP }), /margin \+1,234 today · cushion ⚠ fading \+2,345→\+1,234/);
+  assert.match(formatReachMargin(rm), /margin \+1\.2k today/, 'the default stays the compact formatter');
 });
 
 ok('formatAskFrontier: the exit price, the pace clause only when the ask is at or under it, and why it is missing', () => {
@@ -273,4 +302,17 @@ ok('formatAskFrontier: the exit price, the pace clause only when the ask is at o
   assert.equal(formatAskFrontier(null, o), null);
 });
 
+const end = 30 * 86400, nowMs = end * 1000;
+const day = (d, p) => Array.from({ length: 288 }, (_, i) => ({ timestamp: end - (d + 1) * 86400 + i * 300, avgHighPrice: i === 0 ? p : null, highPriceVolume: i === 0 ? 10 : 0, lowPriceVolume: 0 }));
+const week = [day(0, 7_812), ...Array.from({ length: 7 }, (_, d) => day(d + 1, 7_820 + d))].flat();
+
+ok('the note is formatAskFrontier over askFrontierRead at the 5m-aligned end, exact gp by default', () => {
+  const t = askFrontierNote({ live5m: week, itemId: 1, qty: 10, ask: 7_900, nowMs });
+  assert.equal(t, formatAskFrontier(askFrontierRead({ arch5m: [], live5m: week, events: [], itemId: 1, qty: 10, endSec: end }), { qty: 10, ask: 7_900, fmt: fmtP }));
+  assert.match(t, /^volume frontier ask 7,812: 10 traded/);
+  assert.match(t, /your ask 7,900 is above it/);
+});
+ok('a short history says so instead of naming an ask', () => {
+  assert.match(askFrontierNote({ live5m: week.slice(0, 288 * 3), itemId: 1, qty: 10, nowMs }), /only 3 of 8 days of 5m history/);
+});
 console.log(`\nAll ${pass} checks passed.`);

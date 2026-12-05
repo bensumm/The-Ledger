@@ -1,7 +1,7 @@
 # PLAN-SIZE-FRONTIER — size from what the market trades at your price
 
 Status: SZF1 shipped 7c1c6ee; SZF2 shipped 33d89db..989a190; SZF3 shipped f941803; SZF3b shipped a234c15/154aa93; SZF4 shipped dedbef4/80ee381; SZF5 FAIL (frozen 71b9b07, run 2026-12-05: CALIB 54% pass, Harrell's C 0.62 vs
-the knee's 0.70 fail, SHARE pass): SZF4's `fills` cell deleted, the no-cushion veto reopens.
+the knee's 0.70 fail, SHARE pass): SZF4's `fills` cell deleted, the no-cushion veto reopens. SZF6 re-scoped 2026-12-05: next is SZF6a.
 
 ## Context / diagnosis
 
@@ -80,11 +80,25 @@ private copy.
   PASS promotes SZF4 and settles the cushion; FAIL deletes SZF4's line and reopens the veto above. Files: a `join-*`
   command (`@ask` tag), test.
 
-- **SZF6 — speed in the ranking (Ben 2026-12-05, after SZF5).** Ben: the scan should prioritise items that can move
-  quickly, in a good buying window now. Only after SZF5 passes (ranking on a fill time known to run slow would reorder on
-  a biased number): a gp-per-hour or fill-time-vs-usual term in the digest order, shown first as a side-by-side on one
-  saved scan, like the trail column. SZF5 failed, so not on the frontier; its run ranked fill time best by qty / 24h
-  volume (C 0.70), now back on the scan's size line as `% of 24h vol` (Ben 2026-12-05); SZF6 would rank on it.
+- **SZF6 — rank on what a position earns (Ben 2026-12-05; replaces "speed in the ranking").** The scan ranks
+  `net·P/(ttf + 1h)` with ttf a volume prior clamped at 3h, so it cannot order liquid items by speed; band ranks one unit
+  and churn the whole buy limit. Ben: size by the position, not the limit. Two 2026-12-05 reviews: SZF5 and the
+  post-hoc ask analyses scored PLACEMENTS, and most cancels are re-placed within minutes (a reprice, a resize, or a
+  partial relisted), so their timing numbers measure when Ben touched an offer, not when a position filled; and own
+  capture of at-or-beyond volume varies too widely for the frontier's covered size to be an absorbable size.
+  Ruling (Ben 2026-12-05): the frontier is a ceiling on size, never the size term.
+  - **SZF6a — position chains.** A pure function folding offer episodes into chains: same item and side, a re-place
+    within a gap (placeholder 10 min) after a cancel joins the chain; the chain ends when the filled total reaches its
+    largest placed qty, or is abandoned. Buy chains pair to their sells through `positions.json` closed lots. Files: a
+    new module under `pipeline/lib/reconstruct/`, its test (fixtures for each re-place shape), README entry.
+  - **SZF6b — the ranking test, frozen before looking.** Unit: buy chains with a closed round trip. Inputs at chain
+    start, archive only, own fills subtracted, size fixed at the first placement's qty. Candidates: net × qty with no
+    time term; net ÷ (qty / 24h volume); net × qty × a hazard fill model fitted before a cutoff date; the scan's own rank
+    where `suggestions.jsonl` logged the item shortly before chain start. Outcome: realised after-tax gp per slot-hour,
+    first placement to last sell. Item-weighted, era-split; bars, sample floors and verdict lines set at the freeze.
+    Selection bias stays: only items Ben chose to trade. A `join-*` command (`@ask` tag), test.
+  - **SZF6c — after a pass only.** The winner enters the rank, first as a side-by-side on one saved scan; the frontier
+    caps its size.
 
 ## Encoding boundary
 

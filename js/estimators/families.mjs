@@ -49,7 +49,7 @@
  * via the pipeline/lib/estimators.mjs re-export shim, byte-identical). The Finder wiring is AP4.
  *
  * PC2 (2026-07-17) SPLIT: this file is now `js/estimators/families.mjs` — the P(fill)/TTF family
- * estimators + the ESTIMATORS registry + the rank composite (rankScore/estimateRank/quotedPair/fmtTtf).
+ * estimators + the ESTIMATORS registry + the rank composite (rankScore/estimateRank/quotedPair).
  * The reach-conditioning helpers moved to ./reach.mjs, the reconciliation price estimator to ./pair.mjs,
  * the render cells to ./cells.mjs; `js/estimators.mjs` is now the barrel re-exporting all four. The
  * families↔reach edge is a runtime cycle (reach needs PFILL_ASKREACH_FLOOR;
@@ -346,13 +346,4 @@ export function estimateRank(spec, row = {}, extra = {}) {
   // collapsed a near-zero product ("P~0.00 (bid leg)") instead of printing two contradictory P's.
   const pLegs = { entry: pFillRaw.value, askF };
   return { pair, net, pFill, ttf, rank, lapUnits, pLegs, exemptionBounded, repriced };
-}
-
-/* fmtTtf(sec) → compact "45m" / "2.5h" / "3d" for the honest rank rendering. */
-export function fmtTtf(sec) {
-  const s = num(sec);
-  if (s == null) return '—';
-  if (s < 2 * 3600) return Math.round(s / 60) + 'm';
-  if (s < 2 * 86400) return (s / 3600).toFixed(1).replace(/\.0$/, '') + 'h';
-  return (s / 86400).toFixed(1).replace(/\.0$/, '') + 'd';
 }

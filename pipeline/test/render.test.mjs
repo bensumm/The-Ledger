@@ -16,7 +16,7 @@
 import assert from 'node:assert/strict';
 import { renderReport, formatNote, NOTE_KINDS } from '../lib/render/render.mjs';
 import { buildWatchReport } from '../commands/watch-positions.mjs';
-import { buildQuoteReport } from '../commands/quote-items.mjs';
+import { buildQuoteReport, pushTrajectory } from '../commands/quote-items.mjs';
 import { buildScreenNicheReport } from '../commands/screen-flip-niches.mjs';
 import { mdTable } from '../lib/render/cli.mjs';
 import { quoteCells as canonicalQuoteCells, cellText } from '../../js/quotecore.js';
@@ -161,17 +161,15 @@ function preVZ3ItemsGolden({ headers, rows, estExplainer, noteStrings }) {
 
 /* GOLDEN: the pre-VZ3 positions-mode console.log sequence.
    header(+'\n') · staleBanner+'\n' · mdTable · '' · notes.join('\n') ·
-   (opt '' 'Conviction …:' conv.join) · (paths) · (rebid) · (opt '' lateNightLine). */
+   (opt '' 'Conviction …:' conv.join) · (opt '' lateNightLine). The Paths and Rebid blocks were deleted. */
 function preVZ3PositionsGolden({ header, staleBanner, headers, rows, noteStrings,
-  convLines = [], pathLines = [], rebidLines = [], lateNightLine = null }) {
+  convLines = [], lateNightLine = null }) {
   const L = [header];
   L.push(staleBanner + '\n');
   L.push(mdTable(headers, rows));
   L.push('');
   L.push(noteStrings.join('\n'));
   if (convLines.length) { L.push(''); L.push('Conviction (shared watch-state):'); L.push(convLines.join('\n')); }
-  if (pathLines.length) { L.push(''); L.push('Paths (persistence-gated dominant per held lot — decision support, placeholder weights):'); L.push(pathLines.join('\n')); }
-  if (rebidLines.length) { L.push(''); L.push('Rebid advisory (cut-and-rebid friction bar + multi-week trajectory — support, never overrides the verdict):'); L.push(rebidLines.join('\n')); }
   if (lateNightLine) { L.push(''); L.push(lateNightLine); }
   return L.join('\n');
 }
@@ -226,7 +224,7 @@ ok('VZ3 items --raw: no Est. explainer line; table then notes still byte-identic
   assert.equal(renderReport(report), preVZ3ItemsGolden({ headers: rawHeaders, rows: rawRows, estExplainer: null, noteStrings }));
 });
 
-/* positions mode: header + stale banner + table + notes + the conviction/paths/rebid/late-night blocks */
+/* positions mode: header + stale banner + table + notes + the conviction/late-night blocks */
 const POS_NOTE_PAIRS = [
   [{ kind: 'regime', text: '- Raw anglerfish: regime rising +5.2% (3d vs prior ~2wk median) · buy limit 15,000/4h · pressure sell 1.5× (hpv 661.5k / lpv 968.6k)' },
     '- Raw anglerfish: regime rising +5.2% (3d vs prior ~2wk median) · buy limit 15,000/4h · pressure sell 1.5× (hpv 661.5k / lpv 968.6k)'],
@@ -240,18 +238,18 @@ const posRows = [['Raw anglerfish ×10000', '2,501', '2,405 → 2,500 · +45 (+1
 const posHeader = '# Open positions vs market (1 items, 1 lots)\n';
 const posStale = 'held basis positions.json 982m old ⚠ stale — re-sync before trusting the held count';
 
-ok('VZ3 positions: full report (header+stale+table+notes+conviction+paths+rebid+late-night) byte-identical', () => {
+ok('VZ3 positions: full report (header+stale+table+notes+conviction+late-night) byte-identical; no Paths or Rebid block', () => {
   const notes = POS_NOTE_PAIRS.map(p => p[0]);
   const noteStrings = POS_NOTE_PAIRS.map(p => p[1]);
   const convLines = ['  Raw anglerfish: CUT-CANDIDATE armed — underwater ~40m; confirms once it persists ~30m.'];
-  const pathLines = ['  Raw anglerfish: path hold-recovery 0.6 · menu: value-hold 0.6 (support, not a verdict — placeholder weights)'];
-  const rebidLines = ['  Raw anglerfish: rebid at the diurnal trough & sell the daily peak'];
   const lateNightLine = 'ℹ Late-night: 1 held position(s) may be stale/underwater by morning — re-verdict at the morning liquid window (Raw anglerfish).';
-  const report = buildQuoteReport({ mode: 'positions', header: posHeader, staleBanner: posStale, headers: posHeaders, rows: posRows, notes, convLines, pathLines, rebidLines, lateNightLine });
-  assert.equal(renderReport(report), preVZ3PositionsGolden({ header: posHeader, staleBanner: posStale, headers: posHeaders, rows: posRows, noteStrings, convLines, pathLines, rebidLines, lateNightLine }));
+  const report = buildQuoteReport({ mode: 'positions', header: posHeader, staleBanner: posStale, headers: posHeaders, rows: posRows, notes, convLines, pathLines: ['  x: path'], rebidLines: ['  x: rebid'], lateNightLine });
+  const out = renderReport(report);
+  assert.equal(out, preVZ3PositionsGolden({ header: posHeader, staleBanner: posStale, headers: posHeaders, rows: posRows, noteStrings, convLines, lateNightLine }));
+  assert.ok(!out.includes('Paths (') && !out.includes('Rebid advisory'));
 });
 
-ok('VZ3 positions: minimal (no conviction/paths/rebid/late-night blocks) byte-identical', () => {
+ok('VZ3 positions: minimal (no conviction/late-night blocks) byte-identical', () => {
   const notes = POS_NOTE_PAIRS.map(p => p[0]);
   const noteStrings = POS_NOTE_PAIRS.map(p => p[1]);
   const report = buildQuoteReport({ mode: 'positions', header: posHeader, staleBanner: posStale, headers: posHeaders, rows: posRows, notes });
@@ -595,6 +593,16 @@ ok('DT2 §5: the item separator renders as exactly one blank line between two it
   assert.equal(idxB - idxA, 2, 'exactly one line (the blank separator) sits between the two item lines');
   assert.equal(lines[idxA + 1], '', 'the separator line is blank');
   assert.ok(!lines[idxA].includes('\n\n') && lines[idxA].trim().length > 0, 'no blank line WITHIN one item\'s own (single-line) block');
+});
+
+ok('the positions trajectory prints exact gp under 10k, so neighbouring prices never collapse to one "7.8k"', () => {
+  const days = [['2026-11-28', { low: 7_751, hi: 7_843 }], ['2026-11-29', { low: 7_789, hi: 7_861 }], ['2026-11-30', { low: 7_802, hi: 7_812 }]];
+  const notes = [];
+  pushTrajectory(notes, days, { label: 'Vial of blood', liveRef: 7_805 });
+  const text = notes.map(n => typeof n === 'string' ? n : n.text).join('\n');
+  assert.match(text, /2026-11-28  low 7,751  high 7,843/);
+  assert.match(text, /2026-11-30  low 7,802  high 7,812/);
+  assert.doesNotMatch(text, /\d\.\dk/, 'no abbreviated price under 10k anywhere in the trajectory block');
 });
 
 console.log(`\nAll ${pass} checks passed.`);

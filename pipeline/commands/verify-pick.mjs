@@ -71,7 +71,7 @@ function trigger(f, side, label, windows = WINDOWS) {
     return t ? { fail: `⚠⚠ ${label} ${where}: cushion now ${signed(rm.cushionNow)}${rm.trend === 'fading' ? ' FADING' : ''}, live ${fmt(rm.pace.liveNow)} vs hour median ${fmt(rm.pace.medianAtHour)}` } : {};
   })));
 }
-export function sellEarlyTrigger(f) { return trigger(f, 'ask', 'sell-early trigger on the ask'); }
+export function sellEarlyTrigger(f) { return trigger(f, 'ask', 'sell-early on the ask (pitch a level recent days still reach, never the tail)'); }
 export function bidPullingAway(f) { return trigger(f, 'bid', 'market pulling away from the bid', [['day', 'all-day']]); }
 
 export function foldUnderBreakEven(f) {
@@ -158,7 +158,8 @@ export function bondFee(f) { return f.bond ? { unknown: 'bond retrade fee not mo
 
 // WARN never changes the status: a skill caution, not one of the owner's FAIL conditions. staleLivePrint and
 // askRarelyReached rest on placeholder thresholds (QUICK_FRESH_MIN, EXIT_REACH_MIN), so they warn (Ben 2026-11-30).
-export const WARN_RULES = new Set([bidPullingAway, askAbovePeakLevel, staleReach, bidNotTouched, noListedLimit, nicheUnfolded, staleLivePrint, askRarelyReached]);
+// sellEarlyTrigger warns too: a lagging pace is no proof the ask will not clear.
+export const WARN_RULES = new Set([sellEarlyTrigger, bidPullingAway, askAbovePeakLevel, staleReach, bidNotTouched, noListedLimit, nicheUnfolded, staleLivePrint, askRarelyReached]);
 export const RULES = [noLivePrint, staleLivePrint, sellEarlyTrigger, bidPullingAway, foldUnderBreakEven, fadingBidAboveTodaysLow, askNeverReached, askRarelyReached,
   noMarginAfterTax, bidAboveMaxBuy, askAbovePeakLevel, staleReach, bidNotTouched, buyLimitSpent, noListedLimit, peakWindowMissing, bondFee, nicheUnfolded];
 

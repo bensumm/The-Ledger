@@ -121,7 +121,7 @@ ok('read-window-range: the ⚠⚠ cushion composite is side-aware', () => {
     "the ⚠⚠ composite lost its side branch — it would print a price-to-sell-EARLY instruction under a --bid (reachMargin's cushion is side-flipped, js/windowread.mjs:756)");
   assert.ok(/FILL-side warning, not a sell trigger/.test(rwr),
     'the bid-leg wording is gone — a negative cushion on a bid means the low never reached your bid, not "sell early"');
-  assert.ok(/this is the price-to-sell-EARLY trigger \("ACT on the fade"\)/.test(rwr),
+  assert.ok(/one sell-early caution, not two: read the daily highs and the volume frontier/.test(rwr),
     'the ask-leg wording was lost while fixing the bid leg');
 });
 
@@ -138,7 +138,7 @@ ok('read-window-range: the non---profile `diurnal:` summary carries both reality
   // Chunk 2c. This line and the `→ BID/ASK` line above are on OPPOSITE sides of the same condition
   // (`A.profile === undefined` vs `!== undefined`), so a scored run that does not pass --profile sees
   // ONLY this one. It printed `peak … 1,904` bare while --profile printed the same level flagged.
-  const line = rwr.split('\n').find(l => l.includes('diurnal: dip ${fmtHourRange('));
+  const line = rwr.split('\n').find(l => l.includes('formatDiurnalLine(profMargin,'));
   assert.ok(line, 'the `diurnal:` summary line moved or was renamed — re-point this guard');
   assert.ok(/dipRCShort/.test(line), 'the `diurnal:` summary dip level lost its reality clause');
   assert.ok(/peakRCShort/.test(line), 'the `diurnal:` summary peak level lost its reality clause');

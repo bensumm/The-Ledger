@@ -8,6 +8,28 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-05 — cleanup: unmeasured and duplicate reads removed or demoted
+
+Owner-approved package; each item removes or demotes output, none adds a claim.
+- `/positions` `⇄ dwell (sell)` drops its FILL-NOW half (it equalled the table's Quick sell on every lot); REST-DAY stays.
+  The quote's both-sides dwell line is unchanged.
+- Scan and watchlist Rank cells drop `ttf~Xh`: an unmeasured time, pinned at the 3h prior on most rows. The TTF term
+  stays in the rank; `fmtTtf` is deleted.
+- `/positions` loses the `Paths` block (placeholder weights, never tested) and the `Rebid advisory` (`rebidAdvice` /
+  `rebidBar`, "oscillates, rebid viable" with no prices); the app never imported either. BACKLOG holds the rebuild line.
+- An UNRELIABLE hourly profile (`windowReliability`) names no peak or dip window: the `↗ window-clear` line keeps the
+  peak level only; read-window-range markdown prints levels, skips the in-window lines, and `--window peak|dip` scores
+  all-day. `--json` is unchanged, since verify-pick parses it and its frozen study splits on reliability itself.
+- The window-clear line and the /positions trajectory print exact gp under 100k (`fmtP`), so 7,812 and 7,843 no longer
+  both read "7.8k".
+- The pace-driven sell-early trigger (`sellEarlyTrigger`, cushion fading + pace lagging) joins verify-pick's
+  `WARN_RULES`: it prints and never changes the verdict, in verify-pick and validate-item alike (Vial of blood
+  7,600→7,891 went NOT NOW → PASS (warn)). validate-item and the read-window-range markdown also print the held-lot
+  volume frontier ask, via one helper `askFrontierNote` (`emit.mjs`) shared with quote-items.
+- Withdrawn from the package: the scan `--mode all` churn/band partition change (the ranking is being redesigned).
+Dead-code deletions in `js/` (`rebidAdvice`, `rebidBar`, `fmtTtf`) change no app behaviour: no APP_VERSION bump.
+Smoke test passed. The quotecore edit moves SZF5's frozen deps: run it from a worktree at its frozen commit or `--post-hoc`.
+
 ## 2026-12-05 — /positions shows the volume frontier ask; pace alone no longer steps an ask down
 
 Each held lot gets a `⧉` line: the highest ask its quantity traded at or above in the last 24h and on ≥6 of 8 days,

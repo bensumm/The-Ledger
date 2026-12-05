@@ -27,6 +27,8 @@
  * changes no verdict, no alert, no row selection (V5 is output-format-only).
  */
 import { fmtP, fmt, fmtHour, fmtHourRange } from '../../../js/money-format.js';
+import { archiveSeries } from '../market/archive-series.mjs';
+import { askFrontierRead, BLOCKS } from '../market/levelvol.mjs';
 import { fmtHoldHorizon, realityClause } from '../../../js/windowread.mjs';   // PLAN-DIURNAL-TIMING DT2 — formatTimedLap's hold-horizon renderer; PLAN-DIURNAL-RECENCY-GUARD — realityClause: the spike-top/stale clause appended to the ASK/BID bits
 
 // (depthReachClause — DE3's two-lens depth-floor/pressure clause — is DELETED: its only
@@ -108,14 +110,42 @@ export function formatExitRungs(as, be, fmtFn = fmt) {
   return t;
 }
 
-export function formatReachMargin(rm) {
+export function formatReachMargin(rm, { fmt: fmtFn = fmt } = {}) {
   if (!rm || (!rm.trend && !rm.pace)) return null;
-  const sg = v => v == null ? '—' : (v >= 0 ? '+' : '') + fmt(v);
+  const sg = v => v == null ? '—' : (v >= 0 ? '+' : '') + fmtFn(v);
   let c = `margin ${sg(rm.cushionNow)} today`;
   if (rm.trend) c += ` · cushion ${rm.trend === 'fading' ? '⚠ ' : ''}${rm.trend} ${sg(rm.cushionFrom)}→${sg(rm.cushionTo)} (${rm.nRecent}d)`;
   if (rm.pace && rm.pace.stale) c += ` · pace n/a (live ${rm.pace.ageMin != null ? Math.ceil(rm.pace.ageMin) + 'm' : ''} stale)`;
   else if (rm.pace) c += ` · pace ${sg(rm.pace.gap)} vs ${fmtHour(rm.pace.hour)} median${rm.pace.onPace ? '' : ' ⚠ lagging'}`;
   return c;
+}
+
+// The /positions `↗ window-clear` line body; hoursOk === false (unreliable profile hours) keeps the peak level, names no window.
+export function formatWindowExit({ aer, be = null, live = null, liveTag = '', rmText = null, ownPaceText = null,
+  peakWindow = null, peakLevel = null, exitRC = '', hoursOk = true, fmt: f = fmtP }) {
+  const pct = x => 'p' + Math.round(x * 100);
+  const parts = [];
+  if (aer.ask) {
+    const rc = aer.ask.recency || {};
+    parts.push(`list ${f(aer.ask.level)} reached ${aer.ask.reachedDays}/${aer.ask.nDays}d (recent ${rc.recentHit ?? '—'}/${rc.recentDays ?? '—'}) · placement ${pct(aer.ask.placement)} of the ${aer.ask.nDays}-day daily-HIGH distribution`);
+  }
+  parts.push(formatExitRungs(aer.askSide, be, f));
+  if (live != null) parts.push(`live instabuy ${f(live)}${liveTag}`);
+  if (aer.grain5m) parts.push(`5m-grain reached ${aer.grain5m.reachedDays}/${aer.grain5m.nDays} · ${pct(aer.grain5m.placement)}`);
+  if (rmText) parts.push(rmText);
+  if (ownPaceText) parts.push(`pace n/a — ${ownPaceText}`);
+  const lvl = peakLevel != null ? ` · peak level ${f(peakLevel)}${exitRC ? ' ' + exitRC : ''}` : '';
+  const peakTxt = !peakWindow ? ''
+    : hoursOk ? ` · peak window ${fmtHourRange(peakWindow.startH, peakWindow.endH)}${lvl}`
+      : (lvl ? `${lvl} (hourly profile UNRELIABLE: no peak window)` : '');
+  return `window-clear — ${parts.join(' · ')}${peakTxt}  (touched ≠ filled, ~${aer.nDays}d — a guide)`;
+}
+
+export function formatDiurnalLine(prof, { hoursOk = true, fmt: f = fmtP, dipRC = '', peakRC = '' } = {}) {
+  const tr = prof.trendPerDay;
+  const amp = `amp ${prof.amplitudePct != null ? (prof.amplitudePct * 100).toFixed(1) + '%' : '—'} · trend ${tr == null ? '—' : (tr >= 0 ? '+' : '') + f(Math.round(tr)) + '/day'}`;
+  const leg = (name, w, rc) => `${name} ${hoursOk ? fmtHourRange(w.startH, w.endH) + ' ' : 'level '}${f(w.level)}${rc ? ' ' + rc : ''}`;
+  return `diurnal: ${leg('dip', prof.dip, dipRC)} · ${leg('peak', prof.peak, peakRC)}${hoursOk ? '' : ' (hourly profile UNRELIABLE: no window named)'} · ${amp}`;
 }
 
 /**
@@ -313,12 +343,17 @@ export function formatAskFrontier(fa, { qty, ask, fmt }) {
   return `volume frontier ask ${fmt(fa.ask)}: ${fmt(qty)} traded at or above it in the last 24h and on ≥${fa.k} of ${fa.n} days (front of queue; no fill time)${mine}${slide}`;
 }
 
-/* formatDwell({ fillNow, restDay, side }, { fmt }) → string | null — the ⇄ dwell line: FILL-NOW
- * (live edges, per-TIME) vs REST-DAY (full-day distribution levels + reality clauses, per-FLIP).
- * PURE; no execution verb (formatAsymFill's rule binds); a DECLARED exit is labelled, never claused;
- * side 'ask' = held sell leg, nets vs the LOT's cost. Null on a missing basis. → CHANGELOG.md */
-export function formatDwell({ fillNow, restDay, side = 'both' }, { fmt: fmtFn = fmtP } = {}) {
-  if (!fillNow || !restDay) return null;
+export function askFrontierNote({ archive = null, live5m = null, events = [], itemId, qty, ask = null, nowMs = Date.now(), fmt = fmtP }) {
+  const endSec = Math.floor(nowMs / 300000) * 300;
+  const arch5m = archive ? archiveSeries(archive, itemId, '5m', { from: endSec - (BLOCKS + 1) * 86400, to: endSec }) : [];
+  return formatAskFrontier(askFrontierRead({ arch5m, live5m, events, itemId, qty, endSec }), { qty, ask, fmt });
+}
+
+/* formatDwell({ fillNow, restDay, side }, { fmt }) → string | null — the ⇄ dwell line: FILL-NOW (live edges,
+ * per-TIME) vs REST-DAY (full-day levels + reality clauses, per-FLIP). PURE; no execution verb; a DECLARED exit
+ * is labelled, never claused; side 'ask' = held sell leg, REST-DAY only, net vs the LOT's cost. → CHANGELOG.md */
+export function formatDwell({ fillNow = null, restDay, side = 'both' }, { fmt: fmtFn = fmtP } = {}) {
+  if (!restDay || (side !== 'ask' && !fillNow)) return null;
   const netTxt = n => n == null ? 'net n/a' : `net ${n >= 0 ? '+' : '−'}${fmt(Math.abs(n))}/u`;   // nets via compact fmt = the ◆ asym note's resolution; prices stay fmtFn
   const rc = (r, level) => {
     if (r && r.typicalLevel != null && level != null && fmtFn(r.typicalLevel) === fmtFn(level)) return '';
@@ -326,15 +361,14 @@ export function formatDwell({ fillNow, restDay, side = 'both' }, { fmt: fmtFn = 
     const c = realityClause(r, { fmt: fmtFn, style: 'short' }); return c ? ` ${c}` : '';
   };
   if (side === 'ask') {
-    if (fillNow.sell == null || restDay.ask == null) return null;
+    if (restDay.ask == null) return null;
     const tok = restDay.askN ? `${restDay.askLabel ? restDay.askLabel + ' — ' : ''}printed ${restDay.askHit}/${restDay.askN}d` : (restDay.askLabel || '');
     const tailAsk = (restDay.net != null && restDay.net < 0)
       ? ` — rest-day rung sits BELOW break-even; the BE floor governs (touched ≠ filled)`
       : (restDay.net == null)
         ? ` — no cost basis on this lot: verify vs break-even before resting (touched ≠ filled)`
         : ` — resting all day? price the REST-DAY rung (touched ≠ filled)`;
-    return `dwell (sell): FILL-NOW @${fmtFn(fillNow.sell)}${fillNow.sellTag || ''} ${netTxt(fillNow.net)} vs cost`
-      + ` | REST-DAY @${fmtFn(restDay.ask)}${tok ? ` (${tok})` : ''}${rc(restDay.askReality, restDay.ask)} ${netTxt(restDay.net)} vs cost`
+    return `dwell (sell): REST-DAY @${fmtFn(restDay.ask)}${tok ? ` (${tok})` : ''}${rc(restDay.askReality, restDay.ask)} ${netTxt(restDay.net)} vs cost`
       + tailAsk;
   }
   if (fillNow.buy == null || fillNow.sell == null || restDay.bid == null || restDay.ask == null) return null;

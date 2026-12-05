@@ -33,8 +33,13 @@ ok('the clean fixture passes every rule', () => { assert.deepEqual(judge(base())
 ok('a skill caution warns and never changes the status', () => {
   const f = base({ peak: peak({ gap: 5, level: 1095 }) }), j = judge(f);
   assert.equal(j.status, 'PASS'); assert.equal(j.warns.length, 1); assert.match(formatLine(f, j), /warn: ask 5 above/);
-  assert.deepEqual([...WARN_RULES].map(r => r.name).sort(), ['askAbovePeakLevel', 'askRarelyReached', 'bidNotTouched', 'bidPullingAway', 'nicheUnfolded', 'noListedLimit', 'staleLivePrint', 'staleReach']);
+  assert.deepEqual([...WARN_RULES].map(r => r.name).sort(), ['askAbovePeakLevel', 'askRarelyReached', 'bidNotTouched', 'bidPullingAway', 'nicheUnfolded', 'noListedLimit', 'sellEarlyTrigger', 'staleLivePrint', 'staleReach']);
   assert.equal(judge(base({ day: day({ bid: leg({ recency: null }) }) })).status, 'PASS');
+});
+ok('a fired sell-early trigger warns and never changes the status (demoted 2026-12-05)', () => {
+  const j = judge(base({ peak: peak({ ask: leg({ rm: bad }) }) }));
+  assert.equal(j.status, 'PASS'); assert.equal(j.fails.length, 0); assert.match(j.warns.join(' '), /⚠⚠ sell-early/);
+  assert.equal(judge(base({ peak: peak({ ask: leg({ rm: noPace }) }) })).status, 'PASS', 'an untestable pace is not an UNKNOWN either');
 });
 ok('a bid out of reach at the peak is not a warning: only the all-day bid counts', () => { assert.deepEqual(bidPullingAway(base({ peak: peak({ bid: leg({ rm: bad }) }) })), {}); });
 ok('an item with no listed limit warns and can still PASS; an unreadable log cannot', () => {
@@ -98,8 +103,9 @@ ok('noLivePrint: a missing live price is UNKNOWN; an old one only warns (placeho
   assert.equal(j.status, 'PASS'); assert.match(j.warns.join(), /stale live print: instasell 40m old/);
   const stale = { live: { ...base().live, highAgeMin: 70 } }, noPace = { pace: { stale: true, ageMin: 70 } };
   const u = judge(base({ ...stale, peak: peak({ ask: leg({ rm: rm(noPace) }) }), day: day({ ask: leg({ rm: rm(noPace) }) }) }));
-  assert.equal(u.status, 'UNKNOWN', 'an old instabuy blanks the sell-early pace: still UNKNOWN');
-  assert.match(u.unknowns.join(), /no live pace to test the ⚠⚠ trigger \(instabuy print 70m old\)/);
+  assert.equal(u.status, 'PASS', 'an old instabuy blanks the sell-early pace, and that trigger only warns');
+  assert.match(u.warns.join(), /stale live print: instabuy 70m old/);
+  assert.match(sellEarlyTrigger(base({ ...stale, day: day({ ask: leg({ rm: rm(noPace) }) }) })).unknown, /no live pace to test the ⚠⚠ trigger \(instabuy print 70m old\)/);
   const k = judge(base({ peak: peak({ rarelyPrints: true, ask: leg({ hit: 2, n: 13 }) }) }));
   assert.equal(k.status, 'PASS'); assert.match(k.warns.join(), /ask reached only 2\/13/);
   assert.deepEqual(askNeverReached(base({ day: day({ ask: leg({ hit: 2, n: 14 }) }) })), {}, 'two days is the warning tier, not the block');
@@ -110,8 +116,10 @@ ok('peakWindowMissing: a fallback window is UNKNOWN, never a pass', () => {
   assert.equal(judge(base({ peak: peak({ resolved: false }) })).status, 'UNKNOWN');
   assert.deepEqual(peakWindowMissing(base()), {});
 });
-ok('a stale pace (unevaluable trigger) is UNKNOWN, not a quiet pass', () => {
-  assert.equal(judge(base({ day: day({ ask: leg({ rm: rm({ pace: { stale: true, ageMin: 70 } }) }) }) })).status, 'UNKNOWN');
+ok('a stale pace leaves the sell-early trigger unevaluable; it is a warning rule, so the status stays PASS', () => {
+  const f = base({ day: day({ ask: leg({ rm: rm({ pace: { stale: true, ageMin: 70 } }) }) }) });
+  assert.ok(sellEarlyTrigger(f).unknown);
+  assert.equal(judge(f).status, 'PASS');
 });
 ok('an exactly-at-bar print is fresh; a fading bid at today’s low is not a fail', () => {
   assert.deepEqual(staleLivePrint(base({ live: { ...base().live, lowAgeMin: QUICK_FRESH_MIN } })), {});

@@ -1,6 +1,6 @@
 ---
 name: positions
-version: 2.4
+version: 2.5
 description: Review Ben's held GE positions against the live market and produce a prioritized cut/list/hold action plan. Triggers — "how are my positions", "check the market against what I hold", "am I underwater", "should I cut/hold anything", "review my holds", "positions".
 ---
 
@@ -20,7 +20,7 @@ Run each command alone: no pipe, no redirect, no `;`, and never `node -e` over
 `pipeline/.cache/last-report/*.json`. Stdout is the read; never re-derive a number or a verdict.
 
 - **Call 1, always.** _(judgment: procedure)_ It prints the `sync ·` line, the 10-column table, a
-  note block per lot, the `Conviction` / `Paths` / `Rebid advisory` blocks, any `Reverse-flip
+  note block per lot, the `Conviction` block, any `Reverse-flip
   pending` block, and LAST the plan lines (one per lot, action-ordered).
 - **Call 2 whenever call 1 shows a held lot or the `sync ·` line an open offer.** _(judgment:
   procedure)_ It adds what call 1 cannot print: the alerts (`FADE`, the `[flicker]` tag, `cause:`,
@@ -136,11 +136,11 @@ one line, `overriding: <script's> → <yours> — <rule>`, then how the plan pla
 - **Break-even is the floor.** Never list below the printed BE (`breakEven()` in
   `js/quotecore.js`). Only a CUT-family plan line may carry a lower price.
 - **Every price states its basis and its target.** _(judgment: Ben-ruled)_ Write `X (fill-now)` or
-  `X (rest-day)`, then the window or mechanism expected to fill it. Take both levels from the lot's
-  `⇄ dwell (sell): FILL-NOW @… | REST-DAY @…` line; never recompute them. A price whose window has
+  `X (rest-day)`, then the window or mechanism expected to fill it. Fill-now is the table's Quick sell;
+  rest-day is the lot's `⇄ dwell (sell): REST-DAY @…` line; never recompute them. A price whose window has
   not arrived is not "not filling".
 - **Dwell horizon picks the basis.** _(judgment: `/scan` §2 dwell rule)_ Ben at the desk: the
-  FILL-NOW edge, and the step-down below. Away or overnight: one REST-DAY rung, when it clears BE.
+  Quick sell edge, and the step-down below. Away or overnight: one REST-DAY rung, when it clears BE.
   Never start a ladder nobody will walk, and never leave a fill-now price to rest unattended.
 - **Sell-velocity step-down.** _(judgment: Ben-ruled)_ An ask above the 2h band top that is not
   filling: step to just under the band top. Still not moving after about an hour, or momentum
@@ -155,9 +155,8 @@ one line, `overriding: <script's> → <yours> — <rule>`, then how the plan pla
   book the trade; a rebuy pays the tax twice. This applies doubly overnight.
 - **`⤴ ask headroom` means ladder up.** The printed `list @` is a floor (`askHeadroomText` in
   `js/quotecore.js`, inform-only): step the ask toward the raw top, never relist down.
-- **Fade means price the early exit now.** _(judgment: godsword retro)_ Triggers: a `FADE` alert,
-  or `⚠⚠` in the `read-window-range` output. `⚠ fading` with margin still comfortably positive, or
-  `⚠ lagging` alone, is a caution: read the daily HIGHS before acting. Highs stepping down toward
+- **Fade means price the early exit now.** _(judgment: godsword retro)_ Trigger: a `FADE` alert.
+  `⚠⚠` in `read-window-range`, `⚠ fading` or `⚠ lagging` is a caution: read the daily HIGHS before acting. Highs stepping down toward
   the ask is a trigger too (a rising floor lags and masks it). Price the highest rung recent days
   still reach that clears BE. The alert's `list @` is the model's ask, often just BE, not a
   verified level. Do not anchor at the tail and step down later: the ceiling descends onto the ask.
@@ -194,9 +193,8 @@ one line, `overriding: <script's> → <yours> — <rule>`, then how the plan pla
   a green light.
 - **Size inside the buy limit.** _(judgment: Ben-ruled)_ Never suggest more than the regime line's
   `buy limit N/4h (… left)`. A bigger add is stated as windows. A missing limit is not unlimited.
-- **Cut-and-rebid.** Read the `Rebid advisory` line (`rebidAdvice` in `js/quotecore.js`), never
-  redo its arithmetic. The pair beats holding only when the rebid sits below the clear by more
-  than tax plus half the spread; a still-falling item gets no rebid. State both numbers.
+- **Cut-and-rebid.** _(judgment: rebid friction)_ The pair beats holding only when the rebid sits below the clear
+  by more than tax plus half the spread; a still-falling item gets no rebid. State both numbers.
 - **A deep bid does not fill.** _(judgment: reading reach)_ For an add or a rebid, a level whose
   bid reach reads `recent 0/3` at a deep placement is too deep: name a level recent days touch.
 
@@ -213,7 +211,8 @@ one line, `overriding: <script's> → <yours> — <rule>`, then how the plan pla
   dip`, never typed hours; `0-23` scores the whole day. Read the `↳ in-window:` line: an ask above
   the peak's own level is not a window-clear price. Margin is `--exit`'s max buy minus Held@, never
   ask minus cost. Low raw reach alone does not reject a level on a deep book (read `⊙ avg-bound
-  read`); on a thin book stay near the centre. `⚠⚠` on the ask is the price-early trigger above.
+  read`); on a thin book stay near the centre. `⚠⚠` on the ask is a caution. An
+  UNRELIABLE profile names no window.
 
 ### Output format
 

@@ -23,7 +23,7 @@
  * Flags:
  *   --nights <n>   recent local days to score (default 14, capped by history)
  *   --window <a-b> local wall-clock window, hours 0-23 (default 0-8; may cross midnight, e.g. 23-7 —
- *                  the day is keyed to the morning the window ends on). Also `peak`/`dip` (T1).
+ *                  the day is keyed to the morning the window ends on). `peak`/`dip`: all-day in markdown if hours UNRELIABLE.
  *   --bid <gp>     score a candidate bid ("touched k/N days")
  *   --ask <gp>     score a candidate ask ("reached k/N days")
  *   --exit <gp>    back-solve the LARGEST profitable buy from an intended exit ask (#9, PLAN-WINDOW-CLEAR
@@ -42,7 +42,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadMapping, fetchTsCachedAged, TS_TTL_1H, cachedAgeToken, fetchLatest, rolling24FromTs1h } from '../lib/market/marketfetch.mjs';   // rolling24FromTs1h: the TRUE trailing-24h units/d composed from the IN-HAND 1h series (never the broken /24h) — feeds the avg-bound deep/thin split at zero new fetch
+import { loadMapping, fetchTsCachedAged, TS_TTL_1H, cachedAgeToken, fetchLatest, fetchTs, rolling24FromTs1h } from '../lib/market/marketfetch.mjs';   // rolling24FromTs1h: the TRUE trailing-24h units/d composed from the IN-HAND 1h series (never the broken /24h) — feeds the avg-bound deep/thin split at zero new fetch
 import { parseArgs, parseGp } from '../lib/render/cli.mjs';
 import { windowStats, trajectoryRead, floorCeilingTrack, formatFloorCeiling, fmtHoldHorizon, quantLow, quantHigh, touchedDays, reachedDays, placement, recencySplit, recentQuant, RECENT_NIGHTS, hourProfile, deriveDiurnalRange, askExitRead, reachMargin, reachMarginTrigger, realityClause, computeReality, avgBoundRead, formatAvgBound, MARGIN_MIN_DAYS, FIVE_MIN_MIN_DAYS } from '../../js/windowread.mjs';   // PLAN-DRIFT-VS-CRASH — floorCeilingTrack/formatFloorCeiling: the phase-aligned floor+ceiling slope-asymmetry read printed under the --profile trajectory block; AC4a: placement = price→percentile for --ask/--bid; PLAN-POSITIONS-WINDOW-READ: askExitRead = the shared ask-side typical-exit assembly (this CLI + quote-items --positions render from ONE definition); reachMargin = the fade check (cushion trend + today's pace), symmetric ask/bid; FIVE_MIN_MIN_DAYS moved into windowread as its one home 
 import { maxBuyForExit, breakEven, QUICK_FRESH_MIN, phase } from '../../js/quotecore.js';   // #9 (PLAN-WINDOW-CLEAR B3): --exit back-solves the max profitable buy from an intended exit ask; QUICK_FRESH_MIN sets staleLo/staleHi (the pace guard itself judges the passed ages against PACE_FRESH_MIN); `phase` feeds diurnalForecast's post-shock-shape REFUSAL through driftExitFrom's ctx — see the FORECAST-GUARD note below
@@ -58,6 +58,8 @@ import { hourlyLMH, askReachDecay } from '../lib/market/hourly-lmh.mjs';   // --
 import { ownOfferPrint, ownPaceSkip } from '../lib/thesis/ownfill.mjs';
 import { readOwnBook } from '../lib/reconstruct/offers.mjs';
 import { REPO_DIR } from '../lib/paths.mjs';
+import { formatDiurnalLine, askFrontierNote } from '../lib/render/emit.mjs';   // askFrontierNote: one home with quote-items --positions and validate-item
+import { readOpenPositions } from '../lib/reconstruct/positions.mjs';
 import { askReachDecayNote, liveAgeTag, windowReliability, fitWindowMismatchNote } from '../../js/windowread.mjs';   // DT3 — the shared compact decay-note renderer (one owner with quote-items.mjs/screen-flip-niches.mjs); liveAgeTag = the always-rendered /latest print-age suffix (pure, threshold passed in)
 
 // #9: exit reached on < this fraction of the scored days ⇒ the exit OVER-states the reachable sell,
@@ -170,6 +172,9 @@ function fiveMinStats(id, wStart, wEnd) {
 
 const results = [];   // AO2: one entry per positional (the --json payload)
 const OWN_BOOK = readOwnBook(REPO_DIR);
+const HELD_QTY = new Map((readOpenPositions(path.join(REPO_DIR, 'positions.json')).groups || []).map(g => [g.itemId, g.qty]));
+let OWN_EVENTS = [];
+try { OWN_EVENTS = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'fills.json'), 'utf8')).events || []; } catch { OWN_EVENTS = []; }
 const map = await loadMapping();
 for (const want of positionals) {
   const r = map.resolve(want);
@@ -180,6 +185,9 @@ for (const want of positionals) {
   // ONE hourProfile per item, shared by the T1 --window peak|dip resolution, the --profile block, and
   // the reachMargin pace read (previously computed twice per item). Pure — no fetch.
   const prof = hourProfile(series, { nights: NIGHTS });
+  // Unreliable hours: the markdown names no dip/peak window and no window-scoped verdict; --json (verify-pick) is unchanged.
+  const relH = windowReliability(series);
+  const hideHours = !JSON_OUT && relH.reliable === false;
   // ── FORECAST-GUARD (the Snape grass miss) ─────────────────────────────────────────────────────────
   // `diurnalForecast` REFUSES to project three shapes — `unreliable-quote` (ctx.reliable === false),
   // `post-shock-shape` (ctx.phase 'spike'|'decay' — "a post-SHOCK shape is not the recurring shape"),
@@ -197,10 +205,11 @@ for (const want of positionals) {
   // T1 — resolve the `peak`/`dip` literals against THIS item's own profile. When the profile is too thin
   // to derive one, say so and fall back to the fixed default rather than silently scoring a fabricated
   // window (the whole point of the flag is that the window is not hand-transcribed).
-  let W_START = W_FIXED_START, W_END = W_FIXED_END, wResolvedFrom = null;
+  let W_START = W_FIXED_START, W_END = W_FIXED_END, wResolvedFrom = null, wHidden = false;
   if (W_MODE !== 'fixed') {
     const w = prof ? prof[W_MODE] : null;
-    if (w) { W_START = w.startH; W_END = w.endH; wResolvedFrom = W_MODE; }
+    if (w && hideHours) { W_START = 0; W_END = 0; wHidden = true; log(`\n  ⚠ --window ${W_MODE}: the hourly profile is UNRELIABLE, so no ${W_MODE} window is named — scoring ALL-DAY (levels only)`); }
+    else if (w) { W_START = w.startH; W_END = w.endH; wResolvedFrom = W_MODE; }
     else log(`\n  ⚠ --window ${W_MODE}: too thin to derive a diurnal ${W_MODE} window — falling back to ${pad2(W_FIXED_START)}:00–${pad2(W_FIXED_END)}:00 local`);
   }
   const result = { item: r.name, id: r.id, seriesCachedAgeMs: cachedAgeMs, window: { start: W_START, end: W_END, mode: W_MODE, resolvedFrom: wResolvedFrom } };
@@ -230,7 +239,7 @@ for (const want of positionals) {
     } else {
       const inDip = new Set(prof.dip.hours), inPeak = new Set(prof.peak.hours);
       for (const x of prof.hours) {
-        const tag = inDip.has(x.h) ? ' ⬇dip' : inPeak.has(x.h) ? ' ⬆peak' : '';
+        const tag = hideHours ? '' : inDip.has(x.h) ? ' ⬇dip' : inPeak.has(x.h) ? ' ⬆peak' : '';
         log(`  ${pad2(x.h)}:00  low ${fmt(x.lowRecent)} · high ${fmt(x.hiRecent)}  · n ${x.n}${tag}`);
       }
       const win = (w) => `${pad2(w.startH)}:00–${pad2(w.endH)}:00`;
@@ -240,7 +249,7 @@ for (const want of positionals) {
       // (soft-buy, the diurnal note, /schedule) only show the tri-state, and this is where you come to see
       // WHY one of them suppressed a window. Computed off the RAW series at windowReliability's own pinned
       // 14-day window, NOT this command's --nights, so the number matches what those surfaces gated on.
-      const rel = windowReliability(series);
+      const rel = relH;
       result.reliability = rel;
       // three branches, because `reliable:false` has TWO shapes: a measured r below the bar, and the
       // flat-shape finding where r is null by construction (no variance to correlate). Printing
@@ -275,7 +284,7 @@ for (const want of positionals) {
       // 101 gp ABOVE the peak's own level and then called window-clear. INFORM-only, n≈0.
       const rsTxt = s => s ? `${s.fullHit}/${s.fullN}d (recent ${s.recentHit}/${s.recentDays}${s.staleOptimistic ? ' ⚠ stale' : ''})` : '—';
       const winScore = (w, side, userLevel) => {
-        if (!w) return null;
+        if (!w || hideHours) return null;   // an in-window reach is a window-scoped verdict
         const ws = windowStats(series, { nights: NIGHTS, wStart: w.startH, wEnd: w.endH });
         if (!ws || !ws.days.length) { log(`    ↳ in-window: too thin to score these hours`); return null; }
         const own = recencySplit(ws.days, side, w.level, RECENT_NIGHTS);
@@ -291,9 +300,9 @@ for (const want of positionals) {
         }
         return { level: w.level, window: { startH: w.startH, endH: w.endH }, reach: own, pool, user };
       };
-      log(`  DIP window ${fmtHourRange(prof.dip.startH, prof.dip.endH)} — recent level ${fmt(prof.dip.level)}${dipRC ? ' ' + dipRC : ''}`);
+      log(`  DIP ${hideHours ? 'level' : `window ${fmtHourRange(prof.dip.startH, prof.dip.endH)} — recent level`} ${fmt(prof.dip.level)}${dipRC ? ' ' + dipRC : ''}`);
       const dipScored = winScore(prof.dip, 'bid', BID);
-      log(`  PEAK window ${fmtHourRange(prof.peak.startH, prof.peak.endH)} — recent level ${fmt(prof.peak.level)}${peakRC ? ' ' + peakRC : ''}`);
+      log(`  PEAK ${hideHours ? 'level' : `window ${fmtHourRange(prof.peak.startH, prof.peak.endH)} — recent level`} ${fmt(prof.peak.level)}${peakRC ? ' ' + peakRC : ''}`);
       const peakScored = winScore(prof.peak, 'ask', ASK);
       result.windowScored = { dip: dipScored, peak: peakScored };
       log(`  intraday amplitude ~${fmt(prof.amplitude)}${prof.amplitudePct != null ? ` (${(prof.amplitudePct * 100).toFixed(1)}%)` : ''} · trend ${prof.trendPerDay == null ? '—' : (prof.trendPerDay >= 0 ? '+' : '') + fmt(Math.round(prof.trendPerDay)) + '/day'}${prof.trendDominates ? ' ⚠ trend-dominates' : ''}`);
@@ -321,7 +330,7 @@ for (const want of positionals) {
         const askRCShort = realityClause(prof.peak.reality, { side: 'ask', fmt, style: 'short' });
         const bidRCShort = dr.bidBasis === 'live' ? ''
           : realityClause(prof.dip.reality, { side: 'bid', fmt, style: 'short' });
-        log(`  → BID ${fmt(dr.bid)} (${dr.bidBasis}, ${win(dr.dipWindow)})${bidRCShort ? ' ' + bidRCShort : ''} · ASK ${fmt(dr.ask)} (${win(dr.peakWindow)})${askRCShort ? ' ' + askRCShort : ''}${relSuffix}`);
+        log(`  → BID ${fmt(dr.bid)} (${dr.bidBasis}${hideHours ? '' : `, ${win(dr.dipWindow)}`})${bidRCShort ? ' ' + bidRCShort : ''} · ASK ${fmt(dr.ask)}${hideHours ? '' : ` (${win(dr.peakWindow)})`}${askRCShort ? ' ' + askRCShort : ''}${relSuffix}`);
         for (const n of dr.notes) log(`    ⓘ ${n}`);
       }
       log(`  (hour-of-day medians, small sample — a guide, not a guarantee)`);
@@ -462,8 +471,9 @@ for (const want of positionals) {
   // T0 item 2 — a window spanning every hour is labelled ALL-DAY. `--window 0-23` is a legal, distinct
   // 24-hour window, NOT a "no window scoping" sentinel; reading it as the latter is what let an all-day
   // reach/placement/pool read be quoted as peak-window verification. Say which it is.
-  const spansAllDay = ((W_END - W_START + 24) % 24) >= 23;
-  const winLabel = `${spansAllDay ? 'ALL-DAY ' : ''}${pad2(W_START)}:00–${pad2(W_END)}:00 local${wResolvedFrom ? ` (via --window ${wResolvedFrom})` : ''}`;
+  const spansAllDay = W_START === W_END || ((W_END - W_START + 24) % 24) >= 23;
+  const winLabel = wHidden ? `ALL-DAY local (--window ${W_MODE} not resolved: hours UNRELIABLE)`
+    : `${spansAllDay ? 'ALL-DAY ' : ''}${pad2(W_START)}:00–${pad2(W_END)}:00 local${wResolvedFrom ? ` (via --window ${wResolvedFrom})` : ''}`;
   result.winLabel = winLabel;
   result.spansAllDay = spansAllDay;
   log(`\n## ${r.name} — window range, last ${stats ? stats.days.length : 0} day(s) (${winLabel}, ${SERIES_TAG})`);
@@ -477,7 +487,7 @@ for (const want of positionals) {
   // stdout stream, so without this cross-check a peak-window pitch can be verified against all-day (or
   // any other) hours and read as coherent. When both ran and they disagree, say so plainly: everything
   // scored below describes THESE hours, not the profile's peak/dip window.
-  if (A.profile !== undefined && prof && W_MODE === 'fixed'
+  if (A.profile !== undefined && prof && W_MODE === 'fixed' && !hideHours
       && !(W_START === prof.peak.startH && W_END === prof.peak.endH)
       && !(W_START === prof.dip.startH && W_END === prof.dip.endH)) {
     log(`  ⚠ this --window (${winLabel}) is NOT the diurnal PEAK ${fmtHourRange(prof.peak.startH, prof.peak.endH)} or DIP ${fmtHourRange(prof.dip.startH, prof.dip.endH)} printed above — every reach/placement/volume figure below describes THESE hours only. For the peak/dip, re-run with --window peak (or --window dip).`);
@@ -530,7 +540,7 @@ for (const want of positionals) {
     if (!rm) return;
     const ownSide = ownPaceSkip(own, rm);
     // T0 item 6 — `cushion ⚠ FADING` and `pace ⚠ lagging` fired TOGETHER are the doctrine's
-    // price-to-sell-EARLY trigger ("ACT on the fade", /positions SKILL.md), so state that once, above the
+    // sell-early caution, so state that once, above the
     // detail. Rendered as two separate sub-lines they get read — and argued past — independently.
     // INFORM-only — it never gates, and the named-tripwire override pattern is unaffected.
     // HF2: the predicate is the SHARED reachMarginTrigger (matrix-pinned equivalent to the old inline one).
@@ -545,7 +555,7 @@ for (const want of positionals) {
       const cushWord = rm.trend === 'fading' ? 'cushion FADING' : 'cushion NEGATIVE';
       log(rm.side === 'bid'
         ? `    ⚠⚠ ${cushWord} + pace lagging today — the market is pulling AWAY from this bid: it is not filling at this level, and the level is drifting further out of reach. Re-price to live or accept it rests unfilled — this is a FILL-side warning, not a sell trigger`
-        : `    ⚠⚠ ${cushWord} + pace lagging today — this is the price-to-sell-EARLY trigger ("ACT on the fade"), not two separate cautions`);
+        : `    ⚠⚠ ${cushWord} + pace lagging today — one sell-early caution, not two: read the daily highs and the volume frontier before stepping the ask down`);
     }
     const t = rm.trend
       ? `cushion ${rm.trend === 'fading' ? '⚠ ' : ''}${rm.trend.toUpperCase()} ${sgm(rm.cushionFrom)}→${sgm(rm.cushionTo)} (last ${rm.nRecent}d)`
@@ -589,26 +599,12 @@ for (const want of positionals) {
     if (fcText) log(`    ${fcText}`);
     // diurnal dip/peak summary — ONLY when --profile didn't already print the full profile block above.
     if (A.profile === undefined && profMargin) {
-      const tr = profMargin.trendPerDay;
-      // PLAN-DIURNAL-RECENCY-GUARD Chunk 2c — the diurnal levels on THIS branch carry reality clauses
-      // too. This line renders only when `A.profile === undefined`, mutually exclusive with the
-      // --profile block's tagged window headers and its `→ BID/ASK` recommendation, so it is the ONLY
-      // diurnal read a scored (non---profile) `--ask`/`--bid`/`--exit` run prints — the branch the Green
-      // dragon leather 1,904 exit was read off.
-      //
-      // BID-SIDE GATE — why there is no `bidBasis` test here, and what would make one REQUIRED. The
-      // number on this line is `profMargin.dip.level` VERBATIM, exactly the level `hourProfile` computed
-      // `dip.reality` against (js/windowread.mjs:1312 — `dipObj.reality =
-      // computeReality(clusterDays(dipC.set), dipObj.level, 'bid')`). No `deriveDiurnalRange` result is
-      // rendered here, so its stale-to-live reprice (the `bid >= liveLo` branch, which is what makes
-      // `dr.bid` stop being the dip level) cannot have happened to this number — the clause describes
-      // the printed price, which is the whole rule. If this line is ever changed to print `dr.bid`, the
-      // `dr.bidBasis === 'live' ? '' : …` gate on the --profile recommendation MUST come with it in the
-      // same edit; without it a repriced live price would be labelled with the dip level's conditions.
-      // The ask has no such hazard on either line (peak.level passes through untouched).
+      // The only diurnal read a scored non---profile run prints, so its levels carry reality clauses too.
+      // No bidBasis gate: it prints profMargin.dip.level verbatim, the level dip.reality describes. If it
+      // ever prints dr.bid (repriced to live), the --profile line's `dr.bidBasis === 'live'` gate comes with it.
       const dipRCShort = realityClause(profMargin.dip.reality, { side: 'bid', fmt, style: 'short' });
       const peakRCShort = realityClause(profMargin.peak.reality, { side: 'ask', fmt, style: 'short' });
-      log(`    diurnal: dip ${fmtHourRange(profMargin.dip.startH, profMargin.dip.endH)} ${fmt(profMargin.dip.level)}${dipRCShort ? ' ' + dipRCShort : ''} · peak ${fmtHourRange(profMargin.peak.startH, profMargin.peak.endH)} ${fmt(profMargin.peak.level)}${peakRCShort ? ' ' + peakRCShort : ''} · amp ${profMargin.amplitudePct != null ? (profMargin.amplitudePct * 100).toFixed(1) + '%' : '—'} · trend ${tr == null ? '—' : (tr >= 0 ? '+' : '') + fmt(Math.round(tr)) + '/day'}`);
+      log(`    ${formatDiurnalLine(profMargin, { hoursOk: !hideHours, fmt, dipRC: dipRCShort, peakRC: peakRCShort })}`);
     }
   }
 
@@ -688,6 +684,15 @@ for (const want of positionals) {
     logAvgBound(result.ask.avgBound);
     logReachMargin(a.reachMargin);
     result.ask.reachMargin = a.reachMargin;
+  }
+  // The held-lot volume frontier ask (markdown): shown on a held item (sized to the open qty) or when --ask is given (held qty, else 1).
+  const heldQty = HELD_QTY.get(r.id) || 0;
+  if (!JSON_OUT && (heldQty > 0 || ASK != null)) {   // markdown only: verify-pick parses --json and makes its own reads
+    let live5m = null;
+    try { live5m = await fetchTs(r.id, '5m'); } catch { live5m = null; }
+    const fa = askFrontierNote({ archive, live5m, events: OWN_EVENTS, itemId: r.id, qty: heldQty || 1, ask: ASK, fmt });
+    if (fa) log(`  ${heldQty ? `held ×${fmt(heldQty)}` : 'unheld, 1 unit'}: ${fa}`);
+    result.askFrontier = fa;
   }
   if (!fiveOk && (BID != null || ASK != null)) log(`    (no 5m-grain reach: the archive has <${FIVE_MIN_MIN_DAYS} covered window-days overlapping this ${winLabel} — 5m accrual is opportunistic per time-of-day, so a narrow/off-peak window often has none; 1h-only)`);
   // #9 (PLAN-WINDOW-CLEAR B3): --exit back-solve — the LARGEST buy whose break-even+margin still clears

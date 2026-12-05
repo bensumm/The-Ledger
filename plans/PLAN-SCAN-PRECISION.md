@@ -27,7 +27,7 @@ left. One session, one sweep: a lead for SCP2's room cell, not a finding.
 **Confirmed in code (2026-12-03):**
 - `judge` (`verify-pick.mjs:157-162`): FAIL (shown NOT NOW) if any gating rule fails, else UNKNOWN on a gating
   unknown, else PASS. `WARN_RULES` (`:153`) never change status; a warned PASS prints `✅ PASS … warn:` (labels since 2026-12-04: ✅ PASS / ⚠ NOT NOW / ❓ UNKNOWN).
-  The bid-side ⚠⚠ "market pulling away" (`:69`) is a warning; the ask-side ⚠⚠ `sellEarlyTrigger` (`:68`) gates.
+  The bid-side ⚠⚠ "market pulling away" (`:69`) is a warning; the ask-side ⚠⚠ `sellEarlyTrigger` gated until 2026-12-05 (owner: now a warning). From then a sell-early row is a PASS, so every SCP2 cell's population moves: the real run reads a `--ledger` copy of `suggestions.jsonl` cut at the demotion commit; later rows are post-hoc.
   `bidNotTouched` and `staleReach` are warnings. Of the Vial NOT NOWs, 7,501 was over its max buy (7,496,
   `bidAboveMaxBuy`); the gating rule behind 7,455 is not in the brief (it quotes only a `bidNotTouched` warning). A
   later 7,505 NOT NOW (`fadingBidAboveTodaysLow`) failed on the fading trend alone; whether Ben's own print drove
