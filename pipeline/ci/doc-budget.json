@@ -23,7 +23,7 @@
     ".claude/skills/scan/SKILL.md": 28547,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
-    "docs/BACKLOG.md": 13501
+    "docs/BACKLOG.md": 13819
   },
   "allowances": [
     {
@@ -220,6 +220,13 @@
       "from": 18445,
       "to": 18570,
       "reason": "Ben 2026-12-04: validate-item.mjs ask row",
+      "date": "2026-12-05"
+    },
+    {
+      "file": "docs/BACKLOG.md",
+      "from": 13501,
+      "to": 13819,
+      "reason": "Ben 12-04 approved: one-off dump blurb backlog line (+~400)",
       "date": "2026-12-05"
     }
   ]

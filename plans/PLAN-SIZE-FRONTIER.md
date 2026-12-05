@@ -1,0 +1,92 @@
+# PLAN-SIZE-FRONTIER — size from what the market trades at your price
+
+Status: drafted 2026-12-04, not started; `validate-item.mjs` landed in ba5f472, so SZF1 is unblocked.
+
+## Context / diagnosis
+
+Ben, 2026-12-04: position size is decided by what the market trades at each price and how fast, not by the buy limit
+or the capital pool. Today:
+
+- The scan's size line is limit/capital-bound (`sizeDigestRow`, `pipeline/lib/render/digest-extras.mjs:32`) and prints
+  a `~N clear` knee, `volDay × CLEARABILITY_FRAC` (0.5% of daily volume, `digest-extras.mjs:39`), labelled unvalidated
+  in its own header. It never looks at volume AT the bid or ask being quoted.
+- The verify-pick trail column sizes its bid with its own volume rule (`trailSized`, 24h of 5m, 3× the units net of the
+  heaviest hour, shipped 49133ec/7cfd430). `validate-item.mjs` carries a second, different rule (`frontier`: per rolling
+  24h block the level where volume first covers the size, the k-th best of 8 blocks). Two homes for one concern.
+- Anchor incidents: Purple sweets (two 5k lots at 4,001 beat one 10k at 4,026: the frontier said so before the fill);
+  Anglerfish (6,182 of 10k filled at the trail level, a level 13× covered: volume is not fill).
+
+## Rulings
+
+- Ben 2026-12-04: size comes from the market frontier; the limit and capital still CAP it (a buy never exceeds the 4h
+  limit), the frontier informs it.
+- Ben 2026-12-04: the shared coverage test is **days covered, k = 6** (`frontier`, k-th best of 8 rolling 24h blocks).
+  The trail column switches onto it, replacing the heaviest-hour rule.
+- Ben 2026-12-04: this work gets its own plan file.
+- **Proposed default, flagged for veto: no unit multiplier on top of k = 6.** `frontier` needs 1× the size per block on 6
+  of 8 blocks; the trail rule it replaces needed 3×. 6-of-8 days is itself conservative, and SZF5 measures whether a
+  queue cushion is needed. Veto → add a multiplier `m` to `frontier` (3 was the trail rule's).
+
+## Existing scaffolding (not greenfield)
+
+- `validate-item.mjs` exports `rollingBlocks`, `unitsAt`, `kOfN`, `sizeLevel`, `frontier`, `timeToFill`, `speedGrid`
+  (`BLOCKS = 8`, `FILL_K = 6`, `TTF_CAP_H = 24`).
+- `verify-pick.mjs`: `ownBuyDeltas` (own fills per slot episode, logged-out fills spilled back to the slot's previous log
+  line), `trailSized`, `TRAIL_COVER_K`, `atBand`, `trailLow24` (EPL2e's frozen arm: never changes).
+- 5m archive grain from 2026-06-27 (`pipeline/lib/market/archive.mjs`); live `fetchTs(id, '5m')` spans about 30h only,
+  so 8 blocks need the archive.
+- Prototypes: `../coffer-reports/2026-12-04-size-frontier/` (SPEC.md, sizegrid, ttf, ttf-any, lvlvol).
+
+## Target architecture
+
+One home: `pipeline/lib/market/levelvol.mjs` owns volume-at-level (blocks, units at or beyond a level, size level,
+frontier, time to fill) and own-fill exclusion. `validate-item.mjs`, `verify-pick.mjs` and the scan's size line import
+it; none keeps a private copy.
+
+## Staged chunks
+
+- **SZF1 — mechanical move.** The `validate-item.mjs` helpers above move to `levelvol.mjs`; `validate-item` imports
+  them. No behaviour change. Files: `levelvol.mjs` (new), `validate-item.mjs`, its test, new `levelvol.test.mjs`.
+  Verify: `validate-item` stdout byte-identical on a fixture series before/after; dead-export and import guards green.
+- **SZF2 — the data the frontier needs.** `levelvol.mjs` gains an 8-day 5m series per item: archive 5m plus the live
+  5m tail, deduped by timestamp, with own buy fills subtracted (`ownBuyDeltas` and its spill move here from verify-pick).
+  Files: `levelvol.mjs`, `verify-pick.mjs` (import back), tests. Verify: fixture with an archive/live overlap counts each
+  bucket once; own-fill tests move unchanged and pass; a live read on one liquid item and one big ticket.
+- **SZF3 — trail column onto the frontier.** Trail bid = max(trail24, `frontier(blocks, size, 6).bid`), capped at the band
+  bid. Delete `trailSized`, `TRAIL_COVER_K` and the heaviest-hour rule. Token words unchanged; `thin` now means the size is
+  covered on fewer than 6 of 8 blocks. Files: `verify-pick.mjs`, its test, `provisional.json` (`bid-trail-premium`
+  passTest). Verify: on one saved scan dump, list every row whose trail bid moves, with direction; mutation on k fails a
+  test. Behaviour change: report the diff to Ben before landing.
+- **SZF4 — the scan's size line.** Replace `~N clear` with the frontier read: the largest size in {limit, limit/2, limit/4}
+  whose frontier bid is at or under the quoted bid, with its median time to fill. Shown, never binding, as `clear` is
+  today. Files: `digest-extras.mjs`, `emit.mjs` if the line renders there, tests, scan skill (`version:` bump),
+  `provisional.json` entry `size-frontier`. Verify: golden digest line on a fixture; live scan read.
+- **SZF5 — measure it.** Join real buy offers (fills.json episodes) to the frontier's predicted time to fill at the
+  offer's price and size, as of placement. Pre-registered before looking: PASS if the predicted median is within ±50% of
+  the realised fill time on at least 60% of 30+ offers, and beats the `~N clear` knee's ranking of the same offers.
+  PASS promotes SZF4 and settles the cushion; FAIL deletes SZF4's line and reopens the veto above. Files: a `join-*`
+  command (`@ask` tag), test.
+
+## Encoding boundary
+
+Encoded: coverage, frontier level, time to fill, own-fill exclusion. Judgment, stays Ben's: concentration (putting more
+capital into the best-understood item), printed as information beside the frontier, never a cap. No skill prose rule is
+retired by SZF1–SZF3; SZF4 replaces the scan skill's reading of `~N clear` (triage: encode).
+
+## Bookkeeping
+
+Per chunk: README entry at file creation (`levelvol.mjs`, its test, SZF5's command), CHANGELOG, registry rebuild for a new
+`@ask`, provisional entries (`size-frontier` at SZF4; `bid-trail-premium` updated at SZF3). Pipeline-only: no
+APP_VERSION bump unless a chunk touches `js/`. EPL2e is untouched: `trailLow24` and the frozen scorer never change.
+
+## Honesty
+
+Placeholders: `BLOCKS = 8`, `FILL_K = 6`, `TTF_CAP_H = 24`, the no-cushion default, SZF5's ±50% / 60% / 30 bar. The
+frontier assumes front of queue at your price, so real fills run slower; one seller and many are indistinguishable;
+avgLow buckets count the whole bucket at its average. SZF5 is the only thing that turns any of it into a measurement,
+and it accrues data from Ben's real offers.
+
+## Verification
+
+Each chunk's line above. Before landing any chunk: `node --check`, the full suite, all guards, and a separate
+adversarial review (CLAUDE.md rule 10).
