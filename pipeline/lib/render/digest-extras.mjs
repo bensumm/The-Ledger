@@ -51,7 +51,7 @@ const SHARE = [[1, 'all'], [2, '½'], [4, '¼']];
 const frontierCell = f => {
   if (!f) return '';
   if (!f.units) return ' fills <¼';
-  const k = SHARE.find(([d]) => Math.ceil(f.of / d) === f.units)?.[1] ?? f.units.toLocaleString('en-US');
+  const k = SHARE.find(([d]) => f.units * d === f.of)?.[1] ?? `${f.units.toLocaleString('en-US')}u`;
   const h = f.hours == null ? '?' : f.hours === Infinity ? `>${TTF_CAP_H}` : f.hours.toFixed(1);
   return ` fills ${k} ~${h}h`;
 };

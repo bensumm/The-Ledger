@@ -76,6 +76,7 @@ test('size line: null limit prints limit unknown; the label separates it from de
   assert.match(fl({ units: 100, of: 100, hours: Infinity }), /fills all ~>24h$/);
   assert.match(fl({ units: 0, of: 100, hours: null }), /fills <¼$/);
   assert.match(fl({ units: 25, of: 100, hours: null }), /fills ¼ ~\?h$/);
+  assert.match(fl({ units: 2, of: 3, hours: 1 }), /fills 2u ~1\.0h$/, 'an inexact share prints its units, never a rounded-down fraction');
   assert.match(line, /Y 1,000,000u .*capital, limit unknown/);
   assert.match(sizeLine(buildDigestRows([R]), { placeholderCapital: true }), /PLACEHOLDER capital/);
   assert.ok(!line.includes('PLACEHOLDER'));
