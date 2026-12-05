@@ -85,6 +85,7 @@ import `js/quotecore.js`, so their numbers match the app's.
 | "does the fade alert measure anything?", "score hours-under-profile" | `join-fade-outcomes.mjs [--items N] [--cost-ratio r] [--item "<item>"]` — wins only at miss-cost ratio 3, loses at 2 and under, weakest on big-ticket |
 | "run the SZF5 test", "does the size frontier predict fill time?" | `join-frontier-outcomes.mjs [--json path]` — read the verdict lines |
 | "rebuild outcomes", "fill-time distributions" | `join-outcomes.mjs [--report]` — several minutes, networked |
+| "run the SZF6b test", "which ranking earns the most gp per slot-hour?" | `join-rank-outcomes.mjs [--json path]` — read the verdict lines |
 | "which reach basis is right?", "is the sell-unreliable tag any good?" | `join-reach-basis.mjs [--horizon H] [--item "<item>"]` — settled for neither basis; quote the cost-regime map and r*, never the accuracy number |
 | "which exit estimator is best?", "score the reachability head-to-head" | `join-reach-outcomes.mjs --horizon H [--item "<item>"]` — describes, never ranks: use the MATCHED tables, name the horizon, retire nothing on it |
 | "run the EPL2c test" | `join-reverse-placement.mjs [--json path]` — powered from 2027-02 |

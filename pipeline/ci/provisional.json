@@ -156,6 +156,14 @@
     ]
   },
   {
+    "id": "join-rank-outcomes",
+    "decideBy": "2027-03-31",
+    "passTest": "SZF6b (join-rank-outcomes.mjs) runs once from a worktree at its FROZEN-AT and decides on that data: a passing candidate is adopted in SZF6c (a side-by-side on one saved scan, the frontier capping size); otherwise the decision is net x size with no time term, and the command is deleted after SZF6c. PACE and FAST-FILL YES go to Ben as doctrine candidates; NO changes nothing",
+    "files": [
+      "pipeline/commands/join-rank-outcomes.mjs"
+    ]
+  },
+  {
     "id": "join-trail-bid",
     "decideBy": "2027-02-28",
     "passTest": "EPL2e (join-trail-bid.mjs) runs from a worktree at its FROZEN-AT once 20 origin days are covered (archive end about 2026-12-25); WIN reopens EPL3, NULL deletes bid-trail-premium, FILL-FRAGILE leaves it to its decide-by",
