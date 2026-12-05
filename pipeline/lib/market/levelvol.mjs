@@ -110,3 +110,15 @@ export function subtractOwn(m5, { buy = [], sell = [] } = {}) {
   };
   return take(take(m5 || [], 'lowPriceVolume', low), 'highPriceVolume', high);
 }
+
+// The scan's size read: the largest of size, ½, ¼ whose frontier bid is at or under the quoted bid, with its median
+// hours to fill there. units 0 = not even ¼; null = no bid, size or 5m history.
+export function sizeAtBid(m5, { bid, size, endSec }) {
+  if (!fin(bid) || !(size >= 1) || !m5?.length) return null;
+  const blocks = rollingBlocks(m5, endSec);
+  for (const s of [...new Set([size, Math.ceil(size / 2), Math.ceil(size / 4)])]) {
+    const fb = frontier(blocks, s).bid;
+    if (fin(fb) && fb <= bid) return { units: s, of: size, hours: timeToFill(m5, { side: 'bid', level: bid, size: s, endSec })?.median ?? null };
+  }
+  return { units: 0, of: size, hours: null };
+}

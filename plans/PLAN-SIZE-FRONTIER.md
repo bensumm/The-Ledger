@@ -1,6 +1,6 @@
 # PLAN-SIZE-FRONTIER — size from what the market trades at your price
 
-Status: SZF1 shipped 7c1c6ee; SZF2 shipped 33d89db..989a190; SZF3 shipped f941803; SZF3b built, with the today rule moved into `frontier` (2026-12-05).
+Status: SZF1 shipped 7c1c6ee; SZF2 shipped 33d89db..989a190; SZF3 shipped f941803; SZF3b shipped a234c15/154aa93; SZF4 built (2026-12-05).
 
 ## Context / diagnosis
 
@@ -67,8 +67,8 @@ it; none keeps a private copy.
   19, faster on 17, the every-hour median far too slow on timed asks (7,899 × 3,030: 1.0h actual, 16.3h every-hour,
   14.7h same-hour). Files: `levelvol.mjs`, `validate-item.mjs`, tests. Verify: fixture with a diurnal series where the
   two modes differ; instant-fill fixture; validate-item diff reported to Ben.
-- **SZF4 — the scan's size line.** Replace `~N clear` with the frontier read: the largest size in {limit, limit/2, limit/4}
-  whose frontier bid is at or under the quoted bid, with its median time to fill. Shown, never binding, as `clear` is
+- **SZF4 — the scan's size line.** Replace `~N clear` with the frontier read: the largest of the row's sized units, ½, ¼
+  (the units the line shows, capital- or limit-bound; was {limit, ½, ¼}) whose frontier bid is at or under the quoted bid, with its median time to fill. Shown, never binding, as `clear` is
   today. Files: `digest-extras.mjs`, `emit.mjs` if the line renders there, tests, scan skill (`version:` bump),
   `provisional.json` entry `size-frontier`. Verify: golden digest line on a fixture; live scan read.
 - **SZF5 — measure it.** Join real buy and sell offers (fills.json episodes) to the frontier's predicted time to fill
@@ -77,6 +77,11 @@ it; none keeps a private copy.
   the realised fill time on at least 60% of 30+ offers, and beats the `~N clear` knee's ranking of the same offers.
   PASS promotes SZF4 and settles the cushion; FAIL deletes SZF4's line and reopens the veto above. Files: a `join-*`
   command (`@ask` tag), test.
+
+- **SZF6 — speed in the ranking (Ben 2026-12-05, after SZF5).** Ben: the scan should prioritise items that can move
+  quickly, in a good buying window now. Only after SZF5 passes (ranking on a fill time known to run slow would reorder on
+  a biased number): a gp-per-hour or fill-time-vs-usual term in the digest order, shown first as a side-by-side on one
+  saved scan, like the trail column.
 
 ## Encoding boundary
 

@@ -8,6 +8,14 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-05 — SZF4: the scan's size line reads the frontier, not ~N clear
+
+Each digest row's size cell drops `~N clear` (0.5% of day volume, unvalidated) for `fills all|½|¼ ~Xh`: the largest
+share of the units the line shows that the market sold at or under the bid today and on 6 of 8 days (levelvol
+`sizeAtBid`, 8 days of archive + the scan's live 5m, own fills out), with the median hours to fill from now's time of
+day. Shown, never binding; provisional `size-frontier`, decided by SZF5. `digestRows[].clear` is now `.frontier`.
+scan skill 4.13. Pipeline-only: no APP_VERSION bump.
+
 ## 2026-12-05 — SZF3b: time to fill from the same time of day; the frontier needs today too
 
 levelvol's `timeToFill` replays as if the offer were placed at the current time of day on each of the 8 prior days

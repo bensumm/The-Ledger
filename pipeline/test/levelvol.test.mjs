@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import { mergeM5, ownFillDeltas, subtractOwn } from '../lib/market/levelvol.mjs';
+import { mergeM5, ownFillDeltas, subtractOwn, sizeAtBid } from '../lib/market/levelvol.mjs';
 
 let pass = 0;
 const ok = (name, fn) => { fn(); pass++; console.log('  ✓ ' + name); };
@@ -46,5 +46,14 @@ ok('subtractOwn: a crossed fill comes off the other side; the spill is by time o
   assert.deepEqual(y.map(b => b.lowPriceVolume), [10, 5, 0], 'the spill drains the next bucket back whatever its average price');
   const s = subtractOwn(m5, { sell: [{ at: 600, from: 600, qty: 3, price: 100, crossed: true }] });
   assert.deepEqual(s.map(b => [b.lowPriceVolume, b.highPriceVolume]), [[10, 10], [10, 10], [7, 10]], 'a crossing sell thins the instasell side');
+});
+ok('sizeAtBid: the largest of size, ½, ¼ the frontier covers at or under the bid, with its hours to fill', () => {
+  const E = 1_800_000_000 - (1_800_000_000 % 300), m5 = [];
+  for (let d = 0; d < 9; d++) for (let h = 0; h < 24; h++) m5.push({ timestamp: E - d * 86400 - (h + 1) * 3600, avgLowPrice: 100, lowPriceVolume: 10 });
+  assert.deepEqual(sizeAtBid(m5, { bid: 100, size: 200, endSec: E }), { units: 200, of: 200, hours: (19 * 3600 + 300) / 3600 }, '240 a day at 100 covers the limit; the 20th 10-unit bucket closes 19h05 after the start');
+  assert.deepEqual(sizeAtBid(m5, { bid: 100, size: 800, endSec: E }), { units: 200, of: 800, hours: (19 * 3600 + 300) / 3600 }, 'size and ½ uncovered, ¼ = 200 covered');
+  assert.deepEqual(sizeAtBid(m5, { bid: 100, size: 2000, endSec: E }), { units: 0, of: 2000, hours: null }, 'not even ¼');
+  assert.equal(sizeAtBid(m5, { bid: 99, size: 200, endSec: E }).units, 0, 'nothing traded at or under 99');
+  assert.deepEqual([sizeAtBid(m5, { bid: 100, size: null, endSec: E }), sizeAtBid([], { bid: 100, size: 200, endSec: E }), sizeAtBid(m5, { bid: null, size: 200, endSec: E })], [null, null, null]);
 });
 console.log(`levelvol: ${pass} passed`);
