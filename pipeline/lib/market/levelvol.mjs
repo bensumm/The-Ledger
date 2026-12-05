@@ -1,5 +1,5 @@
 // Volume at a price level over rolling 24h blocks of 5m buckets: units at or beyond a level, the level that covers a
-// size, the size frontier (today and k of n blocks) and time to fill. One home for every consumer (PLAN-SIZE-FRONTIER).
+// size, the size frontier (today and k of n blocks), and time to fill (no surface prints it). One home (PLAN-SIZE-FRONTIER).
 import { breakEven } from '../../../js/quotecore.js';
 import { netMargin } from '../../../js/money-math.js';
 

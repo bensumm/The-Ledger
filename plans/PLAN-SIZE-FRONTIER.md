@@ -1,7 +1,7 @@
 # PLAN-SIZE-FRONTIER — size from what the market trades at your price
 
 Status: SZF1 shipped 7c1c6ee; SZF2 shipped 33d89db..989a190; SZF3 shipped f941803; SZF3b shipped a234c15/154aa93; SZF4 shipped dedbef4/80ee381; SZF5 FAIL (frozen 71b9b07, run 2026-12-05: CALIB 54% pass, Harrell's C 0.62 vs
-the knee's 0.70 fail, SHARE pass): SZF4's `fills` cell deleted, the no-cushion veto reopens. SZF6 re-scoped 2026-12-05: next is SZF6a.
+the knee's 0.70 fail, SHARE pass): SZF4's `fills` cell deleted, the no-cushion veto reopens. SZF6 re-scoped 2026-12-05: SZF6a is the existing campaigns.mjs; next is SZF6b's freeze.
 
 ## Context / diagnosis
 
@@ -32,7 +32,7 @@ or the capital pool. Today:
 
 - `pipeline/lib/market/levelvol.mjs` (SZF1/SZF2): `rollingBlocks`, `unitsAt`, `kOfN`, `sizeLevel`, `frontier`, `timeToFill`,
   `mergeM5`, `ownFillDeltas`, `subtractOwn` (`BLOCKS = 8`, `FILL_K = 6`, `TTF_CAP_H = 24`). `validate-item.mjs` keeps
-  `rungLevels` and `speedGrid`.
+  `rungLevels`.
 - `verify-pick.mjs`: `trailFrontier` (SZF3), `atBand`, `trailLow24` (EPL2e's frozen arm: never changes).
 - 5m archive grain from 2026-06-27 (`pipeline/lib/market/archive.mjs`); live `fetchTs(id, '5m')` spans about 30h only,
   so 8 blocks need the archive.
@@ -87,10 +87,11 @@ private copy.
   partial relisted), so their timing numbers measure when Ben touched an offer, not when a position filled; and own
   capture of at-or-beyond volume varies too widely for the frontier's covered size to be an absorbable size.
   Ruling (Ben 2026-12-05): the frontier is a ceiling on size, never the size term.
-  - **SZF6a — position chains.** A pure function folding offer episodes into chains: same item and side, a re-place
-    within a gap (placeholder 10 min) after a cancel joins the chain; the chain ends when the filled total reaches its
-    largest placed qty, or is abandoned. Buy chains pair to their sells through `positions.json` closed lots. Files: a
-    new module under `pipeline/lib/reconstruct/`, its test (fixtures for each re-place shape), README entry.
+  - **SZF6a — position chains: already built.** `groupCampaigns` / `campaignBase` in
+    `pipeline/lib/reconstruct/campaigns.mjs` (WC2) stitch a re-place within `REPRICE_GAP` (20 min) into one campaign
+    whatever the fill (reprice, resize, partial relist); parallel ladders stay separate chains; FIFO closed lots give the
+    round trips. Reused as is: `campaignBase`'s `targetQty` (the last offer's qty) feeds join-fill-model, whose model
+    SCP2 pins by hash.
   - **SZF6b — the ranking test, frozen before looking.** Unit: buy chains with a closed round trip. Inputs at chain
     start, archive only, own fills subtracted, size fixed at the first placement's qty. Candidates: net × qty with no
     time term; net ÷ (qty / 24h volume); net × qty × a hazard fill model fitted before a cutoff date; the scan's own rank
@@ -102,7 +103,7 @@ private copy.
 
 ## Encoding boundary
 
-Encoded: coverage, frontier level, time to fill, own-fill exclusion. Judgment, stays Ben's: concentration (putting more
+Encoded: coverage, frontier level, own-fill exclusion. Time to fill stays in levelvol for SZF5's frozen replay only (Ben 2026-12-05: the frontier answers price for size; speed is its own signal, SZF6b). Judgment, stays Ben's: concentration (putting more
 capital into the best-understood item), printed as information beside the frontier, never a cap. No skill prose rule is
 retired by SZF1–SZF3; SZF4 replaced the scan skill's reading of `~N clear`; SZF5's FAIL swapped it for `% of 24h vol`.
 

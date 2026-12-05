@@ -30,6 +30,13 @@ Owner-approved package; each item removes or demotes output, none adds a claim.
 Dead-code deletions in `js/` (`rebidAdvice`, `rebidBar`, `fmtTtf`) change no app behaviour: no APP_VERSION bump.
 Smoke test passed. The quotecore edit moves SZF5's frozen deps: run it from a worktree at its frozen commit or `--post-hoc`.
 
+## 2026-12-05 — The frontier answers price for size only: validate-item drops its fill times
+
+Owner, 2026-12-05: each signal has one job. The frontier says what price a size trades at; speed is a separate signal,
+still unmeasured on whole positions (SZF6b). validate-item's rung tables lose their fill-time columns, the size table
+loses fill hours, P(both) and gp/h for a share-of-24h-volume column, and the SPEED vs margin table is deleted. levelvol
+keeps `timeToFill` for SZF5's frozen replay. The pending exit-timing fix for the round trip goes with it.
+
 ## 2026-12-05 — /positions shows the volume frontier ask; pace alone no longer steps an ask down
 
 Each held lot gets a `⧉` line: the highest ask its quantity traded at or above in the last 24h and on ≥6 of 8 days,

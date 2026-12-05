@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildDigestRows, buildLaneRows, sizeDigestRow, sizeLine, digestDiffLine, readDigestPrev, writeDigestPrev, nicheLine, coverageLine } from '../lib/render/digest-extras.mjs';
+import { buildDigestRows, buildLaneRows, sizeDigestRow, sizeLine, digestDiffLine, readDigestPrev, writeDigestPrev, nicheLine, coverageLine, dayShareText } from '../lib/render/digest-extras.mjs';
 import { selectDigestRows, buildDigestBlock } from '../commands/screen-flip-niches.mjs';
 import { digestReachAndPlacement } from '../lib/signal/digest.mjs';
 
@@ -135,3 +135,8 @@ test('coverage line: a lane that did not run says so', () => {
   assert.equal(coverageLine([{ label: 'Band big-tickets', n: 0 }, { label: 'Churn', n: 6, top: 'Rune' }, { label: 'Watchlist', n: null }]),
     'coverage: Band big-tickets 0 · Churn 6 (top Rune) · Watchlist NOT RUN');
 });
+test('dayShareText: under 0.1% says so instead of a false 0.0%', () => {
+  assert.deepEqual([dayShareText(0.0002), dayShareText(0.005), dayShareText(0.06), dayShareText(null)], [' <0.1% of 24h vol', ' 0.5% of 24h vol', ' 6% of 24h vol', '']);
+});
+
+

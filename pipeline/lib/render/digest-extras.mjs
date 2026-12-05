@@ -46,14 +46,14 @@ export function sizeDigestRow(r, { capital = null, bought = 0, vol24 = null } = 
 }
 
 const BOUND_WORD = { 'buy-limit': 'limit', capital: 'capital' };
-const shareCell = x => (x == null ? '' : ` ${x < 0.01 ? (x * 100).toFixed(1) : Math.round(x * 100)}% of 24h vol`);
+export const dayShareText = x => (x == null ? '' : ` ${x < 0.001 ? '<0.1' : x < 0.01 ? (x * 100).toFixed(1) : Math.round(x * 100)}% of 24h vol`);
 export function sizeLine(digestRows, { placeholderCapital = false } = {}) {
   if (!digestRows.length) return null;
   const cell = d => {
     const why = [BOUND_WORD[d.bound], d.limit == null ? 'limit unknown' : null].filter(Boolean).join(', ');
     if (d.units == null) return `${d.name} ?${why ? ' ' + why : ''}`;
-    if (d.units === 0) return `${d.name} 0u ${why}${shareCell(d.dayShare)}`;
-    return `${d.name} ${d.units.toLocaleString('en-US')}u ${fmtP(d.gp)}${d.windows ? ` x${d.windows}w` : ''} ${why}${shareCell(d.dayShare)}`;
+    if (d.units === 0) return `${d.name} 0u ${why}${dayShareText(d.dayShare)}`;
+    return `${d.name} ${d.units.toLocaleString('en-US')}u ${fmtP(d.gp)}${d.windows ? ` x${d.windows}w` : ''} ${why}${dayShareText(d.dayShare)}`;
   };
   return `size per 4h window (buy limit left or whole-pool ${placeholderCapital ? 'PLACEHOLDER ' : ''}capital; xNw = windows to fill the 2-day deploy column; % of 24h vol = units ÷ both sides' 24h volume, lower fills faster, an ordering not a time): ${digestRows.map(cell).join(' | ')}`;
 }

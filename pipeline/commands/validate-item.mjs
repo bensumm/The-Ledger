@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @does Deep validation of one pick: bid/ask rungs over rolling 24h blocks, time to fill, size frontier, verdict in words
+// @does Deep validation of one pick: bid/ask rungs over rolling 24h blocks, size frontier (price for size, no fill time), verdict in words
 // @ask "validate X", "check X like we did sweets" => "<item>" [--bid B] [--ask A] [--size S]
 // @read inform-only
 import { pathToFileURL } from 'node:url';
@@ -10,9 +10,10 @@ import { open as openArchive } from '../lib/market/archive.mjs';
 import { archiveSeries, history1h } from '../lib/market/archive-series.mjs';
 import { fieldsFrom, judge, RULES, WARN_RULES, SHOWN, runTrio, readLog, readPrintBook, askAbovePeakLevel, askNeverReached, noMarginAfterTax, BASE_LOOKBACK_DAYS } from './verify-pick.mjs';
 import { windowStats, floorCeilingTrack, reachMarginTrigger } from '../../js/windowread.mjs';
-import { breakEven, isBigTicketUnit, grossFromNet, QUICK_FRESH_MIN } from '../../js/quotecore.js';
+import { dayShareText } from '../lib/render/digest-extras.mjs';
+import { breakEven, isBigTicketUnit, grossFromNet } from '../../js/quotecore.js';
 import { netMargin, isBond } from '../../js/money-math.js';
-import { BLOCKS, FILL_K, TTF_CAP_H, rollingBlocks, unitsAt, kOfN, timeToFill, sizeLevel, frontier, px, vol, beyond, mergeM5, ownFillDeltas, subtractOwn } from '../lib/market/levelvol.mjs';
+import { BLOCKS, FILL_K, rollingBlocks, unitsAt, kOfN, sizeLevel, frontier, px, vol, beyond, mergeM5, ownFillDeltas, subtractOwn } from '../lib/market/levelvol.mjs';
 import { askFrontierNote } from '../lib/render/emit.mjs';
 import { readOpenPositions } from '../lib/reconstruct/positions.mjs';
 import { REPO_DIR } from '../lib/paths.mjs';
@@ -25,16 +26,6 @@ const fin = Number.isFinite;
 const fmt = n => fin(n) ? Math.round(n).toLocaleString('en-US') : '—';
 const signed = n => fin(n) ? (n < 0 ? '−' : '+') + fmt(Math.abs(n)) : '—';
 const kfmt = n => !fin(n) ? '—' : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'm' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : fmt(n);
-const hrs = h => h == null ? '—' : h === Infinity ? `>${TTF_CAP_H}` : h.toFixed(1);
-const ttfh = t => t?.instant ? 'instant' : hrs(t?.median);
-// A level at or through a fresh live print fills on placement: instant, outside the replay. Entry legs only: an exit
-// placed after the entry fills meets a later market.
-export const INSTANT = { median: 0, within4: 1, within24: 1, instant: true };
-export function throughLive(side, L, latest, nowSec = Date.now() / 1000) {
-  const [p, t] = side === 'bid' ? [latest?.high, latest?.highTime] : [latest?.low, latest?.lowTime];
-  return fin(p) && fin(t) && nowSec - t <= QUICK_FRESH_MIN * 60 && (side === 'bid' ? L >= p : L <= p);
-}
-
 export function rungLevels(blocks) {
   const n = blocks.length, q = f => Math.ceil(f * n), recent = blocks.slice(0, RECENT);
   return {
@@ -43,19 +34,6 @@ export function rungLevels(blocks) {
   };
 }
 
-
-// Speed vs margin: each level's fill-time distribution once (ttf(side, L)), combined per pair with net > 0.
-export function speedGrid(bids, asks, ttf, size) {
-  const rows = [];
-  for (const b of bids) for (const a of asks) {
-    const net = netMargin(b, a), tb = ttf('bid', b), ta = ttf('ask', a);
-    if (!(net > 0) || !tb || !ta) continue;
-    const trip = tb.median + ta.median;
-    rows.push({ bid: b, ask: a, net, tb, ta, trip, both: tb.within24 * ta.within24, gpFlip: net * size, gpHour: fin(trip) && trip > 0 ? net * size / trip : null });
-  }
-  const best = k => rows.reduce((m, r) => fin(r[k]) && (!m || r[k] > m[k]) ? r : m, null);
-  return { rows, bestHour: best('gpHour'), bestFlip: best('gpFlip') };
-}
 
 // A warned PASS whose ask sits above the peak window's level shows the status re-verified at that level.
 export function honestStatus(main, atPeak) {
@@ -148,24 +126,18 @@ async function main() {
   const out = [`## ${r.name} — validate ${fmt(bid)} → ${fmt(ask)} · size ${fmt(S)} · BE ${fmt(breakEven(bid))} · limit ${fmt(limitN)}${fin(limit?.remaining) ? ` (${fmt(limit.remaining)} left)` : ''}`,
     `live ${fmt(latest?.low)} / ${fmt(latest?.high)} · ${BLOCKS} rolling 24h blocks ending ${now.toTimeString().slice(0, 5)} local (5m archive + live 5m)`, ...notes.map(n => `chose: ${n}`)];
 
-  const memo = new Map(), ttfAt = (side, L, size = S, entry = true) => {
-    const now0 = entry && throughLive(side, L, latest), k = `${side}|${L}|${size}|${now0}`;
-    if (!memo.has(k)) memo.set(k, now0 ? INSTANT : timeToFill(m5, { side, level: L, size, endSec }));
-    return memo.get(k);
-  };
   const block = (side, L) => {
     const u = blocks.map(b => unitsAt(b.rows, side, L));
     return { hit: raw.filter(b => b.rows.some(x => vol(x, side) > 0 && beyond(px(x, side), side, L))).length,
       recent: raw.slice(0, RECENT).filter(b => b.rows.some(x => vol(x, side) > 0 && beyond(px(x, side), side, L))).length,
-      units: `${kfmt(median(u))} med · ≥S ${u.filter(x => x >= S).length}/${BLOCKS}`, ttf: ttfAt(side, L, S, side === 'bid') };
+      units: `${kfmt(median(u))} med · ≥S ${u.filter(x => x >= S).length}/${BLOCKS}` };
   };
-  const pct = x => fin(x) ? Math.round(x * 100) + '%' : '—';
   const dedupe = rows => rows.filter(([, L], i) => fin(L) && rows.findIndex(([, M]) => M === L) === i).map(([, L]) => [rows.filter(([, M]) => M === L).map(x => x[0]).join(' = '), L]);
 
   out.push('', `### BID rungs (fill ${fmt(S)})`);
   const bidRows = dedupe([['your bid', bid], ['dip floor (~50% blocks)', lv.bid.q50],['~75% blocks', lv.bid.q75], ['every block', lv.bid.everyDay]]);
-  out.push(mdTable(['Rung', 'Bid', `Touched /${BLOCKS}`, `Recent /${RECENT}`, 'Units ≤ bid per 24h', 'Med h to fill', '≤4h', '≤24h'],
-    bidRows.map(([k, L]) => { const x = block('bid', L); return [k, fmt(L), x.hit, x.recent, x.units, ttfh(x.ttf), pct(x.ttf?.within4), pct(x.ttf?.within24)]; })));
+  out.push(mdTable(['Rung', 'Bid', `Touched /${BLOCKS}`, `Recent /${RECENT}`, 'Units ≤ bid per 24h'],
+    bidRows.map(([k, L]) => { const x = block('bid', L); return [k, fmt(L), x.hit, x.recent, x.units]; })));
 
   const pace = rm => { const p = rm?.pace; return !p ? '—' : p.stale ? `stale ${Math.ceil(p.ageMin ?? 0)}m` : `${p.onPace ? 'on' : 'OFF'} (${fmt(p.liveNow)} vs ${fmt(p.medianAtHour)})`; };
   const dayRules = f => {
@@ -175,41 +147,28 @@ async function main() {
   };
   const askRows = dedupe([['your ask', ask], ['peak-window level', peakLevel], ['every block', lv.ask.everyDay], ['~75% blocks', lv.ask.q75], ['~50% blocks', lv.ask.q50], [`recent ${RECENT} ~50%`, lv.ask.recent50]]);
   out.push('', `### ASK rungs (clear ${fmt(S)}, net from bid ${fmt(bid)})`);
-  out.push(mdTable(['Rung', 'Ask', `Reached /${BLOCKS}`, `Recent /${RECENT}`, 'Units ≥ ask per 24h', 'Med h to clear', 'Net/u', 'Pace*', 'Cushion*', 'Verify*'],
+  out.push(mdTable(['Rung', 'Ask', `Reached /${BLOCKS}`, `Recent /${RECENT}`, 'Units ≥ ask per 24h', 'Net/u', 'Pace*', 'Cushion*', 'Verify*'],
     askRows.map(([k, A]) => {
       const x = block('ask', A), v = A === ask ? main : atPeak && A === peakLevel ? atPeak : null, f = v?.f ?? fieldsAt(A);
       const status = v ? `full: ${tagOf(v.j.status)}${v.j.warns.length ? ' (warn)' : ''}${v === main && honest.reverified ? ` → at peak ${fmt(honest.peakAsk)}: ${tagOf(honest.status)}` : ''}` : dayRules(f);
-      return [k, fmt(A), x.hit, x.recent, x.units, ttfh(x.ttf), signed(netMargin(bid, A)), pace(f.day?.ask?.rm), `${f.day?.ask?.rm?.trend ?? '—'} ${signed(f.day?.ask?.rm?.cushionNow)}`, status];
+      return [k, fmt(A), x.hit, x.recent, x.units, signed(netMargin(bid, A)), pace(f.day?.ask?.rm), `${f.day?.ask?.rm?.trend ?? '—'} ${signed(f.day?.ask?.rm?.cushionNow)}`, status];
     })));
   out.push(`full verify (read-window-range trio): your pair${atPeak ? ` and the peak-level pair ${fmt(bid)}→${fmt(peakLevel)}` : ''}; other rows: day-level reads only. * = verify-pick's local-day reads (14 calendar days), not the rolling blocks.`);
   const heldQty = heldQtyOf(id);
   if (heldQty) { const fa = askFrontierNote({ archive, live5m: m5live, events: ownEv, itemId: id, qty: heldQty, ask, nowMs: +now }); if (fa) out.push(`held ×${fmt(heldQty)}: ${fa}`); }
 
   out.push('', `### SIZE frontier (fill today and on ≥${FILL_K}/${BLOCKS} blocks, both legs)`);
-  const leg = (side, L, size) => ttfAt(side, L, size, side === 'bid'), legH = (side, L, size) => leg(side, L, size)?.median;
-  const gph = (net, units, h) => fin(net) && fin(h) && h > 0 ? signed(net * units / h) : '—';
+  const vol24 = blocks[0].rows.reduce((t, x) => t + (x.lowPriceVolume || 0) + (x.highPriceVolume || 0), 0);
   const left = fin(limit?.remaining) ? limit.remaining : limitN;
-  out.push(mdTable(['Size', 'Size with price: bid → ask', 'Net/u', 'gp/flip', 'Fill+clear h', 'P(both ≤24h)', 'gp/h', 'Size with time: 2 laps of half', 'Limit'],
+  out.push(mdTable(['Size', 'Size with price: bid → ask', 'Net/u', 'gp/flip', 'Share of 24h vol', 'Limit'],
     sizes.map(s => {
-      const fr = frontier(blocks, s), ok = fin(fr.net), tb = ok ? leg('bid', fr.bid, s) : null, ta = ok ? leg('ask', fr.ask, s) : null;
-      const h = tb && ta ? tb.median + ta.median : null;
-      const hs = Math.ceil(s / 2), half = s >= 2 ? frontier(blocks, hs) : null;
-      const hh = half && fin(half.net) ? 2 * (legH('bid', half.bid, hs) + legH('ask', half.ask, hs)) : null;
-      const time = half && fin(half.net) ? `2 × ${fmt(hs)} @ ${fmt(half.bid)} → ${fmt(half.ask)} = ${signed(half.net * hs * 2)} in ${hrs(hh)}h (${gph(half.net, hs * 2, hh)}/h)` : '—';
+      const fr = frontier(blocks, s), ok = fin(fr.net);
       return [fmt(s), fin(fr.bid) && fin(fr.ask) ? `${fmt(fr.bid)} → ${fmt(fr.ask)}` : '—', signed(fr.net), ok ? signed(fr.net * s) : '—',
-        hrs(h), tb && ta ? pct(tb.within24 * ta.within24) : '—', gph(fr.net, s, h), time,
+        vol24 > 0 ? dayShareText(s / vol24).replace(' of 24h vol', '').trim() : '—',
         !fin(limitN) ? 'limit unknown' : s > left ? `over ${fmt(left)} left of ${fmt(limitN)}` : 'ok'];
     })));
+  out.push('share of 24h vol = size ÷ both sides\' last-24h volume (own fills out): lower fills faster, an ordering not a time; the frontier answers price for size only.');
   if (big) out.push(`concentration: ${sizes.map(s => `${s}u = ${kfmt(bid * s)}`).join(', ')} on one item; a crash cannot be exited at size (information only, never caps size).`);
-
-  const live = latest?.low, bidGrid = [bid, ...(fin(live) && live > bid ? [1, 2, 3].map(k => Math.round(bid + (live - bid) * k / 3)) : []), frS.bid].filter(fin);
-  const rungAsks = [...new Set(askRows.map(([, A]) => A))].sort((a, b) => a - b);
-  const askGrid = [...new Set([rungAsks.filter(A => A < ask * 0.9975).at(-1), ask, rungAsks.find(A => A > ask * 1.0025), frS.ask].filter(fin))];
-  const sp = speedGrid([...new Set(bidGrid)], askGrid, (side, L) => leg(side, L, S), S);
-  out.push('', `### SPEED vs margin (${fmt(S)} per leg; bids step toward live ${fmt(live)}, asks = adjacent rungs; the size frontier pair included)`);
-  out.push(sp.rows.length ? mdTable(['Bid', 'Ask', 'Net/u', 'Bid med h (≤24h)', 'Ask med h (≤24h)', 'Round-trip h', 'P(both ≤24h)', 'gp/h', 'Best'],
-    sp.rows.map(x => [fmt(x.bid), fmt(x.ask), signed(x.net), `${ttfh(x.tb)} (${pct(x.tb.within24)})`, `${ttfh(x.ta)} (${pct(x.ta.within24)})`, hrs(x.trip), pct(x.both),
-      fin(x.gpHour) ? fmt(x.gpHour) : '—', [x === sp.bestHour && 'gp/h', x === sp.bestFlip && 'gp/flip'].filter(Boolean).join(' + ')])) : 'no pair with net > 0');
 
   out.push('', '### Verdict');
   const w = verdictWords(main);
@@ -235,7 +194,7 @@ async function main() {
     const d = new Date(p.ts * 1000);
     out.push(`- ${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}: bought @ ${fmt(p.buy)} (the ask side) · sold @ ${fmt(p.sell)} gross${p.sellWorth != null ? ` (worth ${fmt(p.sellWorth)} + tax ${fmt(p.sell - p.sellWorth)})` : ''} (the top bid)`);
   }
-  out.push('', `(${((Date.now() - t0) / 1000).toFixed(1)}s · fills assume front of queue at your price, replayed from this time of day on each of ${BLOCKS} days; through a live print ≤${QUICK_FRESH_MIN}m old = instant (a round trip's exit leg always replays); own fills are out of units and fill times, kept in touches)`);
+  out.push('', `(${((Date.now() - t0) / 1000).toFixed(1)}s · the frontier assumes front of queue at your price; own fills are out of units, kept in touches)`);
   console.log(out.join('\n'));
 }
 
