@@ -1,8 +1,8 @@
 {
   "plans": 5,
   "docs": {
-    "CLAUDE.md": 18357,
-    "README.md": 76509,
+    "CLAUDE.md": 18445,
+    "README.md": 76893,
     "PLAN.md": 6064,
     "pipeline/MONITORING.md": 63939,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -171,6 +171,27 @@
       "from": 76269,
       "to": 76509,
       "reason": "SCP2 join-verify-outcomes registry + test entries (Ben approved 2026-12-04)",
+      "date": "2026-12-05"
+    },
+    {
+      "file": "README.md",
+      "from": 76509,
+      "to": 76716,
+      "reason": "reachfill.mjs entry (Ben approved 2026-12-04)",
+      "date": "2026-12-05"
+    },
+    {
+      "file": "CLAUDE.md",
+      "from": 18357,
+      "to": 18445,
+      "reason": "EPL2e join-trail-bid ask row (Ben approved 2026-12-04)",
+      "date": "2026-12-05"
+    },
+    {
+      "file": "README.md",
+      "from": 76716,
+      "to": 76893,
+      "reason": "EPL2e join-trail-bid registry + test entries (Ben approved 2026-12-04)",
       "date": "2026-12-05"
     }
   ]

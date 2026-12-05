@@ -8,6 +8,21 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-04 — EPL2e scorer `join-trail-bid.mjs`, frozen blind (no APP_VERSION bump: pipeline-only)
+
+The registered test of a bid at the trailing-24h low against EPL2's band bid, on items under 1m (Ben's ruling; the
+dip-ahead variant and big tickets print beside it). EPL2's frame (levels, shared ask, bail, falling exclusion) with its own universe (adds ≥1m items
+with ≥100m gp/day of flow), scored under EPL2f reach with strict and EF1 bounds, in two halves. Built and self-tested
+on synthetic data only; it runs once 20 origin days are covered (provisional `join-trail-bid`).
+
+## 2026-12-04 — `reachfill.mjs`: the EPL2f reach model (no APP_VERSION bump: pipeline-only)
+
+An hour's chance of reaching a level comes from the item's own trailing-72h 5m excursions, shrunk to the EPL2d cell
+with weight 12; a rest's chance is the max over its hours. It was confirmed on 150 never-traded items before it was
+built; the module's per-hour reach equals that test's formula on every row of a re-drawn sample. No conversion step: on Ben's offers
+resting 1h or more, reach used as the fill probability had the lowest Brier in each split (clearing max-hour in one of
+three; worse on band buys); on sub-hour rests it over-predicts (about 40% vs 27%). EPL2e (24h rests) is its first consumer (provisional `reachfill`).
+
 ## 2026-12-04 — SCP2 scorer `join-verify-outcomes.mjs`, frozen blind (no APP_VERSION bump: pipeline-only)
 
 The registered test for PLAN-SCAN-PRECISION: it scores verify-pick's logged verdicts against what each pick then did

@@ -146,5 +146,21 @@
     "files": [
       "pipeline/commands/join-verify-outcomes.mjs"
     ]
+  },
+  {
+    "id": "reachfill",
+    "decideBy": "2027-02-28",
+    "passTest": "EPL2e (PLAN-ENTRY-PLACEMENT) freezes with reachfill.mjs as its fill model and runs; its fill-rate table on Ben's offers keeps reach at or under max-hour's Brier. Not used by a frozen study by the date: delete the module",
+    "files": [
+      "pipeline/lib/market/reachfill.mjs"
+    ]
+  },
+  {
+    "id": "join-trail-bid",
+    "decideBy": "2027-02-28",
+    "passTest": "EPL2e (join-trail-bid.mjs) runs from a worktree at its FROZEN-AT once 20 origin days are covered (archive end about 2026-12-25); WIN reopens EPL3, NULL deletes bid-trail-premium, FILL-FRAGILE leaves it to its decide-by",
+    "files": [
+      "pipeline/commands/join-trail-bid.mjs"
+    ]
   }
 ]

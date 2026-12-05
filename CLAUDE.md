@@ -87,6 +87,7 @@ import `js/quotecore.js`, so their numbers match the app's.
 | "which reach basis is right?", "is the sell-unreliable tag any good?" | `join-reach-basis.mjs [--horizon H] [--item "<item>"]` — settled for neither basis; quote the cost-regime map and r*, never the accuracy number |
 | "which exit estimator is best?", "score the reachability head-to-head" | `join-reach-outcomes.mjs --horizon H [--item "<item>"]` — describes, never ranks: use the MATCHED tables, name the horizon, retire nothing on it |
 | "run the EPL2c test" | `join-reverse-placement.mjs [--json path]` — powered from 2027-02 |
+| "run the EPL2e test" | `join-trail-bid.mjs [--json path]` — read the verdict line |
 | "do verify-pick's warnings mean anything?", "score the verify rows", "run the SCP2 test" | `join-verify-outcomes.mjs [--json path]` |
 | "how's X?", "quote X", "what's X doing?", "check X and Y" | `quote-items.mjs "<item>" [...]` |
 | "show my open lots", "last closed flips", "what did I do with X?", "lots of X" | `read-book.mjs --lots [N] [--item "<item or id>"]` — offline after the local sync: lots only, no live fetch; times are local |

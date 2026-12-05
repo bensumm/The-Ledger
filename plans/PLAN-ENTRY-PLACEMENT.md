@@ -182,6 +182,17 @@ A read-only `pipeline/commands/join-entry-placement.mjs` on the EPL2a harness ov
 
 ### EPL2e — a shallow bid at a rolling low, conditioned on the dip ahead (Ben 2026-12-04; frozen before it runs)
 
+**Status: BUILT 2026-12-04** as `pipeline/commands/join-trail-bid.mjs`, frozen at its `FROZEN-AT`. Its header holds
+the rule as fixed at freeze:
+- Primary amended by Ben (2026-12-04, before the freeze): trail24 − control with no dip condition, items under 1m.
+  The plan's trail24-ahead primary held a reliable profile on 1.7% of setups (pre-window inputs), so it was moved to a
+  secondary line. ≥1m items are their own cell and stay out of the primary.
+- EPL2f confirmed, so reach is the primary fill model (Ben 2026-12-04).
+- Decision hours 01/07/13/19 local, every day from 2026-12-03.
+- The ≥1m universe floor is 100m gp/day of low-side flow.
+- A setup is "ahead" when a dip hour is at or after the decision hour and the profile is reliable.
+- A FILL-FRAGILE half blocks a win.
+
 The "shallow-deep bid" EPL2's result names as the next candidate. Registered on the EPL2a harness (`scorePaired`),
 archive data strictly after 2026-12-02 only (EPL2's data is spent), EPL2's exit, bail and statistic, with the
 fill model below.
@@ -234,7 +245,8 @@ fill model below.
   escrows its gp, unfilled or not), and a per-setup result is never read without the per-fill gap beside it.
   Script: `C:\dev\coffer-reports\2026-12-04-trailbid\` (local, outside the repo).
 - **Not a band-hours sweep:** `--band-hours` widens both edges of the band and moves the ask too. Only the bid moves.
-- **Power:** the 20-day post-era floor puts the earliest run at an archive end ≥ 2026-12-23; the script prints
+- **Power:** 20 origin days from 2026-12-03, each with its 13:00 window's 48h covered, put the earliest run at an
+  archive end around 2026-12-25; the script prints
   its own power and refuses under the floor.
 - **Win** → EPL3 reopens for the bid convention (with the `fadingBidAboveTodaysLow` conflict it already names).
   **Null** → EPL1-R's WARN is deleted with the result, and the 2h band bid stands.
@@ -269,10 +281,14 @@ reach source scored Brier .127 against the cell's .157. ΔBrier was −.029, int
 25.5% predicted, 24.6% real; the cell predicted 28.4%. Reported only: reach × max beat cell × max at every rest length
 from 1h to 24h, and independence lost from 3h on. Output: `reach\confirm-result.txt` in the scratch folder.
 
-**Build after confirmation.**
-- `pipeline/lib/market/reachfill.mjs` (pure): item-local excursions, per-hour reach, exposure reach (the max), and the
-  conversion step once its form is measured.
-- The conversion form is chosen post-hoc on Ben's offers and labelled as such. EPL2e keeps strict and EF1 as its bounds.
+**Built 2026-12-04.**
+- `pipeline/lib/market/reachfill.mjs` (pure): item-local excursions, per-hour reach, exposure reach (the max).
+  Its per-hour reach equals the confirmation's formula on every row of a re-drawn sample (the universe had grown by
+  one item, so the sample differs; `reach\parity.txt` in the scratch folder).
+- Conversion: none, chosen post-hoc on Ben's offers (refit on the backfilled 5m). On rests of 1h or more, reach used
+  as the fill probability had the lowest Brier in each of three splits, near calibrated (39–44% predicted vs 33–42%
+  real); its edge over max-hour cleared zero in one split, and it was worse on band buys in two. On sub-hour rests it
+  over-predicts (39–42% vs 26–27%); a soft form with a conversion rate did better in two splits and is not built. EPL2e's 24h rests are in the 1h-plus regime; it keeps strict and EF1 as bounds.
 - `expectedfill.mjs` and `fillmodel.mjs` stay byte-identical: frozen EPL2b imports them, and
   `pipeline/.cache/fill-model.json` is never rewritten (its sha256 is frozen into EPL2b).
 
