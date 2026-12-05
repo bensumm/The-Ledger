@@ -164,6 +164,14 @@
     ]
   },
   {
+    "id": "frontier-cushion",
+    "decideBy": "2027-02-28",
+    "passTest": "the no-cushion default (frontier at 1x the size): re-score SZF5's SHARE on offers placed after 2026-12-05 with coverage at 1x and 3x qty (post-hoc, buildRows on qty x m); offers covered at 1x but not at 3x must complete within 2h at least 15 points above uncovered offers, on >= 30 such offers; under that, frontier needs m = 3 (validate-item and the trail); too few offers, Ben decides",
+    "files": [
+      "pipeline/lib/market/levelvol.mjs"
+    ]
+  },
+  {
     "id": "size-day-share",
     "decideBy": "2027-01-31",
     "passTest": "re-score qty / 24h volume (SZF5's knee) on offers placed after 2026-12-05 only, a post-hoc join-frontier-outcomes run: Harrell's C >= 0.60 on >= 30 offers keeps the scan's % of 24h vol cell; under it deletes dayShare and vol24Of; too few offers, Ben decides",

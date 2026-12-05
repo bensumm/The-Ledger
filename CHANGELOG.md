@@ -8,6 +8,13 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-05 — the frontier's cushion gets a tripwire
+
+Post-hoc re-score of SZF5's offers with the frontier built at 2× and 3× the offer size (decides nothing): within-2h
+completion 67% of 604 covered at 3×, 13% of 15 covered at 2× but not 3×, 46% of 35 covered at 1× but not 2×, 45% of 381
+uncovered. The 1×-only group (26 items) fills like uncovered, a lean toward a cushion on too few offers to act on.
+Provisional `frontier-cushion` re-scores it on offers placed after 2026-12-05. Pipeline-only: no APP_VERSION bump.
+
 ## 2026-12-05 — review fixes after SZF5
 
 validate-item's ASK rungs never print "instant": they are a round trip's exit leg, so they replay (an ask under a fresh
