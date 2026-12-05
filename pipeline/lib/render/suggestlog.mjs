@@ -145,7 +145,7 @@
  * built by its verifyEntry: { ts, script, mode (niche), params:{scan, warnRules (the rules that only warned then)}, itemId, bid, ask, be, net, maxBuy, status
  * ('PASS'|'FAIL'|'UNKNOWN'), warned, rules:{<rule name>: 'ok'|'fail'|'warn'|'unknown'} (warn = a WARN_RULES rule
  * failed), live:{low,high,lowAgeMin,highAgeMin}, todayLow, day/peak legs {hit,n,recentHit,recentDays,stale,trend,
- * cushionNow,paceLive,paceMedian}, peak:{resolved,window,level,gap,rarelyPrints}, fold:{estSell,listAt}, limitLeft, trail24,
+ * cushionNow,paceLive,paceMedian}, peak:{resolved,window,level,gap,rarelyPrints}, fold:{estSell,listAt}, limitLeft, trail24, trailBid,
  * decay:{fracs,decaying} (askReachDecay at the ask), fade:{trigger,hours} (fadeEntryRead), ownOffers? }. ownOffers
  * is every resting own offer on the item in the LOCAL RuneLite log ([] = none there, so a phone or restart-blind
  * offer is missed; absent = log unreadable). ownPrint? (BT22): {bid, ask}, each null or {price, resting, fillBacked}.

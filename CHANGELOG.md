@@ -8,6 +8,15 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-04 — trail24 bid sized to real volume (no APP_VERSION bump: pipeline-only)
+
+Bug fix to the trail24 display and the `--scan` side-by-side: the cheapest hour's average often carried a sliver of
+the order (churn) or one seller's dump (Armadyl crossbow: 22 of 23 units in one hour), so the trail column promised gp
+the market would not give. The trail bid is now lifted (never deepened, capped at the band bid) to the lowest 5m level
+where 24h volume at or under it, after dropping the heaviest hour, covers 3× the order (scan units, or limit left on a
+single verify). Own buy fills (per 5m bucket, from the exchange log or fills.json) are subtracted from the cover. Lines read
+`lifted X`, `lifted to the band bid`, `above the band bid` or `thin: 24h covers A of B`; the verify row logs `trailBid`. trail24 itself (EPL2e's arm) is unchanged.
+
 ## 2026-12-04 — verify-pick prints the trailing-24h bid beside the band bid (no APP_VERSION bump: pipeline-only)
 
 Every verify line now carries `trail24 X→Y ±net`: the min avgLow of the 24 completed hours before now (EPL2e's trail24

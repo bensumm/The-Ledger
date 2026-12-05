@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { trailLow24, bidOrders, parsePick, judge, formatLine, formatWhy, fieldsFrom, RULES, noLivePrint, askNeverReached, staleLivePrint, sellEarlyTrigger, bidPullingAway, foldUnderBreakEven,
+import { trailLow24, trailSized, ownBuyDeltas, TRAIL_COVER_K, bidOrders, parsePick, judge, formatLine, formatWhy, fieldsFrom, RULES, noLivePrint, askNeverReached, staleLivePrint, sellEarlyTrigger, bidPullingAway, foldUnderBreakEven,
   fadingBidAboveTodaysLow, askRarelyReached, noMarginAfterTax, bidAboveMaxBuy, askAbovePeakLevel, staleReach, bidNotTouched, buyLimitSpent, peakWindowMissing, bondFee, noListedLimit, trioArgs, nicheUnfolded, WARN_RULES, dumpRefusal, scanCandidates, scanReport, mapLimit, verifyEntry, ownOffersOn } from '../commands/verify-pick.mjs';
 import { breakEven, maxBuyForExit, QUICK_FRESH_MIN } from '../../js/quotecore.js';
 import { netMargin } from '../../js/money-math.js';
@@ -274,15 +274,60 @@ ok('trail24: the min avgLow of the 24 completed hours before now, printed beside
   assert.equal(trailLow24(ser, now), 980, 'the hour 25h back and the forming hour are outside; a null low is skipped');
   assert.equal(trailLow24([], now), null);
   const line = formatLine({ name: 'x', bid: 1000, ask: 1100, net: 78, be: 1021, trail24: 980 }, judge({ name: 'x', bid: 1000, ask: 1100 }));
-  assert.ok(line.includes(`trail24 980→1,100 +${netMargin(980, 1100)} ·`), line);
+  assert.ok(line.includes('trail24 980 (unsized: no 5m data or limit) ·'), line);
+  const sized = f => formatLine({ name: 'x', bid: 1000, ask: 1100, trail24: 980, trailSized: f }, judge({ name: 'x', bid: 1000, ask: 1100 }));
+  assert.ok(sized({ bid: 980, lifted: false }).includes(`trail24 980→1,100 +${netMargin(980, 1100)} ·`));
+  assert.ok(sized({ bid: 990, lifted: true }).includes(`trail24 980 lifted 990→1,100 +${netMargin(990, 1100)} ·`));
+  assert.ok(sized({ bid: null, covered: 40, need: 300 }).includes('trail24 980 thin: 24h covers 40 of 300 ·'));
+  assert.ok(sized({ bid: 1000, lifted: true, atBand: true }).includes('trail24 980 lifted to the band bid ·'));
+  assert.ok(sized({ bid: 1000, atBand: true, above: true }).includes('trail24 980 above the band bid ·'));
+  const m5 = [0, 1, 2, 3].map(h => ({ timestamp: Math.floor(Date.UTC(2026, 11, 5, 12) / 1000) - (h + 2) * 3600, avgLowPrice: 1010 + h, lowPriceVolume: 10 }));
+  const ser1 = [{ timestamp: Math.floor(Date.UTC(2026, 11, 5, 11) / 1000), avgLowPrice: 980 }];
+  const fx = fieldsFrom({ itemId: 1, name: 'x', bid: 1000, ask: 1100, series: ser1, m5, trailSize: 10, now: new Date(Date.UTC(2026, 11, 5, 12, 30)) });
+  assert.deepEqual([fx.trailSized.bid, fx.trailSized.atBand, fx.trailSized.above], [1000, true, false], 'a covered level above the band bid is capped at it');
+  const hi = fieldsFrom({ itemId: 1, name: 'x', bid: 970, ask: 1100, series: ser1, m5, trailSize: 1, now: new Date(Date.UTC(2026, 11, 5, 12, 30)) });
+  assert.deepEqual([hi.trailSized.bid, hi.trailSized.above], [970, true], 'trail24 over the band bid reads above it, not lifted');
   assert.ok(!formatLine({ name: 'x', bid: 1, ask: 2 }, judge({ name: 'x', bid: 1, ask: 2 })).includes('trail24'), 'no series → no token');
 });
 ok('bidOrders: the top by gp/window at each bid, side by side, tagged with status', () => {
-  const r = (name, net, trail24, units, status = 'PASS') => ({ row: { units }, f: { name, net, ask: 1100, trail24 }, j: { status } });
+  const r = (name, net, trail24, units, status = 'PASS', lifted = false) => ({ row: { units }, f: { name, net, ask: 1100, trail24, trailSized: trail24 == null ? null : { bid: trail24, lifted } }, j: { status } });
   const lines = bidOrders([r('A', 50, 1060, 100), r('B', 40, 900, 100, 'FAIL'), r('C', 60, null, 10), r('D', 99, 900, null)]);
   assert.equal(lines.length, 4);
   assert.ok(lines[1].startsWith('  1. A +5,000 (PASS) | B +') && lines[1].includes('(NOT NOW)'), lines[1]);
   assert.ok(lines[3].startsWith('  3. C +600 (PASS) | ') && lines[3].endsWith('| '), 'no trail24 → absent from the trail column; no units → absent from both');
   assert.deepEqual(bidOrders([r('D', 99, 900, null)]), []);
+  assert.ok(bidOrders([r('A', 50, 1060, 100, 'PASS', true)])[1].endsWith(`| A +${(netMargin(1060, 1100) * 100).toLocaleString('en-US')} @1,060↑ (PASS)`), 'a lifted trail bid shows the price used');
+  const thin = { row: { units: 100 }, f: { name: 'T', net: 50, ask: 1100, trail24: 900, trailSized: { bid: null } }, j: { status: 'PASS' } };
+  assert.ok(bidOrders([thin])[1].endsWith('| '), 'a thin trail level leaves the trail column');
+});
+ok('trailSized: lift-only to where 24h 5m volume less its heaviest hour covers k × size', () => {
+  const end = 1_800_000_000 - (1_800_000_000 % 3600), b = (hAgo, px, v, m = 0) => ({ timestamp: end - hAgo * 3600 + m * 300, avgLowPrice: px, lowPriceVolume: v });
+  const spread = [b(20, 100, 10), b(15, 101, 10), b(10, 102, 10), b(5, 103, 10), b(2, 104, 10)];
+  assert.equal(TRAIL_COVER_K, 3);
+  assert.deepEqual(trailSized(spread, { trail: 100, size: 10, endSec: end }), { bid: 103, lifted: true, covered: 30, need: 30 }, 'k × size, net of the heaviest hour');
+  assert.equal(trailSized(spread, { trail: 100, size: 10, endSec: end, k: 1 }).bid, 101, 'k = 1 needs one hour beyond the heaviest');
+  assert.equal(trailSized([...spread, b(1, 95, 500)], { trail: 100, size: 10, endSec: end }).bid, 102, 'a single dump hour carries no cover (counting it would pin the bid to the floor, 100)');
+  assert.equal(trailSized([b(20, 90, 50), b(10, 91, 50), b(5, 92, 50)], { trail: 100, size: 10, endSec: end }).bid, 100, 'never deepens under trail24');
+  const t = trailSized(spread, { trail: 100, size: 100, endSec: end });
+  assert.equal(t.bid, null); assert.equal(t.covered, 40); assert.equal(t.need, 300);
+  const cut = trailSized(spread, { trail: 100, size: 10, endSec: end - 6 * 3600 });
+  assert.equal(cut.bid, null, 'buckets at or after endSec are out'); assert.equal(cut.covered, 20);
+  assert.equal(trailSized([b(25, 50, 999), ...spread], { trail: 100, size: 10, endSec: end }).bid, 103, 'buckets older than 24h are out');
+  assert.equal(trailSized(spread, { trail: 100, size: null, endSec: end }), null);
+});
+ok('ownBuyDeltas: filled deltas per slot episode in 5m buckets; a re-placed offer restarts its count', () => {
+  const ev = [{ ts: 1000, slot: 1, type: 'buy', state: 'placed', itemId: 7, price: 50, filled: 0 }, { ts: 1100, slot: 1, type: 'buy', state: 'updated', itemId: 7, price: 50, filled: 40 },
+    { ts: 1400, slot: 1, type: 'buy', state: 'cancelled', itemId: 7, price: 50, filled: 60 }, { ts: 1500, slot: 1, type: 'buy', state: 'placed', itemId: 7, price: 50, filled: 0 },
+    { ts: 1600, slot: 1, type: 'buy', state: 'updated', itemId: 7, price: 50, filled: 25 }, { ts: 1600, slot: 2, type: 'sell', state: 'updated', itemId: 7, price: 60, filled: 99 },
+    { ts: 1600, slot: 3, type: 'buy', state: 'updated', itemId: 8, price: 60, filled: 99 }];
+  assert.deepEqual([...ownBuyDeltas(7, ev)], [[900, 40], [1200, 20], [1500, 25]]);
+  assert.equal(ownBuyDeltas(7, null).size, 0);
+});
+ok('trailSized: own fills come off the bucket they landed in, so they never count as cover', () => {
+  const end = 1_800_000_000 - (1_800_000_000 % 3600), b = (hAgo, px, v) => ({ timestamp: end - hAgo * 3600, avgLowPrice: px, lowPriceVolume: v });
+  const m5 = [b(20, 100, 10), b(15, 101, 10), b(10, 102, 10), b(5, 103, 10), b(2, 104, 10)];
+  assert.equal(trailSized(m5, { trail: 100, size: 10, endSec: end }).bid, 103);
+  assert.equal(trailSized(m5, { trail: 100, size: 10, endSec: end, own: new Map([[end - 15 * 3600, 10]]) }).bid, 104, 'an own fill removed from 101 pushes cover up a level');
+  assert.equal(trailSized(m5, { trail: 100, size: 10, endSec: end, own: new Map([[end - 15 * 3600, 999]]) }).bid, 104, 'never negative');
 });
 console.log(`verify-pick: ${pass} passed`);

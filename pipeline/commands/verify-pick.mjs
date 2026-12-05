@@ -192,7 +192,29 @@ export function trailLow24(series, now = new Date()) {
   for (const b of series || []) if (b.timestamp >= end - 24 * 3600 && b.timestamp < end && fin(b.avgLowPrice) && (low == null || b.avgLowPrice < low)) low = b.avgLowPrice;
   return low;
 }
-const trailToken = f => (fin(f.trail24) ? [`trail24 ${fmt(f.trail24)}→${fmt(f.ask)} ${signed(netMargin(f.trail24, f.ask))}`] : []);
+export const TRAIL_COVER_K = 3;
+// Lift-only: the lowest 5m level whose at-or-under volume, minus the heaviest hour's share, covers k × size; never under trail.
+export function trailSized(m5, { trail, size, endSec, k = TRAIL_COVER_K, own = null }) {
+  if (!fin(trail) || !fin(size) || size <= 0 || !m5?.length) return null;
+  const rows = m5.map(b => ({ ...b, lowPriceVolume: Math.max(0, (b.lowPriceVolume || 0) - (own?.get(b.timestamp) || 0)) }))
+    .filter(b => b.timestamp >= endSec - 86400 && b.timestamp < endSec && fin(b.avgLowPrice) && b.lowPriceVolume > 0).sort((a, b) => a.avgLowPrice - b.avgLowPrice);
+  const byHour = new Map();
+  let total = 0, covered = 0;
+  for (const b of rows) {
+    const h = Math.floor(b.timestamp / 3600);
+    byHour.set(h, (byHour.get(h) || 0) + b.lowPriceVolume); total += b.lowPriceVolume;
+    covered = total - Math.max(...byHour.values());
+    if (covered >= k * size) return { bid: Math.max(trail, b.avgLowPrice), lifted: b.avgLowPrice > trail, covered, need: k * size };
+  }
+  return { bid: null, lifted: false, covered, need: k * size };
+}
+const trailToken = f => {
+  if (!fin(f.trail24)) return [];
+  const s = f.trailSized, at = bid => `→${fmt(f.ask)} ${signed(netMargin(bid, f.ask))}`;
+  if (!s) return [`trail24 ${fmt(f.trail24)} (unsized: no 5m data or limit)`];
+  if (s.bid == null) return [`trail24 ${fmt(f.trail24)} thin: 24h covers ${fmt(s.covered)} of ${fmt(s.need)}`];
+  return [`trail24 ${fmt(f.trail24)}${s.atBand ? (s.above ? ' above the band bid' : ' lifted to the band bid') : s.lifted ? ` lifted ${fmt(s.bid)}` : ''}${s.atBand ? '' : at(s.bid)}`];
+};
 export function formatLine(f, j) {
   const left = fin(f.limit?.remaining) ? `${fmt(f.limit.remaining)} left` : 'limit left —';
   return [`${SHOWN[j.status] ?? j.status} ${f.name} ${fmt(f.bid)}→${fmt(f.ask)} ${signed(f.net)} BE ${fmt(f.be)}`, ...trailToken(f),
@@ -230,7 +252,7 @@ export function verifyEntry(f, j, { ownOffers = null } = {}) {
     peak: pk ? { resolved: !!pk.resolved, window: pk.resolved ? [pk.window.start, pk.window.end] : null, level: pk.level ?? null, gap: pk.gap ?? null,
       rarelyPrints: pk.rarelyPrints ?? null, bid: legRow(pk.bid), ask: legRow(pk.ask) } : null,
     fold: f.fold ? { estSell: f.fold.estSell ?? null, listAt: fin(f.fold.estSellForward) ? Math.round(f.fold.estSellForward) : null } : null,
-    limitLeft: f.limit?.remaining ?? null, trail24: f.trail24 ?? null,
+    limitLeft: f.limit?.remaining ?? null, trail24: f.trail24 ?? null, trailBid: f.trailSized?.bid ?? null,
     decay: f.decay ? { fracs: f.decay.perDay.map(d => fin(d.frac) ? Math.round(d.frac * 1000) / 1000 : null), decaying: f.decay.decaying } : null,
     fade: f.fade ? { trigger: f.fade.trigger, hours: f.fade.hours } : null,
     ...(ownOffers ? { ownOffers } : {}),
@@ -247,7 +269,20 @@ function logVerdicts(rows, params) {
 
 function readPrintBook() { const b = readOwnBook(REPO_DIR), live = readLiveBook(); return live ? { ...b, offers: live } : b; }
 
-export function fieldsFrom({ itemId = null, name, bid, ask, niche = null, trio, series, latest, limit, bond = false, deep = null, book = null, now = new Date() }) {
+const atBand = (s, bid, trail) => (s && fin(s.bid) && fin(bid) && s.bid >= bid ? { ...s, bid, atBand: true, above: trail > bid } : s);
+// Own buy fills per 5m bucket (filled deltas per slot episode), subtracted from market cover so they never count.
+export function ownBuyDeltas(itemId, events) {
+  const out = new Map(), last = new Map();
+  for (const e of (events || []).filter(x => x && x.itemId === itemId && x.type === 'buy').sort((a, b) => a.ts - b.ts)) {
+    const key = `${e.slot}|${e.price}`, p = last.get(e.slot), prev = p && p.key === key && e.state !== 'placed' ? p.filled : 0;
+    const d = (e.filled || 0) - prev, at = Math.floor(e.ts / 300) * 300;
+    if (d > 0) out.set(at, (out.get(at) || 0) + d);
+    last.set(e.slot, { key, filled: Math.max(prev, e.filled || 0) });
+  }
+  return out;
+}
+
+export function fieldsFrom({ itemId = null, name, bid, ask, niche = null, trio, series, m5 = null, trailSize = null, ownEvents = null, latest, limit, bond = false, deep = null, book = null, now = new Date() }) {
   const ageMin = t => fin(t) ? (now / 1000 - t) / 60 : null;
   const live = latest && { low: latest.low ?? null, high: latest.high ?? null, lowAgeMin: ageMin(latest.lowTime), highAgeMin: ageMin(latest.highTime) };
   const isStale = age => !(fin(age) && age <= QUICK_FRESH_MIN);
@@ -263,6 +298,7 @@ export function fieldsFrom({ itemId = null, name, bid, ask, niche = null, trio, 
   return {
     itemId, name, bid, ask, niche, bond, own: latest && book ? ownOfferPrint(itemId, { low: latest.low, high: latest.high }, book, +now) : null, base: isBigTicketUnit(bid) ? baseRange(deep, latest) : null, be: breakEven(bid), net: netMargin(bid, ask), maxBuy: trio?.exit?.maxBuy, live, fold: trio?.fold ?? null, limit, seriesCachedAgeMs: trio?.seriesCachedAgeMs ?? null,
     trail24: series?.length ? trailLow24(series, now) : null,
+    trailSized: series?.length ? atBand(trailSized(m5, { trail: trailLow24(series, now), size: trailSize ?? limit?.remaining, endSec: Math.floor(+now / 300000) * 300, own: ownBuyDeltas(itemId, ownEvents ?? book?.events) }), bid, trailLow24(series, now)) : null,
     track: st ? formatFloorCeiling(floorCeilingTrack(st.days, { forming: st.forming }), fmt) : null,
     day: st && { bid: dayLeg('bid', bid), ask: dayLeg('ask', ask), todayLow: st.forming?.low ?? null },
     peak: trio ? { resolved: trio.window?.resolvedFrom === 'peak', window: trio.window, level: pk?.level, gap: pk?.user?.gap ?? null, rarelyPrints: trio.exit?.rarelyPrints,
@@ -280,23 +316,23 @@ async function runTrio(id, p) {
 }
 
 // null (limit UNKNOWN) when no desktop log was read; regenerate() exits the process on a missing dir.
-function readBuys() {
-  if (!fs.existsSync(LOG_DIR)) return null;
+function readLog() {
+  if (!fs.existsSync(LOG_DIR)) return {};
   try {
     const r = regenerate({ write: false, warn: false });
-    return r.sources.length > (r.mobilePresent ? 1 : 0) ? buysByItem(r.merged) : null;
-  } catch { return null; }
+    return r.sources.length > (r.mobilePresent ? 1 : 0) ? { buys: buysByItem(r.merged), events: r.merged } : {};
+  } catch { return {}; }
 }
 
 function readArchive() { try { return openArchive(undefined, { readonly: true }); } catch { return null; } }
 
-async function checkPick(p, { map, buys, latest = fetchLatest, archive = null, book = null }) {
+async function checkPick(p, { map, buys, ownEvents = null, latest = fetchLatest, archive = null, book = null }) {
   const r = map?.resolve(p.item);
   if (!r) return { name: p.item + ' (not in the item mapping)', bid: p.bid, ask: p.ask, be: breakEven(p.bid), net: netMargin(p.bid, p.ask) };
   const or = v => v.catch(() => null);
-  const [live, series, trio] = await Promise.all([or(latest(r.id)), or(fetchTs(r.id, '1h')), or(runTrio(r.id, p))]);
+  const [live, series, m5, trio] = await Promise.all([or(latest(r.id)), or(fetchTs(r.id, '1h')), or(fetchTs(r.id, '5m')), or(runTrio(r.id, p))]);
   const deep = archive && isBigTicketUnit(p.bid) ? history1h(archive, r.id, series, { days: BASE_LOOKBACK_DAYS + 1 }) : null;
-  return fieldsFrom({ itemId: r.id, name: r.name, bid: p.bid, ask: p.ask, niche: p.niche, trio, series, latest: live, bond: isBond(r.id), deep, book,
+  return fieldsFrom({ itemId: r.id, name: r.name, bid: p.bid, ask: p.ask, niche: p.niche, trio, series, m5, trailSize: p.size ?? null, ownEvents, latest: live, bond: isBond(r.id), deep, book,
     limit: buys && limitWindow({ buys: buys.get(r.id) || [], limit: map.byId[r.id]?.limit ?? null }) });
 }
 
@@ -338,11 +374,11 @@ const leadingReason = f => ruleWords(RULES.find(r => !WARN_RULES.has(r) && r(f).
 export function bidOrders(results, k = 8) {
   const tag = j => SHOWN[j.status] ?? j.status, rows = results.filter(x => fin(x.row?.units) && x.row.units > 0);
   const by = gp => rows.map(x => ({ x, gp: gp(x) })).filter(r => fin(r.gp)).sort((a, b) => b.gp - a.gp).slice(0, k);
-  const band = by(({ f, row }) => f.net * row.units), trail = by(({ f, row }) => (fin(f.trail24) ? netMargin(f.trail24, f.ask) * row.units : null));
+  const band = by(({ f, row }) => f.net * row.units), trail = by(({ f, row }) => (fin(f.trailSized?.bid) ? netMargin(f.trailSized.bid, f.ask) * row.units : null));
   if (!band.length) return [];
-  const cell = r => (r ? `${r.x.f.name} ${signed(r.gp)} (${tag(r.x.j)})` : '');
-  return ['top by gp/window — band bid | trail24 bid (descriptive; the official order stays the band bid)',
-    ...Array.from({ length: Math.max(band.length, trail.length) }, (_, i) => `  ${i + 1}. ${cell(band[i])} | ${cell(trail[i])}`)];
+  const cell = (r, lift) => (r ? `${r.x.f.name} ${signed(r.gp)}${lift && r.x.f.trailSized.lifted ? ` @${fmt(r.x.f.trailSized.bid)}↑` : ''} (${tag(r.x.j)})` : '');
+  return [`top by gp/window — band bid | trail24 bid, lifted until 24h volume less its heaviest hour covers ${TRAIL_COVER_K}× the units (descriptive; the official order stays the band bid)`,
+    ...Array.from({ length: Math.max(band.length, trail.length) }, (_, i) => `  ${i + 1}. ${cell(band[i])} | ${cell(trail[i], true)}`)];
 }
 
 export function scanReport(results, { all = false, why = false } = {}) {
@@ -370,9 +406,10 @@ async function runScan(n, opts) {
   const skipped = [c.bonds && `${c.bonds} bond skipped`, c.unpriced && `${c.unpriced} unpriced skipped`].filter(Boolean).join(', ');
   console.log(`scan dump ${ageMin(payload.generatedAt)}m old: checking ${c.picks.length} (${c.digest} digest + churn + top ${Math.min(n, c.bandTotal)} of ${c.bandTotal} band)${skipped ? ', ' + skipped : ''}`);
   const [map, bulk] = await Promise.all([loadMapping().catch(() => null), jget(API + '/latest').then(j => j.data, () => null)]);
-  const ctx = { map, buys: readBuys(), latest: bulk ? async id => bulk[id] ?? null : fetchLatest, archive: readArchive(), book: readPrintBook() };
+  const log = readLog();
+  const ctx = { map, buys: log.buys ?? null, ownEvents: log.events ?? null, latest: bulk ? async id => bulk[id] ?? null : fetchLatest, archive: readArchive(), book: readPrintBook() };
   const results = await mapLimit(c.picks, SCAN_CONCURRENCY, async row => {
-    const f = await checkPick({ item: map ? String(row.itemId) : row.name, bid: row.bid, ask: row.ask, niche: row.mode }, ctx);
+    const f = await checkPick({ item: map ? String(row.itemId) : row.name, bid: row.bid, ask: row.ask, niche: row.mode, size: row.units }, ctx);
     return { row, f, j: judge(f) };
   });
   console.log(scanReport(results, opts).join('\n'));
@@ -394,10 +431,10 @@ async function main() {
   }
   const picks = args.filter(a => a !== '--why').map(a => a.startsWith('--') ? null : parsePick(a));
   if (!picks.length || picks.includes(null)) { console.error(USAGE); process.exit(1); }
-  const map = await loadMapping().catch(() => null), buys = readBuys(), archive = readArchive(), book = readPrintBook();
+  const map = await loadMapping().catch(() => null), log = readLog(), buys = log.buys ?? null, ownEvents = log.events ?? null, archive = readArchive(), book = readPrintBook();
   const results = [];
   for (const p of picks) {
-    const f = await checkPick(p, { map, buys, archive, book }), j = judge(f);
+    const f = await checkPick(p, { map, buys, ownEvents, archive, book }), j = judge(f);
     console.log(formatLine(f, j));
     if (why) console.log(formatWhy(f));
     results.push({ f, j });

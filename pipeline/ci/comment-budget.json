@@ -405,6 +405,16 @@
       "block": 40,
       "comments": 76
     },
+    "pipeline/commands/join-trail-bid.mjs": {
+      "dated": 2,
+      "block": 40,
+      "comments": 55
+    },
+    "pipeline/commands/join-verify-outcomes.mjs": {
+      "dated": 2,
+      "block": 40,
+      "comments": 88
+    },
     "pipeline/commands/join-window-clears.mjs": {
       "dated": 0,
       "block": 48,
@@ -498,7 +508,7 @@
     "pipeline/commands/verify-pick.mjs": {
       "dated": 2,
       "block": 40,
-      "comments": 17
+      "comments": 19
     },
     "pipeline/commands/watch-log.mjs": {
       "dated": 0,
@@ -659,6 +669,11 @@
       "dated": 0,
       "block": 47,
       "comments": 60
+    },
+    "pipeline/lib/market/reachfill.mjs": {
+      "dated": 0,
+      "block": 40,
+      "comments": 18
     },
     "pipeline/lib/market/warm-term-structure.mjs": {
       "dated": 2,
