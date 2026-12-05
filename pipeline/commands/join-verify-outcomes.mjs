@@ -3,7 +3,7 @@
 // @ask "do verify-pick's warnings mean anything?", "score the verify rows", "run the SCP2 test" => [--json path]
 /* join-verify-outcomes.mjs — SCP2 (plans/PLAN-SCAN-PRECISION.md), read-only over verify rows (suggestions.jsonl +
  * pipeline/suggestions-archive) and the 1h archive.
- * FROZEN-AT: <to be filled>. A real run refuses unless this file and DEPS match that commit. Run it from a worktree at
+ * FROZEN-AT: 2c8f032. A real run refuses unless this file and DEPS match that commit. Run it from a worktree at
  *   that commit with --db, --model, --ledger and --archive-dir pointing at the main checkout (the worktree's own
  *   ledger is stale). At the placeholder it runs only with --synthetic on a non-archive --db.
  * PRE-REGISTERED RULE (frozen blind: built and self-tested on synthetic data; no real row's outcome was computed):
