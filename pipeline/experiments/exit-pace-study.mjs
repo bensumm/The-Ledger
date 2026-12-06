@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* exit-pace-study.mjs — is a held ask "on pace" to clear, and does a missed ask carry? (2026-12-02)
  *
- * Companion report: EXIT-PACE-FINDINGS.md. Draft plan: plans/PLAN-EXIT-PACE.md. Removable per this
+ * Companion report: EXIT-PACE-FINDINGS.md. Plan: plans/PLAN-BIG-TICKET.md "Exit pace". Removable per this
  * directory's README: nothing imports it and it writes nothing the pipeline reads.
  *
  *   node pipeline/experiments/exit-pace-study.mjs --cross [--min-price 200000]

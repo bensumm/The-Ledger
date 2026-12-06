@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* pace-ledger-join.mjs — the offline half of PLAN-EXIT-PACE PX5: reads pipeline/.cache/pace-ledger.jsonl (written by
+/* pace-ledger-join.mjs — the offline half of PLAN-BIG-TICKET PX5: reads pipeline/.cache/pace-ledger.jsonl (written by
  * watch-positions.mjs through lib/timing/paceledger.mjs) and joins each logged ask to what followed in fills.json.
  * Removable per this directory's README: nothing imports it and it writes nothing the pipeline reads.
  *

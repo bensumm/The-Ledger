@@ -2,7 +2,7 @@
  * per pass to pipeline/.cache/pace-ledger.jsonl (gitignored, machine-local). Inputs only, logged before the outcome
  * exists, so it is a forward test by construction; k, bands, the read and the outcome (from fills.json) are computed
  * offline by pipeline/experiments/pace-ledger-join.mjs. Nothing is printed and a write failure never breaks a pass.
- * It stays until PLAN-BIG-TICKET BT20's `fresh-gap-scaled` entry decides, even if PX1 closes the exit-pace plan.
+ * It stays until PLAN-BIG-TICKET BT20's `fresh-gap-scaled` entry decides, even if PX1 closes the PX lane.
  *
  * Row: { ts (unix s), itemId, slot, ask, qty, filled, placedTs (ms, log), avgCost, be, live:{high,low,highAgeMin,
  * lowAgeMin}, askOverLive (ask − live high, gp), sides5m:{spanMin,hiPrints,loPrints} (the held 5m series' span and

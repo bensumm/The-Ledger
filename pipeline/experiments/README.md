@@ -483,13 +483,13 @@ RESULTS; inform-only, gates nothing.
   reject the wrong shapes? Run `node pipeline/experiments/reverse-gate-study.mjs [--json out.json]
   [--limit N] [--robust-forced]`. **INCONCLUSIVE**: the gate's premise that a rising shape keeps
   rising is false (rising reverts most), but changing the gate moves EV by about zero, so it stays.
-- `exit-pace-study.mjs` — post-hoc 2026-12-02 (draft `plans/PLAN-EXIT-PACE.md`): is a held ask on
+- `exit-pace-study.mjs` — post-hoc 2026-12-02 (`plans/PLAN-BIG-TICKET.md` "Exit pace"): is a held ask on
   pace today, and what does a missed fixed ask mean for the next 3 days? Run
   `node pipeline/experiments/exit-pace-study.mjs --cross` or `--item <id> --ask <gp> [--qty N] [--cost gp]`.
   A `TODAY` line says whether the ask already printed (then the read is spent and only `--qty` clearing
   remains); a checkpoint with fewer than 5 not-yet-reached days prints `n/a`, not a base.
   Numbers and corrections: `EXIT-PACE-FINDINGS.md`. Reach, not fill; gates nothing.
-- `pace-ledger-join.mjs` — PX5's offline half (`plans/PLAN-EXIT-PACE.md`): folds `pipeline/.cache/pace-ledger.jsonl`
+- `pace-ledger-join.mjs` — PX5's offline half (`plans/PLAN-BIG-TICKET.md` "Exit pace"): folds `pipeline/.cache/pace-ledger.jsonl`
   into ask episodes and joins each to its fills.json outcome (sold / cancelled / resting). Run
   `node pipeline/experiments/pace-ledger-join.mjs [--json]`. k, bands and the pace read are PX1/PX2's; gates nothing.
 - `own-offer-print-join.mjs` — PLAN-BIG-TICKET BT22's descriptive counter: joins logged watch/quote/screen rows

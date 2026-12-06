@@ -235,7 +235,7 @@
   {
     "id": "conversions",
     "decideBy": "2027-01-31",
-    "passTest": "a conversion placed after CNV2 lands, every leg filled, realised net > 0 after tax, by a recipe + time-window join over fills.json; otherwise delete read-conversion.mjs and conversion.mjs. On a pass, CNV4 (book linking: a `convert` manual line consuming the input lots at cost; FILLS-PIPELINE §5.1 and §10 and its own review first) may open; CNV3 (a recipe screen) opens only if a spread-only set shows a positive instant net in the archive. Plan text: git show 0b48c36:plans/PLAN-CONVERSIONS.md",
+    "passTest": "a conversion placed after CNV2 lands, every leg filled, realised net > 0 after tax, by a recipe + time-window join over fills.json; otherwise delete read-conversion.mjs and conversion.mjs. On a pass, CNV4 (book linking: a `convert` manual line consuming the input lots at cost; FILLS-PIPELINE §5.1 and §10 and its own review first) may open; CNV3 (a recipe screen) opens only if a spread-only set shows a positive instant net in the archive (first candidate: pieces to the Ancestral set, about +1.95m once). The CNV2 doc entries (a MARKET-ANALYSIS conversions section; GLOSSARY 'conversion', 'remaining-leg ceiling') land with a pass, not before. Plan text: git show 0b48c36:plans/PLAN-CONVERSIONS.md",
     "files": [
       "pipeline/commands/read-conversion.mjs",
       "pipeline/lib/market/conversion.mjs"

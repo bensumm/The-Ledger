@@ -503,7 +503,7 @@ PX2 module, its watch line and the provisional entry.
 `reachMargin` / `askExitRead` (`everyDay`, `q75`), `forecast.mjs` `whenSellable`, `watch-positions.mjs` line
 rendering and FADE, the `exit-pace-study.mjs` prototype. Ancestors: Option D in the folded reach-surface plan
 (`git show bdea911:plans/PLAN-REACH-SURFACE.md`, chunk 9, dropped untested) and LADDERED-STEPDOWN
-(`c33dd66`, dropped). This plan keys the hazard on the held ask, adds the live-mid band and the carry, and
+(`c33dd66`, dropped). PX keys the hazard on the held ask, adds the live-mid band and the carry, and
 leaves the surface alone.
 
 ### PX target architecture
