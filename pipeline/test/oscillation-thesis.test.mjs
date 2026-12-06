@@ -87,80 +87,18 @@ ok('a degraded projection ⇒ null note (honest degrade, never a fake note)', ()
   assert.equal(driftInformNote(FLIP_NICHES.band, { driftAdjustedPeak: null, naivePeak: 1000 }, {}), null, 'no peak ⇒ null note');
 });
 
-// ── 3. ALDARIUM regression pin: rising floor + fading ceiling prices the top LOWER (not bullish) ───
-ok('ALDARIUM: a RISING floor + a FADING ceiling drift-adjusts the top BELOW naive (delta < 0) — no thesis reads rising as good', () => {
+// ── 3. driftExitFrom carries no slope: a rising floor + fading ceiling leaves the top at the naive level ───
+ok('ALDARIUM shape: driftExitFrom returns the naive top at every hold horizon; the horizon is carried, not applied', () => {
   const prof = flatProf();
   const ctx = { liveLo: 1000, liveHi: 1010, now: new Date(2026, 0, 10, 12), phase: 'base', reliable: true };
   const naive = diurnalForecast(prof, ctx).forecast.nextPeak.level;
-  // floor RISES 100→120 while ceiling FADES 140→128 across 8 days (the Aldarium mirage: compressing-up).
-  const lows = [100, 103, 106, 109, 112, 115, 117, 120];
-  const his  = [140, 138, 136, 134, 132, 130, 129, 128];
-  const dae = driftExitFrom(prof, daysFrom(lows, his), ctx, { holdHorizonDays: 1.5 });
-  assert.ok(dae, 'a readable series + clean forecast ⇒ an exit projection');
-  assert.ok(dae.ceilingSlope < 0, `the ceiling slope is NEGATIVE despite the rising floor (got ${dae.ceilingSlope})`);
-  assert.ok(dae.floorSlope > 0, `the floor slope is POSITIVE (rising floor) (got ${dae.floorSlope})`);
-  assert.ok(dae.driftAdjustedPeak < naive, `drift-adjusted top (${dae.driftAdjustedPeak}) priced BELOW naive (${naive})`);
-  // and EVERY thesis's note reports that lower number — none flips the fading ceiling into a bullish read.
-  for (const k of THESES) {
-    const note = driftInformNote(FLIP_NICHES[k], dae, { entry: dae.naiveTrough, fmt: String });
-    assert.ok(note.delta < 0, `${k}: the note's drift shift is NEGATIVE (a fading ceiling, not "rising = good")`);
-    assert.ok(note.level < note.naive, `${k}: level below naive`);
+  const days = daysFrom([100, 103, 106, 109, 112, 115, 117, 120], [140, 138, 136, 134, 132, 130, 129, 128]);
+  for (const hold of [DRIFT_INTRADAY_HOLD_DAYS, OSC_HOLD_HORIZON_DAYS, DRIFT_VALUE_HOLD_DAYS]) {
+    const dae = driftExitFrom(prof, days, ctx, { holdHorizonDays: hold });
+    assert.ok(dae); assert.equal(dae.driftAdjustedPeak, naive); assert.equal(dae.ceilingSlope, null); assert.equal(dae.holdHorizonDays, hold);
+    for (const k of THESES) assert.equal(driftInformNote(FLIP_NICHES[k], dae, { entry: dae.naiveTrough, fmt: String }).delta, 0);
   }
-});
-
-// ── 4. DIRECTION-AGNOSTIC: same-magnitude opposite-sign drift ⇒ IDENTICAL arithmetic ──────────────
-ok('the note is the SAME arithmetic for a +slope and −slope pair (no directional branch)', () => {
-  const fc = cleanFc();
-  const entry = 950;
-  const upDae = driftAdjustedExit(fc, { ceilingSlope: +60, floorSlope: +60 });
-  const downDae = driftAdjustedExit(fc, { ceilingSlope: -60, floorSlope: -60 });
-  for (const k of THESES) {
-    const up = driftInformNote(FLIP_NICHES[k], upDae, { entry, fmt: String });
-    const down = driftInformNote(FLIP_NICHES[k], downDae, { entry, fmt: String });
-    // level−naive is equal-and-opposite up to a ±1 DISPLAY-rounding step (the RAW driftAdjustedPeak is exactly
-    // symmetric — pinned on the un-rounded numbers in oscillation-cycle/shadow tests; the note rounds for
-    // display). The point: ONE arithmetic, applied identically to both signs — no directional branch.
-    assert.equal(upDae.driftAdjustedPeak - upDae.naivePeak, -(downDae.driftAdjustedPeak - downDae.naivePeak), `${k}: RAW drift shift equal-and-opposite (no directional asymmetry)`);
-    assert.ok(Math.abs(up.delta + down.delta) <= 1, `${k}: displayed +drift/−drift deltas equal-and-opposite (±1 rounding), got ${up.delta} / ${down.delta}`);
-    // the margin is a PURE function of the level through the ONE afterTax path — identical formula both signs
-    assert.equal(up.margin, Math.round(afterTax(up.level) - entry), `${k}: up margin = round(afterTax(level) − entry)`);
-    assert.equal(down.margin, Math.round(afterTax(down.level) - entry), `${k}: down margin = round(afterTax(level) − entry) — identical formula`);
-    assert.ok(up.margin > down.margin, `${k}: up-drift margin exceeds down-drift margin (the drift number, not a gate, moves it)`);
-  }
-});
-
-// ── 5. the churn "near the high" flag is a MAGNITUDE fraction (not a direction test) ──────────────
-ok('the near-high flag is a pure magnitude read (|level − entry| ≤ frac × level), sign-independent', () => {
-  const dae = driftAdjustedExit(cleanFc(), { ceilingSlope: -40 });
-  const level = Math.round(dae.driftAdjustedPeak);
-  const nearEntry = level - Math.floor(DRIFT_NEAR_HIGH_FRAC * level * 0.5);   // well within the near band
-  const farEntry = level - Math.ceil(DRIFT_NEAR_HIGH_FRAC * level * 2);       // outside it
-  assert.equal(driftInformNote(FLIP_NICHES.churn, dae, { entry: nearEntry }).near, true, 'entry within frac×level → near');
-  assert.equal(driftInformNote(FLIP_NICHES.churn, dae, { entry: farEntry }).near, false, 'entry beyond frac×level → not near');
-});
-
-// ── 6. F-C (2026-07-22): each thesis carries its OWN real hold horizon, not the OSC_HOLD_HORIZON_DAYS shell default ──
-ok('F-C: band/churn/scalp declare DRIFT_INTRADAY_HOLD_DAYS; value declares DRIFT_VALUE_HOLD_DAYS', () => {
-  for (const k of ['band', 'churn', 'scalp']) assert.equal(FLIP_NICHES[k].driftInform.holdDays, DRIFT_INTRADAY_HOLD_DAYS, `${k} uses the intraday hold horizon`);
-  assert.equal(FLIP_NICHES.value.driftInform.holdDays, DRIFT_VALUE_HOLD_DAYS, 'value uses the multi-week hold horizon');
-  assert.ok(DRIFT_INTRADAY_HOLD_DAYS < OSC_HOLD_HORIZON_DAYS, 'intraday hold is materially SHORTER than the old blanket 1.5d default');
-  assert.ok(DRIFT_VALUE_HOLD_DAYS > OSC_HOLD_HORIZON_DAYS, 'value hold is materially LONGER than the old blanket 1.5d default');
-});
-
-ok('F-C: passing each spec\'s real holdHorizonDays scales the residual-horizon drift shift accordingly', () => {
-  const prof = flatProf();
-  const ctx = { liveLo: 1000, liveHi: 1010, now: new Date(2026, 0, 10, 12), phase: 'base', reliable: true };
-  const days = daysFrom([100, 98, 96, 94, 92, 90, 88, 86], [140, 138, 136, 134, 132, 130, 128, 126]);   // steady decline both sides
-  const intraday = driftExitFrom(prof, days, ctx, { holdHorizonDays: DRIFT_INTRADAY_HOLD_DAYS });
-  const genericDefault = driftExitFrom(prof, days, ctx, { holdHorizonDays: OSC_HOLD_HORIZON_DAYS });
-  const valueLong = driftExitFrom(prof, days, ctx, { holdHorizonDays: DRIFT_VALUE_HOLD_DAYS });
-  assert.ok(intraday && genericDefault && valueLong, 'all three project cleanly off the same in-hand series');
-  const shift = dae => dae.naivePeak - dae.driftAdjustedPeak;   // positive = shifted down (a declining ceiling here)
-  assert.ok(shift(intraday) >= 0 && shift(genericDefault) >= 0 && shift(valueLong) >= 0, 'a declining ceiling shifts every horizon the SAME direction');
-  assert.ok(shift(intraday) < shift(genericDefault), 'the intraday (shorter) horizon shifts LESS than the old 1.5d blanket default');
-  assert.ok(shift(genericDefault) < shift(valueLong), 'the multi-week (longer) value horizon shifts MORE than the 1.5d default');
-  assert.equal(intraday.holdHorizonDays, DRIFT_INTRADAY_HOLD_DAYS);
-  assert.equal(valueLong.holdHorizonDays, DRIFT_VALUE_HOLD_DAYS);
+  assert.ok(DRIFT_INTRADAY_HOLD_DAYS < OSC_HOLD_HORIZON_DAYS && DRIFT_VALUE_HOLD_DAYS > OSC_HOLD_HORIZON_DAYS);
 });
 
 ok('F-C: ±drift symmetry holds at each thesis\'s own hold horizon (no direction branch introduced)', () => {

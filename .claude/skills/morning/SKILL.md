@@ -1,6 +1,6 @@
 ---
 name: morning
-version: 1.24
+version: 1.25
 description: Morning-after review — reconstruct what filled overnight, re-verdict stale bids, book realized P/L. Triggers — "what happened overnight", "morning review", "what filled", "catch me up", "morning".
 ---
 
@@ -141,7 +141,7 @@ other morning, this check reads `no` — skip straight past this section.
      columns are different functionals of it and can rank differently. "Which estimator wins" is not in
      evidence without the cost model `join-reach-basis.mjs` already carries. **No RC retire flag flips off this surface.**
    - **Gate C — Ring-3 rank-denoise** (forward-vs-recency exit, `PLAN-ESTIMATOR-HONEST-SELL`): the
-     accrual that gates the display redesign's DEFERRED denoising lever — promoting the drift-adjusted
+     accrual that gates the display redesign's DEFERRED denoising lever — promoting the
      FORWARD exit ("list at X") into `estimateRank`'s net/pFill so it reaches the graded board +
      `screen.json` for every flip-niche. Counts closed-sell round-trips whose read co-logged the forward exit
      (`estConfidence.forwardPeak`, E2), bucketed into the same (side × class × regime) cells. Its clock

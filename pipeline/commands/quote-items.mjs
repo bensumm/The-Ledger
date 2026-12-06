@@ -33,7 +33,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runLocalSync } from '../lib/reconstruct/sync-invoke.mjs';   // AR1 — the ONE shared "always sync first" (SY1) invocation
 import { ensure as ensureDaemons } from '../daemons/manager.mjs';   // PLAN-DAEMON-SUBSYSTEM Chunk 5 — opportunistic cache-warm hook
 import { computeQuote, QUOTE_HEADERS, isOvernightNow, phase, pressureText, askHeadroomText, maxBuyForExit, isBigTicketLot, QUICK_FRESH_MIN } from '../../js/quotecore.js';   // BIG_TICKET_GP (PLAN-POSITIONS-WINDOW-READ) — the ≥10m whole-lot bar that gates the auto ask-side window-clear read
-import { diurnalForecast, whenBuyable, whenSellable, fmtEta, driftExitFrom } from '../../js/forecast.mjs';   // #6 (PF1) — the "buyable/sellable in ~Xh" forecast lines off the in-hand hourProfile; driftExitFrom (PLAN-OSCILLATION-CYCLE Chunk 5) — the drift-adjusted exit LEVEL folded into the trajectory note
+import { diurnalForecast, whenBuyable, whenSellable, fmtEta } from '../../js/forecast.mjs';   // #6 (PF1) — the "buyable/sellable in ~Xh" forecast lines off the in-hand hourProfile
 import { tax, netMargin } from '../../js/money-math.js';   // netMargin — the dwell line's rest-day/per-lot nets (the ONE tax impl, bond-aware)
 import { fmtP, fmt, fmtHour } from '../../js/money-format.js';
 import { hourProfile, deriveDiurnalRange, diurnalTimedLap, softBuyRead, formatSoftBuy, displayFitNights, windowStats, trajectoryRead, floorCeilingTrack, formatFloorCeiling, asymPair, touchedDays, reachedDays, recencySplit, windowClear, windowClearDiverges, placement, askExitRead, realityClause, computeReality, askReachDecayNote, liveAgeTag, windowReliability } from '../../js/windowread.mjs';   // softBuyRead/formatSoftBuy — per-held-lot ⏳ soft-buy timing (ADD-while-holding); PLAN-DRIFT-VS-CRASH — floorCeilingTrack/formatFloorCeiling: the phase-aligned floor+ceiling slope-asymmetry read folded under the trajectory line (both quote surfaces); COD-4 — diurnal BID/ASK timing off the now-in-hand 1h series; PART II — asym deep-bid/high-reach-ask pair off the same series; PLAN-OUTPUT-TABLE — touch/reach counts (+ RC1 recent-3 split) feed the est confidence; PLAN-WINDOW-CLEAR B2 — within-window clear read + divergence flag; placement — the percentile read read-window-range.mjs surfaces (PLAN-QUOTE-PLACEMENT: fold it onto the quote itself, zero new fetch); PLAN-DIURNAL-TIMING DT3 — diurnalTimedLap replaces the inline hourProfile+deriveDiurnalRange diurnal NOTE computation (prof/dr themselves stay — they still feed extraEst.diurnal, windowClear's peak window, pushTrajectory, and the forward E4 inputs); PLAN-DIURNAL-TRIAGE DT3 — askReachDecayNote, the shared compact ask-reach-decay note (replaced the deleted hourly-drift note)
@@ -168,7 +168,7 @@ function regimeLine(name, row, limit, win) {
 
 // PLAN-OUTPUT-TABLE: the standing explainer under the estimated (non-RAW) items table (was an inline
 // string literal at the emission site; hoisted so buildQuoteReport can reference it as the estExplainer).
-const EST_EXPLAINER = `(Est. buy/sell are ESTIMATES — reach-folded, PLACEHOLDER model n≈3–14. Confidence rides in the cell as RECENT-3 · FULL when they diverge (0/3 · 12/14 = stale); the fold price/P use the FULL window (2026-08-09); '–' = no read. Est. sell is the HONEST reach-fold price (FULL-WINDOW basis since 2026-08-09 — recent-3 still prints beside it when the two diverge, but no longer sets the number; phase-blind) shown with its P(fill) beside the net; when it sits below break-even the cell ANNOTATES that ("reach-fold floored to BE X") rather than substituting BE — the real (possibly-negative) net is shown, never a "+1". "list ~X (~Nd hold, conf)" is the forward-projected exit (phase-aware, n≈0 inform). Est. sell anchors to a DECLARED thesis exit when one exists ("(declared)"). --raw restores the model-free Quick/Optimistic columns.)`;
+const EST_EXPLAINER = `(Est. buy/sell are ESTIMATES — reach-folded, PLACEHOLDER model n≈3–14. Confidence rides in the cell as RECENT-3 · FULL when they diverge (0/3 · 12/14 = stale); the fold price/P use the FULL window (2026-08-09); '–' = no read. Est. sell is the HONEST reach-fold price (FULL-WINDOW basis since 2026-08-09 — recent-3 still prints beside it when the two diverge, but no longer sets the number; phase-blind) shown with its P(fill) beside the net; when it sits below break-even the cell ANNOTATES that ("reach-fold floored to BE X") rather than substituting BE — the real (possibly-negative) net is shown, never a "+1". "list ~X (conf)" is the forward-projected exit (phase-aware, n≈0 inform). Est. sell anchors to a DECLARED thesis exit when one exists ("(declared)"). --raw restores the model-free Quick/Optimistic columns.)`;
 
 // VZ3 (PLAN-VIZ-LAYER) — assemble the quote output pass into ONE plain report object (R4), rendered by
 // render.mjs's renderReport. PURE (no fetch/fs/clock): it takes ALREADY-computed pieces (the table
@@ -189,10 +189,8 @@ const EST_EXPLAINER = `(Est. buy/sell are ESTIMATES — reach-folded, PLACEHOLDE
 // rides fc.oscillating (the one signal fc's classifier can't otherwise express). Data rows ride as plain
 // strings (the V5-block pattern). ZERO new fetch — `days` is already in hand. `label` prefixes the header
 // on the multi-item positions surface so each block stays tied to its item.
-// PLAN-OSCILLATION-CYCLE Chunk 5: `prof`+`ctx` fold the drift-adjusted exit LEVEL into the SAME combined
-// note (driftExitFrom, NO fetch; degrade ⇒ clause omitted). Display-only, direction-agnostic — never a verdict/gate.
 // @test-only: exported so render.test.mjs can pin exact-gp prints; production calls it in-module.
-export function pushTrajectory(notes, days, { liveRef = null, label = '', prof = null, ctx = null, forming = null } = {}) {
+export function pushTrajectory(notes, days, { liveRef = null, label = '', forming = null } = {}) {
   const tr = trajectoryRead(days, { liveRef });
   if (!tr) return null;
   notes.push(`  ${label ? label + ': ' : ''}trajectory (14d window low/high, oldest→newest):`);
@@ -201,10 +199,7 @@ export function pushTrajectory(notes, days, { liveRef = null, label = '', prof =
   // trajectoryRead's retired band + livePos + the oscillation qualifier — one combined note. EC2:
   // `forming` = windowStats().forming feeds the contradiction read; todayKey = the hand-built-days guard.
   const fc = floorCeilingTrack(days, { todayKey: localDayKey(), forming });
-  // Chunk 5: the drift-adjusted exit level, off the in-hand prof+days (zero fetch); null when no profile/ctx
-  // or the forecast degrades — formatFloorCeiling then omits the clause (honest degrade).
-  const dae = (prof && ctx) ? driftExitFrom(prof, days, ctx) : null;
-  const fcText = formatFloorCeiling(fc, fmtP, { label, live: { ref: tr.liveRef, pos: tr.livePos, floor: tr.floor, ceiling: tr.ceiling }, drift: dae });
+  const fcText = formatFloorCeiling(fc, fmtP, { label, live: { ref: tr.liveRef, pos: tr.livePos, floor: tr.floor, ceiling: tr.ceiling } });
   if (fcText) notes.push({ kind: 'fcTrack', text: fcText });
   return fc;   // hand the floorCeilingTrack read back so the caller can thread it into pushSoftBuy's floor-aware @floor cue (no recompute)
 }
@@ -537,10 +532,7 @@ async function runItems() {
       notes.push({ kind: 'reachPlacement', itemId: id, text: `reach/placement: ${parts.join(' — ')}` });
     }
     // multi-day trajectory (shape + floor/ceiling + live position) — the fang under-read fix; zero fetch.
-    // Chunk 5: prof (line 330) + the diurnalForecast ctx bits (already used for the forecast lines above)
-    // fold the drift-adjusted exit level into the note — all in-hand, no new fetch.
-    const fcTraj = pushTrajectory(notes, ast && ast.days, { liveRef: row.quickBuy ?? row.quickSell, forming: ast && ast.forming,
-      prof, ctx: { liveLo: row.quickBuy, liveHi: row.quickSell, phase: ph?.phase ?? null, mom: row.mom, reliable: row.reliable } });
+    const fcTraj = pushTrajectory(notes, ast && ast.days, { liveRef: row.quickBuy ?? row.quickSell, forming: ast && ast.forming });
     // The ADD-while-holding SOFT-BUY timing read — pushed AFTER pushTrajectory so its @floor cue reuses the
     // floorCeilingTrack fc just computed (bare-quote & --positions surfaces stay identical; zero new fetch).
     pushSoftBuy(notes, { ts1h: inp.ts1h, lap: timedLap, live: row.quickBuy ?? null, itemId: id, fc: fcTraj, durable: durableFloorRead(vres), row });
@@ -957,15 +949,7 @@ async function runPositions() {
       if (faText) notes.push({ kind: 'askFrontier', itemId, text: `${name}: ${faText}` });
     }
     // multi-day trajectory (shape + floor/ceiling + live position) — the fang under-read fix; zero fetch.
-    // Chunk 5: the drift-adjusted exit level off the in-hand ts1h (the profile is computed from the series
-    // already fetched this pass — NO new fetch; the bigTicket block's profH is scoped there, so compute a
-    // profile here for the general held-lot path) + the row's diurnalForecast ctx bits.
-    const profT = inp.ts1h ? hourProfile(inp.ts1h, { nights: 14 }) : null;
-    // phase off the 6h series, NOT `row.phase` — computeQuote returns no such field, and an absent
-    // ctx.phase silently disables forecast's post-shock-shape refusal (see the note beside `ph` in runItems).
-    const phHeld = phase(inp.ts6h);
-    const fcHeld = pushTrajectory(notes, astHeld && astHeld.days, { liveRef: row.quickBuy ?? row.quickSell, label: name, forming: astHeld && astHeld.forming,
-      prof: profT, ctx: { liveLo: row.quickBuy, liveHi: row.quickSell, phase: phHeld?.phase ?? null, mom: row.mom, reliable: row.reliable } });
+    const fcHeld = pushTrajectory(notes, astHeld && astHeld.days, { liveRef: row.quickBuy ?? row.quickSell, label: name, forming: astHeld && astHeld.forming });
     // ADD-while-holding SOFT-BUY timing — the held-lot surface is exactly where the "should I add at the dip?"
     // decision lives. inp.ts1h is in hand (fetched at the vol24 parity step above), so this is zero new fetch.
     // fcHeld (the floorCeilingTrack just computed) drives the @floor floor-aware cue — caution on a breaking floor.

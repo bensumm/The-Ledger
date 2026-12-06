@@ -41,7 +41,8 @@ const SCAN_DIRS = [path.join(ROOT, 'js'), path.join(HERE, '..')];   // js/ + all
 // Exports intentionally kept without a current non-test consumer. Each needs a reason; adding a line
 // here is the deliberate acknowledgement that this symbol is a public/future API, not accidental residue.
 const ALLOW = new Map([
-  // (name) => reason. Empty today — populate only with a justification.
+  // (name) => reason. Populate only with a justification.
+  ['driftInformNote', 'no caller since the drift note was deleted (TP2); js/flip-niches.mjs is in the DEPS of a frozen study, so the export cannot be removed'],
 ]);
 
 const isTest = f => /\.test\.(mjs|js)$/.test(f);

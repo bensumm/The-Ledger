@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @does Per-day low/high table, floor/ceiling slope and a projected next-day band
+// @does Per-day low/high table and the floor/ceiling slope classification
 // @ask "how's X trending?", "today vs prior days", "where's X likely tomorrow?" => "<item>" [...]
 // @read inform-only
 /**
@@ -10,8 +10,8 @@
  * that per surface.
  *
  * Answers "how's <item> trending / where's it likely to be tomorrow": the per-day full-day
- * low/high table, the shared floor/ceiling slope-asymmetry classification (drift vs crash), and a
- * forward-projected next-day low/high band (the projectTrajectory primitive's new forward read).
+ * low/high table and the shared floor/ceiling slope-asymmetry classification (drift vs crash). No next-day
+ * projection: tomorrow's best guess is today's level (join-trend-projection.mjs).
  *
  * All flags are forwarded verbatim to read-window-range.mjs (so --nights / --json / --out work):
  *   node pipeline/commands/read-trajectory.mjs "<item or id>" [...more] [--nights 14] [--lookback N] [--json]

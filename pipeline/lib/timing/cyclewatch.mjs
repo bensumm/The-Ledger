@@ -1,7 +1,7 @@
 // cyclewatch.mjs — the ADAPTIVE cycle-expectation monitoring loop (PLAN-OSCILLATION-CYCLE Chunk 4).
 //
 // The multi-week oscillator lane (fang/blowpipe: a ~6–8-day ~10% swing riding a slowly drifting
-// floor/ceiling) has, per item, a drift-adjusted PRIOR of where its next trough/peak will land —
+// floor/ceiling) has, per item, a forecast PRIOR of where its next trough/peak will land —
 // Chunk 1's `driftAdjustedTrough`/`driftAdjustedPeak` (`js/forecast.mjs` `driftExitFrom`). This module
 // is the layer that REMEMBERS that prior across `watch-positions.mjs` passes and CORRECTS it against the
 // live read: a tracking-error update that says "the dip came in shallower than we expected — bid the

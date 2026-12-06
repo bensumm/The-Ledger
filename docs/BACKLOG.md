@@ -87,3 +87,4 @@ FIFO pairs by offer PLACEMENT time (FILLS-PIPELINE §5.1). A true fill clock was
 - Entry depth (EPL2, 2026-12-02): a bid at p25 of the prior 14 daily lows has no edge over the band bid; p10 did worse and p50 better (descriptive and secondary, non-binding). Below-guide (≥1m, >1% under guide) held in one half only.
 - Live-crossability (W3-1) deleted 2026-12-02: at equal pair margin an uncrossable live spread completes and earns as well, and flips back within the day. No floor, no drop.
 - DL2 flush dip-buy deleted 2026-11-30 (`dl-flush-replay.mjs`): under 250k gp/day except every-trigger market-wide. A dip rule needs a notional gp test, asks ≥ BE.
+- Trend projection (TP1, 2026-12-06): a 2- to 5-day slope, quadratic or log fit of the next daily low/high loses to today's level 1-2d ahead in every price class; direction under 50%. No drift-adjusted exit or next-day band.

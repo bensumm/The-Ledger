@@ -105,18 +105,15 @@ ok('formatFloorCeiling: a drift with both levels null omits the clause (honest d
   assert.doesNotMatch(line, /drift-adj exit/, 'no usable level ⇒ no clause');
 });
 
-// ── 5. END-TO-END off driftExitFrom (the caller path): the note carries the in-hand-sourced level ──
-ok('end-to-end: driftExitFrom off in-hand prof+days → the note renders a below-naive peak on a down-drift', () => {
+// ── 5. the caller path: driftExitFrom hands back the diurnal level, whatever the days series does ──
+ok('end-to-end: driftExitFrom off in-hand prof+days returns the naive peak on a down-drift (no slope shift)', () => {
   const prof = hourProfile(diurnal(10), { nights: 14 });
   const ctx = { liveLo: 1000, liveHi: 1010, now: new Date(2026, 0, 10, 12), phase: 'base', reliable: true };
-  const naive = Math.round(diurnalForecast(prof, ctx).forecast.nextPeak.level);
-  const downDays = daysFromMids([1300, 1270, 1240, 1210, 1180, 1150, 1120, 1090]);   // steadily falling ceiling
-  const dae = driftExitFrom(prof, downDays, ctx);   // slopes sourced from downDays — NO fetch
-  assert.ok(dae && dae.driftAdjustedPeak < naive, 'a down-drift days series pulls the adjusted peak below naive');
-  const line = formatFloorCeiling(floorCeilingTrack(downDays), idfmt, { drift: dae });
-  const m = line.match(/drift-adj exit \([^)]*\): peak ~(\d+)/);
-  assert.ok(m, 'the drift clause rendered');
-  assert.ok(Number(m[1]) < naive, `the rendered peak (${m[1]}) is below naive (${naive}) — the level moved, no verdict`);
+  const naive = diurnalForecast(prof, ctx).forecast.nextPeak.level;
+  const downDays = daysFromMids([1300, 1270, 1240, 1210, 1180, 1150, 1120, 1090]);
+  const dae = driftExitFrom(prof, downDays, ctx);
+  assert.ok(dae); assert.equal(dae.driftAdjustedPeak, naive);
+  assert.ok(!/drift-adj exit/.test(formatFloorCeiling(floorCeilingTrack(downDays), idfmt, {})), 'no drift opt ⇒ no drift clause');
 });
 
 console.log(`\nAll ${pass} acceptance checks passed.`);

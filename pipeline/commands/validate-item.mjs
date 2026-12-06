@@ -9,7 +9,7 @@ import { limitWindow } from '../lib/capital/limits.mjs';
 import { open as openArchive } from '../lib/market/archive.mjs';
 import { archiveSeries, history1h } from '../lib/market/archive-series.mjs';
 import { fieldsFrom, judge, RULES, WARN_RULES, SHOWN, runTrio, readLog, readPrintBook, askAbovePeakLevel, askNeverReached, noMarginAfterTax, BASE_LOOKBACK_DAYS } from './verify-pick.mjs';
-import { windowStats, floorCeilingTrack, reachMarginTrigger } from '../../js/windowread.mjs';
+import { reachMarginTrigger } from '../../js/windowread.mjs';
 import { dayShareText } from '../lib/render/digest-extras.mjs';
 import { breakEven, isBigTicketUnit, grossFromNet } from '../../js/quotecore.js';
 import { netMargin, isBond } from '../../js/money-math.js';
@@ -179,11 +179,7 @@ async function main() {
     out.push(`- re-verified at the peak level ${fmt(peakLevel)} (${signed(netMargin(bid, peakLevel))}/u): ${tagOf(atPeak.j.status)}${pw.lines.length ? ' — ' + pw.lines.join('; ') : ''}`);
   }
 
-  const st = series?.length ? windowStats(series, { wStart: 0, wEnd: 0, now }) : null;
-  const pad = n => String(n).padStart(2, '0'), todayKey = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-  const fc = st ? floorCeilingTrack(st.days, { todayKey, forming: st.forming }) : null, pf = fc?.floor?.projected, pc = fc?.ceiling?.projected;
-  out.push('', `### Next day (read-trajectory projection; heuristic, inform-only)`,
-    pf || pc ? `projected low ~${fmt(pf?.value)} · high ~${fmt(pc?.value)} (confidence: ${pf?.confidence === 'ok' && pc?.confidence === 'ok' ? 'ok' : 'low'})` : 'too thin to project');
+  const pad = n => String(n).padStart(2, '0');
 
   const probes = probePairs(log.events, id, { sinceSec: endSec - PROBE_DAYS * DAY }).slice(-3);
   out.push('', `### Own 1-unit probes (last ${PROBE_DAYS}×24h, gross)`);

@@ -112,7 +112,7 @@ estimator. (The PB4 per-row `reachable` band and the app Scan tab's trial column
   — resting levels, in-sample counts, not a fill rate`), so the floored half is no longer the only thing
   the cell says — the wording is `formatAsymFill`'s, and its counts are in-sample quantile ranks, never
   fill rates. A **forward "list at X"** rides alongside —
-  the phase-aware `driftExitFrom` projected exit (`~Nd hold`, confidence ordinal, `forward n≈0` inform),
+  the phase-aware `driftExitFrom` level, the diurnal forecast's next peak (confidence ordinal, `forward n≈0` inform),
   shown when the caller passed its in-hand `hourProfile`+`windowStats().days` (`extra.forward`; absent →
   degrade, no fetch). The reach-fold is labeled **secondary/phase-blind** (the correct read for a
   confirmed knife); NO "which is authoritative" claim — both ship until the F-G realized-fill retro
@@ -421,48 +421,12 @@ verified). Nothing here gates, drops, or moves a quoted number; it only reframes
 helpers live in `js/reverseflip.mjs` (pipeline-only-consumed; RF4 will reuse them on the quote/`/schedule`/
 `/book` surfaces).
 
-**Per-thesis drift-adjusted-exit notes (PLAN-OSCILLATION-CYCLE Chunk 6 — INFORM everywhere, NO gate).**
-The drift-adjusted exit is folded into each thesis as an inform note only.
-Each surfacing spec carries an optional `driftInform:{label}` registry field; the render paths compute the
-drift-adjusted exit ONCE via the SHARED `driftExitFrom` (off data already in hand — the in-hand
-`hourProfile` + `windowStats().days`, NO new fetch, forking nothing) and format it through the one pure
-`driftInformNote(spec,dae,{entry,fmt})` helper — so the per-thesis wording is REGISTRY DATA, never an
-`if (mode===…)` branch. DIRECTION-AGNOSTIC (reads `driftAdjustedPeak`, a signed number, with no branch on
-its sign; a ±same-magnitude drift moves the note by the identical arithmetic). NONE of these gate — each is
-a sibling console note (`ℹ drift-exit` in band/churn/scalp, a timing/trajectory line in invest), never a
-gate/drop/grade/`screen.json` input:
-F-C (2026-07-22): each thesis now feeds `driftExitFrom` its OWN real hold horizon instead of the
-oscillation-forecast blanket 1.5d default (`OSC_HOLD_HORIZON_DAYS`) — band/churn/scalp use `DRIFT_INTRADAY_HOLD_DAYS` (~2h, the
-screen's own Bar-E band window), value uses `DRIFT_VALUE_HOLD_DAYS` (14d, the same multi-week window
-the value gate's own term structure already reads). This was a real GAP (band/churn/scalp were
-overstating the drift shift on an hours-long flip; value was understating it on a multi-week hold),
-found by the main session's audit of F-A/F-B. Generic per-item contexts with no known thesis (a bare
-quote, the Trends page) keep the honest generic default — the rendered clause always shows the actual
-horizon it used, never a hidden hardcoded number.
-- **band** — the drift-adjusted band TOP, priced LOWER on a down-drifting item; the item is NOT excluded,
-  its sell target is just the drift-shifted top.
-- **churn** — a "don't buy near the drift-adjusted weekly high" MAGNITUDE caution (folded into the label;
-  `DRIFT_NEAR_HIGH_FRAC` = 0.02 placeholder).
-- **scalp** — sharpens the exit-pricing note on scalp's already-accepted falling regimes; admission UNCHANGED.
-- **invest (value)** — informs the value-amplitude proximity read as a NUMBER (does the drift-adjusted
-  after-tax amplitude still clear the value economics against the buy-low?). EXPLICITLY not a floor relax /
-  un-gate — R3b stays dropped; this adds no gate and does not change value admission.
-Every threshold is n≈0 PLACEHOLDER. Console-only → no `js/trends.js` consumer, no APP_VERSION.
-
-**Drift-adjusted exit on EVERY price suggestion (PLAN-OSCILLATION-CYCLE Chunk 5 — INFORM, display-only,
-APP-VISIBLE).** The same drift number is folded into the ONE shared trajectory/floor-ceiling note path so it
-rides beside *every* price suggestion, not just big-ticket holds. `formatFloorCeiling`
-(`js/windowread.mjs`) gains an optional `drift` opt — a `driftAdjustedExit()` result the CALLER computes via
-the SHARED `driftExitFrom` off its in-hand `hourProfile` + `windowStats().days` (NO new fetch; windowread
-never imports forecast — the caller passes the pre-computed numbers, respecting the one-way arrow). It renders
-a `drift-adj exit (~1.5d hold): peak ~X / trough ~Y` clause — a projected LEVEL, NEVER a rising/falling
-verdict (direction is only ever the sign of the shift upstream, never a word). Wired on the console at
-`quote-items.mjs` (both the bare-quote and `--positions` trajectory note, via `pushTrajectory`) and
-`read-window-range.mjs` (the `--trajectory` and DAILY TRAJECTORY blocks), and — the app-visible half — in
-`js/trends.js`'s `renderForecast` (the "Forward forecast" section), which shows the drift-adjusted peak/trough
-beside the naive next-trough/next-peak readout. Degrades cleanly: a null/degraded projection omits the clause.
-Display-only — never a gate, verdict, grade, or price input; `APP_VERSION` bumped (like R2/R3) because it
-reaches `js/trends.js` rendering. Pinned by `pipeline/test/oscillation-render.test.mjs`.
+**No multi-day slope shift (PLAN-TREND-PROJECTION TP1/TP2).** Extending the 5-day floor/ceiling slope to guess the
+next day's low/high lost to "same as today" on the archive, 1-2 days ahead, in every price class
+(`join-trend-projection.mjs`); longer horizons and `diurnalForecast`'s own intraday trend term are unmeasured. So
+`driftExitFrom` returns the diurnal forecast's next trough/peak unshifted, and no surface prints a drift-adjusted
+exit, an `ℹ drift-exit` note or a projected next-day band. The slope still classifies (`dir`, `run`, `break`).
+A latest-price anchor is under a prospective test (`join-anchor-projection.mjs`, TP3).
 
 ### Gates
 - **Two-sided liquidity (S1).** `hpv>0 && lpv>0` (the non-negotiable ghost-spread lesson) AND
@@ -734,13 +698,13 @@ WK3 study as its reproducer.
 
 Any scored `--bid`/`--ask`/`--exit` run also prints a **three-part `fold:` line** (PLAN-ESTIMATOR-POSTURE
 AC8 + PLAN-ESTIMATOR-HONEST-SELL E3, 2026-07-22): `best-case ask X · honest net ±N · P(fill)~p%[ (recent-3
-q%)] · list at F (~Nd hold, conf) · reach-fold Y (secondary — phase-blind) (recent a/b · full c/d)[
+q%)] · list at F (conf) · reach-fold Y (secondary — phase-blind) (recent a/b · full c/d)[
 reach-fold floored to BE …]`. The **honest margin** (raw best-case net, NEVER BE-clamped to `+1`) + its
 **P(fill)** (`askReachFactor` on the **full-window** basis since 2026-08-09 — with the **recent-3** value,
 the freshness read it no longer applies, printed in parentheses **only when the two differ**, so a basis that
 moves a displayed number is visible rather than silently swapped) lead; the **forward "list at F"** (`driftExitFrom`, phase-aware,
 `n≈0` inform) is the actionable price; the **reach-fold** rides labeled secondary/phase-blind (the
-correct read for a confirmed knife — on a KNIFE `driftExitFrom` degrades to a labeled trend-only level, no
+correct read for a confirmed knife — on a KNIFE the forecast degrades to a labeled trend-only level, no
 crash). All from the SHARED `estimatePair` (zero new fetch — byte-parity with the screen's fold).
 `--niche band|churn|scalp` (default band) picks the spec; churn inherits the AC5/AC6 exemption so its line
 reads fold ≈ best-case (unconditionally HERE — this surface passes no `askPlacement`, so EF1(b)'s
@@ -1033,8 +997,8 @@ response an agent needs). Current per-script behavior (facts, not doctrine):
 - **`read-window-range.mjs`** — scores the last ~14 local days for a window: per-day low/high + volume,
   bid/ask levels touched/reached on ~50/75/all days, the RC1 recency split (+ `⚠ stale`), the `--exit`
   back-solve (§4), `--profile` (the diurnal read), and `--trajectory` (the recency-weighted forward
-  read: per-day low/high table + floor/ceiling slope classification + a forward-projected next-day
-  low/high band, from `js/windowread.mjs` `projectTrajectory`; inform-only, n≈0). Shared math in
+  read: per-day low/high table + floor/ceiling slope classification, from `js/windowread.mjs`
+  `projectTrajectory`; inform-only, n≈0). Shared math in
   `js/windowread.mjs`.
 - **`read-trajectory.mjs`** — one-word PRESET over `read-window-range.mjs --trajectory` (all flags
   forwarded); answers "how's `<item>` trending / where's it likely to be tomorrow" (PLAN-SIGNAL-RECENCY R1).

@@ -44,13 +44,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadMapping, fetchTsCachedAged, TS_TTL_1H, cachedAgeToken, fetchLatest, fetchTs, rolling24FromTs1h } from '../lib/market/marketfetch.mjs';   // rolling24FromTs1h: the TRUE trailing-24h units/d composed from the IN-HAND 1h series (never the broken /24h) — feeds the avg-bound deep/thin split at zero new fetch
 import { parseArgs, parseGp } from '../lib/render/cli.mjs';
-import { windowStats, trajectoryRead, floorCeilingTrack, formatFloorCeiling, fmtHoldHorizon, quantLow, quantHigh, touchedDays, reachedDays, placement, recencySplit, recentQuant, RECENT_NIGHTS, hourProfile, deriveDiurnalRange, askExitRead, reachMargin, reachMarginTrigger, realityClause, computeReality, avgBoundRead, formatAvgBound, MARGIN_MIN_DAYS, FIVE_MIN_MIN_DAYS } from '../../js/windowread.mjs';   // PLAN-DRIFT-VS-CRASH — floorCeilingTrack/formatFloorCeiling: the phase-aligned floor+ceiling slope-asymmetry read printed under the --profile trajectory block; AC4a: placement = price→percentile for --ask/--bid; PLAN-POSITIONS-WINDOW-READ: askExitRead = the shared ask-side typical-exit assembly (this CLI + quote-items --positions render from ONE definition); reachMargin = the fade check (cushion trend + today's pace), symmetric ask/bid; FIVE_MIN_MIN_DAYS moved into windowread as its one home 
+import { windowStats, trajectoryRead, floorCeilingTrack, formatFloorCeiling, quantLow, quantHigh, touchedDays, reachedDays, placement, recencySplit, recentQuant, RECENT_NIGHTS, hourProfile, deriveDiurnalRange, askExitRead, reachMargin, reachMarginTrigger, realityClause, computeReality, avgBoundRead, formatAvgBound, MARGIN_MIN_DAYS, FIVE_MIN_MIN_DAYS } from '../../js/windowread.mjs';   // PLAN-DRIFT-VS-CRASH — floorCeilingTrack/formatFloorCeiling: the phase-aligned floor+ceiling slope-asymmetry read printed under the --profile trajectory block; AC4a: placement = price→percentile for --ask/--bid; PLAN-POSITIONS-WINDOW-READ: askExitRead = the shared ask-side typical-exit assembly (this CLI + quote-items --positions render from ONE definition); reachMargin = the fade check (cushion trend + today's pace), symmetric ask/bid; FIVE_MIN_MIN_DAYS moved into windowread as its one home 
 import { maxBuyForExit, breakEven, QUICK_FRESH_MIN, phase } from '../../js/quotecore.js';   // #9 (PLAN-WINDOW-CLEAR B3): --exit back-solves the max profitable buy from an intended exit ask; QUICK_FRESH_MIN sets staleLo/staleHi (the pace guard itself judges the passed ages against PACE_FRESH_MIN); `phase` feeds diurnalForecast's post-shock-shape REFUSAL through driftExitFrom's ctx — see the FORECAST-GUARD note below
 import { netMargin } from '../../js/money-math.js';   // PLAN-ESTIMATOR-HONEST-SELL E3: the HONEST best-case margin at the raw exit (never BE-clamped) for the three-part fold line
 import { open as openArchive } from '../lib/market/archive.mjs';   // AC4a: read-only 5m-grain reach where the Tier-1 archive has coverage (degrades to 1h-only when it doesn't)
 import { history1h, deepRange } from '../lib/market/archive-series.mjs';   // --lookback: the deep DESCRIPTIVE per-day table (PLAN-ARCHIVE-HISTORY HD1)
 import { WEEKDAY_LABELS } from '../../js/windowread.mjs';
-import { driftExitFrom } from '../../js/forecast.mjs';   // PLAN-OSCILLATION-CYCLE Chunk 5: the drift-adjusted exit LEVEL folded into the floor/ceiling note (off the in-hand profile+days — no fetch)
+
 import { estimatePair, estConfLean, askReachFactor, REACH_RELIEF_MIN_VOL } from '../lib/signal/estimators.mjs';   // PLAN-ESTIMATOR-POSTURE AC8: the SHARED reconciliation estimator — the reach-FOLD moved out of the discovery price INTO this validation flow as a DATA POINT (zero new fetch, byte-parity with the screen's fold); RB-3: askReachFactor on its DEFAULT (full-window) basis, so the fold line can print the pre-change number beside the new one instead of swapping it silently
 import { FLIP_NICHES } from '../../js/flip-niches.mjs';   // AC8: the per-niche spec the fold is computed against (--niche, default band)
 import { fmtHourRange } from '../../js/money-format.js';   // both-zone (local / UK) window labels — kills the GMT/Pacific narration mismatch
@@ -112,10 +112,10 @@ if (A.margin !== undefined && !Number.isFinite(MARGIN)) { console.error('error: 
 if (A.depth !== undefined) { console.error('error: --depth was retired — the model did not beat its null baseline (CHANGELOG, pipeline 1.8.0)'); process.exit(1); }
 if (A.pressure !== undefined) { console.error('error: --pressure was retired with the pressure-driven reachable band (CHANGELOG 0.76.11)'); process.exit(1); }
 // R1 (PLAN-SIGNAL-RECENCY) — --trajectory: the recency-weighted forward trajectory read (full-day per-day
-// low/high table + floor/ceiling slope classification + a forward-projected next-day low/high band). Its own
+// low/high table + floor/ceiling slope classification). Its own
 // block, requestable ALONE (the read-trajectory.mjs preset re-execs with just this flag). A bare flag.
 // --lookback N (HD1): deepen ONLY the printed --trajectory rows and a labelled deep-range line from the archive.
-// Every computed number (fc, projection, drift exit, guards, reach) stays on the live series.
+// Every computed number (fc, guards, reach) stays on the live series.
 const LOOKBACK = A.lookback !== undefined ? parseInt(A.lookback, 10) : null;
 if (A.lookback !== undefined && !(LOOKBACK >= 15)) { console.error('error: --lookback needs ≥15 days (the live feed already covers ~15; use --nights below that)'); process.exit(1); }
 const TRAJ = (A.trajectory !== undefined && A.trajectory !== false) || LOOKBACK != null;
@@ -194,7 +194,7 @@ for (const want of positionals) {
   // and `band-violation-live` (ctx.mom 'breakdown'|'breakup'). Those guards are FAIL-OPEN by
   // construction: `ctx.phase === 'spike'` is simply false when the caller omits `phase`, so a blind
   // call yields an UNGUARDED projection that renders byte-identically to a guarded one — which is why
-  // every driftExitFrom call site must pass phase/mom/reliable (pinned by check-forecast-guards.mjs).
+  // every forecast call site must pass phase/mom/reliable (pinned by check-forecast-guards.mjs).
   // Measured cost of the omission here: Snape grass (classified `spike`, mid-decay) kept printing a
   // drift-adj peak (~1,090 → ~1,024 across one day) the module is written to refuse, and it was quoted
   // as decision evidence. `phase` is derivable free off the 1h series already in hand — compute it ONCE
@@ -356,8 +356,7 @@ for (const want of positionals) {
   }
 
   // --trajectory (R1): the recency-weighted forward read. Full-day (0-23) per-day low/high table + the
-  // shared floor/ceiling slope-asymmetry classification + a forward-projected next-day low/high band, all
-  // from the ONE projectTrajectory primitive. Independent block — a bare --trajectory prints just this and
+  // shared floor/ceiling slope-asymmetry classification, from the ONE projectTrajectory primitive. Independent block — a bare --trajectory prints just this and
   // continues; combined with a scored flag it falls through so the same `result` also gets the window read.
   if (TRAJ) {
     const tstats = windowStats(series, { nights: NIGHTS, wStart: 0, wEnd: 0 });   // full-day buckets (match quote-items' trajectory basis)
@@ -395,24 +394,12 @@ for (const want of positionals) {
       // band + livePos fold into the fc note below, the oscillation read rides fc.oscillating. One combined note.
       const tr = trajectoryRead(tdays, { liveRef });
       const fc = floorCeilingTrack(tdays, { todayKey: todayKeyT, forming: tstats && tstats.forming });
-      // Chunk 5: the drift-adjusted exit level off a profile computed from the SAME 1h series already in hand
-      // (zero new fetch) + the day series; degrades to null (clause omitted) on a thin/degraded projection.
-      const trajProf = hourProfile(series, { nights: NIGHTS });
-      const trajDae = trajProf ? driftExitFrom(trajProf, tdays, { liveLo: latest ? latest.low ?? null : null, liveHi: latest ? latest.high ?? null : null, ...guardCtx }) : null;
-      const fcText = formatFloorCeiling(fc, fmt, tr ? { live: { ref: tr.liveRef, pos: tr.livePos, floor: tr.floor, ceiling: tr.ceiling }, drift: trajDae } : { drift: trajDae });
+      const fcText = formatFloorCeiling(fc, fmt, tr ? { live: { ref: tr.liveRef, pos: tr.livePos, floor: tr.floor, ceiling: tr.ceiling } } : {});
       if (fcText) log(`  ${fcText}`);
-      // forward projection: fc.floor/fc.ceiling ARE projectTrajectory results (floorCeilingTrack wraps the
-      // primitive), so their `.projected` fields already hold the next-day values — read them directly and
-      // compose the floor value + ceiling value into a low/high band (one primitive, one call site).
-      const pf = fc && fc.floor.projected, pc = fc && fc.ceiling.projected;
-      if (pf || pc) {
-        const conf = (pf && pf.confidence === 'ok' && pc && pc.confidence === 'ok') ? 'ok' : 'low';
-        log(`  projected next-day: low ~${fmt(pf ? pf.value : null)} · high ~${fmt(pc ? pc.value : null)}  (confidence: ${conf})`);
-      }
       if (deep && rows !== tdays) {
         const dr = deepRange(rows, latest ? (latest.low ?? latest.high ?? null) : null);
         if (dr) log(`  deep range (${rows.length}d, description only): floor ${fmt(dr.floor)} (${dr.floorDay}) · ceiling ${fmt(dr.ceiling)} (${dr.ceilingDay})${dr.pos == null ? '' : ` · live at ${Math.round(dr.pos * 100)}% of it`}`);
-        log(`  (the read and projection above use the live ${tdays.length} day(s), not the deep rows)`);
+        log(`  (the read above uses the live ${tdays.length} day(s), not the deep rows)`);
       }
       log(`  (heuristic, n≈0 — inform-only, never gates; F1-pending)`);
       result.trajectory = {
@@ -420,8 +407,8 @@ for (const want of positionals) {
         lookback: deep ? { days: LOOKBACK, basis: deep.basis } : undefined,
         classification: fc ? fc.classification : null,
         oscillating: fc ? !!fc.oscillating : null,   // R6: the ranging-bounce qualifier (fc.oscillating)
-        floor: fc ? { dir: fc.floor.dir, slope: fc.floor.slope, projected: pf ? pf.value : null } : null,
-        ceiling: fc ? { dir: fc.ceiling.dir, slope: fc.ceiling.slope, projected: pc ? pc.value : null } : null,
+        floor: fc ? { dir: fc.floor.dir, slope: fc.floor.slope } : null,
+        ceiling: fc ? { dir: fc.ceiling.dir, slope: fc.ceiling.slope } : null,
       };
     }
     // a bare --trajectory (no scored flag) prints only this block and continues; combined with a scored
@@ -592,10 +579,7 @@ for (const want of positionals) {
     const pad2fc = n => String(n).padStart(2, '0');
     const nowFc = new Date();
     const fc = floorCeilingTrack(scored, { todayKey: `${nowFc.getFullYear()}-${pad2fc(nowFc.getMonth() + 1)}-${pad2fc(nowFc.getDate())}`, forming: stats.forming });
-    // Chunk 5: the drift-adjusted exit level, reusing the profMargin hourProfile already computed this pass
-    // (zero new fetch) + the scored day series; null (clause omitted) when the projection degrades.
-    const dailyDae = profMargin ? driftExitFrom(profMargin, scored, { liveLo: latest ? latest.low ?? null : null, liveHi: latest ? latest.high ?? null : null, ...guardCtx }) : null;
-    const fcText = formatFloorCeiling(fc, fmt, tr ? { live: { ref: tr.liveRef, pos: tr.livePos, floor: tr.floor, ceiling: tr.ceiling }, drift: dailyDae } : { drift: dailyDae });
+    const fcText = formatFloorCeiling(fc, fmt, tr ? { live: { ref: tr.liveRef, pos: tr.livePos, floor: tr.floor, ceiling: tr.ceiling } } : {});
     if (fcText) log(`    ${fcText}`);
     // diurnal dip/peak summary — ONLY when --profile didn't already print the full profile block above.
     if (A.profile === undefined && profMargin) {
@@ -796,7 +780,7 @@ for (const want of positionals) {
         const pf = pfFull != null
           ? ` · P(fill)~${pfFull}%${pfRecent !== pfFull ? ` (recent-3 ${pfRecent}%)` : ''}` : '';
         const fwd = est.estSellForward != null
-          ? ` · list at ${fmt(Math.round(est.estSellForward))} (~${fmtHoldHorizon(est.holdHorizonDays)} hold${est.forwardConfidence ? `, conf ${est.forwardConfidence}` : ''}, forward n≈0)`
+          ? ` · list at ${fmt(Math.round(est.estSellForward))} (${est.forwardConfidence ? `conf ${est.forwardConfidence}, ` : ''}forward n≈0)`
           : ` · list at — (no diurnal forward this pass)`;
         const foldNote = est.confidence.beFloored ? ` [reach-fold floored to BE ${fmt(est.be)} — nothing to price above break-even]` : '';
         log(`  fold${nicheTag}: best-case ask ${fmt(askScoreLevel)} · honest net ${sign}${fmt(rawNet)}${pf}${fwd} · reach-fold ${fmt(est.estSell)} (secondary — phase-blind)${recFull(extra.askReach)}${foldNote}`);

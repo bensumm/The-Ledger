@@ -73,7 +73,7 @@ import { reachRelief, askReachFactor } from '../lib/signal/estimators.mjs'; // P
 import { resolve, loadPipelineConfig } from '../lib/market/compose.mjs';   // PC1 — the flag>config>default precedence resolver (routes --est-sell here)
 import { loadState, saveState, computeDeltas, advanceState, convictionGate, undeclaredPrompt, ALERT_PERSIST_MS, marginBudgetNote } from '../lib/thesis/watchstate.mjs'; // V1 cross-pass memory + V4/V7 conviction gating; PB-COPILOT-1 margin-reduction budget
 import { cycleTick, cycleNoteLines } from '../lib/timing/cyclewatch.mjs'; // PLAN-OSCILLATION-CYCLE Chunk 4 — the opt-in (--cycle) adaptive cycle-expectation loop (INFORM-ONLY, ALERTS-never-places)
-import { driftExitFrom } from '../../js/forecast.mjs'; // Chunk 1/2 — the drift-adjusted trough/peak prior the cycle loop tracks (REUSED, not forked)
+import { driftExitFrom } from '../../js/forecast.mjs'; // Chunk 1/2 — the forecast trough/peak prior the cycle loop tracks
 import { structuralSupport, SUPPORT_LOOKBACK_DAYS } from '../lib/signal/levels.mjs';   // V2 support (description only)
 import { heldNoteBlock, heldListAt, frameListAt, formatReachMargin } from '../lib/render/emit.mjs';   // V5 standardized per-held emit contract
 import { askReachDecay, hoursUnderProfile, fadeMinGp, FADE_MIN_HOURS } from '../lib/market/hourly-lmh.mjs';   // HF2 (PLAN-HOLD-FADE-ALERT) — the hours-under-profile half of the FADE read
@@ -846,9 +846,8 @@ async function main() {
       }, { watchStatePrior: priorState[key], nowMs, fresh: d.firstSeen || d.reset });
     } catch { /* gating/state are observability-adjacent — degrade to no-escalation, never break a pass */ }
     // PLAN-OSCILLATION-CYCLE Chunk 4 — the adaptive cycle-expectation tick (opt-in, --cycle). Builds
-    // the drift-adjusted trough/peak PRIOR via the SHARED driftExitFrom (js/forecast.mjs — Chunk 1/2,
-    // REUSED not forked) off data already in hand (hourProfile + windowStats days off ts1h; the ceiling/
-    // floor slopes are sourced inside driftExitFrom — NO new fetch), then compares the live spread to the
+    // the forecast trough/peak PRIOR via the SHARED driftExitFrom (js/forecast.mjs — Chunk 1/2,
+    // REUSED not forked) off the in-hand hourProfile (no slope shift, no new fetch), then compares the live spread to the
     // stored expectation and stashes the revision notes on it._cycle. INFORM-ONLY; ALERTS-never-places.
     // Fully guarded + gated so the default (no --cycle) path is byte-identical and a failure can't break a pass.
     if (CYCLE) {

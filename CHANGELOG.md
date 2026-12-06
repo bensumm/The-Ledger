@@ -8,6 +8,18 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-06 — TP2: the multi-day slope shift is deleted; TP3 frozen (APP_VERSION 0.76.14)
+
+TP1's verdict acted on. `driftExitFrom` returns the diurnal forecast's next trough/peak with no slope shift, and
+every surface that printed the shifted number is gone: the `drift-adj exit` clause on quote / positions /
+read-window-range trajectory notes, the `ℹ drift-exit` scan footer and value note, the Trends page "Drift-adjusted
+exit" line, and the "projected next-day" band in read-trajectory and validate-item. The forward "list at X" and
+the `--cycle` prior now read the unshifted diurnal level, at the same confidence step as before; the
+"list at X" cell drops its `~Nd hold` label (the horizon no longer moves the number). `diurnalForecast`'s own
+intraday trend term is untouched and untested. Post-hoc checks (2-/3-day lines, quadratics, log fits,
+direction by move size) all agree; a screen found one signal that beats flat, the late-evening price, frozen as the
+prospective TP3 test (`join-anchor-projection.mjs`, powered 2027-01-05).
+
 ## 2026-12-06 — TP1: the trend-projection backtest, frozen
 
 `join-trend-projection.mjs` scores flat, OLS-5, Theil-Sen and a damped Holt (fitted on era 1) on tomorrow's daily

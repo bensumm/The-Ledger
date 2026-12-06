@@ -370,7 +370,7 @@ offers unwatched is a TRADING judgment, not a git one.
 For a multi-week OSCILLATOR item (Osmumten's fang / Toxic blowpipe — a ~6–8-day ~10% swing riding a
 slowly drifting floor/ceiling), `--cycle` tracks a per-item **cycle expectation** across passes and
 CORRECTS it against the live read. It is **opt-in and purely additive**: without the flag the watch
-output is byte-identical to today; with it, each held lot that has a readable drift-adjusted prior
+output is byte-identical to today; with it, each held lot that has a readable forecast prior
 gets a nested `cycle — <item>:` note pushed AFTER the standard per-held emit-contract block (it never
 displaces the guaranteed sell/list-at line).
 
@@ -379,7 +379,7 @@ node pipeline/commands/watch-positions.mjs --cycle          # add the cycle-expe
 ```
 
 - **The prior** = Chunk 1's `driftAdjustedTrough`/`driftAdjustedPeak` (`js/forecast.mjs`
-  `driftExitFrom` — the SAME composition every thesis uses, REUSED not forked), recorded per
+  `driftExitFrom`: the diurnal forecast's next trough/peak, no slope shift), recorded per
   item at the first observation of a cycle into the gitignored repo-root sibling **`cycle-watch.json`**
   (keyed by item id; persisted via the SHARED `loadState`/`saveState` from `lib/watchstate.mjs`, the
   pure logic in `lib/cyclewatch.mjs`). The map is rebuilt fresh each pass (a vanished item drops out)

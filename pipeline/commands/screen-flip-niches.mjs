@@ -93,11 +93,11 @@ import { pathAGpDay, comparePathARows, assignRankInLane } from '../lib/signal/pa
 import { classifyVolLane } from '../lib/signal/structural-admission.mjs';   // PLAN-LANE-ADMISSION Chunk B — the gear/churn volume lane selecting Path-A's captureFrac
 import { valueRanges, valueScore, valueGate, valueTier, deployUnits } from '../../js/valuescreen.mjs';   // P5 — value niche gate/rank/tier; deployUnits = the shared three-way-min deployable position size (PLAN-CAPITAL-EFFICIENCY-AND-DIGEST), reused for the digest's `deploy` SIZING column, never its sort basis.
 import { dislocationRead, formatDislocation } from '../lib/signal/dislocation.mjs';
-import { driftExitFrom } from '../../js/forecast.mjs';   // PLAN-OSCILLATION-CYCLE — driftExitFrom = the ONE slope-sourcing + drift-adjusted-exit composition, off in-hand hourProfile + windowStats().days, NO fetch
+
 // P4c: the niches are DECLARATIVE strategy specs. screen-flip-niches.mjs derives its mode-name lists from
 // the registry (the names live in ONE place — flip-niches.mjs) and reads each spec's inferred default
 // entry path for the suggestions ledger + the per-row path annotation.
-import { FLIP_NICHES, MODE_KEYS, ALL_MODE_KEYS, driftInformNote, belowAdmitNet } from '../../js/flip-niches.mjs';   // PLAN-OSCILLATION-CYCLE Chunk 6 — driftInformNote = the per-thesis drift-adjusted-exit INFORM note (registry-driven, NO if(mode===) branch; off the shared driftExitFrom, NO fetch)
+import { FLIP_NICHES, MODE_KEYS, ALL_MODE_KEYS, belowAdmitNet } from '../../js/flip-niches.mjs';   // PLAN-OSCILLATION-CYCLE Chunk 6 — driftInformNote = the per-thesis drift-adjusted-exit INFORM note (registry-driven, NO if(mode===) branch; off the shared driftExitFrom, NO fetch)
 import { enumeratePaths, weighPaths } from '../../js/held-item-strategy.mjs';   // P4c: weighed entry-path menu per surfaced row (display-only)
 import { rateItem, GRADE_CUTOFFS, CONF_THIN_N_FLOOR } from '../lib/signal/rating.mjs';   // G1: the four grade caps live INSIDE rateItem (applyGradeCaps) — the render site passes cap values/flags and never calls capGrade itself. CONF_THIN_N_FLOOR (G6) = the (thin) confidence-marker tooltip.
 import { logSuggestions, suggestionEntry, liqClass, asymShadow, timedLapShadow, excludedShadow } from '../lib/render/suggestlog.mjs';   // shared asym reshaper; PLAN-DIURNAL-TIMING DT4: timedLap shadow reshaper
@@ -1098,7 +1098,6 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
   const informNotes = [];  // inform-mode validator findings (trajectory/reach analysis) — decision support, never a drop
   const headroomNotes = []; // Bar E ask-headroom (PLAN Bar-E-signal): the robust p90 shaved a TRADED in-band top off the quoted ask — sibling inform note, never a gate/drop/grade/screen.json input
   const windowClearNotes = []; // PLAN-WINDOW-CLEAR B2 (churn/scalp): the ask reaches on days but rarely IN its peak window / size ≫ window pool — sibling inform note, never a gate/drop/grade/screen.json input
-  const driftNotes = []; // PLAN-OSCILLATION-CYCLE Chunk 6 (band/churn/scalp): the per-thesis drift-adjusted exit — sibling inform note off the shared driftExitFrom, never a gate/drop/grade/screen.json input
   const asymNotes = [];     // PART II asym-fill (PLAN-GRADE-REACH): deep-bid → high-reach-ask realizable pair — sibling inform note, never a gate/drop/grade/screen.json input
   const repriceNotes = []; // EF1(a) (PLAN-ESTIMATOR-FIDELITY): the dead-bid ↻ repriced-entry alternative — a labeled sibling line, the headline rank/sort untouched (R-1)
   const exemptNotes = [];  // EF1(b): the placement-bounded churn-exemption R-1 visible swap — pre/post rank+P printed on every row the bound de-exempted
@@ -1285,28 +1284,6 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
     // now ALSO bounds the churn ask-reach exemption, so the estimate (estExtra.askPlacement) and the
     // rank (estimateRank extra.askPlacement) read the SAME stale-guarded number the digest verdicts use.
     const { reachFrac: digestReach, reachHit: digestReachHit, reachDays: digestReachDays, reachBasis: digestReachBasis, askPlacement: digestAskPlacement, marginTrend: digestMarginTrend, placementDiverges: digestPlacementDiverges } = digestReachAndPlacement({ spec: FLIP_NICHES[mode], row, askReachExtra, his: rbStats && rbStats.his, days: rbStats && rbStats.days });
-    // PLAN-OSCILLATION-CYCLE Chunk 6 — the per-thesis drift-adjusted EXIT inform note (band/churn/scalp).
-    // Slopes + the diurnal projection come from data ALREADY in hand — `rbStats.days` (the daily windowStats
-    // buckets, ZERO new fetch) → floorCeilingTrack's ceiling/floor slope, `prof` (the hourProfile) →
-    // diurnalForecast — composed by the SHARED driftExitFrom (one-home, Chunk 2 established the caller
-    // pattern; NOT forked). Direction-agnostic by construction (driftExitFrom passes the slope as a signed
-    // number; driftInformNote's arithmetic has NO branch on its sign). INFORM-ONLY: a sibling note, never a
-    // gate/drop/grade/screen.json input — the spec's `driftInform` label drives the wording, so this is a
-    // registry-line read, not an `if (mode===...)` branch. Passes buy-side `optBuy` as the entry so the note
-    // states the drift-adjusted after-tax margin. driftInformNote returns null (no note) when the spec has no
-    // driftInform or the projection degraded. F-C: pass THIS spec's own driftInform.holdDays
-    // (band/churn/scalp → DRIFT_INTRADAY_HOLD_DAYS, the ~2h Bar-E hold); without it the generic
-    // oscillation-forecast 1.5-DAY horizon applies and wildly overstates the
-    // residual-horizon drift shift on an hours-long flip. undefined ⇒ driftExitFrom's own generic fallback
-    // (unaffected for any future spec that doesn't set it).
-    // `ph` (the phase() read at the top of this same loop body) — NOT `row.phase`, which does not exist:
-    // computeQuote returns no `phase` field, so that read `undefined` and silently disabled forecast's
-    // post-shock-shape refusal here. See the note beside `ph` in quote-items.mjs runItems.
-    const driftExit = (prof && rbStats && rbStats.days) ? driftExitFrom(prof, rbStats.days, {
-      liveLo: row.quickBuy, liveHi: row.quickSell, phase: ph?.phase ?? null, mom: row.mom, reliable: row.reliable,
-    }, { holdHorizonDays: FLIP_NICHES[mode].driftInform?.holdDays }) : null;
-    const driftNote = driftInformNote(FLIP_NICHES[mode], driftExit, { entry: row.optBuy, fmt });
-    if (driftNote) driftNotes.push({ id: s.id, text: `${name}: ${driftNote.text}` });
     const estExtra = {
       bidReach: reachExtra, askReach: askReachExtra,
       diurnal: dr ? { bid: dr.bid, ask: dr.ask } : null,
@@ -1797,7 +1774,7 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
   for (const n of noteTexts(informNotes)) footerLines.push(`ℹ trajectory/reach — ${n}`);
   for (const n of noteTexts(headroomNotes)) footerLines.push(`⤴ ask headroom — ${n}`);
   for (const n of noteTexts(windowClearNotes)) footerLines.push(`ℹ window-clear — ${n} — days-reach ≠ lap-clear (placeholder, n≈0)`);
-  for (const n of noteTexts(driftNotes)) footerLines.push(`ℹ drift-exit — ${n}`);
+
   // PART II: the asym-fill inform block — decision support only (the shadow `asym` ledger field is the
   // forward-scoring data). The class-rate line is
   // emitted ONCE, after the rows, and only when a row actually printed: it is a CLASS rate over the
@@ -2047,23 +2024,6 @@ function renderValueMode({ cand, survivors }, qcache, map, series6h, series1h, g
     }, { specs: valueInformSpecs });
     const informed = informFlags(vres);
     if (informed.length) valueInformNotes.push(`${name}: ` + informed.map(f => `${f.key} ${f.reason} (would ${f.gatedStatus})`).join('; '));
-    // PLAN-OSCILLATION-CYCLE Chunk 6 — the drift-adjusted exit informs the value-amplitude proximity read as
-    // a NUMBER (does the drift-adjusted after-tax amplitude still clear the value economics against the
-    // buy-low?). Sources the ceiling/floor slope + diurnal projection from data ALREADY in hand — a full-day
-    // windowStats over the in-hand 1h series → floorCeilingTrack slopes, the same series → hourProfile —
-    // composed by the SHARED driftExitFrom (NO new fetch, one-home). INFORM-ONLY: EXPLICITLY not a floor
-    // relax/un-gate (R3b stays dropped) — it annotates the pick, never re-gates it. Direction-agnostic.
-    const vt1h = series1h && series1h.get(s.id);
-    const vStats = vt1h ? windowStats(vt1h, { nights: 14, wStart: 0, wEnd: 0 }) : null;
-    const vProf = vt1h ? hourProfile(vt1h, { nights: DIURNAL_NIGHTS }) : null;
-    // F-C: value's own driftInform.holdDays (DRIFT_VALUE_HOLD_DAYS=14, multi-week). Without it the
-    // 1.5-day OSC_HOLD_HORIZON_DAYS shell default applies,
-    // wildly UNDERSTATING the drift a multi-week hold actually rides.
-    const vDae = (vProf && vStats && vStats.days) ? driftExitFrom(vProf, vStats.days, {
-      liveLo: row.quickBuy, liveHi: row.quickSell, phase: ph && ph.phase, mom: row.mom, reliable: row.reliable,
-    }, { holdHorizonDays: FLIP_NICHES.value.driftInform?.holdDays }) : null;
-    const vDriftNote = driftInformNote(FLIP_NICHES.value, vDae, { entry: vr.buyLow, fmt: fmtP });
-    if (vDriftNote) valueInformNotes.push(`${name}: ${vDriftNote.text}`);
     // BUY-NOW / value-amplitude reconciliation (Rank 1). The BUY-NOW tier reads proximity
     // off the durable multi-week range (valueRanges, loadDaily); value-amplitude reads it off the recent
     // WEEK (1h-derived). They can disagree, so a "wait for the dip" caution could sit inside BUY-NOW

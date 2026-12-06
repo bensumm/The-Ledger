@@ -69,6 +69,14 @@ challengers. TP2, if a challenger wins, adds a pure `projectForward(series, h)` 
   17.29% (+0.33 [0.29, 0.38]), THEIL 25.39%, OLS 30.88% (+13.9 [13.0, 14.9]). Flat leads in every stratum (big-ticket
   2.43 vs OLS 3.43; SLOWING 11.9 vs 29.7) except SPEEDING, where DAMPED edges it (21.45 vs 22.24, descriptive).
   Output: `coffer-reports/2026-12-06-tp1/`. TP2 takes the flat branch.
+- **TP2 SHIPPED (flat branch, 2026-12-06).** `driftExitFrom` applies no slope shift; the drift clause, the
+  `ℹ drift-exit` notes, the Trends page line and the projected next-day band are gone. `projectTrajectory`'s
+  `.projected` field stays in `js/windowread.mjs` unread (a frozen dependency of the studies). Untested and left:
+  `diurnalForecast`'s own intraday trend term (PF8's diurnal half).
+- **TP3 the anchor test (prospective).** `join-anchor-projection.mjs`, frozen: tomorrow's low/high = today's ×
+  exp(a + b × ln(late price / today)), plus 7-day reversion below the big-ticket line, coefficients fixed from days
+  before 2026-12-06, scored on outcome days 2026-12-06 → 2027-01-04 against flat. Powered from 2027-01-05; the
+  post-hoc screens that proposed it are in `coffer-reports/2026-12-06-tp1/`. Pass → TP4 surfaces the anchored band.
 - **TP2 act on the verdict.** A challenger wins: `projectForward` + `forward` field; `.projected` and `driftExitFrom`
   read it; fixtures pin Rapier's series to the frozen parameters; run the app (shared module); `APP_VERSION` bump if
   its output moves; provisional entry `trend-projection` with the TP1 re-run as its pass test. Flat wins: delete

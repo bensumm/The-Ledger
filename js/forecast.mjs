@@ -261,31 +261,7 @@ export function whenSellable(fc, targetAsk) {
 // max(0, holdHorizonDays − etaDays) — the portion diurnalForecast did not already cover. This is what
 // makes Chunk 1 thin: the near-term adjustment was already done for us; we add the multi-day tail only.
 
-// hold-horizon-to-slope multiplier — the number of DAYS of ceiling/floor drift applied to the diurnal
-// projection BEYOND the next peak/trough eta. n≈0 PLACEHOLDER (the fang cycle is ~6–8d; a same-cycle
-// daily flip holds ~1–1.5d). NOT validated; F1 owns it. Changing it re-scales every driftAdjustedExit
-// for every caller that relies on the default.
-//
-// F-C (PLAN-OSCILLATION-CYCLE post-landing follow-up, 2026-07-22): every `driftExitFrom` caller that KNOWS its thesis's real hold passes its own
-// `holdHorizonDays` too (band/churn/scalp → `DRIFT_INTRADAY_HOLD_DAYS`, value → `DRIFT_VALUE_HOLD_DAYS`,
-// both in js/flip-niches.mjs, wired at their `driftInform.holdDays` registry field). This INCLUDES the
-// two per-item estimator surfaces (PLAN-ESTIMATOR-HONEST-SELL follow-up, 2026-07-22): `quote-items.mjs`
-// quotes every row against FLIP_NICHES.band so it passes band's ~2h `holdDays`, and `read-window-range.mjs`
-// passes the `--niche` it computes the fold against — over a ~2h horizon the multi-week drift is negligible,
-// so the forward "list at X" ≈ the projected diurnal peak (the honest same-session flip exit; the old 1.5d
-// default OVERSTATED it by adding ~1.5 days of ceiling drift to a band flip). This constant remains the
-// GENERIC FALLBACK for callers with NO per-niche FLIP context at the call site: the standalone TRAJECTORY
-// drift-adj-exit note (the `⇅ floor/ceiling` line — quote-items.mjs's + read-window-range.mjs's bare
-// `driftExitFrom(prof, days, ctx)`, deliberately a multi-day oscillation/drift read, NOT the flip exit), the
-// non-`--cycle` render path in watch-positions.mjs, and js/trends.js's `renderForecast` — an item there may
-// belong to any thesis or none, so this is an honest, clearly-surfaced default rather than a guess. The two
-// horizons can legitimately co-render on one item (a ~2h flip-exit "list at X" beside a ~1.5d trajectory
-// drift note) because they answer different questions, and the rendered clause always shows the ACTUAL
-// `holdHorizonDays` used via `fmtHoldHorizon` (`formatFloorCeiling` in js/windowread.mjs) — nothing is
-// silently mis-scaled: a reader always sees which horizon produced each number. The
-// `watch-positions.mjs --cycle` loop (PLAN-OSCILLATION-CYCLE Chunk 4) is DELIBERATELY left on this
-// default too — it is specifically the multi-week oscillator cycle-watch feature, not a generic
-// per-position note, so a MULTI-DAY-shaped horizon is the CORRECT one there, not a gap.
+// the default hold horizon driftAdjustedExit applies to a slope it is handed; no production caller hands one.
 export const OSC_HOLD_HORIZON_DAYS = 1.5;
 // oscillation-vs-knife detector thresholds (n≈0 PLACEHOLDERS, pending F1):
 export const OSC_MIN_DAYS = 5;            // fewer completed daily mids than this ⇒ null (can't read a cycle)
@@ -344,31 +320,16 @@ export function driftAdjustedExit(fc, { ceilingSlope = null, floorSlope = null, 
 }
 
 /**
- * driftExitFrom(profile, days, ctx, opts) — the ONE slope-sourcing + drift-adjusted-exit COMPOSITION.
- * PLAN-OSCILLATION-CYCLE Chunk 2 established this caller pattern; Chunk 6 (per-thesis integration) REUSES
- * it rather than forking the three steps (one-home discipline).
- * Steps, all off data ALREADY in the caller's hand (NO fetch): (1) source the CEILING-track and FLOOR-track
- * slopes from floorCeilingTrack(days) — the caller's own daily windowStats().days series (EC2: deliberately NO `forming` — slopes are completed-days-only; the contradiction is a cue concept);
- * (2) build the diurnalForecast wrapper from the in-hand hourProfile; (3) call driftAdjustedExit with those
- * slopes. PURE and TAX-FREE: forecast.mjs deliberately never imports the quote engine, so the after-tax
- * MARGIN (afterTax(peak) − entry − requiredMargin) stays the caller's concern. Direction-agnostic: the slope reaches driftAdjustedExit as a
- * signed NUMBER — there is no branch on its sign here or downstream.
- * @param {object|null} profile   an hourProfile(series) result (→ diurnalForecast). null ⇒ degrade → null.
- * @param {Array|null} days       a windowStats().days series [[key,{low,hi}],…] (→ floorCeilingTrack slopes).
- *                                Below FC_MIN_DAYS completed days floorCeilingTrack returns null ⇒ slopes null
- *                                ⇒ driftAdjustedExit passes the naive levels through UNSHIFTED (honest degrade).
- * @param {object} ctx            diurnalForecast ctx ({liveLo, liveHi, phase, mom, reliable, now, …}).
- * @param {object} opts { holdHorizonDays } — forwarded to driftAdjustedExit (slopes are sourced HERE).
+ * driftExitFrom(profile, days, ctx, opts) — the next trough/peak LEVELS a caller prices an exit against: the
+ * diurnalForecast levels, UNSHIFTED. No multi-day slope term: extending the floor/ceiling slope lost to "same as
+ * today" on the archive 1-2 days ahead (join-trend-projection.mjs, TP1), so `days` is accepted and ignored.
+ * `confidence` is the forecast's ordinal knocked one step: the level is no better validated than when it carried
+ * the shift. `holdHorizonDays` is carried on the result and applied to nothing. PURE and TAX-FREE.
  * @returns {null | driftAdjustedExit-result}  null when diurnalForecast degrades (no nextPeak/nextTrough).
  */
 export function driftExitFrom(profile, days, ctx = {}, { holdHorizonDays } = {}) {
-  const fc = diurnalForecast(profile, ctx);
-  const fct = floorCeilingTrack(days);
-  const ceilingSlope = fct && fct.ceiling && fct.ceiling.slope != null ? fct.ceiling.slope : null;
-  const floorSlope = fct && fct.floor && fct.floor.slope != null ? fct.floor.slope : null;
-  const opts = { ceilingSlope, floorSlope };
-  if (holdHorizonDays != null) opts.holdHorizonDays = holdHorizonDays;
-  return driftAdjustedExit(fc, opts);
+  const dae = driftAdjustedExit(diurnalForecast(profile, ctx), holdHorizonDays != null ? { holdHorizonDays } : {});
+  return dae && { ...dae, confidence: down(dae.confidence) };
 }
 
 /**

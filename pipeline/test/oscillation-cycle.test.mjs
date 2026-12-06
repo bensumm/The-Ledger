@@ -17,8 +17,8 @@
  *   - BYTE-IDENTITY: wrapping diurnalForecast in driftAdjustedExit changes the un-adjusted forecast
  *     NOTHING (no mutation), and the un-adjusted halves equal the naive levels.
  *   - the returned object exposes NO phase / NO direction label (the corrected-mechanism ruling).
- *   - driftExitFrom sources the ceiling/floor slope from the in-hand windowStats().days with NO fetch,
- *     and degrades cleanly (thin series ⇒ naive levels pass through; refused forecast ⇒ null).
+ *   - driftExitFrom applies no slope shift: the diurnal levels pass through unshifted,
+ *     and a refused forecast ⇒ null.
  */
 import assert from 'node:assert/strict';
 import { hourProfile } from '../../js/windowread.mjs';
@@ -182,18 +182,19 @@ ok('exit: degrades to null when the forecast degraded (no nextPeak/nextTrough)',
   assert.equal(driftAdjustedExit(null, {}), null, 'null input → null');
 });
 
-// ── 7. driftExitFrom sources the slope from windowStats().days — NO fetch — and degrades cleanly ───
-ok('driftExitFrom: a DOWN-drifting days series pulls driftAdjustedPeak below naive (slope from in-hand days)', () => {
+// ── 7. driftExitFrom applies NO slope shift (TP1: extending the slope lost to "same as today") ───
+ok('driftExitFrom: a steeply DOWN-drifting days series leaves the levels at the diurnal forecast, unshifted', () => {
   const prof = hourProfile(diurnal(10, { baseFn: () => 1000 }), { nights: 14 });
   const ctx = { liveLo: 1000, liveHi: 1010, now: new Date(2026, 0, 10, 12), phase: 'base', reliable: true };
-  const naive = diurnalForecast(prof, ctx).forecast.nextPeak.level;
-
-  const downDays = daysFromMids([1300, 1270, 1240, 1210, 1180, 1150, 1120, 1090]);   // steadily falling ceiling
+  const f = diurnalForecast(prof, ctx).forecast;
+  const downDays = daysFromMids([1300, 1270, 1240, 1210, 1180, 1150, 1120, 1090]);
   const dae = driftExitFrom(prof, downDays, ctx, { holdHorizonDays: 1.5 });
-  assert.ok(dae, 'a readable series + clean forecast ⇒ an exit projection');
-  assert.equal(dae.naivePeak, naive, 'the un-adjusted half equals diurnalForecast nextPeak.level');
-  assert.ok(dae.ceilingSlope != null && dae.ceilingSlope < 0, `ceiling slope sourced from the days series is negative (got ${dae.ceilingSlope})`);
-  assert.ok(dae.driftAdjustedPeak < naive, `down-drift ⇒ adjusted peak (${dae.driftAdjustedPeak}) below naive (${naive})`);
+  assert.ok(dae, 'a clean forecast ⇒ an exit projection');
+  assert.equal(dae.driftAdjustedPeak, f.nextPeak.level);
+  assert.equal(dae.driftAdjustedTrough, f.nextTrough.level);
+  assert.equal(dae.ceilingSlope, null); assert.equal(dae.floorSlope, null);
+  assert.equal(dae.confidence, { high: 'med', med: 'low', low: 'low' }[f.confidence ?? f.nextPeak.confidence], 'one step under the forecast, as when the shift applied');
+  assert.equal(dae.holdHorizonDays, 1.5);
 });
 
 ok('driftExitFrom: too-thin a days series ⇒ slopes null ⇒ naive levels pass through unshifted', () => {
