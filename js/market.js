@@ -1,5 +1,5 @@
 import { API, MAXPART, DIV_FULL, Z_BAND, MIN_PRICE, MIN_VOL, MARKET_TTL, VOL24_TTL, VOL24_MIN_ITEMS, VOL24_STALE_MAX, GUIDE_TTL, GUIDE_DUMP, GUIDE_MODULE, GUIDE_HIST, STATE, sGet, sSet, logEvent, setHealth } from './state.js';
-import { jget, cached } from './marketfetch.js';
+import { jget, jget24h, cached } from './marketfetch.js';
 import { netMargin, clamp, now, isBond } from './money-math.js';
 import { estimateRank } from './estimators.mjs';   // AP4: the SAME per-thesis rank the console uses
 import { rateItem } from './rating.mjs';            // AP4: the SAME desirability score + letter grade
@@ -52,7 +52,7 @@ async function loadVol24(force){
     logEvent('warn','market','/24h '+why+' — '+(STATE.VOL24?'using cached map ('+Math.round(age/3600)+'h old)':'no usable map; grades capped'));
   };
   try{
-    const r=await jget(API+'/24h?id=2');
+    const r=await jget24h();
     const d=r&&r.data;
     const n=d?Object.keys(d).length:0;
     if(n<VOL24_MIN_ITEMS) return fallback('returned '+n+' items, expected the whole market');

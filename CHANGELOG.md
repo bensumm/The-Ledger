@@ -8,6 +8,15 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-06 — WV3: the app reads Wiki API v2 (APP_VERSION 0.76.13)
+
+`js/state.js` `API` is v2. `js/marketfetch.js` rounds averages half up in `jget`, maps `fetchTs` steps to v2
+lookbacks (5m → 24h, 1h → 7d, 6h → 30d) and throws on a changed step, and reads the per-item and market-wide 24h maps
+as bulk `/24h?timestamp=` yesterday (`jget24h`; the day before until it publishes). The browser has no archive, so
+its series are v2's depth, shallower than v1's 365 points: `phase()`'s base reads 14–30 days instead of 14–91, and
+app verdicts can shift on that (accepted, R-WV-6: the app is unused). Smoke test passed; a live headless load made
+only v2 calls, rendered 220 finder rows and a 4219-item 24h map.
+
 ## 2026-12-06 — WV1 + WV2: the pipeline reads Wiki API v2 at v1 parity
 
 v2 drops `timestep` (lookback only, step not guaranteed), rejects `/24h?id=` and returns two-decimal averages. The

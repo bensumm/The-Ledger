@@ -19,8 +19,8 @@ import { pad2 } from './money-format.js';
  * shared state already looks; CLAUDE.md process rules keep a one-line pointer.)
  */
 
-export const API='https://prices.runescape.wiki/api/v1/osrs';
-export const APP_VERSION='0.76.12';
+export const API='https://prices.runescape.wiki/api/v2/osrs';
+export const APP_VERSION='0.76.13';
 // LW2: true only when the app is served from a local dev host (serve.cmd → localhost). Used to
 // gate the local live-refresh poll + freshness stamp; on the deployed origin (bensumm.github.io)
 // it's false and every LW2 behavior stays off (M1 banner + Refresh button remain the mechanism).
@@ -33,7 +33,7 @@ export const MIN_PRICE=1000, MIN_VOL=30;
 export const MARKET_TTL=180;          // s · reuse stored /latest+/1h snapshot if newer (cold-start throttle)
 export const VOL24_TTL=3600;          // s · /24h is a UTC-DAY aggregate that only rolls at 00:00Z, so MARKET_TTL's 180s would re-pull 381 KB for nothing
 export const VOL24_STALE_MAX=86400*3;  // s · a cached /24h map older than this degrades to null (every grade capped) rather than being served as if current — the fail-closed counterpart to the stale-beats-null fallback
-export const VOL24_MIN_ITEMS=3000;    // sanity floor: /24h?id= currently ignores the id and returns the whole market (measured 4,152). A short map must degrade to null rather than silently null-cap most of the board. 3000 is ~72% of the real size — 1000 was only ~24%, which caught a total collapse but let a 60-75% truncation through
+export const VOL24_MIN_ITEMS=3000;    // sanity floor: bulk /24h returns the whole market (measured 4,231). A short map must degrade to null rather than silently null-cap most of the board. 3000 is ~72% of the real size — 1000 was only ~24%, which caught a total collapse but let a 60-75% truncation through
 export const ARCHIVE_MIN_GAP=55*60;   // s · skip watchlist archiving if done within the hour (/1h gains a point hourly)
 export const GUIDE_TTL=6*3600;        // s · official guide updates ~daily; cache the parsed map this long
 export const GUIDE_DUMP='https://chisel.weirdgloop.org/gazproj/gazbot/os_dump.json';

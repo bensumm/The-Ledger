@@ -13,8 +13,13 @@ import { API, APP_VERSION } from './state.js';
 const UA='TheCoffer/'+APP_VERSION+' (bensumm; github.com/bensumm/The-Ledger)';
 export async function jget(url){
   const ctrl=new AbortController(), to=setTimeout(()=>ctrl.abort(),15000);
-  try{ const r=await fetch(url,{signal:ctrl.signal, headers:{'User-Agent':UA}}); if(!r.ok) throw new Error('http '+r.status); return await r.json(); }
+  try{ const r=await fetch(url,{signal:ctrl.signal, headers:{'User-Agent':UA}}); if(!r.ok) throw new Error('http '+r.status); return roundAverages(await r.json()); }
   finally{ clearTimeout(to); }
+}
+function roundAverages(j){
+  const d=j&&j.data, rows=Array.isArray(d)?d:(d&&typeof d==='object'?Object.values(d):[]);
+  for(const p of rows){ if(!p||typeof p!=='object') continue; if(typeof p.avgHighPrice==='number') p.avgHighPrice=Math.round(p.avgHighPrice); if(typeof p.avgLowPrice==='number') p.avgLowPrice=Math.round(p.avgLowPrice); }
+  return j;
 }
 
 const tsCache=new Map();   // one shared cache: id:step timeseries, v24:id 24h, g<id> guide series
@@ -23,8 +28,18 @@ export function clearTsCache(){ tsCache.clear(); }   // backup-import reset (was
 // "cache only after success" semantics — a failed fetch is not memoized.
 export async function cached(key, fn){ if(tsCache.has(key)) return tsCache.get(key); const v=await fn(); tsCache.set(key,v); return v; }
 
-export const fetchTs=(id,step)=>cached(id+':'+step, async()=>(await jget(API+'/timeseries?id='+id+'&timestep='+step)).data||[]);
+const TS_LOOKBACK={'5m':'24h','1h':'7d','6h':'30d'}, TS_STEP_S={'5m':300,'1h':3600,'6h':21600};
+export const fetchTs=(id,step)=>cached(id+':'+step, async()=>{
+  const j=await jget(API+'/timeseries?id='+id+'&lookback='+TS_LOOKBACK[step]);
+  if(j.timestep!==TS_STEP_S[step]) throw new Error('wiki v2 timestep changed: '+step+' served '+j.timestep+'s');
+  return j.data||[];
+});
+const vol24Day=(nowMs=Date.now())=>(Math.floor(nowMs/86400e3)-1)*86400;
+export async function jget24h(){
+  const j=await jget(API+'/24h?timestamp='+vol24Day());
+  return (j&&j.data&&Object.keys(j.data).length)?j:jget(API+'/24h?timestamp='+(vol24Day()-86400));
+}
 export async function fetch24h(id){
   const key='v24:'+id; if(tsCache.has(key)) return tsCache.get(key);
-  const j=await jget(API+'/24h?id='+id); const v=(j.data&&(j.data[id]||j.data[String(id)]))||null; if(v) tsCache.set(key,v); return v;   // only memoize a real value
+  const j=await jget24h(); const v=(j.data&&(j.data[id]||j.data[String(id)]))||null; if(v) tsCache.set(key,v); return v;   // only memoize a real value
 }
