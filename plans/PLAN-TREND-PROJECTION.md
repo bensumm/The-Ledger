@@ -65,6 +65,10 @@ challengers. TP2, if a challenger wins, adds a pure `projectForward(series, h)` 
   "run the trend backtest"): archive 2026-06-29 → a fixed end, items with at least 20 completed days, an origin every
   completed day with 5 prior completed days. Freeze commit, then pin commit; the test asserts the pin and never runs
   the real study. Prints the verdict line, the primary table, then the descriptive tables. README entry, registry row.
+- **TP1 RAN (d53a3ea, 2026-12-06): FLAT wins.** Era 2, h = 1, 2,552 items, 156,303 origins: FLAT 16.96%, DAMPED
+  17.29% (+0.33 [0.29, 0.38]), THEIL 25.39%, OLS 30.88% (+13.9 [13.0, 14.9]). Flat leads in every stratum (big-ticket
+  2.43 vs OLS 3.43; SLOWING 11.9 vs 29.7) except SPEEDING, where DAMPED edges it (21.45 vs 22.24, descriptive).
+  Output: `coffer-reports/2026-12-06-tp1/`. TP2 takes the flat branch.
 - **TP2 act on the verdict.** A challenger wins: `projectForward` + `forward` field; `.projected` and `driftExitFrom`
   read it; fixtures pin Rapier's series to the frozen parameters; run the app (shared module); `APP_VERSION` bump if
   its output moves; provisional entry `trend-projection` with the TP1 re-run as its pass test. Flat wins: delete

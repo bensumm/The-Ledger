@@ -13,7 +13,8 @@ For anything older or not captured here, the commit history + `git show <sha>` i
 `join-trend-projection.mjs` scores flat, OLS-5, Theil-Sen and a damped Holt (fitted on era 1) on tomorrow's daily
 low/high over the archive, item-clustered against flat. Pre-freeze review: a projection at or below 0 was dropped
 rather than scored (favouring the extrapolators in crashes), now scored as 1 gp; R-TP-5 gained a 0.1-point minimum
-effect. Freeze commit, then pin.
+effect. Freeze commit, then pin. Run: FLAT wins (era-2 loss 16.96% vs OLS-5 30.88%, the incumbent; damped 17.29%),
+in every stratum but SPEEDING; TP2 takes the deletion branch.
 
 ## 2026-12-06 — WV2 review fixes: v2's newest hour, archive warning, aligned window
 
