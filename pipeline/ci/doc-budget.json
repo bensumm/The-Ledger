@@ -1,9 +1,9 @@
 {
   "plans": 5,
   "docs": {
-    "CLAUDE.md": 19273,
-    "README.md": 79276,
-    "PLAN.md": 6373,
+    "CLAUDE.md": 19473,
+    "README.md": 79811,
+    "PLAN.md": 6421,
     "pipeline/MONITORING.md": 63939,
     "pipeline/FILLS-PIPELINE.md": 74685,
     "docs/ARCHITECTURE.md": 18712,
@@ -325,6 +325,27 @@
       "from": 78956,
       "to": 79276,
       "reason": "BT19-R join-reserve-policy file entry (owner-approved 2026-12-06)",
+      "date": "2026-12-06"
+    },
+    {
+      "file": "README.md",
+      "from": 79276,
+      "to": 79811,
+      "reason": "owner-approved 2026-12-06: series-v1, join-trend-projection entries and registry row",
+      "date": "2026-12-06"
+    },
+    {
+      "file": "PLAN.md",
+      "from": 6373,
+      "to": 6421,
+      "reason": "owner-approved 2026-12-06: CNV/WV/TP used ids",
+      "date": "2026-12-06"
+    },
+    {
+      "file": "CLAUDE.md",
+      "from": 19273,
+      "to": 19473,
+      "reason": "owner-approved 2026-12-06: TP1 ask-table row",
       "date": "2026-12-06"
     }
   ]
