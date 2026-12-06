@@ -16,9 +16,10 @@ command and `conversion.mjs` are deleted.
 
 - **Anchor incident: the Torva reverse flip, 2026-12-05.**
   - Sold the Torva armour set @ 414.999m. Tax was capped at 5m, so the net was 409.999m.
-  - Rebought the three pieces @ 170.005m + 142.042m + 93.515m = 405.562m, a planned net of about +4.44m.
-  - Selling the three pieces separately at those prices would have paid 8,111,240 in tax (`tax()` per piece);
-    the set paid the 5m cap, so the cap saved 3,111,240.
+  - Rebid the three pieces: helm filled 170.251m and platebody 142.042m; legs bid 93.515m. Total 405.808m if the
+    legs fill at the bid: a net of +4.191m (the plan at sale time was +4.44m, before the helm cost more).
+  - Selling the three pieces separately at those prices would pay 8,116,160 in tax (`tax()` per piece); the set
+    paid the 5m cap, so the cap saved 3,116,160 (a counterfactual, never part of the net).
   - Pricing it took about 12 hand runs (validate ×4, window range, hourly read, quotes, verify, pace)
     plus hand arithmetic for the "rebuy under 410m" ceiling. The book also can't link the set sale to
     the piece buys: the sale went to `unmatched`, and the pieces will open as flip lots that need
@@ -42,7 +43,7 @@ command and `conversion.mjs` are deleted.
   (Torva ~415m, Inquisitor's ~333m; Oathplate ~220m). Torva's instant net (inputs at instabuy, outputs at
   instasell) was positive in 0 of 247 hours, Inquisitor's in 1 of 252 (+0.79m). The Torva trade earned as a
   patient pair (set sold near the high, pieces rebid near the low) plus the cap: the shape the nulls above say
-  rarely completes. At review time the helm and legs bids were still unfilled: Ben was short two pieces.
+  rarely completes. At review time the helm and legs bids were still unfilled (the helm filled later).
 - **Root cause of the hand work:** no command prices a trade that spans several items. `validate-item.mjs`
   and `verify-pick.mjs` each judge one item as a buy→sell flip. That judgment is also wrong for a
   conversion leg: on 12-05 verify said NOT NOW to the body and legs rebuys because it scored them as
@@ -104,7 +105,7 @@ frontier ask (k = 6/8).
   the net. Plus: a set under the 250m cap point (tax saved 0); a bond leg (exempt).
 - **CNV2: `read-conversion.mjs` deep mode.** For one recipe: the three bases, the remaining-leg ceiling given the
   legs already filled (from fills.json events: completed buys of each leg after the set's sellTs, within the trade
-  window, minus legs resold in it; positions.json cannot hold them once withdrawn), each open leg's age, and each leg's `rungLevels` ladder with its EPC1
+  window, minus legs with a completed sell in it (a listed-then-cancelled sell is not a resale); positions.json cannot hold them once withdrawn), each open leg's age, and each leg's `rungLevels` ladder with its EPC1
   completion rate. `@ask`: "price the conversion for X", "rebid the pieces", "how's my set trade?". Provisional
   `conversions` (decide-by 2027-01-31, the pass test above).
 - **CNV3: recipe table + screen, only if earned.** Opens only if a spread-only set (no cap edge) shows a positive
