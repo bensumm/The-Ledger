@@ -33,7 +33,7 @@
  */
 import { open } from '../lib/market/archive.mjs';
 import { archiveSeries } from '../lib/market/archive-series.mjs';
-import { fetchTs, fetchLatest, loadMapping, sleep } from '../lib/market/marketfetch.mjs';
+import { fetchTsLive, fetchLatest, loadMapping, sleep } from '../lib/market/marketfetch.mjs';
 import { reachValidator } from '../../js/validate.mjs';
 import { loadWatchlistEntries } from '../lib/config/watchlist.mjs';
 import { REPO_DIR } from '../lib/paths.mjs';
@@ -63,7 +63,7 @@ const run = (series, level, now) =>
 
   for (const id of targets) {
     const name = map.byId?.[id]?.name || ('#' + id);
-    const live = await fetchTs(id, '1h'); await sleep(40);
+    const live = (await fetchTsLive(id, '1h')).rows; await sleep(40);
     const lt = await fetchLatest(id); await sleep(40);
     const level = lt && (lt.high ?? lt.avgHighPrice);
     if (!live.length || !level) { skipped++; continue; }

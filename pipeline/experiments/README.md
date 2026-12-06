@@ -483,6 +483,9 @@ RESULTS; inform-only, gates nothing.
   reject the wrong shapes? Run `node pipeline/experiments/reverse-gate-study.mjs [--json out.json]
   [--limit N] [--robust-forced]`. **INCONCLUSIVE**: the gate's premise that a rising shape keeps
   rising is false (rising reverts most), but changing the gate moves EV by about zero, so it stays.
+- `wiki-v2-parity.mjs` — PLAN-WIKI-V2 WV1, networked, runs only while Wiki v1 answers: v1 per-item series vs
+  `seriesV1` (v2 + archive) on a fixed sample, and v1 `/24h?id=` vs v2 `?timestamp=`. Pass rules in its header;
+  writes `pipeline/.cache/wiki-v2-parity.json`. Run 2026-12-06: all four PASS (`coffer-reports/2026-12-06-wiki-v2/`).
 - `exit-pace-study.mjs` — post-hoc 2026-12-02 (`plans/PLAN-BIG-TICKET.md` "Exit pace"): is a held ask on
   pace today, and what does a missed fixed ask mean for the next 3 days? Run
   `node pipeline/experiments/exit-pace-study.mjs --cross` or `--item <id> --ask <gp> [--qty N] [--cost gp]`.

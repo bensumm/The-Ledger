@@ -15,6 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { open as openArchive } from './archive.mjs';   // D0: Tier-1 SQLite market archive
+import { seriesV1, TS_LOOKBACK, TS_STEP_S } from './series-v1.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CACHE_DIR = path.join(HERE, '..', '..', '.cache'); // pipeline/.cache/ — this file lives in pipeline/lib/ (OR2)
@@ -24,7 +25,7 @@ const OB_DIR = path.join(CACHE_DIR, 'outcomes-bands'); // per-item REDUCED histo
 const OD_DIR = path.join(CACHE_DIR, 'outcomes-daily'); // per-item REDUCED historical 1h@6h series (YF1 loadHistDaily; tiny)
 const MAP_CACHE = path.join(CACHE_DIR, 'mapping.cache.json'); // under pipeline/.cache/ (OR2); shared name<->id loader
 
-export const API = 'https://prices.runescape.wiki/api/v1/osrs';
+export const API = 'https://prices.runescape.wiki/api/v2/osrs';
 const MAP_URL = API + '/mapping';
 const GUIDE_DUMP = 'https://chisel.weirdgloop.org/gazproj/gazbot/os_dump.json';
 export const UA = 'TheCoffer-analysis (bensumm; github.com/bensumm/The-Ledger)';   // no version token: one here only ever lagged APP_VERSION
@@ -51,8 +52,18 @@ export async function jget(url) {
   try {
     const r = await fetch(url, { signal: ctrl.signal, headers: { 'user-agent': UA } });
     if (!r.ok) throw new Error('http ' + r.status + ' for ' + url);
-    return await r.json();
+    return roundAverages(await r.json());
   } finally { clearTimeout(to); }
+}
+function roundAverages(j) {
+  const d = j && j.data;
+  const rows = Array.isArray(d) ? d : (d && typeof d === 'object' ? Object.values(d) : []);
+  for (const p of rows) {
+    if (!p || typeof p !== 'object') continue;
+    if (typeof p.avgHighPrice === 'number') p.avgHighPrice = Math.round(p.avgHighPrice);
+    if (typeof p.avgLowPrice === 'number') p.avgLowPrice = Math.round(p.avgLowPrice);
+  }
+  return j;
 }
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -166,8 +177,35 @@ export async function loadGuide() {
 
 /* --- single-item live inputs (quote-items.mjs / --positions) --- */
 export async function fetchLatest(id) { const j = await cachedJget(API + '/latest?id=' + id, FETCH_TTL.latest); return (j.data && (j.data[id] || j.data[String(id)])) || null; }
-export async function fetchTs(id, step) { return (await cachedJget(API + '/timeseries?id=' + id + '&timestep=' + step, step === '5m' ? FETCH_TTL.ts5m : FETCH_TTL.tsSlow)).data || []; }
-export async function fetch24hOne(id) { const j = await cachedJget(API + '/24h?id=' + id, FETCH_TTL.vol24); return (j.data && (j.data[id] || j.data[String(id)])) || null; }
+export async function fetchTsLive(id, step) {
+  const lb = TS_LOOKBACK[step];
+  if (!lb) throw new Error('fetchTs: unknown step ' + step);
+  const j = await cachedJget(API + '/timeseries?id=' + id + '&lookback=' + lb, step === '5m' ? FETCH_TTL.ts5m : FETCH_TTL.tsSlow);
+  if (j.timestep !== TS_STEP_S[step]) {
+    const msg = `wiki v2 timestep changed: lookback ${lb} served ${j.timestep}s, expected ${TS_STEP_S[step]}s (item ${id})`;
+    process.stderr.write(msg + '\n');
+    throw new Error(msg);
+  }
+  return { rows: j.data || [], liveFrom: j.startTimestamp ?? null };
+}
+let tsArchive;
+let tsShort = 0;
+// @test-only: point the stitch at a fixture archive handle (null = live-only).
+export function setTsArchive(h) { tsArchive = h; }
+export function tsDepthShortCount() { return tsShort; }
+export async function fetchTs(id, step) {
+  const { rows, liveFrom } = await fetchTsLive(id, step);
+  if (tsArchive === undefined) { try { tsArchive = openArchive(undefined, { readonly: true }); } catch { tsArchive = null; } }
+  const r = seriesV1(tsArchive, id, step, rows, { liveFrom });
+  if (r.short) tsShort++;
+  return r.series;
+}
+export async function fetch24hOne(id) {
+  const day = (Math.floor(Date.now() / 86400e3) - 1) * 86400;
+  let j = await cachedJget(API + '/24h?timestamp=' + day, FETCH_TTL.vol24);
+  if (!j.data || !Object.keys(j.data).length) j = await cachedJget(API + '/24h?timestamp=' + (day - 86400), FETCH_TTL.vol24);
+  return (j.data && (j.data[id] || j.data[String(id)])) || null;
+}
 
 /* --- fetchItemInputs(id): the combined latest + 5m + 6h series + 24h-vol read every per-item
    consumer needs, with polite 60ms spacing across a multi-item ask. THE one copy — was a
@@ -250,8 +288,7 @@ export async function loadAllLatest() {
    24h — 4/30. Bulk offset scan, full market: 3767/3767 at offset 0; 414 at -1h, 383 at +1h (thin
    items with empty boundary hours also match, so it is overwhelming, not zero — do not claim 0).
    Do NOT use a ±10% band to identify the window; offset -1h scores 244/247 within ±10%.
-   ?id= IS IGNORED — /24h?id=2 and ?id=13190 both return the same full 4152-item map, so
-   fetch24hOne downloads the whole market for one row. Correct, but not cheap.
+   v2 rejects ?id=: fetch24hOne reads the per-item day as bulk ?timestamp= (the whole market for one row).
 
    ⚠⚠ TRAP THAT COST THREE REVIEW ROUNDS. lastCompleteHour() makes the composed trailing window
    coincide with PER-ITEM's served day ONLY during 00:00-01:00 UTC (= 17:00-18:00 PDT, the hour

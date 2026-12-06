@@ -8,6 +8,20 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-06 — WV1 + WV2: the pipeline reads Wiki API v2 at v1 parity
+
+v2 drops `timestep` (lookback only, step not guaranteed), rejects `/24h?id=` and returns two-decimal averages. The
+pipeline now calls v2 and still hands every reader v1's series: `jget` rounds averages half up before any cache or
+archive write, `fetchTs` fetches v2's lookback window (`fetchTsLive`, which logs and throws on a changed step) and
+`series-v1.mjs` fills the rest of v1's last 365 non-empty points from the local archive (6h beyond v2's 30 days is
+aggregated from archive 1h). `fetch24hOne` reads v1's per-item day as bulk `/24h?timestamp=`. `report-archive-gate`
+compares against `fetchTsLive` so it never compares the archive with itself. The scan's `--stats` line counts series
+that fall short of 365 points. WV1 (`wiki-v2-parity.mjs`, 60 items) passed all four checks on run 2, after aligning
+both series on their common newest bucket (v1 and v2 publish it at different moments; run 1 kept). Accepted loss:
+thin items whose v1 reach predates the archive (2026-06-02 for 1h) get the archive's depth instead. Untouched on
+purpose: `archive-series.mjs` and `archive.mjs` (frozen DEPS), so their v1-era comments stand. Pipeline only; the
+app moves in WV3.
+
 ## 2026-12-06 — Fold PLAN-CONVERSIONS; merge PLAN-EXIT-PACE into PLAN-BIG-TICKET
 
 CNV1 (0fb0908) and CNV2 (2e8f0d2) shipped. CNV3 and CNV4 are conditions, not work: they moved into the `conversions`

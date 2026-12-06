@@ -1,6 +1,7 @@
 # PLAN-WIKI-V2 — move every Wiki prices call from API v1 to v2 without moving a number
 
-Status: **OPEN 2026-12-06** (Ben: "let's do the wiki changes"; slot freed by the CONVERSIONS and EXIT-PACE folds).
+Status: **OPEN 2026-12-06** (Ben: "let's do the wiki changes"; slot freed by the CONVERSIONS and EXIT-PACE folds). WV1 ran
+2026-12-06 (all PASS, `coffer-reports/2026-12-06-wiki-v2/`); WV2 built (sha on landing). Next: WV3, WV4.
 Chunk prefix `WV`. Replaces the BACKLOG line "Wiki API v1 → v2" (deleted in WV4).
 
 ## Decision it changes
