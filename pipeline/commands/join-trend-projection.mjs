@@ -3,7 +3,7 @@
 // @ask "which trend projection is right?", "run the trend backtest", "run TP1" => [--json path]
 // @read read the verdict line; flat winning deletes the forward extrapolation (TP2)
 /* join-trend-projection.mjs — TP1 (plans/PLAN-TREND-PROJECTION.md, rulings R-TP-1..7), read-only over the archive.
- * FROZEN-AT: <placeholder: set by the freeze commit>
+ * FROZEN-AT: d53a3ea
  *   A scoring run refuses unless this file and DEPS match that commit. At the placeholder only a --db naming another file runs.
  * PRE-REGISTERED RULE (drafted blind: no projection error was computed before the freeze):
  *   Days: per item, archive 1h rows in [FIRST_TS, ARCHIVE_END) (archiveSeries) through windowStats full-day buckets (wStart = wEnd = 0), local
