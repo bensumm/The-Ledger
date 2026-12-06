@@ -1,8 +1,8 @@
 {
   "plans": 5,
   "docs": {
-    "CLAUDE.md": 19101,
-    "README.md": 78956,
+    "CLAUDE.md": 19273,
+    "README.md": 79276,
     "PLAN.md": 6373,
     "pipeline/MONITORING.md": 63939,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -311,6 +311,20 @@
       "from": 78724,
       "to": 78956,
       "reason": "CNV2 read-conversion registry entry (owner-approved 2026-12-05, +232)",
+      "date": "2026-12-06"
+    },
+    {
+      "file": "CLAUDE.md",
+      "from": 19101,
+      "to": 19273,
+      "reason": "BT19-R join-reserve-policy registry row (owner-approved 2026-12-06)",
+      "date": "2026-12-06"
+    },
+    {
+      "file": "README.md",
+      "from": 78956,
+      "to": 79276,
+      "reason": "BT19-R join-reserve-policy file entry (owner-approved 2026-12-06)",
       "date": "2026-12-06"
     }
   ]
