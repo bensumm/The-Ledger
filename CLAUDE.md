@@ -91,6 +91,7 @@ import `js/quotecore.js`, so their numbers match the app's.
 | "which reserve policy sees big tickets earliest?", "run BT19-R" | `join-reserve-policy.mjs [--count] [--json path]` — read the verdict line; --count reads no outcome |
 | "run the EPL2c test" | `join-reverse-placement.mjs [--json path]` — powered from 2027-02 |
 | "run the EPL2e test" | `join-trail-bid.mjs [--json path]` — read the verdict line |
+| "which trend projection is right?", "run the trend backtest", "run TP1" | `join-trend-projection.mjs [--json path]` — read the verdict line; flat winning deletes the forward extrapolation (TP2) |
 | "do verify-pick's warnings mean anything?", "score the verify rows", "run the SCP2 test" | `join-verify-outcomes.mjs [--json path]` |
 | "how often do my bids fill by zone?", "the price card" | `join-zone-fills.mjs [--json path]` — pulls fail; read both eras |
 | "how's X?", "quote X", "what's X doing?", "check X and Y" | `quote-items.mjs "<item>" [...]` |

@@ -8,6 +8,13 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-06 — TP1: the trend-projection backtest, frozen
+
+`join-trend-projection.mjs` scores flat, OLS-5, Theil-Sen and a damped Holt (fitted on era 1) on tomorrow's daily
+low/high over the archive, item-clustered against flat. Pre-freeze review: a projection at or below 0 was dropped
+rather than scored (favouring the extrapolators in crashes), now scored as 1 gp; R-TP-5 gained a 0.1-point minimum
+effect. Freeze commit, then pin.
+
 ## 2026-12-06 — WV2 review fixes: v2's newest hour, archive warning, aligned window
 
 Review measured v2's per-item 1h trailing v1 by one bucket for part of the hour (07:00 vs 08:00 at 09:48–09:58 UTC;

@@ -38,7 +38,8 @@ no candidate beats "tomorrow = today", the forward extrapolation is removed (bel
   pinball loss at τ = 0.25 and 0.75 (a too-deep projected floor costs a fill; a too-high one costs margin), and the
   strata below.
 - R-TP-5: **verdict rule.** The winner is the candidate with the lowest era-2 primary loss among those whose interval
-  against flat sits wholly below zero; ties within the interval of the best go to the simpler (flat < OLS < Theil–Sen
+  against flat sits wholly below −0.1 percentage point of log loss (a minimum effect, added at review: thousands of
+  items would clear a negligible edge); ties within the interval of the best go to the simpler (flat < OLS < Theil–Sen
   < damped). No candidate clears flat → flat wins.
 - R-TP-6: **strata (descriptive, never deciding):** class (churn < 100k, mid, large ≥ `BIG_TICKET_GP`), the incumbent's
   `dir`, and a "slowing" cell fixed now: the last daily step has the slope's sign and under half its size (the
