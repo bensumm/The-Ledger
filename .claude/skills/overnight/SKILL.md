@@ -1,6 +1,6 @@
 ---
 name: overnight
-version: 1.35
+version: 1.36
 description: Two-phase end-of-day setup — resolve current positions, pause for Ben's free capital, then scan and size overnight bids with an accumulation-and-capital table. Triggers — "set up for overnight", "what should I leave running overnight", "overnight offers", "going to bed", "overnight".
 ---
 
@@ -99,25 +99,16 @@ propagate automatically; restate nothing from them. Skills never bump `APP_VERSI
      **flag retrace risk on the line**.
    - Honesty rule (process rule 4): the posture's stale-by-morning test is one prior night =
      one sample. It PICKS among existing edges; it does not predict. Don't oversell it.
-   - **Nightly-low TREND check (v1.7, 2026-07-05).** The posture's flat-regime gate passed
-     three items in one run (tormented bracelet, amulet of fury, zombie axe) whose *nightly
-     lows* were trending straight down or had just repriced — fallers/repricers in disguise
-     that the multi-day regime average hadn't caught yet. When the fill-realism windowrange
-     read comes back, also LOOK AT THE PER-DAY LOW COLUMN: lows stepping down night after
-     night (or a 0/14 touch count on a bid near live) = the item is falling into your bid —
-     skip it regardless of the regime label. The touch-quantiles alone can mislead when the
-     touches all predate a reprice (zombie axe: 10/14 touched, 0/4 post-reprice).
-   - **Decay-trend trough projection (v1.10, 2026-07-05 — Ben-endorsed).** The mirror case:
-     an item in a POST-SPIKE DECAY (nightly lows stepping down toward a prior base). There
-     the raw touch-quantiles mislead in the *other* direction — pre-spike days sat far BELOW
-     tonight's level, so a candidate bid shows "touched 9/14 days" while none of those
-     touches describe the current regime. Project tonight's trough from the **night-over-
-     night low trend** instead (the per-day low column, most recent 3–5 nights): read the
-     step size, extend it one night, and price the bid at/just above the projected floor.
-     Anchor: the bludgeon decay (window lows 18.85→18.08→17.79→17.03m) priced the 17.02m
-     bid that filled; the 14-day quantiles would have said anything under 18.8m was safe.
-     Evidence: one item, ~4 nights (process rule 4) — this is a "read the low column's
-     trend" prompt, not a formula.
+   - **Nightly lows stepping down: check the touches, do not extend the step.** _(judgment:
+     measured on the archive, post-hoc)_ Lows falling night after night are not a skip on their
+     own and never a reason to bid lower: the next low is as likely up as down, cheap items
+     usually bounce, and a bid a step below last night's low is touched about half as often.
+     Bid last night's low or leave the item. What the falling column does tell you is that the
+     touch counts may be stale: touches that all predate a reprice or a spike do not describe
+     tonight (a bid near live touched 0 of the recent nights is too deep; one "touched most
+     days" only by pre-spike days is not safe). Read the recent nights' touches, not the 14-day
+     count. On a mid-priced item a run of lows in EITHER direction has paid less than a choppy
+     one: prefer the item whose last low was a dip.
    - **Fill-realism check (v1.1; measured, not guessed, since v1.2).** The optimistic buy
      is the 2h-band FLOOR: an extreme print, not a typical price, and overnight is
      exactly when nobody crosses down to it (2026-07-04: both rune bids placed at the

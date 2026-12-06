@@ -8,6 +8,16 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-06 — /overnight 1.36: the nightly-low step is no longer extended (skills-only)
+
+The "decay-trend trough projection" rule (extend the nightly-low step one night and bid there) is deleted, and the
+"nightly-low trend check" no longer skips an item for falling lows alone. Two post-hoc archive reads, deciding
+nothing on their own: a bid a full step under last night's low is touched about half as often as one at that low,
+and a filled bid after three down nights earns no less than on an ordinary night for big tickets; mid-priced items
+earn less after a run of lows in either direction. What the rule keeps is its real point: touch counts that predate
+a reprice or a spike are stale. Outputs: `coffer-reports/2026-12-06-tp1/posthoc-overnight-decay-rule.txt` and
+`posthoc-skip-rule-filled-bid.txt`.
+
 ## 2026-12-06 — WV5: archive holes refilled; empty payloads no longer stored early (pipeline-only, no bump)
 
 DATA NOTE: the market archive gained buckets on this date. A live read that asked the wiki for a bucket seconds
