@@ -30,6 +30,14 @@ Owner-approved package; each item removes or demotes output, none adds a claim.
 Dead-code deletions in `js/` (`rebidAdvice`, `rebidBar`, `fmtTtf`) change no app behaviour: no APP_VERSION bump.
 Smoke test passed. The quotecore edit moves SZF5's frozen deps: run it from a worktree at its frozen commit or `--post-hoc`.
 
+## 2026-12-05 — CNV1: conversion leg math (PLAN-CONVERSIONS)
+
+`pipeline/lib/market/conversion.mjs` prices a set conversion Ben chooses: net per direction (pack/unpack) on the
+instant, live-edge and frontier bases, the remaining-leg ceiling, and the tax-cap saving as a counterfactual that
+never enters the net. Recipes: the two cap-edge sets (Torva, Inquisitor's), by name. Pinned to the 12-05 Torva fills:
+sale net 409,999,000, legs ceiling 97,706,000, +4,191,000 if the legs fill at their bid (planned), cap saving
+3,116,160. A bond leg throws (retrade fee not modelled). No consumer until CNV2's on-demand command. Pipeline-only.
+
 ## 2026-12-05 — Fold PLAN-SCAN-PRECISION
 
 SCP0 (the fail list, d471e11) and SCP1 (every verdict logged, 4e4d274) shipped; SCP4 was already true (both quote lines

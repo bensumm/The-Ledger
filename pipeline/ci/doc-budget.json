@@ -2,7 +2,7 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 18982,
-    "README.md": 78556,
+    "README.md": 78724,
     "PLAN.md": 6373,
     "pipeline/MONITORING.md": 63939,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -290,6 +290,13 @@
       "from": 6291,
       "to": 6373,
       "reason": "SCAN-PRECISION fold: SCP used ids + shipped shas (owner-approved 2026-12-05, +82)",
+      "date": "2026-12-06"
+    },
+    {
+      "file": "README.md",
+      "from": 78556,
+      "to": 78724,
+      "reason": "CNV1 conversion.mjs registry entry (owner-approved 2026-12-05, +168)",
       "date": "2026-12-06"
     }
   ]

@@ -106,7 +106,8 @@ frontier ask (k = 6/8).
 - **CNV2: `read-conversion.mjs` deep mode.** For one recipe: the three bases, the remaining-leg ceiling given the
   legs already filled (from fills.json events: completed buys of each leg after the set's sellTs, within the trade
   window, minus legs with a completed sell in it (a listed-then-cancelled sell is not a resale); positions.json cannot hold them once withdrawn), each open leg's age, and each leg's `rungLevels` ladder with its EPC1
-  completion rate. `@ask`: "price the conversion for X", "rebid the pieces", "how's my set trade?". Provisional
+  completion rate. `@ask`: "price the conversion for X", "rebid the pieces", "how's my set trade?". On demand only: never part of
+  `/scan`, `/positions` or the loop (Ben 2026-12-05). Provisional
   `conversions` (decide-by 2027-01-31, the pass test above).
 - **CNV3: recipe table + screen, only if earned.** Opens only if a spread-only set (no cap edge) shows a positive
   instant net in the archive; otherwise never built.
