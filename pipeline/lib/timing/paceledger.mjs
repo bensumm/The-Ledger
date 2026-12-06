@@ -1,4 +1,4 @@
-/* paceledger.mjs — PLAN-EXIT-PACE PX5, the forward pace ledger. watch-positions.mjs appends one row per held ask
+/* paceledger.mjs — PLAN-BIG-TICKET PX5, the forward pace ledger. watch-positions.mjs appends one row per held ask
  * per pass to pipeline/.cache/pace-ledger.jsonl (gitignored, machine-local). Inputs only, logged before the outcome
  * exists, so it is a forward test by construction; k, bands, the read and the outcome (from fills.json) are computed
  * offline by pipeline/experiments/pace-ledger-join.mjs. Nothing is printed and a write failure never breaks a pass.

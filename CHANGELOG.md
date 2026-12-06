@@ -8,6 +8,14 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-06 — Fold PLAN-CONVERSIONS; merge PLAN-EXIT-PACE into PLAN-BIG-TICKET
+
+CNV1 (0fb0908) and CNV2 (2e8f0d2) shipped. CNV3 and CNV4 are conditions, not work: they moved into the `conversions`
+provisional entry (decide-by 2027-01-31), whose pass test opens CNV4 and whose fail deletes both files. Plan text:
+`git show 0b48c36:plans/PLAN-CONVERSIONS.md`. PLAN-EXIT-PACE's order already lived in PLAN-BIG-TICKET's "Sequence";
+its text moved there unchanged as the "Exit pace" section (PX5 shipped 4e4d274; PX1–PX4 open). Frees two plan slots
+for Wiki API v2 and PF8. Docs only.
+
 ## 2026-12-06 — BT19-R: fetching big tickets earlier does not pay (no reserve change)
 
 BT19's 12-01 premise (the rank favours churn over big tickets) was unsound: the thin lane ranks only against itself,
