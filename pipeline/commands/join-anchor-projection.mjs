@@ -2,7 +2,7 @@
 // @does Registered TP3 test (prospective): does a latest-price anchor project tomorrow's daily low/high better than today's extreme?
 // @read powered once the archive reaches SCORE_END; read the verdict line; --fit prints the coefficient fit and scores nothing
 /* join-anchor-projection.mjs — TP3 (plans/PLAN-TREND-PROJECTION.md), read-only over the archive.
- * FROZEN-AT: <placeholder: set by the freeze commit>
+ * FROZEN-AT: 0bd10ef
  *   A scoring run refuses unless this file and DEPS match that commit, and until the archive reaches SCORE_END.
  *   THE OFFICIAL RUN takes no --db: if DEPS have moved by then, run from a worktree at FROZEN-AT with a copy of the
  *   archive at its default path. Any --db run is labelled SYNTHETIC and decides nothing. --fit reads days before
