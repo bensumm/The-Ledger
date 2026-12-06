@@ -75,12 +75,18 @@ export function frontier(blocks, size, k = FILL_K) {
 // A held lot's exit: the highest ask whose qty traded at or above it in the last 24h and on ≥ k of n blocks, own fills out;
 // drift = the last 6h's median high against the last 24h's.
 export function askFrontierRead({ arch5m, live5m, events, itemId, qty, endSec, k = FILL_K, n = BLOCKS }) {
-  const m5 = subtractOwn(mergeM5(arch5m || [], live5m), { buy: ownFillDeltas(itemId, events, 'buy'), sell: ownFillDeltas(itemId, events, 'sell') });
-  const blocks = rollingBlocks(m5, endSec, n), seen = blocks.filter(b => b.rows.length).length;
+  const { blocks } = itemBlocks({ arch5m, live5m, events, itemId, endSec, n }), seen = blocks.filter(b => b.rows.length).length;
   if (seen < k) return { ask: null, short: true, seen, n };
   const medHi = rows => { const s = rows.map(b => b.avgHighPrice).filter(fin).sort((x, y) => x - y); return s.length ? s[s.length >> 1] : null; };
   const h24 = medHi(blocks[0].rows), h6 = medHi(blocks[0].rows.filter(b => b.timestamp >= endSec - 6 * H));
   return { ask: frontier(blocks, qty, k).ask, days: blocks.filter(b => fin(sizeLevel(b.rows, 'ask', qty))).length, today: fin(sizeLevel(blocks[0].rows, 'ask', qty)), drift: h24 && h6 ? h6 / h24 - 1 : null, k, n };
+}
+
+// One item's 5m series: raw (touches) and net of own fills (units, frontier), each also as rolling blocks.
+export function itemBlocks({ arch5m, live5m, events, itemId, endSec, n = BLOCKS }) {
+  const m5raw = mergeM5(arch5m || [], live5m);
+  const m5 = subtractOwn(m5raw, { buy: ownFillDeltas(itemId, events, 'buy'), sell: ownFillDeltas(itemId, events, 'sell') });
+  return { m5raw, m5, blocks: rollingBlocks(m5, endSec, n), raw: rollingBlocks(m5raw, endSec, n) };
 }
 
 // Archive 5m plus the live 5m tail, one row per bucket (live wins).

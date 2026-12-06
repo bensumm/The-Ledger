@@ -5,7 +5,6 @@
  * Tax goes through js/money-math.js only. taxSaved is a counterfactual and never enters legNet. */
 import { tax, isBond } from '../../../js/money-math.js';
 
-// @test-only: consumer is read-conversion.mjs (CNV2); drop this marker there.
 export const RECIPES = Object.freeze({
   torva: { set: 'Torva armour set', pieces: ['Torva full helm', 'Torva platebody', 'Torva platelegs'] },
   inquisitor: { set: "Inquisitor's armour set", pieces: ["Inquisitor's great helm", "Inquisitor's hauberk", "Inquisitor's plateskirt"] },
@@ -16,7 +15,6 @@ const bondLeg = (recipe, prices) => [recipe.set, ...recipe.pieces].some(n => isB
 const capped = p => tax(p) === tax(Number.MAX_SAFE_INTEGER);
 
 // Throws on the first name the mapping cannot resolve; returns { [name]: id }.
-// @test-only: consumer is read-conversion.mjs (CNV2); drop this marker there.
 export function resolveRecipe(recipe, mapping) {
   const ids = {};
   for (const n of legNames(recipe)) {
@@ -34,7 +32,6 @@ const BASIS = {
 };
 
 // Net gp per conversion after sell-side tax; null when any leg lacks its price.
-// @test-only: consumer is read-conversion.mjs (CNV2); drop this marker there.
 export function legNet(recipe, prices, { direction, basis }) {
   const field = BASIS[basis];
   if (!field) throw new Error(`legNet: unknown basis "${basis}"`);
@@ -54,7 +51,6 @@ export function legNet(recipe, prices, { direction, basis }) {
 }
 
 // Tax the set's cap saves against selling the pieces at their instasell; 0 when the set's tax is under the cap.
-// @test-only: consumer is read-conversion.mjs (CNV2); drop this marker there.
 export function taxSaved(recipe, prices, field = 'instasell') {
   const setP = prices?.[recipe.set]?.[field];
   if (!(setP > 0)) return null;
@@ -70,7 +66,6 @@ export function taxSaved(recipe, prices, field = 'instasell') {
 }
 
 // The most the unfilled input legs can cost together while the trade still nets >= 0.
-// @test-only: consumer is read-conversion.mjs (CNV2); drop this marker there.
 export function remainingCeiling(recipe, { saleNet, filled = [], direction = 'pack' }) {
   const inputs = direction === 'unpack' ? [recipe.set] : recipe.pieces;
   let spent = 0;

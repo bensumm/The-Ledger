@@ -1,7 +1,7 @@
 # PLAN-CONVERSIONS — price the legs of a conversion trade Ben chooses (item sets first)
 
 Status: **OPEN 2026-12-05** (Ben: "start conversions"; the slot freed by the SIZE-FRONTIER and SCAN-PRECISION folds).
-Chunk prefix `CNV` (`CV` is taken in PLAN.md's sha list). Next: CNV1, then CNV2. Reshaped 2026-12-05 after review: a pricing tool, not a screen.
+Chunk prefix `CNV` (`CV` is taken in PLAN.md's sha list). CNV1 shipped (0fb0908); CNV2 built; CNV3 and CNV4 stay gated. Reshaped 2026-12-05 after review: a pricing tool, not a screen.
 
 ## Decision it changes
 
@@ -104,8 +104,9 @@ frontier ask (k = 6/8).
   (PLANNED until the legs fill; re-pin from the real fill). Tax saved on the pieces is a counterfactual, never in
   the net. Plus: a set under the 250m cap point (tax saved 0); a bond leg (exempt).
 - **CNV2: `read-conversion.mjs` deep mode.** For one recipe: the three bases, the remaining-leg ceiling given the
-  legs already filled (from fills.json events: completed buys of each leg after the set's sellTs, within the trade
-  window, minus legs with a completed sell in it (a listed-then-cancelled sell is not a resale); positions.json cannot hold them once withdrawn), each open leg's age, and each leg's `rungLevels` ladder with its EPC1
+  legs already filled (from fills.json events: completed buys of each input leg after the sale, within the trade
+  window, minus legs resold in it; a set sale opens pack, a piece sale opens unpack once a set buy follows or with
+  `--direction unpack`; positions.json cannot hold withdrawn pieces), each open leg's age, and each leg's `rungLevels` ladder with its EPC1
   completion rate. `@ask`: "price the conversion for X", "rebid the pieces", "how's my set trade?". On demand only: never part of
   `/scan`, `/positions` or the loop (Ben 2026-12-05). Provisional
   `conversions` (decide-by 2027-01-31, the pass test above).

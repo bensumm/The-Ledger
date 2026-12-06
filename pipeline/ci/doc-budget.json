@@ -1,8 +1,8 @@
 {
   "plans": 5,
   "docs": {
-    "CLAUDE.md": 18982,
-    "README.md": 78724,
+    "CLAUDE.md": 19101,
+    "README.md": 78956,
     "PLAN.md": 6373,
     "pipeline/MONITORING.md": 63939,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -297,6 +297,20 @@
       "from": 78556,
       "to": 78724,
       "reason": "CNV1 conversion.mjs registry entry (owner-approved 2026-12-05, +168)",
+      "date": "2026-12-06"
+    },
+    {
+      "file": "CLAUDE.md",
+      "from": 18982,
+      "to": 19101,
+      "reason": "CNV2 read-conversion @ask row (owner-approved 2026-12-05, +119)",
+      "date": "2026-12-06"
+    },
+    {
+      "file": "README.md",
+      "from": 78724,
+      "to": 78956,
+      "reason": "CNV2 read-conversion registry entry (owner-approved 2026-12-05, +232)",
       "date": "2026-12-06"
     }
   ]

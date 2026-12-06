@@ -95,6 +95,7 @@ import `js/quotecore.js`, so their numbers match the app's.
 | "how's X?", "quote X", "what's X doing?", "check X and Y" | `quote-items.mjs "<item>" [...]` |
 | "show my open lots", "last closed flips", "what did I do with X?", "lots of X" | `read-book.mjs --lots [N] [--item "<item or id>"]` — offline after the local sync: lots only, no live fetch; times are local |
 | "can I buy more X?", "how much limit left?", "when does it reset?" | `read-buy-limits.mjs ["<item>" ...]` |
+| "price the conversion for X", "rebid the pieces", "how's my set trade?" | `read-conversion.mjs "<recipe or item>"` |
 | "is X in the last scan?", "what grade was X?", "why isn't X in the scan?", "what got crowded out?" | `read-rows.mjs [screen\|quote\|watch] --item "<item>" [--mode M] [--drops] [--digest] [--list] [--notes]` — reads the saved report only, never the market: check the printed age and re-run the read when it says STALE |
 | "how's X trending?", "today vs prior days", "where's X likely tomorrow?" | `read-trajectory.mjs "<item>" [...]` — inform-only |
 | "how's my watchlist?", "the items I track/follow" | `read-watchlist.mjs --verbose` — rows are gate-exempt and the grade is always (thin): read the net, not the letter |

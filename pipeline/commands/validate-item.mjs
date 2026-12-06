@@ -13,7 +13,7 @@ import { windowStats, floorCeilingTrack, reachMarginTrigger } from '../../js/win
 import { dayShareText } from '../lib/render/digest-extras.mjs';
 import { breakEven, isBigTicketUnit, grossFromNet } from '../../js/quotecore.js';
 import { netMargin, isBond } from '../../js/money-math.js';
-import { BLOCKS, FILL_K, rollingBlocks, unitsAt, kOfN, sizeLevel, frontier, px, vol, beyond, mergeM5, ownFillDeltas, subtractOwn } from '../lib/market/levelvol.mjs';
+import { BLOCKS, FILL_K, unitsAt, kOfN, frontier, px, vol, beyond, itemBlocks } from '../lib/market/levelvol.mjs';
 import { askFrontierNote } from '../lib/render/emit.mjs';
 import { readOpenPositions } from '../lib/reconstruct/positions.mjs';
 import { REPO_DIR } from '../lib/paths.mjs';
@@ -97,11 +97,9 @@ async function main() {
   try { archive = openArchive(undefined, { readonly: true }); } catch {}
   const now = new Date(), endSec = Math.floor(+now / 300000) * 300;
   const log = readLog(), book = readPrintBook(), ownEv = log.events ?? book?.events;
-  const m5raw = mergeM5(archive ? archiveSeries(archive, id, '5m', { from: endSec - (BLOCKS + 1) * DAY, to: endSec }) : [], m5live);
   // Touches read the raw series (an own fill proves the price got there); units, fills and the frontier read it net of own fills.
-  const m5 = subtractOwn(m5raw,
-    { buy: ownFillDeltas(id, ownEv, 'buy'), sell: ownFillDeltas(id, ownEv, 'sell') });
-  const blocks = rollingBlocks(m5, endSec), raw = rollingBlocks(m5raw, endSec), lv = rungLevels(raw);
+  const { m5raw, blocks, raw } = itemBlocks({ arch5m: archive ? archiveSeries(archive, id, '5m', { from: endSec - (BLOCKS + 1) * DAY, to: endSec }) : [], live5m: m5live, events: ownEv, itemId: id, endSec });
+  const lv = rungLevels(raw);
   const mid = fin(latest?.low) && fin(latest?.high) ? (latest.low + latest.high) / 2 : (o.bid ?? latest?.low ?? 0);
   const big = isBigTicketUnit(mid);
   const sizes = o.sizes ?? (big ? [1, 2, 3] : [5000, 10000]), S = o.size ?? sizes[0];

@@ -226,9 +226,19 @@
   {
     "id": "price-card",
     "decideBy": "2027-03-31",
-    "passTest": "EPC3 (SZF6b2) fail, or the ordering reversed in both eras, deletes the table and its validate-item line",
+    "passTest": "EPC3 (SZF6b2) fail, or the ordering reversed in both eras, deletes the table, its validate-item line and read-conversion's EPC1 column",
     "files": [
-      "pipeline/commands/join-zone-fills.mjs"
+      "pipeline/commands/join-zone-fills.mjs",
+      "pipeline/commands/read-conversion.mjs"
+    ]
+  },
+  {
+    "id": "conversions",
+    "decideBy": "2027-01-31",
+    "passTest": "a conversion placed after CNV2 lands, every leg filled, realised net > 0 after tax, by a recipe + time-window join over fills.json; otherwise delete read-conversion.mjs and conversion.mjs",
+    "files": [
+      "pipeline/commands/read-conversion.mjs",
+      "pipeline/lib/market/conversion.mjs"
     ]
   }
 ]

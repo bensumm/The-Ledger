@@ -30,6 +30,15 @@ Owner-approved package; each item removes or demotes output, none adds a claim.
 Dead-code deletions in `js/` (`rebidAdvice`, `rebidBar`, `fmtTtf`) change no app behaviour: no APP_VERSION bump.
 Smoke test passed. The quotecore edit moves SZF5's frozen deps: run it from a worktree at its frozen commit or `--post-hoc`.
 
+## 2026-12-05 — CNV2: read-conversion.mjs (PLAN-CONVERSIONS)
+
+`pipeline/commands/read-conversion.mjs "<recipe or item>"` prices one set conversion on demand: the three bases per
+direction at live prices (frontier at size 1 over the 8-day 5m blocks), the tax-cap saving on its own counterfactual
+line, the trade in progress rebuilt from `fills.json` events (positions.json drops withdrawn pieces), and each leg's
+rung ladder with its EPC1 class × side × zone rate. Never wired into a scan, positions or the loop (Ben). The 5m series
+assembly validate-item used is now `itemBlocks` in `levelvol.mjs`, shared. Provisional `conversions` (decide-by
+2027-01-31). Pipeline-only: no APP_VERSION.
+
 ## 2026-12-05 — CNV1: conversion leg math (PLAN-CONVERSIONS)
 
 `pipeline/lib/market/conversion.mjs` prices a set conversion Ben chooses: net per direction (pack/unpack) on the
