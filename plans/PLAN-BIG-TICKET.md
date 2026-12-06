@@ -359,6 +359,11 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
   same market, only the entry time differs. Decision: a policy that fetches earlier and earns more replaces today's
   (Ben's call against `thin-reserve-12`); no difference → LEAVE IT. Pre-registered and frozen before its one run.
   BUILT as `join-reserve-policy.mjs` (unfrozen: it refuses a scoring run until the freeze commit).
+- **Result 2026-12-06 (05189c5, run once): every statistic FAILS, the wrong way.** Fetching earlier earned less per
+  unit: starvation-first and fetch-all both lost to today's top-12 on timing in both eras, and the episodes today's
+  policy never fetches are net losers. The delay works as a filter (it admits an item once its spread has opened).
+  The price card does not charge a deep bid for filling less, which leans toward A. LEAVE IT: no reserve change.
+  Output: `coffer-reports/2026-12-06-bt19r/run1.txt`.
 - BACKLOG #12 (capital in three layers) is carried here, not worked: no rank change rides on BT19.
   Files: a new `join-*` study, tests.
 
@@ -441,7 +446,7 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
 5. **EPL2b runs** at an archive end ≥ 2026-12-30 09h UTC, from its worktree.
 6. **PX1 runs** after EPL2b's verdict, at its printed power date. Its verdict is the candidate pass test for
    `fade-alert` (2027-02-28; the entry is amended when PX1 freezes).
-7. **Reserve change** (raise or re-key), if BT19-R shows an earlier policy earns more; Ben's call.
+7. ~~Reserve change~~: BT19-R failed 2026-12-06, no change.
 8. **BT16**, after step 7 if that ships (both edit `screen-flip-niches.mjs`), else after step 3.
 9. **BT8's code change** (after its replay passes and EPL2b has run); **BT21's fix** if its measurement holds.
 10. **PX2–PX4** only if PX1 passes; a null in both deciding cells deletes PLAN-EXIT-PACE (proposed, PX1).

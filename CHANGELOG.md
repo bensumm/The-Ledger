@@ -8,6 +8,15 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-06 — BT19-R: fetching big tickets earlier does not pay (no reserve change)
+
+BT19's 12-01 premise (the rank favours churn over big tickets) was unsound: the thin lane ranks only against itself,
+so the BT19-M capital-aware rank was deleted unrun. BT19 now asks whether a thin-reserve policy that fetches big
+tickets earlier earns more. `join-reserve-policy.mjs` (frozen 05189c5) replays admission on the archive every 30
+min under today's top-12 (A), a starvation-first explore slot (B) and fetch-all (C). One run, all four
+pre-registered statistics FAIL, with earlier entry earning LESS per unit in both eras; the episodes A never fetches
+are net losers. The reserve stays as it is. Pipeline-only.
+
 ## 2026-12-05 — scan: churn's band partition checks that band rated the row
 
 Under `--mode all`, churn dropped every row clearing `MIN_ROI` as "shown in band" without checking band. Band rates
