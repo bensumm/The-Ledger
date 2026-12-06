@@ -3,7 +3,7 @@
 // @ask "which reserve policy sees big tickets earliest?", "run BT19-R" => [--count] [--json path]
 // @read read the verdict line; --count reads no outcome
 /* join-reserve-policy.mjs — BT19-R (plans/PLAN-BIG-TICKET.md, BT19, rulings 10–13), read-only over the archive and fills.json.
- * FROZEN-AT: <placeholder: set by the freeze commit>
+ * FROZEN-AT: 05189c5
  *   A scoring run refuses unless this file and DEPS match that commit (a worktree at it, --db/--fills/--mapping pointing
  *   at the main checkout). At the placeholder only --synthetic (a non-archive --db) and --count run.
  * PRE-REGISTERED RULE (drafted blind: no outcome was computed before the freeze):

@@ -188,7 +188,7 @@ ok('--count lines name each era and stratum, from episodes alone', () => {
   assert.ok(L.includes('  era 2 all: episodes 2, items 2'));
 });
 
-ok('DEPS = the static import closure; the placeholder parses as unfrozen', () => {
+ok('DEPS = the static import closure; the placeholder parses as unfrozen; the study is pinned', () => {
   const closure = new Set(), visit = rel => {
     if (closure.has(rel)) return;
     closure.add(rel);
@@ -198,13 +198,12 @@ ok('DEPS = the static import closure; the placeholder parses as unfrozen', () =>
   visit('pipeline/commands/join-reserve-policy.mjs');
   closure.delete('pipeline/commands/join-reserve-policy.mjs');
   assert.equal([...closure].sort().join('\n'), [...DEPS].sort().join('\n'));
-  assert.equal(frozenAt(fs.readFileSync(CLI, 'utf8')), null, 'unfrozen until the freeze commit');
+  assert.equal(frozenAt(' * FROZEN-AT: <placeholder: set by the freeze commit>'), null);
+  assert.match(frozenAt(fs.readFileSync(CLI, 'utf8')) ?? '', /^[0-9a-f]{7,40}$/, 'the study is pinned');
 });
 
-ok('CLI: refuses before the freeze; --synthetic needs a non-archive --db; a synthetic run prints the verdict', () => {
+ok('CLI (never the real run once pinned): --synthetic needs a non-archive --db; a synthetic run prints the verdict', () => {
   const run = a => spawnSync(process.execPath, [CLI, ...a], { encoding: 'utf8' });
-  const r0 = run([]);
-  assert.equal(r0.status, 2); assert.match(r0.stderr, /placeholder/);
   const r1 = run(['--synthetic']);
   assert.equal(r1.status, 2); assert.match(r1.stderr, /never the real one/);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt19r-')), db = path.join(dir, 'a.sqlite');
