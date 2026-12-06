@@ -1,5 +1,5 @@
 /* chores.mjs — recurring upkeep the tool tracks itself, so no agent has to remember it from prose.
- * The backup, archive prune and 5m hole-fill are cheap and zero-git, so they RUN (detached) when due. The outcomes
+ * The backup, archive prune and hole-fill are cheap and zero-git, so they RUN (detached) when due. The outcomes
  * rebuild is slow and networked, so it is only ANNOUNCED. Announcements go to stderr: callers stub console.log. */
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -24,7 +24,7 @@ const OUTCOMES_STALE = 7 * 24 * HOUR;
 const ANNOUNCE_EVERY = 6 * HOUR;
 const PRUNE_EVERY = 24 * HOUR;
 const HOLEFILL_EVERY = 6 * HOUR;
-export const HOLEFILL_ARGS = ['--grain', '5m', '--days', '2', '--limit', '400'];
+export const HOLEFILL_ARGS = ['--grain', '5m,1h', '--days', '2,7', '--limit', '400'];
 
 /* PURE. Ages in ms, null = never. → { runBackup, notices[] } */
 export function dueChores({ backupAge, attemptAge, outcomesAge, noticeAge, pruneAge = 0, holeFillAge = 0 }) {

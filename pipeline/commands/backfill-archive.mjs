@@ -2,19 +2,8 @@
 // @does Repairs missing archive buckets; --dry-run (first) also prints the archive's depth
 /* backfill-archive.mjs — the DELIBERATE hole-repair job for the Tier-1 SQLite market archive.
  *
- * WHY THIS EXISTS (audit 2026-07-27). Every ROUTINE path that writes /1h buckets is capped:
- *   • `loadAll24hRolling` (marketfetch.mjs) walks only the trailing 24 windows — anything older than
- *     a day is outside its reach forever.
- *   • `loadDaily` walks 17 days back but on a 6-HOURLY grid (`stepHours = 6`), so it stores 1 bucket
- *     in every 6 — which is exactly the 1-in-6 sawtooth the archive shows older than a day.
- *   • The `cache-warm` guard only keeps the LEADING EDGE current; it never looks backwards.
- * So a stretch with no scan leaves a hole that nothing subsequently repairs. At the time this was
- * written the archive held 428/1441 buckets (30%) over its span, with 50 holes older than 24h.
- *
- * THE HOLES ARE REPAIRABLE — the premise that they were not was measured and found false. Bulk
- * `/1h?timestamp=<w>` serves real, distinct whole-market buckets at least 365 DAYS back (probed at
- * 2025-07-28: id 560 hi=144, highPriceVolume=2.11m). Nothing was ever lost; it just was not requested.
- * This command is the request. Run it after an idle stretch, or once to repair accumulated history.
+ * The routine paths that write buckets are capped (the trailing 24 windows, a 6-hourly daily grid, the leading
+ * edge), so a stretch with no scan leaves a hole nothing else repairs. Bulk `?timestamp=<w>` serves old buckets.
  *
  * ── ZERO-GIT by construction ──
  * READ + FETCH-INTO-THE-LOCAL-ARCHIVE only. It never imports the book sync, never touches git, and
@@ -32,13 +21,19 @@
  *   node pipeline/commands/backfill-archive.mjs --days 60 --dry-run  # report holes only, no fetch
  *   node pipeline/commands/backfill-archive.mjs --days 60 --limit 300
  *   node pipeline/commands/backfill-archive.mjs --grain 5m --days 3  # 5m grain (288 buckets/day!)
+ *   node pipeline/commands/backfill-archive.mjs --grain 5m,1h --days 2,7   # one grain after the other
+ *
+ * A 0-ROW BUCKET IS A HOLE when it was stored before the wiki could have filled it (`prematureZero`): it is fetched
+ * again, and its `buckets` row is corrected on a fill or re-stamped when the wiki confirms it empty (so it is asked
+ * once). A 0-row bucket stored later is real downtime and is left alone.
  *
  * Node-only, no APP_VERSION bump.
  */
 import { open as openArchive } from '../lib/market/archive.mjs';
-import { API, jget, sleep } from '../lib/market/marketfetch.mjs';
+import { API, jget, sleep, BUCKET_STEP as GRAIN_STEP, settledAt } from '../lib/market/marketfetch.mjs';
 
-const GRAIN_STEP = { '1h': 3600, '5m': 300 };   // bucket spacing per grain (mirrors archive.GRAINS)
+/* buckets row { ts, storedAt, rows } → true when it holds no rows and was stored before the settle margin. */
+export const prematureZero = (grain, b) => b.rows === 0 && b.storedAt != null && !settledAt(grain, b.ts, b.storedAt);
 
 export const MAX_CONSEC_FAIL = 6;
 export function failureBackoff(consecFails) {
@@ -52,7 +47,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const t = argv[i];
     if (t === '--dry-run') a.dryRun = true;
-    else if (t === '--days') { const v = argv[++i]; a.days = v === 'all' ? 'all' : Number(v); }
+    else if (t === '--days') a.days = String(argv[++i]);
     else if (t === '--grain') a.grain = String(argv[++i]);
     else if (t === '--limit') a.limit = Number(argv[++i]);
     else if (t === '--pace') a.pace = Number(argv[++i]);
@@ -96,11 +91,22 @@ export function spanLine(grain, oldest, newest, stored) {
 }
 
 async function main() {
-  const a = parseArgs(process.argv.slice(2));
-  if (a.help) {
-    console.log('usage: backfill-archive.mjs [--days N|all] [--grain 1h|5m] [--dry-run] [--limit N] [--pace ms]');
+  const p = parseArgs(process.argv.slice(2));
+  if (p.help) {
+    console.log('usage: backfill-archive.mjs [--days N|all[,N]] [--grain 1h|5m[,1h]] [--dry-run] [--limit N] [--pace ms]');
     return 0;
   }
+  const grains = p.grain.split(','), days = String(p.days).split(',');
+  let code = 0;
+  for (let i = 0; i < grains.length; i++) {
+    const d = days[Math.min(i, days.length - 1)];
+    code = (await runGrain({ ...p, grain: grains[i], days: d === 'all' ? 'all' : Number(d) })) || code;
+    if (i < grains.length - 1) console.log('');
+  }
+  return code;
+}
+
+async function runGrain(a) {
   const step = GRAIN_STEP[a.grain];
   if (!step) { console.error(`unknown --grain '${a.grain}' (want 1h or 5m)`); return 1; }
   if (a.days !== 'all' && (!Number.isFinite(a.days) || a.days <= 0)) { console.error('--days must be a positive number or "all"'); return 1; }
@@ -119,11 +125,15 @@ async function main() {
     }
     const windows = windowsFor(a.grain, a.days, Date.now()).filter(w => !all || w >= oldest);
     console.log(spanLine(a.grain, oldest, newest, db.bucketCount(a.grain)));
-    const missing = windows.filter(w => !db.hasBucket(a.grain, w));
+    const early = new Set(db.db.prepare('SELECT ts, storedAt, rows FROM buckets WHERE grain = ? AND rows = 0').all(a.grain).filter(b => prematureZero(a.grain, b)).map(b => b.ts));
+    const restamp = db.db.prepare('UPDATE buckets SET rows = ?, storedAt = ? WHERE grain = ? AND ts = ? AND rows = 0');
+    const isHole = w => !db.hasBucket(a.grain, w) || early.has(w);
+    const missing = windows.filter(isHole);
     const runs = holeRuns(missing, step);
 
     console.log(`# archive backfill — /${a.grain}, last ${a.days}d (${windows.length} buckets checked)`);
-    console.log(`present ${windows.length - missing.length}/${windows.length}  ·  MISSING ${missing.length}  ·  ${runs.length} hole(s)`);
+    const nEarly = missing.filter(w => early.has(w)).length;
+    console.log(`present ${windows.length - missing.length}/${windows.length}  ·  MISSING ${missing.length}${nEarly ? ` (${nEarly} stored empty too early)` : ''}  ·  ${runs.length} hole(s)`);
     if (!missing.length) { console.log('\nnothing to repair — the archive is complete over this window.'); return 0; }
 
     console.log('');
@@ -157,7 +167,7 @@ async function main() {
       if (!resp || !resp.data || !Object.keys(resp.data).length) {
         // Distinguish "the wiki genuinely has no data for this slot" from "the request failed" — the
         // first is a real historical gap we must stop re-requesting, the second is worth a re-run.
-        if (resp && resp.data) { empty++; consec = 0; }
+        if (resp && resp.data) { empty++; consec = 0; if (early.has(w)) { restamp.run(0, Date.now(), a.grain, w); early.delete(w); } }
         else {
           failed++; consec++;
           const b = failureBackoff(consec);
@@ -168,7 +178,7 @@ async function main() {
         consec = 0;
         // Trust the API-supplied bucket ts when present (archive invariant 3: store the real key).
         const bts = Number.isFinite(resp.timestamp) ? resp.timestamp : w;
-        try { db.append(a.grain, bts, resp.data); filled++; }
+        try { db.append(a.grain, bts, resp.data); restamp.run(Object.keys(resp.data).length, Date.now(), a.grain, bts); early.delete(bts); early.delete(w); filled++; }
         catch { failed++; }
       }
 
@@ -178,7 +188,7 @@ async function main() {
     }
     console.log('');
 
-    const after = windows.filter(w => !db.hasBucket(a.grain, w)).length;
+    const after = windows.filter(isHole).length;
     if (stopped) console.log(`\nSTOPPED after ${MAX_CONSEC_FAIL} consecutive failed requests (backing off the wiki); re-run later.`);
     console.log(`\ndone — filled ${filled}, wiki-empty ${empty}, failed ${failed}${skipped ? `, deferred ${skipped} (--limit)` : ''}`);
     console.log(`coverage now ${windows.length - after}/${windows.length} over the last ${a.days}d`);

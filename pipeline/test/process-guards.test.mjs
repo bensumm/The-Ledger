@@ -24,10 +24,10 @@ ok('chores: the archive prune runs once a day, and on a first run', () => {
   assert.equal(dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H, pruneAge: null }).runPrune, true);
   assert.equal(dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H, pruneAge: 23 * H }).runPrune, false);
 });
-ok('chores: the 5m hole-fill runs every 6h over 2 days, capped', () => {
+ok('chores: the hole-fill runs every 6h, 5m over 2 days then 1h over 7, capped', () => {
   const at = h => dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H, holeFillAge: h }).runHoleFill;
   assert.deepEqual([at(7 * H), at(null), at(5 * H)], [true, true, false]);
-  assert.deepEqual(HOLEFILL_ARGS, ['--grain', '5m', '--days', '2', '--limit', '400']);
+  assert.deepEqual(HOLEFILL_ARGS, ['--grain', '5m,1h', '--days', '2,7', '--limit', '400']);
 });
 ok('chores: never backed up runs; a recent failed attempt is not retried at once', () => {
   assert.equal(dueChores({ backupAge: null, attemptAge: null, outcomesAge: D, noticeAge: H }).runBackup, true);

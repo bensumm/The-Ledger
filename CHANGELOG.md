@@ -8,6 +8,17 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-06 — WV5: archive holes refilled; empty payloads no longer stored early (pipeline-only, no bump)
+
+DATA NOTE: the market archive gained buckets on this date. A live read that asked the wiki for a bucket seconds
+after it closed got `{}`, stored it as a 0-row bucket, and every later check read that bucket as archived. The 1h
+grain had no hole-fill at all. `storable` (`marketfetch.mjs`) now stores an empty payload only once the bucket has
+been closed for the settle margin, `backfill-archive.mjs` treats a 0-row bucket stored inside that margin as a hole
+(and corrects its `buckets` row), and the hole-fill chore covers 1h after 5m. One full-archive run refilled the
+absent 1h buckets and the early-empty 5m and 1h ones; the buckets still empty are the ones the wiki serves empty
+(game downtime). Refilled rows carry a `storedAt` on or after this date. Studies frozen and run earlier (TP1, BT19-R,
+EPL2, SZF5, SZF6b, the fill model), and EPL2e's lookback, read the archive without them: a re-run can differ by those buckets.
+
 ## 2026-12-06 — TP2: the multi-day slope shift is deleted; TP3 frozen (APP_VERSION 0.76.14)
 
 TP1's verdict acted on. `driftExitFrom` returns the diurnal forecast's next trough/peak with no slope shift, and

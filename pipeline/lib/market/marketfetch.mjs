@@ -67,6 +67,12 @@ function roundAverages(j) {
 }
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+// an empty payload is stored only once the bucket has been closed EMPTY_SETTLE_MS: sooner, the wiki answers {} for a bucket it fills later.
+export const BUCKET_STEP = { '1h': 3600, '5m': 300 };
+export const EMPTY_SETTLE_MS = 120_000;
+export const settledAt = (grain, ts, at) => at - (ts + BUCKET_STEP[grain]) * 1000 >= EMPTY_SETTLE_MS;
+export const storable = (grain, ts, data, now = Date.now()) => !!data && (Object.keys(data).length > 0 || settledAt(grain, ts, now));
+
 /* --- FC1: opt-in cross-invocation fetch cache (PLAN-YIELD) -----------------------------------
    OFF by default. Enable with COFFER_FETCH_CACHE=1 (env) or setFetchCache(true). When enabled, the
    per-item GET reads below (fetchLatest / fetchTs / fetch24hOne) are served from a gitignored
@@ -395,7 +401,7 @@ export async function loadAll24hRolling({ db } = {}) {
       let resp = null;
       try { resp = await jget(API + '/1h?timestamp=' + w); } catch { resp = null; }
       await sleep(70);
-      if (!resp || !resp.data) continue;
+      if (!resp || !storable('1h', w, resp.data)) continue;
       const bts = Number.isFinite(resp.timestamp) ? resp.timestamp : w;   // grid-aligned ⇒ bts === w
       try { archive.append('1h', bts, resp.data); } catch {}
     }
@@ -538,7 +544,7 @@ export async function loadBands(hours = 2, { db } = {}) {
       let data = null;
       try { data = (await jget(API + '/5m?timestamp=' + w)).data || null; } catch { data = null; }
       await sleep(70);
-      if (!data) continue;
+      if (!storable('5m', w, data)) continue;
       try { archive.append('5m', w, data); } catch {}
     }
 
@@ -617,7 +623,7 @@ export async function loadDaily(days = 17, stepHours = 6, { db, noFetch = false 
       let resp = null;
       try { resp = await jget(API + '/1h?timestamp=' + w); } catch { resp = null; }
       await sleep(70);
-      if (!resp || !resp.data) continue;
+      if (!resp || !storable('1h', w, resp.data)) continue;
       const bts = Number.isFinite(resp.timestamp) ? resp.timestamp : w;  // grid-aligned past window ⇒ bts === w
       try { archive.append('1h', bts, resp.data); } catch {}
     }
@@ -800,13 +806,11 @@ export async function loadSnapshot({ db, budgetIds = [], ts1h = false } = {}) {
   const archive = db || openArchive();
 
   // passively accrue Tier-1: append the current COMPLETE bulk /1h and /5m buckets (check-before-fetch).
-  // These are cheap whole-market reads; each distinct bucket is stored once (INSERT OR IGNORE), so a
-  // fast loop that re-enters the same 5m window does zero extra network.
   for (const grain of ['5m', '1h']) {
     try {
       const probe = await jget(API + '/' + grain);            // latest complete bucket + its API timestamp
       const bts = Number.isFinite(probe && probe.timestamp) ? probe.timestamp : null;
-      if (bts != null && probe.data && !archive.hasBucket(grain, bts)) archive.append(grain, bts, probe.data);
+      if (bts != null && storable(grain, bts, probe.data) && !archive.hasBucket(grain, bts)) archive.append(grain, bts, probe.data);
     } catch {}
   }
 

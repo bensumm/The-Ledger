@@ -239,7 +239,7 @@ One line per file; `git ls-files` is the truth, this is the purpose index. A mod
 - `pipeline/lib/capital/freed-capital.mjs` — pure freed-capital detector for the watch loop (surface-only)
 - `pipeline/lib/capital/limits.mjs` — pure GE buy-limit window math (`read-buy-limits.mjs` is its CLI)
 - `pipeline/lib/capital/ownedledger.mjs` — owned-item registry store and the pure owned-qty fold (`computeOwnedQty`, `keepIds`, `keepMisclassificationRisks`)
-- `pipeline/lib/config/chores.mjs` — `dueChores`/`runChores`: recurring upkeep the tool tracks itself (runs `backup-data.mjs` when due, prunes and 5m-hole-fills the archive, announces stale outcomes after a local sync); `COFFER_NO_CHORES` opts out; skipped under `CI` and in a linked worktree
+- `pipeline/lib/config/chores.mjs` — `dueChores`/`runChores`: recurring upkeep the tool tracks itself (runs `backup-data.mjs` when due, prunes and hole-fills the archive, announces stale outcomes after a local sync); `COFFER_NO_CHORES` opts out; skipped under `CI` and in a linked worktree
 - `pipeline/lib/config/watchlist.mjs` — the ONE reader of `watchlist.json` + `watchlist-meta.json` (`loadWatchlistIds`/`Entries`/`Names`, options `{map, root, tolerant}`); a bad file degrades to empty, an object entry throws `WatchlistFormatError` unless `tolerant` (then one stdout banner per process)
 - `pipeline/lib/ignored.mjs` — the merch-book quarantine reader/matcher for `ignored-items.json` (a view filter, never a deletion)
 - `pipeline/lib/loop/pace.mjs` — pure `pace(bookState)` (no imports) over the ACTIVE/GLANCE/DEEP/DRY/IDLE ladder, plus `loopPresumedDead`; `startable` gates auto-start

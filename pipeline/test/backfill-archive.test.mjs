@@ -23,7 +23,8 @@
 process.env.TZ = 'UTC';   // pin BEFORE any Date use; every `now` below is injected explicitly too
 
 import assert from 'node:assert/strict';
-import { windowsFor, holeRuns, spanLine, failureBackoff, MAX_CONSEC_FAIL } from '../commands/backfill-archive.mjs';
+import { windowsFor, holeRuns, spanLine, failureBackoff, MAX_CONSEC_FAIL, prematureZero } from '../commands/backfill-archive.mjs';
+import { storable, EMPTY_SETTLE_MS } from '../lib/market/marketfetch.mjs';
 
 let n = 0;
 function ok(name, fn) { fn(); n++; console.log('  ✓ ' + name); }
@@ -100,6 +101,18 @@ ok('failureBackoff: no wait before any failure; 2s, 4s, 8s… then STOP at the c
   for (let k = 1; k < MAX_CONSEC_FAIL; k++) assert.equal(failureBackoff(k).stop, false, `failure ${k} keeps going`);
   assert.equal(failureBackoff(MAX_CONSEC_FAIL).stop, true, 'the cap stops the run');
   assert.ok(failureBackoff(MAX_CONSEC_FAIL - 1).waitMs <= 60000, 'the longest wait stays under a minute');
+});
+
+ok('an empty payload is stored only after the settle margin; a stored early zero is a hole', () => {
+  const ts = Math.floor(Date.UTC(2026, 7, 17, 5, 0, 0) / 1000), close = (ts + 300) * 1000;
+  assert.equal(storable('5m', ts, {}, close + 4000), false, 'asked seconds after the close: not stored');
+  assert.equal(storable('5m', ts, {}, close + EMPTY_SETTLE_MS), true, 'still empty after the margin: real downtime, stored');
+  assert.equal(storable('5m', ts, { 2: {} }, close + 4000), true, 'a payload with rows is always stored');
+  assert.equal(storable('5m', ts, null, close + 4000), false);
+  assert.equal(prematureZero('5m', { ts, rows: 0, storedAt: close + 4000 }), true);
+  assert.equal(prematureZero('5m', { ts, rows: 0, storedAt: close + 10 * 60000 }), false, 'a late zero is downtime');
+  assert.equal(prematureZero('5m', { ts, rows: 1500, storedAt: close + 4000 }), false);
+  assert.equal(prematureZero('1h', { ts, rows: 0, storedAt: (ts + 3600) * 1000 + 4000 }), true, 'the margin counts from the 1h close');
 });
 
 console.log(`All ${n} checks passed.`);

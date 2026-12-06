@@ -1,7 +1,7 @@
 # PLAN-WIKI-V2 — move every Wiki prices call from API v1 to v2 without moving a number
 
 Status: **OPEN 2026-12-06** (Ben: "let's do the wiki changes"; slot freed by the CONVERSIONS and EXIT-PACE folds). WV1 ran
-2026-12-06 (all PASS, `coffer-reports/2026-12-06-wiki-v2/`); WV2 built (8890c13); WV3 built (c029140); WV4 done with the review fixes; WV5 (archive holes) waits on an owner call.
+2026-12-06 (all PASS, `coffer-reports/2026-12-06-wiki-v2/`); WV2 built (8890c13); WV3 built (c029140); WV4 done with the review fixes; WV5 done 2026-12-06 (archive holes refilled).
 Chunk prefix `WV`. Replaces the BACKLOG line "Wiki API v1 → v2" (deleted in WV4).
 
 ## Decision it changes
@@ -76,7 +76,7 @@ applicable; a WV1 parity failure stops the plan before WV2 lands.
 
 `archiveSeries`, `history1h` (description-only stitch, the model for WV2's), `aggregate1hTo6h`, `archive6h` with
 `LIVE_TS6H_BUCKETS` = 365 and `sixHourReader` (`pipeline/lib/market/archive-series.mjs`); `loadAll24hRolling`,
-`vol24FromInputs`, `cachedJget`, `fetchTsCached*` (`marketfetch.mjs`); the chores' 5m hole-fill and
+`vol24FromInputs`, `cachedJget`, `fetchTsCached*` (`marketfetch.mjs`); the chores' hole-fill and
 `ARCHIVE_RETAIN_DAYS` = 365 (`archive.mjs`); the smoke test's wiki stub (`pipeline/ci/smoke-test.mjs`).
 
 ## Target architecture
@@ -105,11 +105,12 @@ call. `report-archive-gate.mjs` compares the archive with live, so it gets a raw
 - **WV3 the app.** `js/state.js` `API`, `js/marketfetch.js` (lookback mapping, rounding, the assert), `js/market.js`
   probe → bulk `/24h`, `js/quote.js` / `js/watch.js` through the shared fetch; smoke-test stub to v2 shapes. Run
   the app (`serve.cmd` + browser); `APP_VERSION` bump.
-- **WV5 archive holes (proposed 2026-12-06, owner call: it changes rows frozen studies read).** WV1 run 3 failed 5m on 3
-  and 1h on 2 thin items, every miss an archive gap, not the stitch: absent 1h buckets (2026-11-15 02:00, 11-20
-  01:00–02:00; the hole-fill chore covers 5m only), 5m buckets stored with 0 rows (203 of 46,452, so `hasBucket` calls
-  a hole filled), and two RuneLite-era 1h buckets whose bulk payload omitted an item the per-item series had. Remedy:
-  re-fetch absent and 0-row buckets via v2 `?timestamp=` and treat a 0-row bucket as a hole. Liquid items pass.
+- **WV5 archive holes (done 2026-12-06, owner-approved).** The live fetch stored an empty payload asked seconds after a
+  bucket closed, and `hasBucket` then read it as archived; 1h had no hole-fill. Fix: `storable` (`marketfetch.mjs`)
+  stores an empty payload only after a settle margin; `backfill-archive.mjs` re-fetches the 0-row buckets stored
+  inside it and takes several grains; the chore runs 5m then 1h. Refilled once over the whole archive. What stays
+  empty is what the wiki itself serves empty (downtime). Partial payloads are the wiki's own and are left. A study
+  that ran before this date read the archive without these buckets (CHANGELOG).
 - **WV4 docs and cleanup.** The `/24h` one-home block (v2 rejects `?id=`), the "365 points" notes in
   `vol24FromInputs`, `cache-warm.mjs:16`, `windowread.mjs:1528` and `quotecore.js:181`, every `timestep` mention in
   docs, README, the BACKLOG line deleted, CHANGELOG. `archive-series.mjs`'s `LIVE_TS6H_BUCKETS` comment stays as is
