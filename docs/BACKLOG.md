@@ -29,7 +29,6 @@
 - SC5 delete `--admission legacy` (unified is the default).
 - Capital-conditioned fetch reserves (fixed slot counts bypass the capital-aware rank).
 - Guards derive scope from a registry, refuse a zero-length read, and report their own count.
-- Wiki API v1 → v2 (Ben 12-04): the wiki says v1 "may be removed in the future". Move `API` in `marketfetch.mjs` and `js/marketfetch.js`, and check that v2's decimal averages pass through `quotecore.js` and the archive unchanged. M
 
 ## Ideas (each needs a decision it would change before it becomes a plan)
 

@@ -8,6 +8,15 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-06 — WV2 review fixes: v2's newest hour, archive warning, aligned window
+
+Review measured v2's per-item 1h trailing v1 by one bucket for part of the hour (07:00 vs 08:00 at 09:48–09:58 UTC;
+both current at 10:04), which fails `vol24FromInputs`' end-of-window guard and drops quote/watch/book volume to the
+UTC-day fallback. `seriesV1` now appends archive rows newer than v2's last row (1h and 5m), WV1 gained a TAIL line
+(0 behind v1 on run 3) and the cut no longer files beyond-archive items as failures. `fetchTs` warns once when the
+archive cannot open, and `fetchTsLive` also throws on a window start off the step grid. Run 3 (16 items, mostly thin
+3rd Age gear): 6h and 24h PASS; 5m and 1h FAIL on 3 and 2 items, every miss an archive gap (PLAN-WIKI-V2 WV5).
+
 ## 2026-12-06 — WV3: the app reads Wiki API v2 (APP_VERSION 0.76.13)
 
 `js/state.js` `API` is v2. `js/marketfetch.js` rounds averages half up in `jget`, maps `fetchTs` steps to v2

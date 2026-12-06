@@ -1,7 +1,7 @@
 # PLAN-WIKI-V2 — move every Wiki prices call from API v1 to v2 without moving a number
 
 Status: **OPEN 2026-12-06** (Ben: "let's do the wiki changes"; slot freed by the CONVERSIONS and EXIT-PACE folds). WV1 ran
-2026-12-06 (all PASS, `coffer-reports/2026-12-06-wiki-v2/`); WV2 built (8890c13); WV3 built (sha on landing). Next: WV4.
+2026-12-06 (all PASS, `coffer-reports/2026-12-06-wiki-v2/`); WV2 built (8890c13); WV3 built (c029140); WV4 done with the review fixes; WV5 (archive holes) waits on an owner call.
 Chunk prefix `WV`. Replaces the BACKLOG line "Wiki API v1 → v2" (deleted in WV4).
 
 ## Decision it changes
@@ -105,6 +105,11 @@ call. `report-archive-gate.mjs` compares the archive with live, so it gets a raw
 - **WV3 the app.** `js/state.js` `API`, `js/marketfetch.js` (lookback mapping, rounding, the assert), `js/market.js`
   probe → bulk `/24h`, `js/quote.js` / `js/watch.js` through the shared fetch; smoke-test stub to v2 shapes. Run
   the app (`serve.cmd` + browser); `APP_VERSION` bump.
+- **WV5 archive holes (proposed 2026-12-06, owner call: it changes rows frozen studies read).** WV1 run 3 failed 5m on 3
+  and 1h on 2 thin items, every miss an archive gap, not the stitch: absent 1h buckets (2026-11-15 02:00, 11-20
+  01:00–02:00; the hole-fill chore covers 5m only), 5m buckets stored with 0 rows (203 of 46,452, so `hasBucket` calls
+  a hole filled), and two RuneLite-era 1h buckets whose bulk payload omitted an item the per-item series had. Remedy:
+  re-fetch absent and 0-row buckets via v2 `?timestamp=` and treat a 0-row bucket as a hole. Liquid items pass.
 - **WV4 docs and cleanup.** The `/24h` one-home block (v2 rejects `?id=`), the "365 points" notes in
   `vol24FromInputs`, `cache-warm.mjs:16`, `windowread.mjs:1528` and `quotecore.js:181`, every `timestep` mention in
   docs, README, the BACKLOG line deleted, CHANGELOG. `archive-series.mjs`'s `LIVE_TS6H_BUCKETS` comment stays as is

@@ -181,8 +181,8 @@ export async function fetchTsLive(id, step) {
   const lb = TS_LOOKBACK[step];
   if (!lb) throw new Error('fetchTs: unknown step ' + step);
   const j = await cachedJget(API + '/timeseries?id=' + id + '&lookback=' + lb, step === '5m' ? FETCH_TTL.ts5m : FETCH_TTL.tsSlow);
-  if (j.timestep !== TS_STEP_S[step]) {
-    const msg = `wiki v2 timestep changed: lookback ${lb} served ${j.timestep}s, expected ${TS_STEP_S[step]}s (item ${id})`;
+  if (j.timestep !== TS_STEP_S[step] || (j.startTimestamp != null && j.startTimestamp % TS_STEP_S[step] !== 0)) {
+    const msg = `wiki v2 timestep changed: lookback ${lb} served ${j.timestep}s from ${j.startTimestamp}, expected ${TS_STEP_S[step]}s aligned (item ${id})`;
     process.stderr.write(msg + '\n');
     throw new Error(msg);
   }
@@ -195,7 +195,8 @@ export function setTsArchive(h) { tsArchive = h; }
 export function tsDepthShortCount() { return tsShort; }
 export async function fetchTs(id, step) {
   const { rows, liveFrom } = await fetchTsLive(id, step);
-  if (tsArchive === undefined) { try { tsArchive = openArchive(undefined, { readonly: true }); } catch { tsArchive = null; } }
+  if (tsArchive === undefined) { try { tsArchive = openArchive(undefined, { readonly: true }); } catch (e) { tsArchive = null; process.stderr.write(`series: no archive (${e.message}); per-item series are v2-depth only
+`); } }
   const r = seriesV1(tsArchive, id, step, rows, { liveFrom });
   if (r.short) tsShort++;
   return r.series;

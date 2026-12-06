@@ -46,10 +46,20 @@ await ok('a gappy item keeps the last 365 NON-EMPTY points, reaching past any ti
 await ok('live wins inside its window: no archive row at or after liveFrom', () => {
   const T0 = 1_790_000_000 - (1_790_000_000 % H);
   const liveFrom = T0 + 100 * H;
-  const h = archiveWith('1h', Array.from({ length: 200 }, (_, i) => T0 + i * H));
+  const h = archiveWith('1h', Array.from({ length: 101 }, (_, i) => T0 + i * H));   // archive ends at the live window, as real data does
   const r = seriesV1(h, ID, '1h', [row(liveFrom, 5)], { liveFrom });
   assert.equal(r.series.filter(p => p.timestamp >= liveFrom).length, 1);
   assert.equal(r.series.at(-1).avgLowPrice, 5);
+});
+
+await ok('an hour v2 has not published yet is filled from the archive (v2 per-item 1h can trail by one)', () => {
+  const T0 = 1_790_000_000 - (1_790_000_000 % H);
+  const h = archiveWith('1h', Array.from({ length: 10 }, (_, i) => T0 + i * H));
+  const live = Array.from({ length: 8 }, (_, i) => row(T0 + 1 * H + i * H, 7));     // live ends one bucket early
+  const r = seriesV1(h, ID, '1h', live, { liveFrom: T0 + H });
+  assert.deepEqual(r.series.map(p => p.timestamp), Array.from({ length: 10 }, (_, i) => T0 + i * H));
+  assert.equal(r.series.at(-2).avgLowPrice, 7);
+  assert.notEqual(r.series.at(-1).avgLowPrice, 7);
 });
 
 await ok('no archive: the live rows alone, flagged short', () => {

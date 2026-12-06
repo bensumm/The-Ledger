@@ -13,6 +13,8 @@
  * AMENDED AFTER RUN 1 (2026-12-06): v1 and v2 publish the newest bucket at different moments (measured both ways round
  * on two items), so each 365-row window slid one row. Both series are now cut at their common newest bucket and the
  * trailing min-length rows compared; the 6h bucket still forming is skipped. Run 1's output is kept beside run 2's.
+ * AMENDED AFTER REVIEW (2026-12-06): the cut hid v2's per-item 1h trailing v1 by one bucket, so a separate TAIL line
+ * counts items whose newest row is older than v1's (5m/1h must be 0; seriesV1 now fills that bucket from the archive).
  * Run: node pipeline/experiments/wiki-v2-parity.mjs [--max N] [--out path] */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -53,6 +55,7 @@ const latest = (await get(V2 + '/latest')).data;
 const ids = sampleIds(latest);
 console.log(`sample ${ids.length} items · archive starts 5m ${new Date(archStart['5m'] * 1000).toISOString().slice(0, 10)}, 1h ${new Date(archStart['1h'] * 1000).toISOString().slice(0, 10)}`);
 
+const tail = { '5m': [], '1h': [] };
 const res = { '5m': { pass: 0, fail: [], loss: [] }, '1h': { pass: 0, fail: [], loss: [] }, '6h': { pass: 0, fail: [], loss: [], flips: [] } };
 const fixture = {};
 for (const id of ids) {
@@ -65,24 +68,25 @@ for (const id of ids) {
     const v1c = v1Raw.filter(p => p.timestamp <= cut), oc = oursRaw.filter(p => p.timestamp <= cut);
     const k = Math.min(v1c.length, oc.length), v1 = v1c.slice(-k), ours = oc.slice(-k);
     const nm = names[id] || id, r = res[step];
+    if (tail[step] && (oursRaw.at(-1)?.timestamp ?? 0) < (v1Raw.at(-1)?.timestamp ?? 0)) tail[step].push(`${nm}: ours ends ${(v1Raw.at(-1).timestamp - (oursRaw.at(-1)?.timestamp ?? 0)) / TS_STEP_S[step]} bucket(s) before v1`);
     if (id === ids[0]) fixture[step] = { id, v1: v1Raw, v2: j2, ours: oursRaw };
     const byTs = new Map(ours.map(p => [p.timestamp, p]));
     const common = v1.filter(p => byTs.has(p.timestamp));
     const commonBad = common.filter(p => !same(p, byTs.get(p.timestamp)));
-    const beyond = v1.length && v1[0].timestamp < archStart[step];
+    const beyond = v1Raw.length && v1Raw[0].timestamp < archStart[step];
     if (step === '6h') {
       const inLive = v1.filter(p => p.timestamp >= j2.startTimestamp);
       const liveBad = inLive.filter(p => !byTs.has(p.timestamp) || !same(p, byTs.get(p.timestamp))).length;
       const pv1 = phase(v1).phase, pus = phase(ours).phase;
       if (pv1 !== pus) r.flips.push(`${nm} ${pv1}→${pus}`);
       if (liveBad) r.fail.push(`${nm}: ${liveBad}/${inLive.length} live-window rows differ`);
-      else if (beyond) r.loss.push(`${nm}: v1 reaches ${Math.round((archStart[step] - v1[0].timestamp) / 86400)}d before the archive`);
+      else if (beyond) r.loss.push(`${nm}: v1 reaches ${Math.round((archStart[step] - v1Raw[0].timestamp) / 86400)}d before the archive`);
       else r.pass++;
       continue;
     }
     const exact = k >= Math.min(v1Raw.length, oursRaw.length) - 2 && v1.every((p, i) => same(p, ours[i]));
     if (exact) r.pass++;
-    else if (beyond && !commonBad.length) r.loss.push(`${nm}: v1 ${v1.length} rows reach ${Math.round((archStart[step] - v1[0].timestamp) / 86400)}d before the archive; ours ${ours.length}`);
+    else if (beyond && !commonBad.length) r.loss.push(`${nm}: v1 ${v1.length} rows reach ${Math.round((archStart[step] - v1Raw[0].timestamp) / 86400)}d before the archive; ours ${ours.length}`);
     else r.fail.push(`${nm}: v1 ${v1.length} ours ${ours.length}, ${commonBad.length}/${common.length} shared rows differ${beyond ? ' (also beyond archive)' : ''}`);
   }
 }
@@ -92,12 +96,13 @@ let d24 = 0, n24 = 0;
 for (const [id, v] of Object.entries(a.data)) { const w = b.data?.[id]; if (!w) { d24++; continue; } n24++; for (const f of FIELDS) if ((f.startsWith('avg') ? round(w[f]) : w[f] ?? null) !== (v[f] ?? null)) d24++; }
 
 const verdicts = [];
-for (const step of ['5m', '1h']) verdicts.push(`${step}: ${res[step].fail.length ? 'FAIL' : 'PASS'} · exact ${res[step].pass}, accepted loss ${res[step].loss.length}, fail ${res[step].fail.length}`);
+for (const step of ['5m', '1h']) verdicts.push(`${step}: ${res[step].fail.length || tail[step].length ? 'FAIL' : 'PASS'} · tail behind v1 ${tail[step].length} · exact ${res[step].pass}, accepted loss ${res[step].loss.length}, fail ${res[step].fail.length}`);
 const flipFrac = res['6h'].flips.length / ids.length;
 verdicts.push(`6h: ${res['6h'].fail.length || flipFrac > FLIP_CEILING ? 'FAIL' : 'PASS'} · live-window exact ${ids.length - res['6h'].fail.length}/${ids.length}, phase flips ${res['6h'].flips.length} (ceiling ${(FLIP_CEILING * 100).toFixed(0)}%), beyond archive ${res['6h'].loss.length}`);
 verdicts.push(`24h: ${d24 ? 'FAIL' : 'PASS'} · ${n24} items, ${d24} differing fields (v1 ?id= T ${a.timestamp} vs v2 ?timestamp=)`);
 console.log('\n' + verdicts.join('\n'));
 for (const step of ['5m', '1h', '6h']) {
+  if (tail[step]?.length) console.log(`\n${step} tail:\n  ` + tail[step].join('\n  '));
   for (const k of ['fail', 'loss', 'flips']) if (res[step][k]?.length) console.log(`\n${step} ${k}:\n  ` + res[step][k].join('\n  '));
 }
 fs.mkdirSync(path.dirname(OUT), { recursive: true });

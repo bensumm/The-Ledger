@@ -29,7 +29,7 @@
   after-tax margin/ROI/risk, per-item Trends analytics (hourly seasonality, momentum,
   guide-price divergence, walk-forward backtest), live buy Signals for watched items,
   and a manual Ledger tracking real positions with after-tax P/L.
-- Data sources: OSRS Wiki real-time prices API (`prices.runescape.wiki/api/v1/osrs` —
+- Data sources: OSRS Wiki real-time prices API (`prices.runescape.wiki/api/v2/osrs` —
   `/latest`, `/1h`, `/mapping`, `/timeseries`), Wiki GEPricesByIDs module for in-game
   guide prices, weirdgloop per-item history API. All fetched client-side.
 - Persistence: two-tier localStorage/IndexedDB (`sGet`/`sSet` wrappers). Hourly price
