@@ -591,7 +591,7 @@ placeholder cutoffs.
   discount isn't double-applied).
 - **Churn ranks the LAP, not the unit:** `net/u × min(limit, feasibleDepth) × P(fill) ÷ TTF` (we max
   the buy limit on commodities, so the exact limit is a fact). In `--mode all`, churn (volume lane) and
-  band (per-unit lane) are DISJOINT by margin — churn drops any row clearing `--min-roi`, band shows it.
+  band (per-unit lane): churn drops a row clearing `--min-roi` only if band rated it.
 - **Asymmetric fill (inform):** the ideal flip is a rare deep entry + a near-certain exit; the
   symmetric p10/p90 pair is 50/50. A `◆ asym fill` line shows the day-level deep-bid → high-reach-ask
   pair (`asymPair`) — quantile LEVELS, not fill rates: the in-sample hit tally (`pAsk`/`pBid`) and the

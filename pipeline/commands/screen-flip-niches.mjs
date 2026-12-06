@@ -709,9 +709,15 @@ const digestPrevPath = () => join(REPO_ROOT, 'pipeline', '.cache', 'digest-prev.
 const DISPLAY_FLAGS = ['mode', 'digest', 'verbose', 'full', 'stats', 'publish', 'raw'];
 const digestScope = () => JSON.stringify([RUN_MODES, POSTURE, Object.entries(A).filter(([k]) => !DISPLAY_FLAGS.includes(k)).sort()]);
 const SHOWN_N = {};   // mode -> rows its printed table shows
+const RATED_IDS = {};   // mode -> Set of ids in its full rated table (the dump / --full rows)
 const DROP_WHY = new Map();   // 'mode:id' -> why a fetched candidate is not in that niche's rows
 const PARTITION_WHY = 'shown in band';
 const dropWhy = (mode, id, why) => DROP_WHY.set(mode + ':' + id, why);
+// Step 6a, one churn row: 'band' = drop (band rated it), 'kept' = ROI ≥ MIN_ROI but band didn't rate it, null = n/a.
+export function partitionDrop(id, er, bandIds, minRoi) {
+  if (!bandIds || !er || !er.pair || !(er.pair.bid > 0) || (er.net / er.pair.bid * 100) < minRoi) return null;
+  return bandIds.has(id) ? 'band' : 'kept';
+}
 // collectDigestRow(...): compute the realizable capEff + the `rankKey` TIE-BREAK + the verdict for
 // one surfaced candidate and push it into DIGEST_ROWS. Skips sub-floor rows (NOT qualified picks, §3.4) and
 // held rows (Workstream B's positions read owns those). rankKey = capEff × deployable capital ≈ after-tax
@@ -893,7 +899,7 @@ export function selectDigestRows(pool = DIGEST_ROWS) {
   // capEff and deploy both REMAIN as displayed columns; only the sort basis changed.
   const key = r => (r.rank != null ? r.rank : -Infinity);
   // Collapse duplicate ids, keeping the higher-ranked row. One item CAN be collected twice: band<->churn
-  // partitioning (partitionChurn) is ROI-only and runs only under --mode all, and a watchlisted item holds a reserved fetch slot in EVERY niche pool — so an item surviving both renders
+  // partitioning (partitionChurn) is ROI + band-rated and runs only under --mode all, and a watchlisted item holds a reserved fetch slot in EVERY niche pool — so an item surviving both renders
   // is pushed from both sites. Two rows for one item burn two of DIGEST_TOP's slots, evict a real
   // candidate, and disagree (different capEff/reach/trend) with no column naming which niche produced
   // which. Order-preserving, so ties break exactly as before. This also makes the identity-based
@@ -1079,10 +1085,10 @@ export function dropAccounting({ reject = 0, rejReasons = {}, rejected = [], ski
 // (the app contract stays byte-identical — a previously-empty niche still publishes []). Everything else
 // — validators (reject still DROPS), per-spec falling doctrine, posture — runs UNCHANGED on the fallback
 // rows: a sub-floor pass relaxes floors, never doctrine. subFloor==null ⇒ byte-identical to pre-P6c.
-function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, displaced = [], thinReserve = null }, qcache, map, series5m, series6h, series1h, v24, daily, { partition = false, dailyRanges = {} } = {}) {
+function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, displaced = [], thinReserve = null }, qcache, map, series5m, series6h, series1h, v24, daily, { partitionIds = null, dailyRanges = {} } = {}) {
   const rows = [];
   const dist = {};
-  const disc = { falling: 0, notRising: 0, breakdown: 0, posture: 0, rescued: 0, reject: 0, caution: 0, negNet: 0, subBeNet: 0, notFalling: 0, partition: 0 };  // post-fetch discard reasons (--stats)
+  const disc = { falling: 0, notRising: 0, breakdown: 0, posture: 0, rescued: 0, reject: 0, caution: 0, negNet: 0, subBeNet: 0, notFalling: 0, partition: 0, partitionKept: 0 };  // post-fetch discard reasons (--stats)
   const skippedNames = [];
   const fallingRows = [];   // falling-excluded rows, logged as admitSkip 'falling' (provisional falling-skip-log)
   const skippedRows = [];   // the same drops, kept for the ledger — see the admitSkip marker at logSuggestions  // rows dropped by spec.admitMinNet — NAMED in the --full footer + `drops` summary (FD7), never a silent drop
@@ -1435,14 +1441,13 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
       skippedRows.push({ row, id: s.id, est: estShown, asymEr });
       continue;
     }
-    // Step 6a: partition churn from band in --mode all so they don't show identical
-    // rows. band is the PER-UNIT lane — its gate already requires ROI ≥ MIN_ROI; churn is the VOLUME /
-    // low-margin lane. When BOTH run, drop from churn any row whose after-tax per-unit ROI (at the same
-    // opt pair the rank uses) clears MIN_ROI — band surfaces those, so churn keeps only the sub-MIN_ROI
-    // high-volume commodities. Disjoint by margin, ZERO loss (band's gate never showed a sub-MIN_ROI row).
-    // Render-stage + --mode-all-only (the `partition` flag) → standalone --mode churn is unchanged and the
-    // gate-stage replay goldens are unaffected.
-    if (partition && er.pair.bid > 0 && (er.net / er.pair.bid * 100) >= MIN_ROI) { disc.partition++; dropWhy(mode, s.id, PARTITION_WHY); continue; }
+    // Step 6a: partition churn from band in --mode all. A churn row whose after-tax per-unit ROI (at the
+    // rank's opt pair) clears MIN_ROI is dropped ONLY when band rated it this pass (`partitionIds`, band's
+    // full table; band renders first). A row band never rated stays and enters the digest + ledger.
+    // Standalone --mode churn passes null: unpartitioned.
+    const part = partitionDrop(s.id, er, partitionIds, MIN_ROI);
+    if (part === 'band') { disc.partition++; dropWhy(mode, s.id, PARTITION_WHY); continue; }
+    if (part === 'kept') disc.partitionKept++;
     // G1 (PLAN-GRADE-REWORK — Fix F): the four-cap chain now lives INSIDE rateItem (js/rating.mjs
     // applyGradeCaps), applied in ONE fixed order (thin → phase-basing → sub-floor → reach). The render
     // site simply hands rateItem the cap VALUES/flags for this row instead of stacking capGrade calls
@@ -1700,6 +1705,7 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
   const isWinner = r => HELD_IDS.has(r.id) || WATCHLIST_IDS.has(r.id) || (n => n == null || n > 0)(shownNet(r));
   const dietRows = rows.filter(isWinner);
   SHOWN_N[mode] = subFloor ? 0 : dietRows.length;
+  RATED_IDS[mode] = new Set(rows.map(r => r.id));
   if (!subFloor && (mode === 'band' || mode === 'churn')) for (const r of dietRows) collectLaneRow({ id: r.id, name: map.byId[r.id]?.name || ('#' + r.id),
     nicheKey: mode, grade: r.grade, row: r.row, pair: shownPair(r) || { bid: r.er?.pair?.bid, ask: r.er?.pair?.ask, net: r.er?.net } });
   const dietLosers = rows.filter(r => !isWinner(r));
@@ -1963,7 +1969,7 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
   if (displaced.length) extraSections.push({ type: 'lines', blank: false, lines: [`thin reserve ${thinReserve} displaced ${displaced.length} vs ${THIN_RESERVE_BASELINE}: ${displaced.map(c => map.byId[c.id]?.name || '#' + c.id).join(', ')}`] });
   if (STATS) {
     const fetched = survivors.length, kept = rows.length;
-    const reasons = `falling ${disc.falling}` + (mode === 'scalp' ? `, not-falling ${disc.notFalling}` : '') + (partition ? `, band-lane partition ${disc.partition}` : '') + (POSTURE === 'overnight' ? `, posture ${disc.posture}` : '') + (PHASE_RESCUE ? `, basing-rescued ${disc.rescued}` : '') + `, validator-reject ${disc.reject}, validator-caution ${disc.caution}, neg-net ${disc.negNet}, below-shown-net ${disc.subBeNet}`;
+    const reasons = `falling ${disc.falling}` + (mode === 'scalp' ? `, not-falling ${disc.notFalling}` : '') + (partitionIds ? `, band-lane partition ${disc.partition} (kept ${disc.partitionKept} not shown in band)` : '') + (POSTURE === 'overnight' ? `, posture ${disc.posture}` : '') + (PHASE_RESCUE ? `, basing-rescued ${disc.rescued}` : '') + `, validator-reject ${disc.reject}, validator-caution ${disc.caution}, neg-net ${disc.negNet}, below-shown-net ${disc.subBeNet}`;
     extraSections.push({ type: 'lines', blank: false, lines: [`stats: gated ${cand.length} | fetched ${fetched} | survivors ${kept} | yield ${fetched ? Math.round(kept / fetched * 100) : 0}% | discarded: ${reasons}`] });
   }
   // The trailing blank line that separated niches (the pre-VZ4 `console.log('')`) rides as a final
@@ -2609,9 +2615,10 @@ async function main() {
   // (printArchiveRegimeBanner's rule, applied at one site and missed at this one).
   if (coverageWindows < DAILY_COLD) realLog(`(⚠ regime-proxy archive is COLD — only ${coverageWindows}/${Math.round(DAILY_DAYS * 24 / DAILY_STEP_H)} windows; fetch-pool ordering is degraded until it warms up)`);
   console.log('');
-  // Step 6a: churn is partitioned from band (drops the band-lane ROI ≥ MIN_ROI rows) ONLY when both
-  // niches run together (--mode all) — so the two tables are disjoint. Standalone --mode churn is unpartitioned.
+  // Step 6a: under --mode all churn drops a ROI ≥ MIN_ROI row only if band RATED it, so band renders
+  // first (RENDER_ORDER) whatever the config order. Standalone --mode churn is unpartitioned.
   const partitionChurn = RUN_MODES.includes('band') && RUN_MODES.includes('churn');
+  const RENDER_ORDER = partitionChurn ? ['band', ...RUN_MODES.filter(m => m !== 'band')] : RUN_MODES;
   // PLAN-LANE-ADMISSION Chunk D: the per-item per-day intraday range (Chunk A, READ-ONLY zero-fetch off the
   // /1h archive) that powers Path-A's console PRIMARY sort. Loaded ONCE over the fetched id union and
   // threaded into renderMode. Degrades honestly to {} on a cold archive (Path-A then null per row → the
@@ -2622,9 +2629,9 @@ async function main() {
   const niches = {};
   // value goes through captureReport: they print raw and build no report object, so without it
   // their rows exist in no output channel under the quiet default.
-  for (const m of RUN_MODES) niches[m] = FLIP_NICHES[m].gate === 'value'
+  for (const m of RENDER_ORDER) niches[m] = FLIP_NICHES[m].gate === 'value'
     ? captureReport(() => renderValueMode(gated[m], qcache, map, series6h, series1h, guide, daily))   // P5 — the value niche's own term-structure table
-    : renderMode(m, gated[m], qcache, map, series5m, series6h, series1h, v24, daily, { partition: m === 'churn' && partitionChurn, dailyRanges });
+    : renderMode(m, gated[m], qcache, map, series5m, series6h, series1h, v24, daily, { partitionIds: m === 'churn' && partitionChurn ? (RATED_IDS.band ?? new Set()) : null, dailyRanges });
   // PLAN-CAPITAL-EFFICIENCY-AND-DIGEST (Workstream C): print the ONE cross-niche decision digest, collected
   // during the niche renders above (the watchClosely precedent). --digest-gated + printed via `realLog` so it
   // appears even under the AO1 quiet default (console.log is a no-op there) — its own gate, independent of

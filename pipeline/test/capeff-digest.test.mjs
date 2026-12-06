@@ -13,9 +13,10 @@
  * 3. digestVerdict is the ONE new computed field — a deterministic triage WORD, first-match-wins over the
  *    §3.2 rule table; ORDER matters (a row matching rule 1 AND rule 3 reports rule 1).
  * 4. buildDigestBlock is a VIEW: top-8 cap, capEff-desc sort (null last), and an honest empty fallback.
+ * 5. partitionDrop: under --mode all churn drops a ROI ≥ MIN_ROI row only when band rated its id.
  */
 import assert from 'node:assert/strict';
-import { capEfficiency, weakDeploy, digestVerdict, buildDigestBlock } from '../commands/screen-flip-niches.mjs';
+import { capEfficiency, weakDeploy, digestVerdict, buildDigestBlock, partitionDrop } from '../commands/screen-flip-niches.mjs';
 // digestReachAndPlacement moved to the importable interpretation module; the screen now imports it too.
 import { digestReachAndPlacement } from '../lib/signal/digest.mjs';
 import { FLIP_NICHES } from '../../js/flip-niches.mjs';
@@ -184,7 +185,7 @@ ok('tie on the rank key breaks by capEff then rank descending', () => {
   const out = buildDigestBlock(pool);
   assert.ok(out.indexOf('Bravo') < out.indexOf('Alpha'), 'higher rank should sort first on a rank-key tie');
 });
-// An item can reach DIGEST_ROWS from two niches (band<->churn partitioning is ROI-only), and a
+// An item can reach DIGEST_ROWS from two niches (a sub-MIN_ROI row band rated stays in churn), and a
 // watchlisted item holds a reserved fetch slot in every pool. The duplicate burned two of
 // the eight display slots and the two rows disagreed on capEff/reach/trend.
 ok('collapses duplicate ids, keeping the higher-ranked row', () => {
@@ -382,6 +383,17 @@ ok('an uncrossable live spread (quickRoi <= 0) neither pre-empts the verdict nor
   assert.equal(digestVerdict({ spec: BAND, row, er: er(50, 1000, 43200), grade: 'A', reachFrac: 0.9, askPlacement: 0.2, phase: 'in-peak' }), 'fill-now');
   const out = buildDigestBlock([{ ...mkRow('Low', 49, 0, 1_000_000), crossable: true }, { ...mkRow('High', 50, 0, 1_000_000), crossable: false }]);
   assert.ok(out.indexOf('High') < out.indexOf('Low'), 'a stale crossable:false field must not floor the sort key');
+});
+
+// --- 5. partitionDrop (band<->churn, --mode all) --------------------------------------------------
+// The ROI-only rule dropped every ROI ≥ MIN_ROI churn row: Onyx bolts and others band never rated landed in
+// neither table. MUTANT: ROI-only fails the 'kept' case.
+ok('partition drops a high-ROI churn row only when band rated it', () => {
+  const hi = er(50, 1000, 3600);   // roiPct 5
+  assert.equal(partitionDrop(1, hi, new Set([2]), 3), 'kept', 'band did not rate it: churn keeps it');
+  assert.equal(partitionDrop(1, hi, new Set([1]), 3), 'band', 'band rated it: churn drops it');
+  assert.equal(partitionDrop(1, er(10, 1000, 3600), new Set([1]), 3), null, 'sub-MIN_ROI row is never partitioned');
+  assert.equal(partitionDrop(1, hi, null, 3), null, 'standalone --mode churn is unpartitioned');
 });
 
 console.log(`\n${n} assertions passed.`);

@@ -8,6 +8,14 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-05 — scan: churn's band partition checks that band rated the row
+
+Under `--mode all`, churn dropped every row clearing `MIN_ROI` as "shown in band" without checking band. Band rates
+only its own fetched rows, so Onyx bolts and others landed in neither table. Churn now drops such a row only when band
+rated it this pass (band's full table; band renders first, whatever the config order). A kept row enters the digest
+and suggestions.jsonl. `--stats`: `band-lane partition N (kept K not shown in band)`. Helper `partitionDrop`
+(`capeff-digest.test.mjs`). Pipeline-only: no APP_VERSION.
+
 ## 2026-12-05 — cleanup: unmeasured and duplicate reads removed or demoted
 
 Owner-approved package; each item removes or demotes output, none adds a claim.
@@ -26,7 +34,9 @@ Owner-approved package; each item removes or demotes output, none adds a claim.
   `WARN_RULES`: it prints and never changes the verdict, in verify-pick and validate-item alike (Vial of blood
   7,600→7,891 went NOT NOW → PASS (warn)). validate-item and the read-window-range markdown also print the held-lot
   volume frontier ask, via one helper `askFrontierNote` (`emit.mjs`) shared with quote-items.
-- Withdrawn from the package: the scan `--mode all` churn/band partition change (the ranking is being redesigned).
+- Withdrawn from the package: the scan `--mode all` churn/band partition change (the ranking is being redesigned). The
+  rank rule (Vial: churn S+ hidden behind band C) waits on SZF6b2, since band ranks per unit and churn per lap
+  (measured 2026-12-05: 44 of 46 rows would flip).
 Dead-code deletions in `js/` (`rebidAdvice`, `rebidBar`, `fmtTtf`) change no app behaviour: no APP_VERSION bump.
 Smoke test passed. The quotecore edit moves SZF5's frozen deps: run it from a worktree at its frozen commit or `--post-hoc`.
 
