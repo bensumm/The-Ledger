@@ -30,6 +30,16 @@ Owner-approved package; each item removes or demotes output, none adds a claim.
 Dead-code deletions in `js/` (`rebidAdvice`, `rebidBar`, `fmtTtf`) change no app behaviour: no APP_VERSION bump.
 Smoke test passed. The quotecore edit moves SZF5's frozen deps: run it from a worktree at its frozen commit or `--post-hoc`.
 
+## 2026-12-05 — SCP0: the owner's fail list; two verify-pick gates become warnings
+
+verify-pick blocks a pick only on five conditions, now written in its header and pinned by a test: the ask misses
+break-even after tax, the bid is above the exit's max profitable buy, the 4h limit is spent, the ask printed on at most
+one day of ten or more (FAIL), or there is no live price (UNKNOWN). `fadingBidAboveTodaysLow` (sole remaining cause of
+204 of 711 logged FAILs) and `foldUnderBreakEven` (39; 253 FAILs flip with both) now warn: Ben ruled a warning is already the reading agent's
+soft fail. Their unknowns no longer block either (as for every warning): 169 of 218 logged UNKNOWNs would now PASS.
+Post-hoc on Ben's buys since 12-04: neither rule fired on any filled buy; the boots loss passed both. Each warning
+text now carries its pitch guidance (no skill change).
+
 ## 2026-12-05 — Fold PLAN-SIZE-FRONTIER
 
 Every chunk has an outcome: SZF1–SZF3b shipped (levelvol.mjs is the one home for volume at a level; the trail column

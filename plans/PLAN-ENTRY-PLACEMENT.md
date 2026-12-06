@@ -76,7 +76,7 @@ market at the bid. With bids resting below the market the paired gap is about ze
   a buy signal. **This plan does not reopen it.** The question is where to rest a bid relative to a normally
   trading item, not whether a low is a signal.
 - `join-asym-outcomes.mjs`: the patient pair rarely completes. Any "bid deeper" change must be read against it.
-- `fadingBidAboveTodaysLow` FAILs a deep bid under today's low when the cushion is fading. That rule and a
+- `fadingBidAboveTodaysLow` warns on a deep bid under today's low when the cushion is fading (a FAIL until SCP0, 2026-12-05). That rule and a
   lower default bid pull in opposite directions; EPL3 must resolve it, not stack on top.
 - `placement()` in `js/windowread.mjs`: reuse. Its own header says no calibrated "safe" cutoff landed, so no
   cutoff is assumed here.

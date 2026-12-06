@@ -63,7 +63,7 @@ bid's 69%, with no edge. One deep fill does not overturn a rate (brief item 4).
   - Why: on 1,048 of Ben's real offers EF1 over-predicted fills, worse with exposure (78% vs 48% on 8–24h rests),
     while max-hour was close to calibrated (PLAN-ENTRY-PLACEMENT, EPL2e's fill-model note).
   - A separation whose sign flips under either bound is FILL-FRAGILE.
-- R-SCP-2: Ben writes "the owner's fail list" (SCP0); the seed is the current gating rules.
+- R-SCP-2: the owner's fail list is SCP0 (written 2026-12-05).
 - R-SCP-3: no new gate ships without a measured gain; a rule or note that separates nothing is deleted.
 - R-SCP-4: BT22 (own-offer prints) lands first; rows it flags are excluded from SCP2's scoring.
 
@@ -82,8 +82,12 @@ profile is consumed; price labels go where the quote line is built.
 
 ## 5. Staged chunks
 
-- **SCP0 — the fail list (Ben).** The conditions under which a pick must never be pitched, written once in
-  verify-pick's header; the `verify-pick` entry's pass test points at it. No code.
+- **SCP0 — the fail list (Ben).** SHIPPED 2026-12-05: five conditions (ask under break-even after tax, bid above max
+  buy, buy limit spent, no live price, ask printed on ≤ ASK_BLOCK_MAX_DAYS days) in verify-pick's header, pinned by a
+  test; `fadingBidAboveTodaysLow` and `foldUnderBreakEven` became warnings (Ben: a warning is the reading agent's
+  soft fail; their unknowns no longer block, 169 of 218 logged UNKNOWNs). PRIOR LOOK (post-hoc, decides nothing): of 37 real buys placed within 3h of a verdict on the same item,
+  neither rule fired on any filled buy; the Primordial boots loss (-838k) passed both. SCP2's cut at the sell-early
+  demotion precedes this change, so its scored population is unchanged.
 - **SCP1 — log every verdict** (SHIPPED 2026-12-04; rows also carry `decay` and `fade` for SCP2's two note cells). verify-pick appends one row per pick (script `verify`): status, every rule's result
   including warnings and unknowns, the pair, the live trio, any resting own offer (side, price, filled; the join
   computes BT22's flag, so SCP1 need not wait for BT22). Same commit: a `provisional.json` entry

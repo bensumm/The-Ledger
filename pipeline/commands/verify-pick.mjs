@@ -74,12 +74,13 @@ function trigger(f, side, label, windows = WINDOWS) {
 export function sellEarlyTrigger(f) { return trigger(f, 'ask', 'sell-early on the ask (pitch a level recent days still reach, never the tail)'); }
 export function bidPullingAway(f) { return trigger(f, 'bid', 'market pulling away from the bid', [['day', 'all-day']]); }
 
+const FOLD_HINT = ' (name an ask recent days reach that clears BE)';
 export function foldUnderBreakEven(f) {
   const fold = f.fold;
   if (!fin(f.be)) return { unknown: 'no break-even' };
-  if (fold && fin(fold.estSellForward) && Math.round(fold.estSellForward) < f.be) return { fail: `fold list at ${fmt(Math.round(fold.estSellForward))} under BE ${fmt(f.be)}` };
-  if (fold && fin(fold.estSell) && fold.estSell < f.be) return { fail: `reach-fold ${fmt(fold.estSell)} under BE ${fmt(f.be)}` };
-  if (fold?.confidence?.beFloored) return { fail: `reach-fold floored at BE ${fmt(f.be)}` };
+  if (fold && fin(fold.estSellForward) && Math.round(fold.estSellForward) < f.be) return { fail: `fold list at ${fmt(Math.round(fold.estSellForward))} under BE ${fmt(f.be)}${FOLD_HINT}` };
+  if (fold && fin(fold.estSell) && fold.estSell < f.be) return { fail: `reach-fold ${fmt(fold.estSell)} under BE ${fmt(f.be)}${FOLD_HINT}` };
+  if (fold?.confidence?.beFloored) return { fail: `reach-fold floored at BE ${fmt(f.be)}${FOLD_HINT}` };
   if (!fold || !fold.confidence || !fin(fold.estSell)) return { unknown: 'no fold read' };
   return fin(fold.estSellForward) ? {} : { unknown: 'fold has no forward list-at' };
 }
@@ -89,7 +90,7 @@ function fadingBidRaw(f) {
   const trends = WINDOWS.map(([k]) => f[k]?.bid?.rm?.trend ?? null);
   if (trends.includes('fading')) {
     if (!fin(f.day?.todayLow)) return { unknown: "bid cushion FADING and today's low unknown" };
-    return f.day.todayLow > f.bid ? { fail: `bid cushion FADING and today's low ${fmt(f.day.todayLow)} is above the bid ${fmt(f.bid)}` } : {};
+    return f.day.todayLow > f.bid ? { fail: `bid cushion FADING and today's low ${fmt(f.day.todayLow)} is above the bid ${fmt(f.bid)} (a patient bid: never claim the fill)` } : {};
   }
   return trends.includes(null) ? { unknown: 'bid cushion trend unknown' } : {};
 }
@@ -156,10 +157,10 @@ export function nicheUnfolded(f) { return f.niche && !TRIO_NICHES.includes(f.nic
 
 export function bondFee(f) { return f.bond ? { unknown: 'bond retrade fee not modelled here' } : {}; }
 
-// WARN never changes the status: a skill caution, not one of the owner's FAIL conditions. staleLivePrint and
-// askRarelyReached rest on placeholder thresholds (QUICK_FRESH_MIN, EXIT_REACH_MIN), so they warn (Ben 2026-11-30).
-// sellEarlyTrigger warns too: a lagging pace is no proof the ask will not clear.
-export const WARN_RULES = new Set([sellEarlyTrigger, bidPullingAway, askAbovePeakLevel, staleReach, bidNotTouched, noListedLimit, nicheUnfolded, staleLivePrint, askRarelyReached]);
+// THE OWNER'S FAIL LIST (SCP0): a pick is blocked only by noMarginAfterTax, bidAboveMaxBuy, buyLimitSpent,
+// askNeverReached (FAIL) or noLivePrint (UNKNOWN); peakWindowMissing and bondFee only mark UNKNOWN. Every other rule
+// is a WARN: the reading agent's soft fail; its own unknowns never block.
+export const WARN_RULES = new Set([sellEarlyTrigger, bidPullingAway, fadingBidAboveTodaysLow, foldUnderBreakEven, askAbovePeakLevel, staleReach, bidNotTouched, noListedLimit, nicheUnfolded, staleLivePrint, askRarelyReached]);
 export const RULES = [noLivePrint, staleLivePrint, sellEarlyTrigger, bidPullingAway, foldUnderBreakEven, fadingBidAboveTodaysLow, askNeverReached, askRarelyReached,
   noMarginAfterTax, bidAboveMaxBuy, askAbovePeakLevel, staleReach, bidNotTouched, buyLimitSpent, noListedLimit, peakWindowMissing, bondFee, nicheUnfolded];
 

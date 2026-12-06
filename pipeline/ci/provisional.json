@@ -76,7 +76,7 @@
   {
     "id": "verify-pick",
     "decideBy": "2027-02-28",
-    "passTest": "the scan trio step runs through it and, over 20+ picks, it neither fails all nor passes one that breaks the owner's fail list; otherwise cut the over-firing rules, or delete",
+    "passTest": "the scan trio step runs through it and, over 20+ picks, it neither fails all nor passes one that breaks the owner's fail list (SCP0, verify-pick.mjs header); otherwise cut the over-firing rules, or delete",
     "files": [
       "pipeline/commands/verify-pick.mjs"
     ]

@@ -33,8 +33,16 @@ ok('the clean fixture passes every rule', () => { assert.deepEqual(judge(base())
 ok('a skill caution warns and never changes the status', () => {
   const f = base({ peak: peak({ gap: 5, level: 1095 }) }), j = judge(f);
   assert.equal(j.status, 'PASS'); assert.equal(j.warns.length, 1); assert.match(formatLine(f, j), /warn: ask 5 above/);
-  assert.deepEqual([...WARN_RULES].map(r => r.name).sort(), ['askAbovePeakLevel', 'askRarelyReached', 'bidNotTouched', 'bidPullingAway', 'nicheUnfolded', 'noListedLimit', 'sellEarlyTrigger', 'staleLivePrint', 'staleReach']);
+  assert.deepEqual([...WARN_RULES].map(r => r.name).sort(), ['askAbovePeakLevel', 'askRarelyReached', 'bidNotTouched', 'bidPullingAway', 'fadingBidAboveTodaysLow', 'foldUnderBreakEven', 'nicheUnfolded', 'noListedLimit', 'sellEarlyTrigger', 'staleLivePrint', 'staleReach']);
   assert.equal(judge(base({ day: day({ bid: leg({ recency: null }) }) })).status, 'PASS');
+});
+ok('the fail list (SCP0) is exactly the rules that can FAIL a pick', () => {
+  const gate = RULES.filter(r => !WARN_RULES.has(r)).map(r => r.name).sort();
+  assert.deepEqual(gate, ['askNeverReached', 'bidAboveMaxBuy', 'bondFee', 'buyLimitSpent', 'noLivePrint', 'noMarginAfterTax', 'peakWindowMissing']);
+  const fade = base({ peak: peak({ bid: leg({ rm: rm({ trend: 'fading' }) }) }), day: day({ todayLow: 1e9 }) });
+  assert.ok(fadingBidAboveTodaysLow(fade).fail, 'the fixture trips the rule');
+  const j = judge(fade);
+  assert.equal(j.status, 'PASS'); assert.equal(j.warns.length, 1);
 });
 ok('a fired sell-early trigger warns and never changes the status (demoted 2026-12-05)', () => {
   const j = judge(base({ peak: peak({ ask: leg({ rm: bad }) }) }));
