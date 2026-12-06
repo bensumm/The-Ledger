@@ -522,7 +522,7 @@ as in EPC1, recomputed leave-one-item-out with the floor and fallback applied af
 current scan rank (d) and net × size: pass → a side-by-side on one saved scan, then the scan ranks on (e) and the
 screen's reach-fraction P (`js/estimators/families.mjs`) retires from the pipeline rank (one P, not two); fail → the
 scan rank stays. SZF6b's unit and row builders move to a lib first,
-with their tests (SZF6b2 reuses them); then `join-rank-outcomes.mjs` is deleted at SZF6b2's freeze.
+with their tests (SZF6b2 reuses them); then `join-rank-outcomes.mjs` is deleted at SZF6b2's freeze. **Per-signal check (Ben 2026-12-06; descriptive, the pass rule unchanged):** beside (e), SZF6b2 prints each factor's own Spearman (netMargin, P_bid, P_ask, 1/(t_bid + t_ask), size) and (e) with each factor dropped in turn, plus (e) with askEst swapped for the placement-time sell-side band; a factor whose drop does not lower the Spearman is named, and its removal is a separate owner call.
 
 **Retires.** At EPC3 pass: the pipeline rank's reach-fraction P. EPL1-R's WARN goes if the beyond-band rate says the
 same thing. If the ordering fails in both eras, the table and its line are deleted.
