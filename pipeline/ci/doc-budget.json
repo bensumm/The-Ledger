@@ -3,7 +3,7 @@
   "docs": {
     "CLAUDE.md": 18982,
     "README.md": 78556,
-    "PLAN.md": 6291,
+    "PLAN.md": 6373,
     "pipeline/MONITORING.md": 63939,
     "pipeline/FILLS-PIPELINE.md": 74685,
     "docs/ARCHITECTURE.md": 18712,
@@ -23,7 +23,7 @@
     ".claude/skills/scan/SKILL.md": 28529,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
-    "docs/BACKLOG.md": 13819
+    "docs/BACKLOG.md": 13818
   },
   "allowances": [
     {
@@ -284,6 +284,13 @@
       "to": 6291,
       "reason": "SIZE-FRONTIER fold: SZF used ids + shipped shas (owner-approved 2026-12-05, +227)",
       "date": "2026-12-05"
+    },
+    {
+      "file": "PLAN.md",
+      "from": 6291,
+      "to": 6373,
+      "reason": "SCAN-PRECISION fold: SCP used ids + shipped shas (owner-approved 2026-12-05, +82)",
+      "date": "2026-12-06"
     }
   ]
 }

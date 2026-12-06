@@ -30,6 +30,14 @@ Owner-approved package; each item removes or demotes output, none adds a claim.
 Dead-code deletions in `js/` (`rebidAdvice`, `rebidBar`, `fmtTtf`) change no app behaviour: no APP_VERSION bump.
 Smoke test passed. The quotecore edit moves SZF5's frozen deps: run it from a worktree at its frozen commit or `--post-hoc`.
 
+## 2026-12-05 — Fold PLAN-SCAN-PRECISION
+
+SCP0 (the fail list, d471e11) and SCP1 (every verdict logged, 4e4d274) shipped; SCP4 was already true (both quote lines
+have named the live price since aa02d36 / c11b385); SCP2 is frozen (2c8f032) and SCP3 acts on its result. What stays live
+moved into `provisional.json`: `join-verify-outcomes` carries the run, the e6a55e2 ledger cut and SCP3's actions;
+`verify-pick` carries the 20+-pick test against the fail list and the no-gate-without-gain rule; `ask-reach-decay`
+keeps its cell. Plan text: `git show d471e11:plans/PLAN-SCAN-PRECISION.md`.
+
 ## 2026-12-05 — SCP0: the owner's fail list; two verify-pick gates become warnings
 
 verify-pick blocks a pick only on five conditions, now written in its header and pinned by a test: the ask misses

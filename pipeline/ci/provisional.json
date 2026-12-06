@@ -76,7 +76,7 @@
   {
     "id": "verify-pick",
     "decideBy": "2027-02-28",
-    "passTest": "the scan trio step runs through it and, over 20+ picks, it neither fails all nor passes one that breaks the owner's fail list (SCP0, verify-pick.mjs header); otherwise cut the over-firing rules, or delete",
+    "passTest": "the scan trio step runs through it and, over 20+ picks, it neither fails all nor passes one that breaks the owner's fail list (SCP0, verify-pick.mjs header); otherwise cut the over-firing rules, or delete; a per-rule cell under its bar is descriptive and promotes or deletes nothing, and no new gate ships without a measured gain",
     "files": [
       "pipeline/commands/verify-pick.mjs"
     ]
@@ -133,7 +133,7 @@
   {
     "id": "ask-reach-decay",
     "decideBy": "2027-02-28",
-    "passTest": "PLAN-SCAN-PRECISION SCP2's decay cell (verify rows carry askReachDecay at the ask) shows the note separates PASS outcomes beyond day-count reach; otherwise delete the note (askReachDecay, askReachDecayNote and their render sites)",
+    "passTest": "join-verify-outcomes cell D (SCP2) (verify rows carry askReachDecay at the ask) shows the note separates PASS outcomes beyond day-count reach; otherwise delete the note (askReachDecay, askReachDecayNote and their render sites)",
     "files": [
       "pipeline/lib/market/hourly-lmh.mjs",
       "js/windowread.mjs"
@@ -142,7 +142,7 @@
   {
     "id": "join-verify-outcomes",
     "decideBy": "2027-02-28",
-    "passTest": "SCP2 (join-verify-outcomes.mjs) is run from a worktree at its FROZEN-AT (with --db, --model, --ledger and --archive-dir from the main checkout) once rows have their 72h tail (last scorable row about 2027-02-25); its verdict lines drive SCP3 and decide the verify-pick and ask-reach-decay entries; if it has not run, Ben decides",
+    "passTest": "SCP2 (join-verify-outcomes.mjs) is run from a worktree at its FROZEN-AT (with --db, --model, --ledger and --archive-dir from the main checkout) once rows have their 72h tail (last scorable row about 2027-02-25); it reads a --ledger copy of suggestions.jsonl cut at e6a55e2 (the sell-early demotion; later rows are post-hoc); its verdict lines drive SCP3 (per rule: warning to gate, gate to warning, or DELETE; a reliability check where the UNRELIABLE cell shows harm; sellEarlyTrigger gates only under the room cut if the room cell separates; each change with a fixture flipping its status; a deleted warning takes its scan SKILL.md line and bumps the skill version) and decide the verify-pick and ask-reach-decay entries; if it has not run, Ben decides",
     "files": [
       "pipeline/commands/join-verify-outcomes.mjs"
     ]

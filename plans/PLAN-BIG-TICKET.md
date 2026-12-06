@@ -445,7 +445,7 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
 9. **BT8's code change** (after its replay passes and EPL2b has run); **BT21's fix** if its measurement holds.
 10. **PX2–PX4** only if PX1 passes; a null in both deciding cells deletes PLAN-EXIT-PACE (proposed, PX1).
 
-PLAN-SCAN-PRECISION runs beside this order on its own sequence; its deadline is the `verify-pick` provisional
+PLAN-SCAN-PRECISION folded 2026-12-05; what stays live is the `join-verify-outcomes` and `verify-pick` provisionals
 (2027-02-28).
 
 Parked (ruling 10): the W and R arms, EPL2c, and the 2–5 day hold lane on the pace engine.

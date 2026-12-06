@@ -107,7 +107,7 @@ keys it to a **trailing** low: the lowest 1h avgLow over the last W hours ending
   `verify-pick.mjs` (`WARN_RULES`, never a status change) when P ≥ half the net (placeholder; ruling 3's "whole
   net" would have stayed silent on the anchor). Grade and rank stay on the 2h bid until EPL2e reports.
 - `/scan` §2 B warnings list gains one line (bump `version:`). SCP1 rows log `trailLow`, W and P, so
-  PLAN-SCAN-PRECISION's scorer can read the warning like any other.
+  SCP2's scorer (`join-verify-outcomes.mjs`) can read the warning like any other.
 - **Verification:** fixture tests, mutation-checked (fires at P = half net, silent below; trailing window crosses
   midnight; a window with no readable bucket is UNKNOWN, never zero). `PASS` status unchanged on every fixture.
 - Its own `provisional.json` entry (`bid-trail-premium`, decide-by with EPL2e; null there deletes the WARN).
