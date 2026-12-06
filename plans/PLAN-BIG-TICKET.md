@@ -124,7 +124,7 @@ Ben, 2026-12-02:
     engine (R-PX-11). EPL2c stays frozen and runs from its worktree when the lane resumes; the `reverse-flip-gates`
     decide-by (2027-02-28) stays as a check-in (Ben 2026-12-03): on that date Ben moves it or deletes the mode.
 11. **No gp-per-decision column.** Big-ticket lots take about the same few actions each, so it collapses to gp per
-    lot. (From the pressure test, not a ruling: BT19 scores raw gp with slot-days as a column and v*, the slot value
+    lot. (From the pressure test, not a ruling: a big-ticket study scores raw gp with slot-days as a column and v*, the slot value
     at which its ranking flips, so no assumed slot value enters a score; the BACKLOG opportunity-cost rule.)
 12. **BT19 is measured on the market archive, not on saved scans.** A saved scan holds only rows the screen admitted,
     so a big ticket dropped at fetch-slot competition never appears in one.
@@ -344,22 +344,23 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
   `why` text. `check-verdict-guards.mjs` pins only the sixth argument and proves nothing here.
 - The app's `js/watch.js` keeps its own older verdict text; the app is unused, LEAVE IT.
 
-**BT19 — a rank that does not favour churn and scales with deployable capital (Ben, 2026-12-01). MEASURE, then FIX.**
-- Why: the rank orders by gp per slot-time, so thirty small flips outrank one big ticket worth more in total
-  (Primordial boots, 11-30: a large share of the day's profit from one item). With idle capital and full slots, the
-  scarce input is slots, not time.
-- Absorbs BACKLOG #12 (capital enters three layers: `THROUGHPUT_CAP_GP`, Path-A gp/d, digest `rankKey`; pick ONE
-  owner; its defects: Path-A reads 0/d on a fully deployed book; capEff is unbounded for dust items; rankKey is now
-  only a tie-break) and the price-keyed big-ticket fetch reserve. The WPC §7b weekly-vs-rapid arms are not absorbed
-  (ruling 10; `git show 8ab30e2^:plans/PLAN-WEEKDAY-PHASE-CONFOUND.md`). Respect the "do not rebuild" lines: TOP,
-  `--max-price` and `--gear-reserve` only reshuffle, and grade/rank never filter.
-- Measure first (BT19-M, ruling 12): replay admission on the market archive; report which ≥10m items would have
-  entered the picks under a capital-aware key and what churn they displace, scored in raw gp with slot-days beside it
-  and v* printed (ruling 11). Read BT8's replay first: a retrace that reads `falling` drops the boots shape before
-  any rank sees it.
-- Ship as a visible side-by-side rank (gate-on-error-cost: visible and cheap), with a `provisional.json` entry; no
-  default swap before `thin-reserve-12` decides (2027-03-30), or the swap confounds that test.
-  Files: `admission.mjs`, the digest, `screen-flip-niches.mjs`, tests.
+**BT19 — the big-ticket fetch reserve: do the ≥10m items it excludes pay? (Ben, 2026-12-05). MEASURE.**
+- Why: churn never competes with big tickets for fetch slots. Thin candidates (nearly all ≥10m) rank only against
+  each other for `thinReserve` slots (`admission.mjs`, the THIN lane); the shown rank and the digest already favour
+  big tickets. The loss is big-vs-big inside the reserve: the excluded rows are `thin-reserve-full` in
+  `suggestions.jsonl`. The 12-01 "rank favours churn" premise and its capital-aware rank (BT19-M) were deleted
+  2026-12-05 as unsound (premise review; CHANGELOG).
+- Measured 2026-12-05 from the 81 logged passes (`thinIds`): the reserve rotates one pool; an excluded item waits a
+  median of several scans for a slot, and a set of 30m-class items (low volume, so low expGpDay) almost never gets
+  one. Being in the scan early is the edge (Ben); the ranking admits an item once its spread has already opened.
+- Measure (BT19-R, ruling 12): replay thin admission on the market archive under each policy (today's top-12 by
+  expGpDay; a starvation-first exploration slot; every candidate fetched) and compare, per item, when each policy
+  first fetches it and the forward net of entering then (price-card completion rate, never touch-as-fill). Same item,
+  same market, only the entry time differs. Decision: a policy that fetches earlier and earns more replaces today's
+  (Ben's call against `thin-reserve-12`); no difference → LEAVE IT. Pre-registered and frozen before its one run.
+  BUILT as `join-reserve-policy.mjs` (unfrozen: it refuses a scoring run until the freeze commit).
+- BACKLOG #12 (capital in three layers) is carried here, not worked: no rank change rides on BT19.
+  Files: a new `join-*` study, tests.
 
 **BT20 — freshness scales per item; the typical-gap formula is fixed (ruling 13). FIX + provisional.**
 - Defect: `typicalGapMin` (`js/quotecore.js:394`) divides the 5m series length by its populated points, but
@@ -434,13 +435,13 @@ Pipeline and skills only, except BT17 (`js/`, so APP_VERSION and an app run).
    `pressure-band`, `probes`; CHANGELOG).
 2. **BT22** (own-offer prints), **BT21's measurement** (both formulas), then **BT20**. **PX5** (the forward pace
    ledger) and PLAN-SCAN-PRECISION's SCP1 shipped 2026-12-04, ahead of them: rows accrue only from the build date.
-3. **BT19-M** on the archive, with **BT8's replay** and its two strata (it also decides `falling-skip-log`,
+3. **BT19-R** (the reserve policy replay), with **BT8's replay** and its two strata (it also decides `falling-skip-log`,
    2027-01-25).
 4. **PX1 frozen** (after BT20, which changes the freshness its reads use).
 5. **EPL2b runs** at an archive end ≥ 2026-12-30 09h UTC, from its worktree.
 6. **PX1 runs** after EPL2b's verdict, at its printed power date. Its verdict is the candidate pass test for
    `fade-alert` (2027-02-28; the entry is amended when PX1 freezes).
-7. **BT19 side-by-side rank**, if step 3 shows big tickets entering.
+7. **Reserve change** (raise or re-key), if BT19-R shows an earlier policy earns more; Ben's call.
 8. **BT16**, after step 7 if that ships (both edit `screen-flip-niches.mjs`), else after step 3.
 9. **BT8's code change** (after its replay passes and EPL2b has run); **BT21's fix** if its measurement holds.
 10. **PX2–PX4** only if PX1 passes; a null in both deciding cells deletes PLAN-EXIT-PACE (proposed, PX1).
@@ -530,7 +531,7 @@ output stays winners-only, one line per item; no new always-on line.
 - `provisional.json`, each in the commit that ships its feature, each testing that feature: `cut-trigger-level`
   (BT6 cell 3), `bigticket-base-token` (BT6 stratum), `floor-reject-tier` (BT8), `own-fill-not-break` (BT6 stratum or a CUT-row replay),
   `overnight-base-admit` (logged rows), `join-cut-outcomes` (its verdict line), `fresh-gap-scaled` (BT20; PX5 or PX1
-  rows), BT19's side-by-side rank (its comparison). BT22 has none (encoded). A null deletes the feature.
+  rows), a reserve change (BT19-R's verdict). BT22 has none (encoded). A null deletes the feature.
 - Wave 0 except BT17: skill `version:` bumps, no APP_VERSION. BT17 and wave 1: APP_VERSION and a browser pass.
 - Skill and doc budgets only come down: every skill edit is net-negative in bytes, then `lint-budget.mjs --bless`.
 - `build-registry.mjs --write` after adding the `@ask` for `join-cut-outcomes.mjs`.

@@ -88,6 +88,7 @@ import `js/quotecore.js`, so their numbers match the app's.
 | "run the SZF6b test", "which ranking earns the most gp per slot-hour?" | `join-rank-outcomes.mjs [--json path]` — read the verdict lines |
 | "which reach basis is right?", "is the sell-unreliable tag any good?" | `join-reach-basis.mjs [--horizon H] [--item "<item>"]` — settled for neither basis; quote the cost-regime map and r*, never the accuracy number |
 | "which exit estimator is best?", "score the reachability head-to-head" | `join-reach-outcomes.mjs --horizon H [--item "<item>"]` — describes, never ranks: use the MATCHED tables, name the horizon, retire nothing on it |
+| "which reserve policy sees big tickets earliest?", "run BT19-R" | `join-reserve-policy.mjs [--count] [--json path]` — read the verdict line; --count reads no outcome |
 | "run the EPL2c test" | `join-reverse-placement.mjs [--json path]` — powered from 2027-02 |
 | "run the EPL2e test" | `join-trail-bid.mjs [--json path]` — read the verdict line |
 | "do verify-pick's warnings mean anything?", "score the verify rows", "run the SCP2 test" | `join-verify-outcomes.mjs [--json path]` |
