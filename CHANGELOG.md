@@ -8,6 +8,13 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-06 — PLAN-WIKI-V2 folded
+
+All five chunks shipped: WV1 + WV2 8890c13, WV3 c029140, WV4 f1ec8e8, WV5 1127e3a. The plan's rulings (parity, not
+improvement; depth from the local archive; fail loud on a step change) and its accepted losses (thin items whose
+365th point predates the archive; the app's 6h read stops at 30 days) are in `git show fc98eac:plans/PLAN-WIKI-V2.md`.
+Nothing is left open.
+
 ## 2026-12-06 — /overnight 1.36: the nightly-low step is no longer extended (skills-only)
 
 The "decay-trend trough projection" rule (extend the nightly-low step one night and bid there) is deleted, and the
