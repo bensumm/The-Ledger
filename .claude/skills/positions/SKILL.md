@@ -1,6 +1,6 @@
 ---
 name: positions
-version: 2.6
+version: 2.7
 description: Review Ben's held GE positions against the live market and produce a prioritized cut/list/hold action plan. Triggers — "how are my positions", "check the market against what I hold", "am I underwater", "should I cut/hold anything", "review my holds", "positions".
 ---
 
@@ -160,9 +160,9 @@ one line, `overriding: <script's> → <yours> — <rule>`, then how the plan pla
   the ask is a trigger too (a rising floor lags and masks it). Price the highest rung recent days
   still reach that clears BE. The alert's `list @` is the model's ask, often just BE, not a
   verified level. Do not anchor at the tail and step down later: the ceiling descends onto the ask.
-- **Falling or cooling big-ticket: the certain clear beats the tail.** _(judgment: Ben-ruled,
-  falling and cooling only)_ Quote the `every-day` rung of `typical exit` (else `~75%`) that still
-  clears BE, not the `~50%` or recent-3 tail. State both nets and recommend the certain clear.
+- **Falling big-ticket `at the FLOOR`: the certain clear beats the tail.** _(judgment: Ben-ruled
+  12-07)_ Quote the `every-day` rung of `typical exit` (else `~75%`) that still clears BE, with
+  both nets. Mid-band, flat or rising, the every-day rung earns less: quote a higher one.
 - **An elective small-loss exit is laddered.** _(judgment: godsword retro)_ A cooling lot with no
   confirmed CUT and no tripwire through: one unit near BE and one a rung higher, never the
   instabuy. A single unit takes the near-BE level. A confirmed CUT follows its plan line.
