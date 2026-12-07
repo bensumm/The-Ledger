@@ -1,6 +1,6 @@
 ---
 name: positions
-version: 2.9
+version: 2.11
 description: Review Ben's held GE positions against the live market and produce a prioritized cut/list/hold action plan. Triggers — "how are my positions", "check the market against what I hold", "am I underwater", "should I cut/hold anything", "review my holds", "positions".
 ---
 
@@ -205,8 +205,9 @@ one line, `overriding: <script's> → <yours> — <rule>`, then how the plan pla
   --window peak --profile`, this reply. Only an unchanged quiet lot is exempt. The `↗ window-clear`
   line is all-day and scores the declared exit or Optimistic, not your price; `window read
   unavailable` leaves the verdict intact. A skipped check, not a bad call, is the recorded failure.
-- **A buy you recommend gets `verify-pick.mjs`** `"<item>@<bid>:<ask>"` in the same turn (add,
-  rebid, redeploy). Pitch only a PASS (`✅`). If nothing passes, say nothing clears.
+- **A buy you recommend is verified.** _(judgment: which pair)_ The read verifies an add at each soft-buy floor against
+  your resting ask (else the list price) and each resting bid against its if-filled list price. Any other pair gets `verify-pick.mjs`
+  `"<item>@<bid>:<ask>"` in the same turn. Pitch only a PASS (`✅`). If nothing passes, say nothing clears.
 - **Reading the trio.** _(judgment: interpretation)_ Use the literals `--window peak` / `--window
   dip`, never typed hours; `0-23` scores the whole day. Read the `↳ in-window:` line: an ask above
   the peak's own level is not a window-clear price. Margin is `--exit`'s max buy minus Held@, never

@@ -8,6 +8,27 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-07 — SVX9 + SVX10: every surface that prints a buy price verifies it (pipeline-only, no APP_VERSION bump)
+
+One entry, `verifyBlock` in `verify-pick.mjs`, now runs behind each read that suggests a buy. It prints the same
+status line and context line as a typed `verify-pick.mjs` pair, and `? UNKNOWN <item>: not checked` when the check
+could not run. One row whose check throws no longer takes the rest with it.
+
+- `quote-items.mjs "<item>"`: the Est. buy / Est. sell pair of each quoted item (logged as a verify row, marked
+  `from: quote`).
+- `read-watchlist.mjs`: each row's pair. Not logged, as that read never logs. It adds several seconds on a long
+  watchlist (one child process per row, four at a time).
+- `read-schedule.mjs`: each item's primary dip level against its primary peak level, when both rows exist.
+  Secondary windows and reverse-flip rebuy rows are not checked. Not logged.
+- `quote-items.mjs --positions`: an add at each soft-buy floor (or the live price when lower) against your
+  resting ask, else the list price.
+- `watch-positions.mjs`: each resting bid against its if-filled list price.
+- `pipeline/test/verify-coverage.test.mjs` fails any command that renders a buy suggestion without calling the
+  check, unless it is exempted with a reason.
+- Not built as planned: the check stays in `verify-pick.mjs` instead of moving to a library, and
+  `read-conversion.mjs` stays out (its legs exit through the set, not a pair).
+- /scan 4.20 and /positions 2.10: re-verify only a pair the read did not print.
+
 ## 2026-12-07 — SVX8: /scan 4.19 drops the steps the scan now does itself (skills-only)
 
 The mandatory sweep step is gone from the /scan procedure: the scan verifies its digest and prints the status on

@@ -2,7 +2,7 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 19468,
-    "README.md": 81673,
+    "README.md": 81916,
     "PLAN.md": 4022,
     "pipeline/MONITORING.md": 63928,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -19,7 +19,7 @@
     ".claude/skills/cleanup/SKILL.md": 12095,
     ".claude/skills/morning/SKILL.md": 15535,
     ".claude/skills/overnight/SKILL.md": 16166,
-    ".claude/skills/positions/SKILL.md": 19317,
+    ".claude/skills/positions/SKILL.md": 19500,
     ".claude/skills/scan/SKILL.md": 28659,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
@@ -472,6 +472,34 @@
       "from": 81647,
       "to": 81673,
       "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT (context entry, SVX7)",
+      "date": "2026-12-07"
+    },
+    {
+      "file": "README.md",
+      "from": 81673,
+      "to": 81897,
+      "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT (SVX9, SVX10)",
+      "date": "2026-12-07"
+    },
+    {
+      "file": ".claude/skills/positions/SKILL.md",
+      "from": 19317,
+      "to": 19472,
+      "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT (SVX9, SVX10)",
+      "date": "2026-12-07"
+    },
+    {
+      "file": "README.md",
+      "from": 81897,
+      "to": 81916,
+      "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT (SVX9, SVX10 review fixes)",
+      "date": "2026-12-07"
+    },
+    {
+      "file": ".claude/skills/positions/SKILL.md",
+      "from": 19472,
+      "to": 19500,
+      "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT (SVX9, SVX10 review fixes)",
       "date": "2026-12-07"
     }
   ]

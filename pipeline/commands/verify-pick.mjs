@@ -395,16 +395,28 @@ export function scanReport(results, { all = false, why = false } = {}) {
   ];
 }
 
-export async function verifyRows(rows, params = { scan: true }) {
+export async function verifyRows(rows, params = { scan: true }, { log: logIt = true } = {}) {
   const [map, bulk] = await Promise.all([loadMapping().catch(() => null), jget(API + '/latest').then(j => j.data, () => null)]);
   const log = readLog();
   const ctx = { map, buys: log.buys ?? null, ownEvents: log.events ?? null, latest: bulk ? async id => bulk[id] ?? null : fetchLatest, archive: readArchive(), book: readPrintBook(), card: readCard(), index: readIndex() };
-  const results = await mapLimit(rows, SCAN_CONCURRENCY, async row => {
-    const f = await checkPick({ item: map ? String(row.itemId) : row.name, bid: row.bid, ask: row.ask, niche: row.mode, size: row.units }, ctx);
-    return { row, f, j: judge(f) };
-  });
-  logVerdicts(results, params);
+  const results = (await mapLimit(rows, SCAN_CONCURRENCY, async row => {
+    try {
+      const f = await checkPick({ item: map && row.itemId != null ? String(row.itemId) : row.name, bid: row.bid, ask: row.ask, niche: row.mode, size: row.units }, ctx);
+      return { row, f, j: judge(f) };
+    } catch { return null; }
+  })).filter(Boolean);
+  if (logIt) logVerdicts(results, params);
   return results;
+}
+
+export async function verifyBlock(pairs, params, opts) {
+  if (!pairs.length) return [];
+  const t0 = Date.now();
+  let res = null;
+  try { res = await verifyRows(pairs, params, opts); } catch { res = null; }
+  const by = new Map((res || []).map(x => [x.row, x]));
+  return [`verify: each pair as printed (${((Date.now() - t0) / 1000).toFixed(1)}s; a different price needs its own check)`,
+    ...pairs.flatMap(p => { const x = by.get(p); return x ? [formatLine(x.f, x.j), ...contextLine(x.f)] : [`${SHOWN.UNKNOWN} ${p.name}: not checked`]; })];
 }
 
 export function digestVerify(rows, results) {

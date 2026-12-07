@@ -1,6 +1,6 @@
 ---
 name: scan
-version: 4.19
+version: 4.21
 description: Screen the GE market for flip opportunities and apply Ben's judgment layer over the rated output. Triggers — "find me flips", "any opportunities", "what should I buy", "screen the market", "anything in <flip-niche>", "scan".
 ---
 
@@ -12,8 +12,8 @@ description: Screen the GE market for flip opportunities and apply Ben's judgmen
    its screen pair and prints the lines under the table; a row it could not verify is removed and counted.
 2. **Price** the `✅` rows only, for the stated dwell horizon (§2 A): one `quote-items.mjs` call. When the digest
    has none, run `verify-pick.mjs --scan` (§2 B): rows outside the digest can pass while its rows all fail.
-3. **Re-verify** each survivor at the exact bid and ask you will quote, same turn (§2 B). Only a
-   PASS at the quoted pair is pitched.
+3. **Re-verify** the exact bid and ask you will quote, same turn (§2 B), unless it is the Est. pair the
+   `verify:` block of `quote-items.mjs` already checked. Only a PASS at the quoted pair is pitched.
 4. **Book** (§5): `quote-items.mjs --positions` every pass; `watch-positions.mjs` only when a pick passed.
 5. **Reply** (§4): digest, picks, one rec line, one line per flip-niche.
 6. **Loop**: `run-loop.mjs --status`, then `pipeline/MONITORING.md` §Cadence.

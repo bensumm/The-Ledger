@@ -18,6 +18,7 @@ import { loadMapping, loadGuide, loadAllLatest, loadAll24hRolling, loadBands, fe
 import { loadWatchlistEntries } from '../lib/config/watchlist.mjs';
 import { buildWatchlistReport } from '../lib/signal/watchlist-report.mjs';
 import { renderReport } from '../lib/render/render.mjs';
+import { verifyBlock } from './verify-pick.mjs';
 
 const A = parseArgs(process.argv.slice(2));
 const AS_JSON = !!A.json;
@@ -55,7 +56,7 @@ async function main() {
     loadAllLatest(), loadGuide(), loadAll24hRolling(), loadBands(BAND_HOURS),
   ]);
 
-  const { headers, rows } = await buildWatchlistReport({
+  const { headers, rows, sugg } = await buildWatchlistReport({
     entries, map, v24, bands, guide, latest,
     fetchSeries: id => Promise.all([fetchTsCached(id, '5m', TS_TTL_5M), fetchTsCached(id, '6h', TS_TTL_6H)]),
     concurrency: FETCH_CONCURRENCY,
@@ -70,6 +71,10 @@ async function main() {
       { type: 'table', headers, rows: rows.map(r => r.cells) },
     ],
   };
+  if (!AS_JSON) {
+    const lines = await verifyBlock(sugg.filter(s => s.bid > 0 && s.ask > 0).map(s => ({ itemId: s.itemId, name: map.byId[s.itemId]?.name ?? String(s.itemId), bid: s.bid, ask: s.ask, mode: 'band' })), { scan: false, from: 'watchlist' }, { log: false });
+    if (lines.length) report.sections.push({ type: 'lines', lines: ['', ...lines], blank: false });
+  }
   // EVERY path, --json and the empty case included — no caller leaves a stale dump behind.
   const rel = writeLastReport('watchlist', report);
 

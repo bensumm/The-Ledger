@@ -1,6 +1,6 @@
 # PLAN-SURFACE-CONTEXT — every pick and every held row is verified and carries one context block
 
-Status: **OPEN 2026-12-07, approved by Ben the same day; SVX1–SVX8 SHIPPED 2026-12-07, SVX9–SVX11 pending.** Chunk prefix
+Status: **OPEN 2026-12-07, approved by Ben the same day; SVX1–SVX10 SHIPPED 2026-12-07, SVX11 pending.** Chunk prefix
 `SVX`. Reviewed twice (nine and six findings, folded in). Ben, 2026-12-07: "a plan for
 surface consolidation on scan and positions that would automatically verify and warn suggested picks without
 depending on prose."
@@ -195,7 +195,11 @@ Each chunk ships a consumer with its lib, so no export lands unimported.
   bullet. Kept: "Nothing clears today only after `--scan`" (Ben, 2026-09-21), step 4 and "Only a PASS at the
   quoted pair is pitched" for a re-priced pair; positions §4's buy bullet. `docs/SKILL-TRIAGE.md` row "MANDATORY
   verify before quoting" re-triaged. Skill `version:` bumps.
-- **SVX9 verify as a library; ad-hoc buys.** `checkPick` and `runTrio` move to
+- **SVX9 SHIPPED 2026-12-07, not as written.** No library move: commands may import commands, so `verifyRows` and
+  `verifyBlock` stay exported from `verify-pick.mjs` and nothing under `pipeline/lib` needs them. `read-watchlist.mjs`
+  does not inherit from `quote-items.mjs`; it verifies its own rows, unlogged. `read-schedule.mjs` verifies an item's
+  dip level against its peak level in `main`, unlogged. The inventory is `pipeline/test/verify-coverage.test.mjs`.
+  Original text: **verify as a library; ad-hoc buys.** `checkPick` and `runTrio` move to
   `pipeline/lib/signal/verify.mjs` behind one `verifyPairs(pairs, ctx)`; `verify-pick.mjs` becomes its CLI and
   `validate-item.mjs` (it imports `runTrio`) follows. The lib imports nothing from `pipeline/commands`: `readLog`
   moves with it or is passed in. The trio stays a child process. `quote-items.mjs` verifies the pair it prints for
@@ -204,7 +208,11 @@ Each chunk ships a consumer with its lib, so no export lands unimported.
   exit through the set, not a pair. No mark is rendered through `pipeline/lib/render/cli.mjs` (a frozen
   dependency of eight studies). First step: a grep inventory of every print site that names a buy price, recorded
   as a test that fails when a new one appears without a verify call. Real run: each command once.
-- **SVX10 positions buy suggestions.** The soft-buy floor (`formatSoftBuy` prints a bid only: the pair's ask is
+- **SVX10 SHIPPED 2026-12-07.** As built: the soft-buy floor against the lot's list price
+  (`quote-items.mjs --positions`) and each resting bid against its if-filled list price (`watch-positions.mjs`),
+  both unlogged. The `Rebid advisory` block has no print site left in the pipeline, so nothing was added for it.
+  The skill bullets are narrowed, not deleted: a pair the read did not print still needs its own check.
+  Original text: **positions buy suggestions.** The soft-buy floor (`formatSoftBuy` prints a bid only: the pair's ask is
   the row's `list @`), the `Rebid advisory` block (name its function at dispatch) and each resting bid row of
   `quote-items.mjs --positions` and `watch-positions.mjs` carry a verify mark. Positions §4's buy bullet and scan step 4 are then deleted from the skills. Real run: a positions
   read with a resting bid and a rebid advisory on the book.
@@ -234,7 +242,7 @@ Each chunk ships a consumer with its lib, so no export lands unimported.
   and `levelvol.mjs`: no chunk edits either. No chunk edits a file under `js/`.
 - **SCP2 population changes at SVX3**: verify rows are then written on every scan, not only when an agent ran
   the sweep. The frozen script cannot split them. SVX3 landed 2026-12-07 (local afternoon); rows the scan wrote carry
-  `params.inScan` in `suggestions.jsonl`.
+  `params.inScan` in `suggestions.jsonl`. From SVX9 a quoted item's pair is logged too, as `params.from: quote`.
 - EPL2e, EPL2b, EPL2c and TP3 read no file this plan edits beyond the DEPS above; re-check each `DEPS` list at
   dispatch.
 - No `APP_VERSION` bump (nothing under `js/`, `index.html`, `styles.css`). Doc ceilings: ask before any raise.

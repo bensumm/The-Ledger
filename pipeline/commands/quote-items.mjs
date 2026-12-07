@@ -65,6 +65,7 @@ import { loadHoldThesis, pruneHoldThesis, episodeThesis } from '../lib/thesis/ho
 import { ownFillNote } from '../lib/thesis/ownfill.mjs';   // BT18
 import { contextBlock, formatContextBlock } from '../lib/signal/context-block.mjs';
 import { zoneAt } from './build-price-card.mjs';
+import { verifyBlock } from './verify-pick.mjs';
 import { readCard } from '../lib/market/pricecard-cache.mjs';
 import { readIndex } from '../lib/market/classindex.mjs';
 import { loadReverseFlip, pruneReverseFlip } from '../lib/thesis/reverseflipstate.mjs';   // RF0 store — RF4 additive reverse-flip pending block (read-only)
@@ -235,7 +236,7 @@ function localDayKey(d = new Date()) {
 // already-built diurnalTimedLap) to reuse its resolved
 // basis at zero recompute; without one — the --positions site has no lap — it resolves its own.
 function pushSoftBuy(notes, { ts1h = null, live = null, itemId = null, fc = null, durable = null, lap = null, row = null } = {}) {
-  if (!ts1h) return;
+  if (!ts1h) return null;
   // PREFER the lap's already-computed values over re-deriving them — softBuyRead's header states that
   // re-deriving `reliable` is a second home for it, and the first version of this line broke that rule
   // at the very site where it was written. `fitNights` rides along for the same reason: one basis.
@@ -243,12 +244,13 @@ function pushSoftBuy(notes, { ts1h = null, live = null, itemId = null, fc = null
     ? { fitNights: lap.fitNights, reliable: lap.reliable ?? null }
     : (({ fitNights, reliability }) => ({ fitNights, reliable: reliability.reliable }))(displayFitNights(ts1h, { nights: 7 }));
   const p = hourProfile(ts1h, { nights: fit.fitNights });
-  if (!p) return;
+  if (!p) return null;
   // HF4: the entry fade read at the candidate exit ask (see fadeEntryRead); no `row` ⇒ byte-identical.
   const fade = row ? fadeEntryRead(ts1h, { ask: row.optSell ?? null, liveLo: row.quickBuy ?? null,
     liveHi: row.quickSell ?? null, staleLo: !!row.quickStale?.buy, staleHi: !!row.quickStale?.sell }) : null;
   const sbTxt = formatSoftBuy(softBuyRead(p, { live, fc, durable, reliable: fit.reliable, fade }), { fmtHour, fmt });
   if (sbTxt) notes.push({ kind: 'softBuy', itemId, text: sbTxt });
+  return sbTxt ? p.dip?.level ?? null : null;
 }
 
 // RF4 (PLAN-REVERSE-FLIP) — the additive reverse-flip PENDING block for the --positions surface, rendered
@@ -347,7 +349,7 @@ async function runItems() {
   const warm24h = loadAll24hWarm();
   let archH = null;
   try { archH = openArchive(undefined, { readonly: true }); } catch { archH = null; }
-  const rows = [], notes = [], sugg = [];
+  const rows = [], notes = [], sugg = [], quotedPairs = [];
   for (const { id, name } of resolved) {
     // COD-4: BUDGETED ts1h fetch (1–2 items/invocation — cheap). Closes the A4 asymmetry: without a 1h
     // series reach/trajectory DEGRADE to pass on exactly the surface Ben uses most ("how's X?"). With it
@@ -618,6 +620,7 @@ async function runItems() {
       notes.push({ kind: 'reachRelief', itemId: id, text: `reach relief: liquid book (${fmt(row.volDay)}/d, buy limit ~${(rl.sizeRatio * 100).toFixed(1)}% of flow) softens the ask-reach fold ${Math.round(rl.relief * 100)}%${rl.debiasedTop != null ? `; top de-biased to ${fmt(rl.debiasedTop)} (≤ observed 24h high)` : ''} (PLACEHOLDER, n=1)` });
     }
     rows.push(RAW ? std : [std[0], std[1], ...estPairCells(estShown), std[4], std[5], std[6]]);
+    if (!RAW && estShown && estShown.estBuy > 0 && estShown.estSell > 0) quotedPairs.push({ itemId: id, name, bid: estShown.estBuy, ask: estShown.estSell, mode: 'band' });
     const cs = classAndSource(row, id, warm24h);   // SF-3: class + volSrc ('bulk' when warm24h had it, else 'peritem')
     sugg.push(suggestionEntry(row, { itemId: id, cls: cs.cls, volDay: cs.volDay, volSrc: cs.volSrc, verdict: null, posture: isOvernightNow() ? 'overnight' : 'active', dwell: DWELL, validators: leanValidators(vres),
       estBuy: est ? est.estBuy : null, estSell: est ? est.estSell : null, estConfidence: estConfLean(est), winClear,
@@ -637,6 +640,8 @@ async function runItems() {
     estExplainer: RAW ? null : EST_EXPLAINER,
     notes,
   });
+  const verifyLines = await verifyBlock(quotedPairs, { scan: false, from: 'quote' });
+  if (verifyLines.length) report.sections.push({ type: 'lines', lines: ['', ...verifyLines], blank: false });
   console.log(renderReport(report));   // no-op unless --verbose
   const rel = writeLastReport('quote', report);   // AO1: always dump the report object for an agent read
   if (!VERBOSE) realLog(`# quote (quiet default; --verbose for the table) — ${rows.length} item(s) → ${rel}`);
@@ -712,7 +717,7 @@ async function runPositions() {
   const planLots = [];
   let ownEvents = [];
   try { ownEvents = JSON.parse(fs.readFileSync(FILLS, 'utf8')).events || []; } catch { ownEvents = []; }
-  const rows = [], notes = [], sugg = [], staleRisk = [], convLines = [];
+  const rows = [], notes = [], sugg = [], staleRisk = [], convLines = [], softPairs = [];
   const rfMarks = new Map(), rfInfoById = {};   // RF4: in-hand marks/rows for any reverse-flip item that overlaps the held set (no new fetch)
   for (const { itemId, qty, cost, avgCost, buyTs, fillTs, episodeTs, lots } of groups) {
     const name = map.byId[itemId]?.name || ('#' + itemId);
@@ -962,7 +967,8 @@ async function runPositions() {
     // ADD-while-holding SOFT-BUY timing — the held-lot surface is exactly where the "should I add at the dip?"
     // decision lives. inp.ts1h is in hand (fetched at the vol24 parity step above), so this is zero new fetch.
     // fcHeld (the floorCeilingTrack just computed) drives the @floor floor-aware cue — caution on a breaking floor.
-    pushSoftBuy(notes, { ts1h: inp.ts1h, live: row.quickBuy ?? null, itemId, fc: fcHeld, durable: durableFloorRead(vres), row });
+    { const floor = pushSoftBuy(notes, { ts1h: inp.ts1h, live: row.quickBuy ?? null, itemId, fc: fcHeld, durable: durableFloorRead(vres), row }), ask = ctx.position.ask?.price ?? heldListAt(row, be, ctx.position.mv);
+      if (floor > 0 && ask > 0) softPairs.push({ itemId, name, bid: Math.round(row.quickBuy > 0 ? Math.min(floor, row.quickBuy) : floor), ask: Math.round(ask), mode: 'band' }); }
     // S2 morning-staleness watch (informational only — the Verdict column above is UNCHANGED). A resting
     // SELL is at risk of being stale/underwater by morning if it can't clear at profit now (instabuy <
     // break-even) or the market is weakening (a live 2h breakdown).
@@ -993,6 +999,8 @@ async function runPositions() {
     convLines, lateNightLine,
     reverseFlipLines,
   });
+  { const v = await verifyBlock(softPairs, { scan: false, from: 'positions' }, { log: false });
+    if (v.length) report.sections.push({ type: 'lines', lines: ['', 'an add at the soft-buy floor (or live, when lower) against your resting ask, else the list price:', ...v], blank: false }); }
   console.log(renderReport(report));   // no-op unless --verbose
   const rel = writeLastReport('quote', report);   // AO1: always dump the report object for an agent read
   realLog(planLines(planLots).join('\n'));

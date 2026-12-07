@@ -55,6 +55,7 @@ const levelFlagged = r => !!(r.reality && !r.repriced && !r.degenerate
   && (r.reality.spikeTop || r.reality.staleOptimistic));
 import { loadReverseFlip, pruneReverseFlip } from '../lib/thesis/reverseflipstate.mjs';   // RF0 store — RF4 surfaces the in-flight cycle into the agenda
 import { reverseFlipCycleNotes } from '../../js/reverseflip.mjs';   // RF4/RF6 shared inform-only cycle notes (thin strand + drift + REBUY_STALE_DAYS nudge)
+import { verifyBlock } from './verify-pick.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.join(HERE, '..', '..');
@@ -467,6 +468,14 @@ async function main() {
     // carries a louder, more specific warning; losing the `*` on it costs nothing.
     console.log(`| ${inTxt} | ${winTxt} | ${r.item} | ${r.action} | ${fmtP(r.level)}${lvlMark} | ${r.tags.join('/')} |`);
   }
+  const pairs = [...new Set(rows.map(r => r.item))].map(item => {
+    const of = a => rows.find(r => r.item === item && r.action === a && !r.degenerate && r.level > 0);
+    const b = of('BUY dip'), s = of('SELL peak');
+    return b && s ? { name: item, bid: b.level, ask: s.level, mode: 'band' } : null;
+  }).filter(Boolean);
+  const verifyLines = await verifyBlock(pairs, { scan: false, from: 'schedule' }, { log: false });
+  if (verifyLines.length) verifyLines[0] += ' Primary dip against primary peak only.';
+  if (verifyLines.length) console.log('\n' + verifyLines.join('\n'));
   // LEVEL-GUARD legend — same discipline as the DT4 one: printed only when a mark actually appears.
   if (rows.some(r => r.degenerate || r.repriced || (r.unguarded && r.action.startsWith('BUY')) || levelFlagged(r))) {
     const deg = rows.filter(r => r.degenerate).length;

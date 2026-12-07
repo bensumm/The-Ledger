@@ -78,6 +78,7 @@ import { structuralSupport, SUPPORT_LOOKBACK_DAYS } from '../lib/signal/levels.m
 import { contextBlock, formatContextBlock } from '../lib/signal/context-block.mjs';
 import { zoneAt } from './build-price-card.mjs';
 import { readCard } from '../lib/market/pricecard-cache.mjs';
+import { verifyBlock } from './verify-pick.mjs';
 import { readIndex } from '../lib/market/classindex.mjs';
 import { heldNoteBlock, heldListAt, frameListAt, formatReachMargin } from '../lib/render/emit.mjs';   // V5 standardized per-held emit contract
 import { askReachDecay, hoursUnderProfile, fadeMinGp, FADE_MIN_HOURS } from '../lib/market/hourly-lmh.mjs';   // HF2 (PLAN-HOLD-FADE-ALERT) — the hours-under-profile half of the FADE read
@@ -711,7 +712,7 @@ async function main() {
   // Load the prior pass's state (loadState degrades to {} on any failure — a state read must never
   // break a pass), compute per-held deltas + the escalation decision, rebuild state fresh from THIS
   // pass (so vanished positions drop out), and save at pass end. now = ms; guarded per item.
-  const nowMs = Date.now(), priceCard = readCard({ now: nowMs }), classIndex = readIndex({ now: nowMs });
+  const nowMs = Date.now(), priceCard = readCard({ now: nowMs }), classIndex = readIndex({ now: nowMs }), bidPairs = [];
   const priorState = loadState(WATCH_STATE);
   // Chunk 4 (--cycle): the per-item cycle-expectation prior map + the fresh map rebuilt this pass.
   // Loaded ONLY under --cycle so the default path does zero extra IO and stays byte-identical.
@@ -1108,6 +1109,7 @@ async function main() {
         ...quoteCells(row), volCell(row), momArrow(row), regimeCell(row),
         bidBe != null ? fmtP(bidBe) : '—']);
       briefRows.push({ verdict: bidVer, name, position: bidPos, listAt: bidListAt, breakEven: bidBe });
+      if (bidListAt > 0) bidPairs.push({ itemId: it.id, name, bid: off.offer, ask: Math.round(bidListAt), mode: 'band' });
       const wl = windowLine(it.ts1h, { bid: off.offer, compact: true });
       const bidPress = pressureText(row.pressure, { compact: true });
       const rest = restingAge(off.placedTs, nowMs);
@@ -1184,6 +1186,8 @@ async function main() {
   const util = bookUtilization({ workingGp: exposure, parkedGp: committed });
   if (util.utilizationPct != null) sumBits.push(`capital ${util.utilizationPct}% working / ${100 - util.utilizationPct}% parked`);
   sumBits.push(alerts.length ? `⚠ ${alerts.length} alert${alerts.length > 1 ? 's need' : ' needs'} action` : 'no alerts');
+  { const v = await verifyBlock(bidPairs, { scan: false, from: 'watch' }, { log: false });
+    if (v.length) notes.push('- resting bids against their if-filled list price (the Optimistic sell, floored at break-even):', ...v.map(l => `    ${l}`)); }
   summaryLines.push(`  ${sumBits.join(' · ')}`);
   // Total capital = committed (working+parked) + DERIVED idle cash (lib/derive-cash-tiers.mjs, PLAN-CASH-TRACKING).
   // Idle GP isn't in any log, so it's DERIVED FORWARD from a stored anchor (anchor + Σsells−Σbuys−escrow),
