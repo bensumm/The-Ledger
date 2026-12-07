@@ -232,5 +232,21 @@
       "pipeline/commands/read-conversion.mjs",
       "pipeline/lib/market/conversion.mjs"
     ]
+  },
+  {
+    "id": "context-pace-gap",
+    "decideBy": "2027-03-31",
+    "passTest": "re-run the own-record pace table (PLAN-SURFACE-CONTEXT evidence, own-pace-held) on positions bought since 2026-12-07: with at least 30 held positions under usual at two or six hours, that group returns less on capital than the on-pace group; otherwise delete the mark and keep the bare gap. The buy-side wording is deleted unless a re-run of pace-gap-outcomes on later picks still shows both halves",
+    "files": [
+      "pipeline/lib/signal/context-block.mjs"
+    ]
+  },
+  {
+    "id": "context-forward-reach",
+    "decideBy": "2027-03-31",
+    "passTest": "re-run the forward-reach table (PLAN-SURFACE-CONTEXT evidence, fix1-leave-two-out) on days since 2026-12-07: each printed state keeps its order (after a fall below quiet below after a run-up) for big and mid; otherwise delete FORWARD_REACH and print the count alone",
+    "files": [
+      "pipeline/lib/signal/context-block.mjs"
+    ]
   }
 ]

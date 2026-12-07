@@ -1,6 +1,6 @@
 ---
 name: positions
-version: 2.7
+version: 2.8
 description: Review Ben's held GE positions against the live market and produce a prioritized cut/list/hold action plan. Triggers — "how are my positions", "check the market against what I hold", "am I underwater", "should I cut/hold anything", "review my holds", "positions".
 ---
 
@@ -156,7 +156,7 @@ one line, `overriding: <script's> → <yours> — <rule>`, then how the plan pla
 - **`⤴ ask headroom` means ladder up.** The printed `list @` is a floor (`askHeadroomText` in
   `js/quotecore.js`, inform-only): step the ask toward the raw top, never relist down.
 - **Fade means price the early exit now.** _(judgment: godsword retro)_ Trigger: a `FADE` alert.
-  `⚠⚠` in `read-window-range`, `⚠ fading` or `⚠ lagging` is a caution: read the daily HIGHS before acting. Highs stepping down toward
+  `⚠⚠` in `read-window-range`, `⚠ fading`, `⚠ lagging` or `⚠ pace` is a caution: read the daily HIGHS before acting. Highs stepping down toward
   the ask is a trigger too (a rising floor lags and masks it). Price the highest rung recent days
   still reach that clears BE. The alert's `list @` is the model's ask, often just BE, not a
   verified level. Do not anchor at the tail and step down later: the ceiling descends onto the ask.

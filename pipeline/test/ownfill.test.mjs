@@ -234,7 +234,7 @@ ok('verify-pick: an ADVERSE read on a flagged side is skipped (raw status logged
   assert.deepEqual(row1.ownPrint, { bid: { price: 7_505, resting: true, fillBacked: true }, ask: null });
 });
 
-ok('ownPaceSkip: only a lagging, fresh pace on the biased side is skipped; quote/watch/read-window-range all call it', () => {
+ok('ownPaceSkip: only a lagging, fresh pace on the biased side is skipped; watch and read-window-range call it; quote hands the own print to the context block', () => {
   const own = { bid: null, ask: { text: 'own offer at live, not scored (own ask 7,650, no own fill)' } };
   const rm = (side, pace) => ({ side, trend: 'fading', pace });
   assert.equal(ownPaceSkip(own, rm('ask', { onPace: false, gap: -30 })), own.ask);
@@ -245,7 +245,8 @@ ok('ownPaceSkip: only a lagging, fresh pace on the biased side is skipped; quote
   assert.equal(ownPaceSkip(ownBid, rm('bid', { onPace: false, gap: 30 })), ownBid.bid, 'bid side, lagging, own bid at live: skipped');
   assert.equal(ownPaceSkip(null, rm('ask', { onPace: false })), null);
   const src = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
-  assert.ok(src('../commands/quote-items.mjs').includes('ownAsk = ownPaceSkip(ctx.position.ownPrint, askRm)'));
+  assert.ok(src('../commands/quote-items.mjs').includes('ownText: ctx.position.ownPrint?.ask?.text ?? null'));
+  assert.ok(src('../commands/watch-positions.mjs').includes('ownText: it.own?.ask?.text ?? null'));
   assert.ok(src('../commands/watch-positions.mjs').includes('const ownAsk = ownPaceSkip(it.own, askRm);'));
   assert.ok(src('../commands/read-window-range.mjs').includes('const ownSide = ownPaceSkip(own, rm);'));
 });

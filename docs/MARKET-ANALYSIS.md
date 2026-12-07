@@ -945,8 +945,9 @@ response an agent needs). Current per-script behavior (facts, not doctrine):
   the number carries its age and points at the fresher side. This is a distinct signal from the
   reliability gate: the floor answers "is this even a price?" (→ NO-READ); the fresh bar answers "is
   this a live tick I can quote / pace off as-is?" (the 64-min godsword that rendered as live and drove
-  a false lagging-pace read, 2026-07-21). The reach-margin `pace` read uses its own bar (`PACE_FRESH_MIN`, 60m, `js/windowread.mjs`) and prints
-  `pace n/a (live Nm stale)` past it, never a bogus comparison.
+  a false lagging-pace read, 2026-07-21). The printed pace is the `◎ context` line (`pipeline/lib/signal/context-block.mjs`): live instabuy against this hour's week
+  median, `⚠ pace` on a held lot under usual, and the reach count beside its measured forward rate. It prints
+  `pace n/a` past the 60m `PACE_FRESH_MIN` bar; the reach-margin `pace` behind FADE (`js/windowread.mjs`) has the same bar.
   `--positions` adds Held@/Break-even/Verdict + the shared `item-context.mjs` chain (offers book,
   read-only watch-state + hold thesis, `renderHeldVerdict`, the stale-declared-exit flag). Verdict vocabulary: `pipeline/MONITORING.md` step 4.
 - **`screen-flip-niches.mjs`** — one gate stack (above) + `--mode` swaps the step-3 edge; TWO render-stage

@@ -284,6 +284,7 @@ One line per file; `git ls-files` is the truth, this is the purpose index. A mod
 - `pipeline/lib/render/suggestlog.mjs` — the append-only suggestions ledger and the SCHEMA CONTRACT for `suggestions.jsonl`, incl. its DATA CAVEATS block; `rotateLedger`, `readSuggestionLines`, the `*Shadow` reshapers, `isCoLogRow` (the exit-estimator co-log admission predicate shared by `join-reach-outcomes` and `join-outcomes`)
 - `pipeline/lib/signal/admission.mjs` — unified fetch-pool admission scorer (`pickFetchPool`, stamps `preRank`/`prePool`)
 - `pipeline/lib/signal/cluster-ci.mjs` — paired cluster-bootstrap interval and Holm step shared by the joiners (seeded, pure)
+- `pipeline/lib/signal/context-block.mjs` — the one `◎ context` line on a held lot, resting bid or pick: pace against the hour's usual, and the reach count with its measured forward rate. Pure, inform-only, provisional; read by `quote-items.mjs --positions` and `watch-positions.mjs`; test `pipeline/test/context-block.test.mjs`.
 - `pipeline/lib/signal/digest.mjs` — the digest's ask-reach read: basis (`digestReachFrac`), stale-live guard (`digestReachAndPlacement`), `MIRAGE_REACH_FRAC`; importable so `join-reach-basis.mjs` scores the value the screen applies
 - `pipeline/lib/signal/dislocation.mjs` — WK4 inform-only dislocation/yield read (plan folded: `git show 6d0d970:plans/PLAN-WEEKLY-CYCLE.md`)
 - `pipeline/lib/signal/estimators.mjs`, `pipeline/lib/signal/rating.mjs` — one-line re-export shims of `js/estimators.mjs` and `js/rating.mjs`

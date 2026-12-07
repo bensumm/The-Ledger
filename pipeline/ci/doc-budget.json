@@ -2,7 +2,7 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 19468,
-    "README.md": 80183,
+    "README.md": 80471,
     "PLAN.md": 4022,
     "pipeline/MONITORING.md": 63928,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -19,11 +19,11 @@
     ".claude/skills/cleanup/SKILL.md": 12095,
     ".claude/skills/morning/SKILL.md": 15535,
     ".claude/skills/overnight/SKILL.md": 16166,
-    ".claude/skills/positions/SKILL.md": 19308,
+    ".claude/skills/positions/SKILL.md": 19309,
     ".claude/skills/scan/SKILL.md": 28529,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
-    "docs/BACKLOG.md": 14591
+    "docs/BACKLOG.md": 14968
   },
   "allowances": [
     {
@@ -374,6 +374,27 @@
       "from": 3965,
       "to": 4022,
       "reason": "Ben 2026-12-07: allowance to record the SVX1-SVX11 chunk ids for PLAN-SURFACE-CONTEXT",
+      "date": "2026-12-07"
+    },
+    {
+      "file": "docs/BACKLOG.md",
+      "from": 14591,
+      "to": 14968,
+      "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT's measured do-not-rebuild line (and the two owner-asked lines of 12-06/12-07 already in the file)",
+      "date": "2026-12-07"
+    },
+    {
+      "file": "README.md",
+      "from": 80183,
+      "to": 80471,
+      "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT new-file entries",
+      "date": "2026-12-07"
+    },
+    {
+      "file": ".claude/skills/positions/SKILL.md",
+      "from": 19308,
+      "to": 19309,
+      "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT reconciliation",
       "date": "2026-12-07"
     }
   ]

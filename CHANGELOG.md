@@ -8,6 +8,30 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-07 — SVX1: one context line on every held lot and resting bid (pipeline-only, no APP_VERSION bump)
+
+First chunk of PLAN-SURFACE-CONTEXT. `pipeline/lib/signal/context-block.mjs` is the one home for the context a
+row carries; `quote-items.mjs --positions` and `watch-positions.mjs` print it as a `◎ context:` line on every held
+lot (not only big tickets) and, in watch, under each resting bid.
+
+- **Pace** is the live instabuy against the median 1h instabuy for this local hour over the prior week, as a
+  percentage. A held lot two to twelve hours after its buy with the price more than 1% under usual prints `⚠ pace`.
+  On Ben's closed positions, read two and six hours after the buy, such lots returned less than on-pace ones; the
+  mark changes no verdict and tells him nothing to do. A resting bid under 100k placed with the price well above usual prints
+  both halves of what was measured (the pitched ask reached less often, the picks earning more) and no mark; above
+  100k one half or the other was null, so only the gap prints.
+- **Reach** prints how many of the last seven complete days reached the list price and, for a big or mid ticket in a
+  measured state (quiet, after a run-up, after a fall), how often a level reached that often was reached over the
+  next three days: a floor for the list price.
+  Under 100k and in between states it prints the count alone.
+- The `pace … ⚠ lagging` clause left the `↗ window-clear` and `reach:` lines; the context line owns printed pace.
+  The reach-margin pace inside `js/windowread.mjs` is unchanged and still drives the FADE alert and its wording.
+- A print that is the owner's own offer, older than 60 minutes, or on an unreliable quote (a feed inversion) prints
+  `pace n/a`.
+
+Both are provisional (`context-pace-gap`, `context-forward-reach`, decide by 2027-03-31). The state uses the raw
+two-day change until the class index lands (SVX5). `/positions` 2.8 names the new mark.
+
 ## 2026-12-06 — RL2: the falling label stops gating (APP_VERSION 0.76.15)
 
 RL1 and RL1b (`plans/PLAN-REGIME-LABELS.md`) scored the production `falling` label as a trade in both guide eras:

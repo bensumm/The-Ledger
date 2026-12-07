@@ -104,6 +104,7 @@ export const NOTE_KINDS = {
   askReachDecay: { prefix: '  ↕ ', tier: TIER.context },  // PLAN-DIURNAL-TRIAGE DT3 — is the intended ask sliding out of reach? (askReachDecay/askReachDecayNote), folded onto every price-recommendation surface. Replaced the `hourlyDrift` kind when the per-hour slope was deleted; same sigil/tier — it is a reach read, same family.
   dislocation:  { prefix: '  ◇ ',  tier: TIER.context },  // WK4 — the class-conditional dislocation/yield read (lib/signal/dislocation.mjs); inform-only, never a price input
   askFrontier:  { prefix: '  ⧉ ',  tier: TIER.core },
+  context:      { prefix: '  ◎ ',  tier: TIER.core },
   dwell:        { prefix: '  ⇄ ',  tier: TIER.core },     // dwell-basis comparison (emit.mjs formatDwell) — FILL-NOW vs REST-DAY pricing; core: the basis choice is the decision the line forces
 };
 

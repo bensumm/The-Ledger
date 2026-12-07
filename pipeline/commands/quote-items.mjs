@@ -62,7 +62,8 @@ import { buildItemContext, renderHeldVerdict, staleBookBanner } from '../lib/mar
 import { formatTimedLap, formatAsymFill, asymClassRateNote, dwellSellClassRateNote, formatReachMargin, formatDwell, formatWindowExit, heldListAt, askFrontierNote } from '../lib/render/emit.mjs';   // PLAN-DIURNAL-TIMING DT3 — the ONE shared diurnalTimedLap renderer (also DT2's screen call site); formatAsymFill — the shared ◆ asym fill clause pair (screen emits the same line)
 import { loadState, ALERT_PERSIST_MS } from '../lib/thesis/watchstate.mjs';   // P0 — READ the watch loop's cross-pass state (conviction timers; quote never writes it)
 import { loadHoldThesis, pruneHoldThesis, episodeThesis } from '../lib/thesis/holdthesis.mjs';   // P0 — declared-hold-thesis (silences expected-underwater), READ-ONLY
-import { ownFillNote, ownPaceSkip } from '../lib/thesis/ownfill.mjs';   // BT18
+import { ownFillNote } from '../lib/thesis/ownfill.mjs';   // BT18
+import { contextBlock, formatContextBlock } from '../lib/signal/context-block.mjs';
 import { loadReverseFlip, pruneReverseFlip } from '../lib/thesis/reverseflipstate.mjs';   // RF0 store — RF4 additive reverse-flip pending block (read-only)
 import { reverseFlipPendingEntries, reverseFlipCycleNotes } from '../../js/reverseflip.mjs';   // RF4 — shared pure cycle-surfacing core
 
@@ -764,6 +765,10 @@ async function runPositions() {
     notes.push({ kind: 'regime', itemId, text: regimeLine(name, row, map.byId[itemId]?.limit ?? null, limWin) + (fallingAdjHeld ? ' → measured cell:' : '') });
     if (fallingAdjHeld) notes.push({ kind: 'dislocation', itemId, text: `${name}: ${dTxtHeld}` });
     { const s = staleLiveNote(name, itemId, row); if (s) notes.push(s); }
+    { const cx = formatContextBlock(contextBlock({ side: 'held', level: heldListAt(row, be, ctx.position.mv), price: avgCost, series1h: inp.ts1h, live: row.quickSell ?? null,
+        liveAgeMin: row.quoteAgeMin?.sell ?? null, heldSince: fillTs ?? buyTs ?? null, ownText: ctx.position.ownPrint?.ask?.text ?? null,
+        noRead: row.reliable ? null : row.reliableReason || 'unreliable quote', now: new Date(nowMs) }), { fmt: fmtP });
+      if (cx) notes.push({ kind: 'context', itemId, text: `${name}: ${cx}` }); }
     { const of = ownFillNote(row); if (of) notes.push({ kind: 'ownFill', itemId, text: `${name}: ${of}` }); }
     for (const s of ['bid', 'ask']) { const o = ctx.position.ownPrint && ctx.position.ownPrint[s];
       if (o) notes.push({ kind: 'ownFill', itemId, text: `${name}: ${o.fit}` }); }
@@ -871,8 +876,8 @@ async function runPositions() {
           // fresh, `⚠ Nm old` past QUICK_FRESH_MIN. Never read a stale print as a live tick (the godsword
           // 39.75m@64m lesson) — and, equally, never mistake an unchanged-but-current price for a stale one.
           // reach-margin FADE clause — cushion trend + today's pace (emit.mjs owns the wording).
-          const askRm = aer.ask && aer.ask.reachMargin, ownAsk = ownPaceSkip(ctx.position.ownPrint, askRm);
-          const rmText = formatReachMargin(ownAsk && askRm ? { ...askRm, pace: null } : askRm, { fmt: fmtP });
+          const askRm = aer.ask && aer.ask.reachMargin;
+          const rmText = formatReachMargin(askRm, { fmt: fmtP });
           // PLAN-DIURNAL-RECENCY-GUARD — flag when the profile's PEAK level is spike-inflated/stale, so a
           // held-lot exit anchored to an unreachable peak (the leather 4,375 anchor) shows its typical.
           //
@@ -887,7 +892,7 @@ async function runPositions() {
           const peakLvl = profH && profH.peak ? profH.peak.level : null;
           const exitRC = realityClause(profH && profH.peak && profH.peak.reality, { side: 'ask', fmt: fmtP, style: 'exit' });
           const weText = formatWindowExit({ aer, be, live: row.quickSell ?? null, liveTag: liveAgeTag(row.quoteAgeMin?.sell, { freshMin: QUICK_FRESH_MIN }),
-            rmText, ownPaceText: ownAsk ? ownAsk.text : null, peakWindow: drH && drH.peakWindow, peakLevel: peakLvl, exitRC,
+            rmText, peakWindow: drH && drH.peakWindow, peakLevel: peakLvl, exitRC,
             hoursOk: windowReliability(inp.ts1h).reliable !== false, fmt: fmtP });
           notes.push({ kind: 'windowExit', itemId, text: `${name}: ${weText}`,
             data: { list, live: row.quickSell ?? null, peakWindow: (drH && drH.peakWindow) ? drH.peakWindow : null, ...aer } });

@@ -62,7 +62,7 @@ export function frameListAt(exit, be, holdListAt) {
  */
 export function heldNoteBlock({
   name, verdict, window: win, reliableReason, pressure, staleLive,
-  conviction, delta, tripwire, recovery, path, marginBudget, reachRead,
+  conviction, delta, tripwire, recovery, path, marginBudget, reachRead, context,
   listAt, breakEven, fillProgress,
 }) {
   const lines = [];
@@ -92,6 +92,7 @@ export function heldNoteBlock({
   //     input; surfaced so a chase doesn't silently surrender its whole edge one small step at a time.
   if (marginBudget) lines.push(`    ${marginBudget}`);
   if (reachRead) lines.push(`    ${reachRead}`);
+  if (context) lines.push(`    ${context}`);
   // 5. SELL/LIST-AT (+ break-even) + fill-progress — GUARANTEED (the standing user rule above).
   const sellBits = [`sell: list @ ${fmtP(listAt)}`, `break-even ${fmtP(breakEven)}`];
   if (fillProgress) sellBits.push(fillProgress);
@@ -111,17 +112,15 @@ export function formatExitRungs(as, be, fmtFn = fmt) {
 }
 
 export function formatReachMargin(rm, { fmt: fmtFn = fmt } = {}) {
-  if (!rm || (!rm.trend && !rm.pace)) return null;
+  if (!rm || !rm.trend) return null;
   const sg = v => v == null ? '—' : (v >= 0 ? '+' : '') + fmtFn(v);
   let c = `margin ${sg(rm.cushionNow)} today`;
-  if (rm.trend) c += ` · cushion ${rm.trend === 'fading' ? '⚠ ' : ''}${rm.trend} ${sg(rm.cushionFrom)}→${sg(rm.cushionTo)} (${rm.nRecent}d)`;
-  if (rm.pace && rm.pace.stale) c += ` · pace n/a (live ${rm.pace.ageMin != null ? Math.ceil(rm.pace.ageMin) + 'm' : ''} stale)`;
-  else if (rm.pace) c += ` · pace ${sg(rm.pace.gap)} vs ${fmtHour(rm.pace.hour)} median${rm.pace.onPace ? '' : ' ⚠ lagging'}`;
+  c += ` · cushion ${rm.trend === 'fading' ? '⚠ ' : ''}${rm.trend} ${sg(rm.cushionFrom)}→${sg(rm.cushionTo)} (${rm.nRecent}d)`;
   return c;
 }
 
 // The /positions `↗ window-clear` line body; hoursOk === false (unreliable profile hours) keeps the peak level, names no window.
-export function formatWindowExit({ aer, be = null, live = null, liveTag = '', rmText = null, ownPaceText = null,
+export function formatWindowExit({ aer, be = null, live = null, liveTag = '', rmText = null,
   peakWindow = null, peakLevel = null, exitRC = '', hoursOk = true, fmt: f = fmtP }) {
   const pct = x => 'p' + Math.round(x * 100);
   const parts = [];
@@ -133,7 +132,6 @@ export function formatWindowExit({ aer, be = null, live = null, liveTag = '', rm
   if (live != null) parts.push(`live instabuy ${f(live)}${liveTag}`);
   if (aer.grain5m) parts.push(`5m-grain reached ${aer.grain5m.reachedDays}/${aer.grain5m.nDays} · ${pct(aer.grain5m.placement)}`);
   if (rmText) parts.push(rmText);
-  if (ownPaceText) parts.push(`pace n/a — ${ownPaceText}`);
   const lvl = peakLevel != null ? ` · peak level ${f(peakLevel)}${exitRC ? ' ' + exitRC : ''}` : '';
   const peakTxt = !peakWindow ? ''
     : hoursOk ? ` · peak window ${fmtHourRange(peakWindow.startH, peakWindow.endH)}${lvl}`

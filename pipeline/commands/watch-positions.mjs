@@ -75,6 +75,7 @@ import { loadState, saveState, computeDeltas, advanceState, convictionGate, unde
 import { cycleTick, cycleNoteLines } from '../lib/timing/cyclewatch.mjs'; // PLAN-OSCILLATION-CYCLE Chunk 4 — the opt-in (--cycle) adaptive cycle-expectation loop (INFORM-ONLY, ALERTS-never-places)
 import { driftExitFrom } from '../../js/forecast.mjs'; // Chunk 1/2 — the forecast trough/peak prior the cycle loop tracks
 import { structuralSupport, SUPPORT_LOOKBACK_DAYS } from '../lib/signal/levels.mjs';   // V2 support (description only)
+import { contextBlock, formatContextBlock } from '../lib/signal/context-block.mjs';
 import { heldNoteBlock, heldListAt, frameListAt, formatReachMargin } from '../lib/render/emit.mjs';   // V5 standardized per-held emit contract
 import { askReachDecay, hoursUnderProfile, fadeMinGp, FADE_MIN_HOURS } from '../lib/market/hourly-lmh.mjs';   // HF2 (PLAN-HOLD-FADE-ALERT) — the hours-under-profile half of the FADE read
 import { recoveryRead, recoveryLine, recoveryTrigger } from '../lib/signal/recovery.mjs';   // V6 advisory recover-vs-drop forecast
@@ -778,9 +779,8 @@ async function main() {
           });
           const askRm = aer && aer.ask && aer.ask.reachMargin;
           const ownAsk = ownPaceSkip(it.own, askRm);
-          const reachBits = [formatReachMargin(ownAsk ? { ...askRm, pace: null } : askRm),
+          const reachBits = [formatReachMargin(askRm),
             askReachDecayNote(askReachDecay(it.ts1h, { days: 3, ask: list }), { ask: list, fmt })].filter(Boolean);
-          if (ownAsk) reachBits.push(`pace n/a — ${ownAsk.text}`);
           it._reachRead = reachBits.length ? `reach: ${reachBits.join(' · ')}` : null;
           // HF2: the composite half — the shared reachMarginTrigger, computed where aer exists.
           const fadeRm = aer && aer.ask ? aer.ask.reachMargin : null;
@@ -1058,6 +1058,9 @@ async function main() {
       reliableReason: row.reliable ? null : row.reliableReason,
       staleLive,
       conviction, delta, tripwire, recovery, path: pathLine, marginBudget, reachRead: it._reachRead,
+      context: formatContextBlock(contextBlock({ side: 'held', level: heldLa, price: it.avgCost, series1h: it.ts1h, live: row.quickSell ?? null,
+        liveAgeMin: row.quoteAgeMin?.sell ?? null, heldSince: it.fillTs ?? it.buyTs ?? null, ownText: it.own?.ask?.text ?? null,
+        noRead: row.reliable ? null : row.reliableReason || 'unreliable quote', now: new Date(nowMs) }), { fmt: fmtP }),
       listAt: heldLa, breakEven: be,
       fillProgress: listed || null,
     }), it._undeclared));
@@ -1105,6 +1108,9 @@ async function main() {
       const bidPress = pressureText(row.pressure, { compact: true });
       const rest = restingAge(off.placedTs, nowMs);
       notes.push(`- ${name} bid @ ${fmtP(off.offer)}: ${firstSentence(bidAction(row, off, it._bidPathCtx))}${rest ? ` · resting ${rest}` : ''}${wl ? ` · window ${wl}` : ''}${bidPress ? ` · pressure ${bidPress}` : ''}${row.reliable ? '' : ` · ⚠ ${row.reliableReason}`}`);
+      { const cx = formatContextBlock(contextBlock({ side: 'buy', price: off.offer, series1h: it.ts1h, live: row.quickSell ?? null, liveAgeMin: row.quoteAgeMin?.sell ?? null,
+          noRead: row.reliable ? null : row.reliableReason || 'unreliable quote', now: new Date(nowMs) }), { fmt: fmtP });
+        if (cx) notes.push(`    ${cx}`); }
       { const of = ownFillNote(row); if (of) notes.push(`    ${of}`); }
       notes.push(...ownNotes(it));
       // FD4: ONE inform-only stale-bid line on an UNDECLARED bid, V1-state-deduped; a declaration silences it

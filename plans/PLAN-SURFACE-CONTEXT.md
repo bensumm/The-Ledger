@@ -1,6 +1,7 @@
 # PLAN-SURFACE-CONTEXT — every pick and every held row is verified and carries one context block
 
-Status: **OPEN 2026-12-07, drafted, nothing built.** Chunk prefix `SVX` (SVX1–SVX11). Reviewed once 2026-12-07 (nine findings, folded in); revised the same day after the own-record check and Ben's scope ruling. **Awaiting Ben's approval; nothing is built before it.** Ben, 2026-12-07: "a plan for
+Status: **OPEN 2026-12-07, approved by Ben the same day; SVX1 SHIPPED 2026-12-07, SVX2–SVX11 pending.** Chunk prefix
+`SVX`. Reviewed twice (nine and six findings, folded in). Ben, 2026-12-07: "a plan for
 surface consolidation on scan and positions that would automatically verify and warn suggested picks without
 depending on prose."
 
@@ -53,10 +54,12 @@ Each is a retrospective market replay; see Honesty. Numbers are the minimum the 
   holds no evidence about a held lot's ask.
 - `2026-12-07-own-pace/own-pace.txt`, `own-pace-held.txt` (Ben's own closed positions, pace read from prints
   before the moment only): **the buy-side flag marked none of the fifteen worst positions and every position it
-  marked was a winner**, with a higher return than the rest, in both eras. **On the held side it separates:** a
-  lot still held two or six hours after the buy with the price more than about 1% under the hour's usual ended
-  near zero return, against about 1% on pace; from 3% under at six hours the group lost money. Partly mechanical
-  (the price had already fallen), small in era 2, and not item-clustered.
+  marked was a winner**, with a higher return than the rest (era 1; era 2 holds one such position). **On the held
+  side it separates, descriptively:** lots still held two hours after the buy with the price more than 1% under
+  the hour's usual returned less on capital than on-pace lots; at six hours the order is monotonic and the group
+  more than 3% under lost money, in era 1 (era 2 has two such lots, both winners). "Still held" uses the position's
+  mean hold. Partly mechanical (the price had already fallen), not item-clustered, and no test shows that acting on
+  the mark beats holding.
 - `2026-12-07-b5/fix1-leave-two-out.txt`: a level the trailing count calls every-day was reached about two days in
   three on a quiet day and about half the time after a fall; a half-the-days level fell to about one in seven
   after a fall; after a run-up trailing levels were reached more often than counted.
@@ -87,10 +90,12 @@ Proposed defaults, flagged for veto:
   gap prints as a block line worded as what it measured ("ask reached less often on picks like this"), and does
   not change the mark: on Ben's own record it marks winners. `RULES`, `WARN_RULES`, the logged `status` and
   `warned` are untouched, so the frozen `join-verify-outcomes.mjs` reads what it always read.
-- R-SVX-5 **the held side carries the pace mark.** A held or listed row whose live instabuy is more than 1% under
-  the hour's usual, two hours or more after the buy, prints `⚠ pace` on the row with the measured consequence;
-  from 3% under it names the every-day exit beside it. Inform-only: it changes no verdict (R-SVX-3). Both
-  thresholds were read off the own-record tables after seeing them.
+- R-SVX-5 **the held side carries the pace mark.** A held row more than 1% under the hour's usual, two to twelve
+  hours after the buy (the record was read at two and six), prints `⚠ pace` and that such lots returned less. No
+  stronger mark: the six-hour loss rests on one lot. Descriptive wording, no instruction; it changes no verdict (R-SVX-3). Thresholds were read
+  off the own-record tables after seeing them. **Two pace reads exist and both stay:** the context line is the
+  printed one; the reach-margin pace in `js/windowread.mjs` (frozen dependency) keeps driving `reachMarginTrigger`,
+  the FADE alert and the pace ledger, so a FADE can name a lagging pace on a row whose context line is on pace.
 - R-SVX-6 **the weekday line is inform-only**, including any "carried over the weekend" wording. No rule blocks a
   Sunday buy.
 - R-SVX-7 **every-day exit at or under break-even prints inside part 3 for a pick under 10m**, nothing from 10m
@@ -148,7 +153,8 @@ keeps logging unchanged.
 
 Each chunk ships a consumer with its lib, so no export lands unimported.
 
-- **SVX1 block parts 1 and 3 on positions rows.** Files: `context-block.mjs` and test, `quote-items.mjs`
+- **SVX1 SHIPPED 2026-12-07. Block parts 1 and 3 on positions rows.** The state reads the raw two-day change until
+  SVX5. Files: `context-block.mjs` and test, `quote-items.mjs`
   (`--positions` held and offer rows), `watch-positions.mjs`, `emit.mjs`, README, BACKLOG lines. The block
   replaces the separate pace text. Tests: a fixture per part and state, the two anchors as named fixtures; golden
   `last-report` diff shows only the block lines and the removed pace text. Real run: `quote-items.mjs
@@ -160,8 +166,9 @@ Each chunk ships a consumer with its lib, so no export lands unimported.
   Verification moves ahead of rendering (`laneRows` are built after it today), covers the rows the scan prints,
   not every row `scanCandidates` takes, and prints the status on each. Cost: per row one 1h and one 5m fetch and
   one `read-window-range.mjs` child process, four at a time; print the added wall time. Verify rows are then
-  logged on every scan. Tests: a fixture scan prints a status per row. Real run: a digest scan. `--scan` stays as
-  the re-check of a saved dump.
+  logged on every scan, and the loop scans on a timer: measure the added child processes and rows per tick. Tests:
+  a fixture scan prints a status per row. Real run: a digest scan. `--scan` stays, with its `@ask`: it is the only
+  check of the rows the scan did not print, and "nothing clears" still needs it.
 - **SVX4 fail-closed.** R-SVX-10. Test: a fixture with a failed fetch prints zero picks and the count. Real run: a
   scan with the fetch forced to fail.
 - **SVX5 run-up, part 4.** Files: `classindex.mjs`, `context-block.mjs`, the surfaces (they pass `daily`). Also
@@ -172,24 +179,25 @@ Each chunk ships a consumer with its lib, so no export lands unimported.
   UNKNOWN`; the block prints under each verify line and each scan row; block parts are logged as `ctx`
   (`pipeline/lib/render/suggestlog.mjs` schema note). Tests: logged `status` stays in PASS / FAIL / UNKNOWN; the
   held-side `⚠ pace` fixture. Real run: a scan, one typed pair, one positions read.
-- **SVX8 skill prose deletion.** `.claude/skills/scan/SKILL.md`: Procedure step 2, §2 B "Nothing clears today
-  only after `--scan`" and the `market pulling away` bullet. Kept as judgment: step 4 and "Only a PASS at the
+- **SVX8 skill prose deletion.** `.claude/skills/scan/SKILL.md`: Procedure step 2 and the `market pulling away`
+  bullet. Kept: "Nothing clears today only after `--scan`" (Ben, 2026-09-21), step 4 and "Only a PASS at the
   quoted pair is pitched" for a re-priced pair; positions §4's buy bullet. `docs/SKILL-TRIAGE.md` row "MANDATORY
   verify before quoting" re-triaged. Skill `version:` bumps.
 - **SVX9 verify as a library; ad-hoc buys.** `checkPick` and `runTrio` move to
-  `pipeline/lib/signal/verify.mjs` behind one `verifyPairs(pairs, ctx)`; `verify-pick.mjs` becomes its CLI. The
-  trio stays a child process (`read-window-range.mjs` exports nothing; re-check the frozen `DEPS` lists before
-  any refactor of it). `quote-items.mjs` verifies the pair it prints for each quoted item (`Est. buy` / `Est.
-  sell`), and `read-watchlist.mjs`, `read-conversion.mjs` and `read-schedule.mjs` do the same for each buy they
-  name. First step: a grep inventory of every print site that names a buy price, recorded as a test that fails
-  when a new one appears without a verify call. Real run: each command once.
-- **SVX10 positions buy suggestions.** The soft-buy floor, the rebid advisory and each resting bid row of
-  `quote-items.mjs --positions` and `watch-positions.mjs` carry a verify mark at the bid they name and the exit
-  the row prints. Positions §4's buy bullet and scan step 4 are then deleted from the skills. Real run: a positions
+  `pipeline/lib/signal/verify.mjs` behind one `verifyPairs(pairs, ctx)`; `verify-pick.mjs` becomes its CLI and
+  `validate-item.mjs` (it imports `runTrio`) follows. The lib imports nothing from `pipeline/commands`: `readLog`
+  moves with it or is passed in. The trio stays a child process. `quote-items.mjs` verifies the pair it prints for
+  each quoted item (`Est. buy` / `Est. sell`) and `read-watchlist.mjs` inherits it; `read-schedule.mjs` verifies
+  in its CLI wrapper only, because `run-loop.mjs` imports `buildAgenda`. `read-conversion.mjs` is out: its legs
+  exit through the set, not a pair. No mark is rendered through `pipeline/lib/render/cli.mjs` (a frozen
+  dependency of eight studies). First step: a grep inventory of every print site that names a buy price, recorded
+  as a test that fails when a new one appears without a verify call. Real run: each command once.
+- **SVX10 positions buy suggestions.** The soft-buy floor (`formatSoftBuy` prints a bid only: the pair's ask is
+  the row's `list @`), the `Rebid advisory` block (name its function at dispatch) and each resting bid row of
+  `quote-items.mjs --positions` and `watch-positions.mjs` carry a verify mark. Positions §4's buy bullet and scan step 4 are then deleted from the skills. Real run: a positions
   read with a resting bid and a rebid advisory on the book.
-- **SVX11 close-out: bookkeeping and cleanup.** Delete `--scan`'s separate candidate path if SVX3 left no caller
-  and the `@ask` rows that pointed at it (`build-registry.mjs --write`); the superseded pace wording in
-  `emit.mjs` and `MONITORING.md`; the measurement scripts that became provisional pass tests move to
+- **SVX11 close-out: bookkeeping and cleanup.** Rename verify-pick's `⚠ NOT NOW` wording if SVX7 left it beside
+  the new marks; the measurement scripts that became provisional pass tests move to
   `pipeline/experiments/`, the rest stay outside the repo. Reconcile README, `docs/FLOW.md`,
   `docs/MARKET-ANALYSIS.md`, `docs/SKILL-TRIAGE.md`, CLAUDE.md's ask table, CHANGELOG, BACKLOG's do-not-rebuild
   lines, the session memory notes on verifying picks. `/cleanup` pass; a review scoped away from the last chunk;
@@ -213,7 +221,7 @@ Each chunk ships a consumer with its lib, so no export lands unimported.
   commit, as it already must since RL2. `join-reserve-policy.mjs` (FROZEN `05189c5`) lists `join-zone-fills.mjs`
   and `levelvol.mjs`: no chunk edits either. No chunk edits a file under `js/`.
 - **SCP2 population changes at SVX3**: verify rows are then written on every scan, not only when an agent ran
-  the sweep. Its report must split rows before and after the SVX3 landing time; record that time in this plan.
+  the sweep. The frozen script cannot split them; record the SVX3 landing time here for whoever reads its verdict.
 - EPL2e, EPL2b, EPL2c and TP3 read no file this plan edits beyond the DEPS above; re-check each `DEPS` list at
   dispatch.
 - No `APP_VERSION` bump (nothing under `js/`, `index.html`, `styles.css`). Doc ceilings: ask before any raise.
@@ -230,16 +238,16 @@ and typing a pair no surface printed.
 Per chunk: README entry at file creation; `.gitignore` for the cache; `build-registry.mjs --write` if an `@ask`
 changes; `check-imports`, `check-dead-exports`, `lint-comments`; `pipeline/MONITORING.md` and
 `docs/MARKET-ANALYSIS.md` (verify statuses, the block's lines) reconciled in SVX1, SVX3 and SVX7; CHANGELOG.
-`provisional.json`: `price-card` gains `pricecard-cache.mjs` and `context-block.mjs`; new entries
-`context-pace-gap`, `context-forward-reach`, `context-runup`, `context-weekday`, each decide-by 2027-03-31. Each
-block part is logged on the row (`ctx`), and the pass test is the evidence script, moved to
-`pipeline/experiments/` at that chunk, re-run on rows logged since landing: at least 200 rows carrying the line
-and the same sign as the evidence file, else the line is deleted. PLAN.md "Used ids" gains SVX1–SVX11 (PLAN.md is at its ceiling: needs an allowance).
+`provisional.json`: `context-pace-gap` and `context-forward-reach` (SVX1, in place), `price-card` gains the
+cache at SVX2, `context-runup` and `context-weekday` at their chunks; each decide-by 2027-03-31. A pass test is a
+re-run of its evidence script on positions or days since landing (the scripts recompute from the archive and the
+book, so nothing new is logged), with a stated minimum sample; the scripts move to `pipeline/experiments/` in
+SVX11. PLAN.md "Used ids" gains SVX1–SVX11 (PLAN.md is at its ceiling: needs an allowance).
 
 ## Honesty
 
-All evidence is retrospective market replay in which a touched price counts as a fill, so levels are upper
-bounds and only differences mean anything. Era 2 is about ten weeks. Ben's patience changed on 2026-12-05, and
+The market evidence is retrospective replay in which a touched price counts as a fill, so levels are upper
+bounds and only differences mean anything; the own-pace tables are realised P/L on few positions. Era 2 is about ten weeks. Ben's patience changed on 2026-12-05, and
 the card's rates before then describe a different behaviour. The threshold in R-SVX-5 and the class lines were
 chosen after seeing the data and have no held-out check; the provisional entries are that check. Own-lot weekday
 samples are too small to rank days. The verify rows the block is scored on forward exist only since early
