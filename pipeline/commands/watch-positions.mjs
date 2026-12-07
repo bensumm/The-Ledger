@@ -76,6 +76,8 @@ import { cycleTick, cycleNoteLines } from '../lib/timing/cyclewatch.mjs'; // PLA
 import { driftExitFrom } from '../../js/forecast.mjs'; // Chunk 1/2 — the forecast trough/peak prior the cycle loop tracks
 import { structuralSupport, SUPPORT_LOOKBACK_DAYS } from '../lib/signal/levels.mjs';   // V2 support (description only)
 import { contextBlock, formatContextBlock } from '../lib/signal/context-block.mjs';
+import { zoneAt } from './build-price-card.mjs';
+import { readCard } from '../lib/market/pricecard-cache.mjs';
 import { heldNoteBlock, heldListAt, frameListAt, formatReachMargin } from '../lib/render/emit.mjs';   // V5 standardized per-held emit contract
 import { askReachDecay, hoursUnderProfile, fadeMinGp, FADE_MIN_HOURS } from '../lib/market/hourly-lmh.mjs';   // HF2 (PLAN-HOLD-FADE-ALERT) — the hours-under-profile half of the FADE read
 import { recoveryRead, recoveryLine, recoveryTrigger } from '../lib/signal/recovery.mjs';   // V6 advisory recover-vs-drop forecast
@@ -708,7 +710,7 @@ async function main() {
   // Load the prior pass's state (loadState degrades to {} on any failure — a state read must never
   // break a pass), compute per-held deltas + the escalation decision, rebuild state fresh from THIS
   // pass (so vanished positions drop out), and save at pass end. now = ms; guarded per item.
-  const nowMs = Date.now();
+  const nowMs = Date.now(), priceCard = readCard({ now: nowMs });
   const priorState = loadState(WATCH_STATE);
   // Chunk 4 (--cycle): the per-item cycle-expectation prior map + the fresh map rebuilt this pass.
   // Loaded ONLY under --cycle so the default path does zero extra IO and stays byte-identical.
@@ -1052,13 +1054,14 @@ async function main() {
       ? [qs.sell ? `instabuy ${Math.ceil(row.quoteAgeMin?.sell ?? 0)}m old` : null,
          qs.buy ? `instasell ${Math.ceil(row.quoteAgeMin?.buy ?? 0)}m old` : null].filter(Boolean).join(', ') + ' — not a live tick, re-quote'
       : null;
+    const ownAskPx = (asks.find(a => a.item === it.id) || suspectAsks.find(a => a.item === it.id) || {}).offer ?? null;
     notes.push(...withSuffix(heldNoteBlock({
       name, verdict: verdictText, window: wl,
       pressure: pressureText(row.pressure, { compact: true }),
       reliableReason: row.reliable ? null : row.reliableReason,
       staleLive,
       conviction, delta, tripwire, recovery, path: pathLine, marginBudget, reachRead: it._reachRead,
-      context: formatContextBlock(contextBlock({ side: 'held', level: heldLa, price: it.avgCost, series1h: it.ts1h, live: row.quickSell ?? null,
+      context: formatContextBlock(contextBlock({ side: 'held', level: ownAskPx ?? heldLa, own: ownAskPx != null, zone: zoneAt(priceCard, 'sell', ownAskPx ?? heldLa, it.ts5m, nowMs), price: it.avgCost, series1h: it.ts1h, live: row.quickSell ?? null,
         liveAgeMin: row.quoteAgeMin?.sell ?? null, heldSince: it.fillTs ?? it.buyTs ?? null, ownText: it.own?.ask?.text ?? null,
         noRead: row.reliable ? null : row.reliableReason || 'unreliable quote', now: new Date(nowMs) }), { fmt: fmtP }),
       listAt: heldLa, breakEven: be,
@@ -1108,7 +1111,7 @@ async function main() {
       const bidPress = pressureText(row.pressure, { compact: true });
       const rest = restingAge(off.placedTs, nowMs);
       notes.push(`- ${name} bid @ ${fmtP(off.offer)}: ${firstSentence(bidAction(row, off, it._bidPathCtx))}${rest ? ` · resting ${rest}` : ''}${wl ? ` · window ${wl}` : ''}${bidPress ? ` · pressure ${bidPress}` : ''}${row.reliable ? '' : ` · ⚠ ${row.reliableReason}`}`);
-      { const cx = formatContextBlock(contextBlock({ side: 'buy', price: off.offer, series1h: it.ts1h, live: row.quickSell ?? null, liveAgeMin: row.quoteAgeMin?.sell ?? null,
+      { const cx = formatContextBlock(contextBlock({ side: 'buy', price: off.offer, zone: zoneAt(priceCard, 'buy', off.offer, it.ts5m, nowMs), series1h: it.ts1h, live: row.quickSell ?? null, liveAgeMin: row.quoteAgeMin?.sell ?? null,
           noRead: row.reliable ? null : row.reliableReason || 'unreliable quote', now: new Date(nowMs) }), { fmt: fmtP });
         if (cx) notes.push(`    ${cx}`); }
       { const of = ownFillNote(row); if (of) notes.push(`    ${of}`); }

@@ -2,7 +2,7 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 19468,
-    "README.md": 80471,
+    "README.md": 80984,
     "PLAN.md": 4022,
     "pipeline/MONITORING.md": 63928,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -10,7 +10,7 @@
     "docs/FLOW.md": 15498,
     "docs/GLOSSARY.md": 13001,
     "docs/LORE.md": 11935,
-    "docs/MARKET-ANALYSIS.md": 96231,
+    "docs/MARKET-ANALYSIS.md": 96309,
     "docs/PLANNING.md": 6644,
     "docs/SIGNAL-AUDIT.md": 44328,
     "docs/SKILL-TRIAGE.md": 18456,
@@ -395,6 +395,27 @@
       "from": 19308,
       "to": 19309,
       "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT reconciliation",
+      "date": "2026-12-07"
+    },
+    {
+      "file": "README.md",
+      "from": 80471,
+      "to": 80947,
+      "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT new-file entries (SVX2)",
+      "date": "2026-12-07"
+    },
+    {
+      "file": "docs/MARKET-ANALYSIS.md",
+      "from": 96231,
+      "to": 96309,
+      "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT reconciliation (SVX2)",
+      "date": "2026-12-07"
+    },
+    {
+      "file": "README.md",
+      "from": 80947,
+      "to": 80984,
+      "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT (chores entry, SVX2)",
       "date": "2026-12-07"
     }
   ]

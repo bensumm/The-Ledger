@@ -17,7 +17,9 @@ const ok = (name, fn) => { fn(); pass++; console.log('  ✓ ' + name); };
 const H = 3600e3, D = 24 * H;
 
 ok('chores: fresh state does nothing', () => {
-  assert.deepEqual(dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H, pruneAge: H }), { runBackup: false, runPrune: false, runHoleFill: false, notices: [] });
+  assert.deepEqual(dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H, pruneAge: H }), { runBackup: false, runPrune: false, runHoleFill: false, runPriceCard: false, notices: [] });
+  assert.equal(dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H, priceCardAge: 25 * H }).runPriceCard, true);
+  assert.equal(dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H, priceCardAge: null }).runPriceCard, true);
 });
 ok('chores: the archive prune runs once a day, and on a first run', () => {
   assert.equal(dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H, pruneAge: 25 * H }).runPrune, true);

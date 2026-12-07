@@ -86,11 +86,11 @@ ok('reach: under 100k, an in-between change and a rarely reached level print the
   assert.equal(between.state, null); assert.equal(between.forward, null);
   const rare = forwardReach({ series1h: big(() => 30e6), level: 31e6, price: 30e6, now: NOW });
   assert.equal(rare.hit, 0); assert.equal(rare.rung, null); assert.equal(rare.forward, null);
-  assert.match(formatContextBlock({ side: 'held', pace: null, mark: null, reach: churn, level: 4000 }), /^context: list 4000 reached 7\/7 days$/);
+  assert.match(formatContextBlock({ side: 'held', pace: null, mark: null, reach: churn, level: 4000 }), /^context: list @ 4000 reached 7\/7 days$/);
 });
 ok('an unreliable quote is no pace read', () => {
   const b = contextBlock({ side: 'held', level: 872, price: 835, series1h: series(() => 866), live: 803, heldSince: T - 4 * H, noRead: 'feed-inversion', now: NOW });
-  assert.equal(b.mark, null); assert.match(formatContextBlock(b), /^context: pace n\/a \(feed-inversion\) · list 872 reached/);
+  assert.equal(b.mark, null); assert.match(formatContextBlock(b), /^context: pace n\/a \(feed-inversion\) · list @ 872 reached/);
 });
 ok('pace: fewer than four same-hour buckets is no usual', () => {
   assert.equal(paceGap({ series1h: flat.filter(p => p.timestamp > T - 3.5 * 86400), live: 4000, now: NOW }), null);
@@ -102,6 +102,16 @@ ok('reach: a missing day among the seven gives no part', () => {
 ok('reach: fewer than seven complete days, or no level, gives no part', () => {
   assert.equal(forwardReach({ series1h: flat.slice(-100), level: 4000, now: NOW }), null);
   assert.equal(forwardReach({ series1h: flat, level: null, now: NOW }), null);
+});
+ok('zone: the owner\'s rate there, the recent group and one zone shallower; a missing card says so', () => {
+  const cell = { side: 'sell', zone: 'beyond-band', base: { n: 17, rate: 0.29 }, recent: { n: 21, rate: 0.14 } };
+  const zone = { side: 'sell', zone: 'beyond-band', cell, shallower: { base: { n: 45, rate: 0.51 }, zone: 'live-to-band' }, unavailable: false };
+  const line = formatContextBlock(contextBlock({ side: 'held', level: 893, own: true, zone, price: 835, series1h: flat, live: null, now: NOW }));
+  assert.equal(line, 'context: your ask 893 reached 7/7 days · zone beyond-band: 29% of your 17 first asks placed there completed in 24h before 12-05 (14% of 21 since) · live-to-band 51%');
+  const thin = formatContextBlock({ zone: { side: 'buy', zone: 'live-to-band', cell: { base: null, recent: null }, shallower: null, unavailable: false } });
+  assert.equal(thin, 'context: zone live-to-band');
+  assert.equal(formatContextBlock({ zone: { side: 'buy', zone: 'through-live', cell: null, shallower: null, unavailable: true } }), 'context: zone through-live (card unavailable)');
+  assert.match(formatContextBlock(contextBlock({ side: 'held', level: 4000, price: 3900, series1h: flat, live: null, now: NOW })), /^context: list @ 4000 reached/);
 });
 ok('format: nothing to say is null', () => {
   assert.equal(formatContextBlock(contextBlock({ side: 'buy', series1h: [], live: null, now: NOW })), null);

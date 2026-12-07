@@ -1,6 +1,6 @@
 # PLAN-SURFACE-CONTEXT — every pick and every held row is verified and carries one context block
 
-Status: **OPEN 2026-12-07, approved by Ben the same day; SVX1 SHIPPED 2026-12-07, SVX2–SVX11 pending.** Chunk prefix
+Status: **OPEN 2026-12-07, approved by Ben the same day; SVX1 and SVX2 SHIPPED 2026-12-07, SVX3–SVX11 pending.** Chunk prefix
 `SVX`. Reviewed twice (nine and six findings, folded in). Ben, 2026-12-07: "a plan for
 surface consolidation on scan and positions that would automatically verify and warn suggested picks without
 depending on prose."
@@ -159,8 +159,10 @@ Each chunk ships a consumer with its lib, so no export lands unimported.
   replaces the separate pace text. Tests: a fixture per part and state, the two anchors as named fixtures; golden
   `last-report` diff shows only the block lines and the removed pace text. Real run: `quote-items.mjs
   --positions` and one `watch-positions.mjs` pass on the live book.
-- **SVX2 card cache and part 2.** Files: `pricecard-cache.mjs`, `chores.mjs`, `.gitignore`, the SVX1 surfaces.
-  Tests: cache cells equal `priceCard` on the same filtered units; a missing or stale cache prints "card
+- **SVX2 SHIPPED 2026-12-07. Card cache and part 2.** As built: cells pool price classes (`stats` on the era-2
+  units, not `priceCard`), offers since 2026-12-05 are a second group, `build-price-card.mjs` writes the cache and
+  owns `zoneAt`, and a row with the owner's listed ask reads that ask, not the tool's list price. Files: `pricecard-cache.mjs`, `chores.mjs`, `.gitignore`, the SVX1 surfaces.
+  Tests: cache cells equal `stats` on the same filtered units; a missing or stale cache prints "card
   unavailable", never a rate. Real run: a positions read from the main checkout, then the cache file's age.
 - **SVX3 the scan verifies its printed rows in-process.** Files: `screen-flip-niches.mjs`, `verify-pick.mjs`.
   Verification moves ahead of rendering (`laneRows` are built after it today), covers the rows the scan prints,

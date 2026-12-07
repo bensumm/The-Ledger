@@ -64,6 +64,8 @@ import { loadState, ALERT_PERSIST_MS } from '../lib/thesis/watchstate.mjs';   //
 import { loadHoldThesis, pruneHoldThesis, episodeThesis } from '../lib/thesis/holdthesis.mjs';   // P0 — declared-hold-thesis (silences expected-underwater), READ-ONLY
 import { ownFillNote } from '../lib/thesis/ownfill.mjs';   // BT18
 import { contextBlock, formatContextBlock } from '../lib/signal/context-block.mjs';
+import { zoneAt } from './build-price-card.mjs';
+import { readCard } from '../lib/market/pricecard-cache.mjs';
 import { loadReverseFlip, pruneReverseFlip } from '../lib/thesis/reverseflipstate.mjs';   // RF0 store — RF4 additive reverse-flip pending block (read-only)
 import { reverseFlipPendingEntries, reverseFlipCycleNotes } from '../../js/reverseflip.mjs';   // RF4 — shared pure cycle-surfacing core
 
@@ -700,7 +702,7 @@ async function runPositions() {
   // the inputs quote-items.mjs never read before, so it can now print HOLD — ask filling + conviction.
   const offers = readOffersSnapshot(OFFERS);
   const ownBook = readOwnBook(path.join(HERE, '..', '..'));
-  const nowMs = Date.now();
+  const nowMs = Date.now(), priceCard = readCard({ now: nowMs });
   const priorState = loadState(WATCH_STATE);   // READ-ONLY: quote never persists (only the watch loop owns the write)
   const holdThesisStore = pruneHoldThesis(loadHoldThesis(HOLD_THESIS_PATH));
   const headers = [...QUOTE_HEADERS, 'Held@', 'Break-even', 'Verdict'];
@@ -765,7 +767,8 @@ async function runPositions() {
     notes.push({ kind: 'regime', itemId, text: regimeLine(name, row, map.byId[itemId]?.limit ?? null, limWin) + (fallingAdjHeld ? ' → measured cell:' : '') });
     if (fallingAdjHeld) notes.push({ kind: 'dislocation', itemId, text: `${name}: ${dTxtHeld}` });
     { const s = staleLiveNote(name, itemId, row); if (s) notes.push(s); }
-    { const cx = formatContextBlock(contextBlock({ side: 'held', level: heldListAt(row, be, ctx.position.mv), price: avgCost, series1h: inp.ts1h, live: row.quickSell ?? null,
+    { const ownAsk = ctx.position.ask?.price ?? null, lvl = ownAsk ?? heldListAt(row, be, ctx.position.mv);
+      const cx = formatContextBlock(contextBlock({ side: 'held', level: lvl, own: ownAsk != null, zone: zoneAt(priceCard, 'sell', lvl, inp.ts5m, nowMs), price: avgCost, series1h: inp.ts1h, live: row.quickSell ?? null,
         liveAgeMin: row.quoteAgeMin?.sell ?? null, heldSince: fillTs ?? buyTs ?? null, ownText: ctx.position.ownPrint?.ask?.text ?? null,
         noRead: row.reliable ? null : row.reliableReason || 'unreliable quote', now: new Date(nowMs) }), { fmt: fmtP });
       if (cx) notes.push({ kind: 'context', itemId, text: `${name}: ${cx}` }); }

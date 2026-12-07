@@ -3,6 +3,8 @@
  * changes no verdict and no verify status.
  *
  * Part 1, pace: the live instabuy against the median 1h instabuy for this local hour over the prior week.
+ * Part 2, zone: where the price sits against the live price and the 2h band, with the owner's own 24h completion
+ *   rate for first offers placed there (`zoneRead` of pricecard-cache.mjs), and the rate one zone shallower.
  * Part 3, reach: how many of the last seven days reached a level, beside how often the level reached on that many
  *   days was reached over the next three, in the same state (quiet / after a run-up / after a fall). A list price
  *   sits at or under that level, so the rate is a floor.
@@ -24,6 +26,7 @@ export const FORWARD_REACH = {
   big: { quiet: { half: 0.39, most: 0.58, every: 0.69 }, runup: { half: 0.69, most: 0.83, every: 0.90 }, fall: { half: 0.14, most: 0.33, every: 0.53 } },
   mid: { quiet: { half: 0.41, most: 0.61, every: 0.71 }, runup: { half: 0.68, most: 0.85, every: 0.91 }, fall: { half: 0.20, most: 0.38, every: 0.58 } },
 };
+const SPLIT = '12-05';   // the patience change the card's two groups straddle
 const STATE_TEXT = { quiet: 'on quiet days', runup: 'after a run-up', fall: 'after a fall' };
 
 const median = xs => { const s = [...xs].sort((a, b) => a - b), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
@@ -76,9 +79,10 @@ export function forwardReach({ series1h, level, price = null, now = new Date() }
   return { hit, n: 7, rung, state, change, forward };
 }
 
-/* side 'held' (a lot, with `level` its list price) or 'buy' (a bid). `ownText` marks a live print that is the
+/* side 'held' (a lot, with `level` the ask it names: `own` when it is the owner's listed ask) or 'buy' (a bid).
+ * `zone` is a `zoneRead`. `ownText` marks a live print that is the
  * owner's own offer, and `noRead` an unreliable quote: neither is a pace read. */
-export function contextBlock({ side, level = null, price = null, series1h, live, liveAgeMin = null, heldSince = null, ownText = null, noRead = null, now = new Date() }) {
+export function contextBlock({ side, level = null, own = false, zone = null, price = null, series1h, live, liveAgeMin = null, heldSince = null, ownText = null, noRead = null, now = new Date() }) {
   const raw = paceGap({ series1h, live, liveAgeMin, now });
   const pace = noRead ? { own: noRead } : ownText && raw && raw.gap < 0 ? { own: ownText } : raw;   // a lagging print that is the owner's own offer is no read
   let mark = null;
@@ -88,7 +92,7 @@ export function contextBlock({ side, level = null, price = null, series1h, live,
     if (side === 'buy' && pace.gap > PACE_BUY_OVER && classOf(price) === 'churn') mark = 'over';   // both halves hold under 100k only
   }
   const reach = side === 'held' ? forwardReach({ series1h, level, price, now }) : null;
-  return { side, pace, mark, reach, level };
+  return { side, pace, mark, reach, level, own, zone };
 }
 
 const hh = h => String(h).padStart(2, '0') + 'h';
@@ -101,14 +105,25 @@ const MARK_TEXT = {
 /* → one line, or null when no part has a read. */
 export function formatContextBlock(block, { fmt = v => String(Math.round(v)) } = {}) {
   if (!block) return null;
-  const bits = [], { pace, mark, reach, level } = block;
+  const bits = [], { pace, mark, reach, level, own, zone } = block;
   if (pace && pace.own) bits.push(`pace n/a (${pace.own})`);
   else if (pace && pace.stale) bits.push(`pace n/a (live print ${Math.ceil(pace.ageMin)}m old)`);
   else if (pace && pace.gap != null) bits.push(`pace ${pct(pace.gap)} vs the ${hh(pace.hour)} usual ${fmt(pace.usual)}${mark ? ` ${MARK_TEXT[mark]}` : ''}`);
   if (reach) {
-    let t = `list ${fmt(level)} reached ${reach.hit}/${reach.n} days`;
+    let t = `${own ? 'your ask' : 'list @'} ${fmt(level)} reached ${reach.hit}/${reach.n} days`;
     if (reach.forward != null) t += ` → ${STATE_TEXT[reach.state]} such a level was reached on ${Math.round(reach.forward * 100)}% or more of the next three days`;
     else if (reach.state === 'fall' || reach.state === 'runup') t += ` (${STATE_TEXT[reach.state]}, ${pct(reach.change)} over two days)`;
+    bits.push(t);
+  }
+  if (zone) {
+    const what = zone.side === 'buy' ? 'bids' : 'asks', p = g => `${Math.round(g.rate * 100)}%`;
+    let t = `zone ${zone.zone}`;
+    if (zone.unavailable) t += ' (card unavailable)';
+    else if (zone.cell && zone.cell.base) {
+      t += `: ${p(zone.cell.base)} of your ${zone.cell.base.n} first ${what} placed there completed in 24h before ${SPLIT}`;
+      if (zone.cell.recent) t += ` (${p(zone.cell.recent)} of ${zone.cell.recent.n} since)`;
+      if (zone.shallower && zone.shallower.base) t += ` · ${zone.shallower.zone} ${p(zone.shallower.base)}`;
+    }
     bits.push(t);
   }
   return bits.length ? `context: ${bits.join(' · ')}` : null;

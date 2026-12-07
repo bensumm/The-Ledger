@@ -218,10 +218,12 @@
   {
     "id": "price-card",
     "decideBy": "2027-03-31",
-    "passTest": "EPC3 (SZF6b2) fail, or the ordering reversed in both eras, deletes the table, its validate-item line and read-conversion's EPC1 column",
+    "passTest": "EPC3 (SZF6b2) fail, or the ordering reversed in both eras, deletes the table, its validate-item line and read-conversion's EPC1 column; the same verdict deletes the cache, its chore and the context line's zone part",
     "files": [
       "pipeline/commands/join-zone-fills.mjs",
-      "pipeline/commands/read-conversion.mjs"
+      "pipeline/commands/read-conversion.mjs",
+      "pipeline/lib/market/pricecard-cache.mjs",
+      "pipeline/commands/build-price-card.mjs"
     ]
   },
   {

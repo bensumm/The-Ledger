@@ -8,6 +8,24 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-07 — SVX2: the price-card zone on held lots and resting bids (pipeline-only, no APP_VERSION bump)
+
+The `◎ context` line gains its second part. For the ask on a held lot and for each resting bid it prints the
+placement zone (through the live price, between live and the 2h band edge, or beyond the band) and how often Ben's
+own first offers placed in that zone completed within 24h, with the rate one zone closer to live beside it. The
+rate describes offers at placement; a failure is as often Ben cancelling as the market not arriving.
+
+- Rates come from `pipeline/.cache/price-card.json`, rebuilt once a day by a detached chore
+  (`build-price-card.mjs`, about twenty seconds over `fills.json` and the 5m archive). A read never rebuilds it; a
+  missing or three-day-old cache prints the zone with "card unavailable".
+- A cell pools price classes, because the held-out check found class adds nothing. Offers placed since the
+  2026-12-05 patience change are their own group, shown in brackets when there are enough of them.
+- The zone and the reach count now read **the owner's listed ask** when one is resting (`your ask 893`), and the
+  tool's list price only when nothing is listed (`list @ 872`). Chunk 1 printed the tool's price on a lot whose
+  real ask was elsewhere.
+- `join-zone-fills.mjs` is not edited (a frozen study depends on it); the units, zones and thinness rule are its
+  exports. Covered by the existing `price-card` provisional entry.
+
 ## 2026-12-07 — SVX1: one context line on every held lot and resting bid (pipeline-only, no APP_VERSION bump)
 
 First chunk of PLAN-SURFACE-CONTEXT. `pipeline/lib/signal/context-block.mjs` is the one home for the context a
