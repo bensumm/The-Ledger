@@ -1,6 +1,6 @@
 ---
 name: scan
-version: 4.18
+version: 4.19
 description: Screen the GE market for flip opportunities and apply Ben's judgment layer over the rated output. Triggers — "find me flips", "any opportunities", "what should I buy", "screen the market", "anything in <flip-niche>", "scan".
 ---
 
@@ -10,17 +10,15 @@ description: Screen the GE market for flip opportunities and apply Ben's judgmen
 
 1. **Scan** (§1): one `screen-flip-niches.mjs --digest` call, output read whole. It verifies each digest row at
    its screen pair and prints the lines under the table; a row it could not verify is removed and counted.
-2. **Sweep** (§2 B): `verify-pick.mjs --scan`. It verifies the digest rows, every churn row and the
-   band rows at the screen's own pair. The digest is not the candidate list: its rows can all
-   fail while rows outside it pass.
-3. **Price** the survivors only, for the stated dwell horizon (§2 A): one `quote-items.mjs` call.
-4. **Re-verify** each survivor at the exact bid and ask you will quote, same turn (§2 B). Only a
+2. **Price** the `✅` rows only, for the stated dwell horizon (§2 A): one `quote-items.mjs` call. When the digest
+   has none, run `verify-pick.mjs --scan` (§2 B): rows outside the digest can pass while its rows all fail.
+3. **Re-verify** each survivor at the exact bid and ask you will quote, same turn (§2 B). Only a
    PASS at the quoted pair is pitched.
-5. **Book** (§5): `quote-items.mjs --positions` every pass; `watch-positions.mjs` only when a pick passed.
-6. **Reply** (§4): digest, picks, one rec line, one line per flip-niche.
-7. **Loop**: `run-loop.mjs --status`, then `pipeline/MONITORING.md` §Cadence.
+4. **Book** (§5): `quote-items.mjs --positions` every pass; `watch-positions.mjs` only when a pick passed.
+5. **Reply** (§4): digest, picks, one rec line, one line per flip-niche.
+6. **Loop**: `run-loop.mjs --status`, then `pipeline/MONITORING.md` §Cadence.
    Picks unplaced: offer the loop in one line, start on "placed". Never under `/overnight`.
-8. **Learnings** (§6).
+7. **Learnings** (§6).
 
 `read-rows.mjs` answers anything else about the scan (§1). Never `node -e` over a dump.
 
@@ -115,7 +113,7 @@ phone trade is not in the book until Ben asks for `sync-fills.mjs --publish`.
 
 ### A. Price the survivors
 
-For the rows the sweep (B) passed, and only those, get fresh levels in one call:
+For the rows the scan (or the `--scan` sweep) passed, and only those, get fresh levels in one call:
 
 ```
 node pipeline/commands/quote-items.mjs "<A>" "<B>" --dwell=attended|away|overnight --verbose
@@ -163,10 +161,10 @@ estimate that passed may be pitched as it stands, labelled `(screen est.)` with 
   = a second window: surface both, because a slot freed in window one can relist for window two.
   `⚠ trend-dominates → bid to live` means the multi-day trend erased the dip.
 
-### B. Verify — `verify-pick.mjs`, twice: the sweep, then the pair you will quote
+### B. Verify — the pair you will quote, and the sweep when the digest has no pass
 
 ```
-node pipeline/commands/verify-pick.mjs --scan [N]                                  # after the scan
+node pipeline/commands/verify-pick.mjs --scan [N]                                  # digest has no ✅, or to look outside it
 node pipeline/commands/verify-pick.mjs "<A>@<bid>:<ask>@<lane>" "<B>@…" --why     # after pricing
 ```
 
@@ -192,8 +190,6 @@ the fresh trio at your prices; `@churn` judges a churn lap with the churn fold. 
 - **UNKNOWN is never pitched.** _(judgment: what to do next)_ `--why` names the missing read (an old print
   included, or `own offer at live`: his own print until the offer moves); say "unverified" on its lane line.
 - **Warnings do not change the status; each changes the pitch.** _(judgment: one line each; they are `WARN_RULES` in `pipeline/commands/verify-pick.mjs`)_
-  - `market pulling away from the bid`: the bid is unlikely to fill today. A deep REST-DAY PASS
-    carrying it is a patient bid, not a plan; never claim the fill.
   - `ask … above the peak window's level`: re-verify with the ask at that level. If that is under
     break-even, or the ask's recent split is 0/3, it is not a pick.
   - `reach ⚠ stale`: the full count is rosier than the recent days. Trust the recent split. On a bid

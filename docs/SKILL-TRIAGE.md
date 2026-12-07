@@ -67,7 +67,7 @@ revisit at F1, NOT retires — see the notable list at the bottom). All 30 memor
 | Velocity beats magnitude (HYPOTHESIS) | KEEP-AS-JUDGMENT | Unproven lean; crossover unmeasured. Revisit at F1. |
 | Band-top artifact detection | KEEP-AS-JUDGMENT | `--min-active` supports; spotting the lone print is judgment. |
 | Asymmetric ask-reach read + RC1 recency split | KEEP-AS-JUDGMENT | Method over `pipeline/commands/read-window-range.mjs` / `js/windowread.mjs`; the `⚠ stale` flag is coded, the read is judgment. ~~Partial-ENCODE candidate → reachValidator once screen/quote fetch ts1h.~~ **SHIPPED — quote DOES fetch ts1h and reachValidator fires.** |
-| MANDATORY verify before quoting | ENCODE | `verify-pick.mjs` named FAIL rules; acting on a warning stays judgment. |
+| MANDATORY verify before quoting | ENCODE | The scan verifies its digest (`verifyRows`); a warning stays judgment. |
 | Fresh-repricer flag | KEEP-AS-JUDGMENT | Sizing call. |
 | Phase tag on the Regime cell | ENCODE | `phase()` in `js/quotecore.js`, folded by `pipeline/commands/screen-flip-niches.mjs`; the "spike ≠ retrace" reading is judgment. |
 | Froth entry — CLASSIFIER not PREDICTOR | KEEP-AS-JUDGMENT | Reads `phase()`'s low-slope (`js/quotecore.js`); the froth probe was deleted (`docs/MARKET-ANALYSIS.md`); n≈0 own trades. |

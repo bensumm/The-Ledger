@@ -8,6 +8,13 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-07 — SVX8: /scan 4.19 drops the steps the scan now does itself (skills-only)
+
+The mandatory sweep step is gone from the /scan procedure: the scan verifies its digest and prints the status on
+each row. `verify-pick.mjs --scan` is now run when the digest has no pass, or to look outside it, and "nothing
+clears today" still needs it. Re-verifying the exact pair before quoting stays. The `market pulling away` warning
+bullet is deleted; the warning still prints on the verify line.
+
 ## 2026-12-07 — SVX6 + SVX7: the weekday part, new status marks, and the context line on every verified pick (pipeline-only, no APP_VERSION bump)
 
 - **Marks** (Ben: a warning glyph beside PASS read as "skip"). `verify-pick.mjs` lines and the scan's verify

@@ -1,6 +1,6 @@
 # PLAN-SURFACE-CONTEXT — every pick and every held row is verified and carries one context block
 
-Status: **OPEN 2026-12-07, approved by Ben the same day; SVX1–SVX7 SHIPPED 2026-12-07, SVX8–SVX11 pending.** Chunk prefix
+Status: **OPEN 2026-12-07, approved by Ben the same day; SVX1–SVX8 SHIPPED 2026-12-07, SVX9–SVX11 pending.** Chunk prefix
 `SVX`. Reviewed twice (nine and six findings, folded in). Ben, 2026-12-07: "a plan for
 surface consolidation on scan and positions that would automatically verify and warn suggested picks without
 depending on prose."
@@ -191,7 +191,7 @@ Each chunk ships a consumer with its lib, so no export lands unimported.
   UNKNOWN`; the block prints under each verify line and each scan row; block parts are logged as `ctx`
   (`pipeline/lib/render/suggestlog.mjs` schema note). Tests: logged `status` stays in PASS / FAIL / UNKNOWN; the
   held-side `⚠ pace` fixture. Real run: a scan, one typed pair, one positions read.
-- **SVX8 skill prose deletion.** `.claude/skills/scan/SKILL.md`: Procedure step 2 and the `market pulling away`
+- **SVX8 SHIPPED 2026-12-07 (/scan 4.19). Skill prose deletion.** `.claude/skills/scan/SKILL.md`: Procedure step 2 and the `market pulling away`
   bullet. Kept: "Nothing clears today only after `--scan`" (Ben, 2026-09-21), step 4 and "Only a PASS at the
   quoted pair is pitched" for a re-priced pair; positions §4's buy bullet. `docs/SKILL-TRIAGE.md` row "MANDATORY
   verify before quoting" re-triaged. Skill `version:` bumps.
