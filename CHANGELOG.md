@@ -8,6 +8,25 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-07 — SVX3 + SVX4: the scan verifies its own digest, and prints no unverified pick (pipeline-only, no APP_VERSION bump)
+
+Until now a digest row was verified only if an agent ran `verify-pick.mjs --scan` afterwards. The scan now checks
+each digest row at its screen pair before printing, with the same rules and the same log row as the sweep.
+
+- The verify lines print under the digest table, one per row, with the added wall time.
+- **Fail-closed.** A row whose check came back UNKNOWN, was not checked, or whose check threw is removed from the
+  digest table and the size line and named on one counted `unverified` line. If the check cannot run at all, no
+  digest row prints as a pick.
+- The saved dump's digest rows, and the lane rows that are in the digest, carry `verify` and `verifyNote`, so `read-rows.mjs screen --digest` shows
+  them.
+- `verify-pick.mjs --scan` stays: it is the only check of rows outside the digest, and "nothing clears" still
+  needs it. Its body is now the shared `verifyRows`.
+- The table gains a `verify` column, so a failed row says NOT NOW on its own row.
+- Verify rows are now logged on every digest scan (marked `params.inScan`), which changes the population the
+  pending SCP2 study reads; the plan records the landing time. The timed loop scans without the digest, so it adds
+  no check and no row.
+- /scan 4.17 notes the new lines; the prose steps come out in SVX8.
+
 ## 2026-12-07 — SVX2: the price-card zone on held lots and resting bids (pipeline-only, no APP_VERSION bump)
 
 The `◎ context` line gains its second part. For the ask on a held lot and for each resting bid it prints the

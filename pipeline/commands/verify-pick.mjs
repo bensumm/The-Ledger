@@ -385,6 +385,31 @@ export function scanReport(results, { all = false, why = false } = {}) {
   ];
 }
 
+export async function verifyRows(rows, params = { scan: true }) {
+  const [map, bulk] = await Promise.all([loadMapping().catch(() => null), jget(API + '/latest').then(j => j.data, () => null)]);
+  const log = readLog();
+  const ctx = { map, buys: log.buys ?? null, ownEvents: log.events ?? null, latest: bulk ? async id => bulk[id] ?? null : fetchLatest, archive: readArchive(), book: readPrintBook() };
+  const results = await mapLimit(rows, SCAN_CONCURRENCY, async row => {
+    const f = await checkPick({ item: map ? String(row.itemId) : row.name, bid: row.bid, ask: row.ask, niche: row.mode, size: row.units }, ctx);
+    return { row, f, j: judge(f) };
+  });
+  logVerdicts(results, params);
+  return results;
+}
+
+export function digestVerify(rows, results) {
+  const by = new Map((results || []).map(x => [x.row.itemId + ':' + x.row.mode, x]));
+  const marks = new Map(), lines = [], unverified = [];
+  for (const r of rows) {
+    const x = by.get(r.itemId + ':' + r.mode), status = x ? x.j.status : 'UNKNOWN';
+    marks.set(r.itemId + ':' + r.mode, { status, note: x ? [...x.j.fails, ...x.j.unknowns, ...x.j.warns.map(w => 'warn: ' + w)].join('; ') || null : 'not checked' });
+    if (status === 'UNKNOWN') unverified.push(x ? `${r.name} (${x.j.unknowns.join('; ') || 'no read'})` : `${r.name} (not checked)`);
+    else lines.push(formatLine(x.f, x.j));
+  }
+  const head = 'verify: each digest pick at its screen pair (a re-priced pair needs its own check; rows outside the digest: verify-pick.mjs --scan)';
+  return { marks, unverified, lines: [head, ...lines, ...(unverified.length ? [`unverified, removed from the digest (${unverified.length}): ${unverified.join(', ')}`] : [])] };
+}
+
 async function runScan(n, opts) {
   let payload;
   try { payload = JSON.parse(fs.readFileSync(SCREEN_DUMP, 'utf8')); } catch { console.error('no readable scan dump: run the scan first'); process.exit(1); }
@@ -393,15 +418,7 @@ async function runScan(n, opts) {
   const c = scanCandidates(payload, n);
   const skipped = [c.bonds && `${c.bonds} bond skipped`, c.unpriced && `${c.unpriced} unpriced skipped`].filter(Boolean).join(', ');
   console.log(`scan dump ${ageMin(payload.generatedAt)}m old: checking ${c.picks.length} (${c.digest} digest + churn + top ${Math.min(n, c.bandTotal)} of ${c.bandTotal} band)${skipped ? ', ' + skipped : ''}`);
-  const [map, bulk] = await Promise.all([loadMapping().catch(() => null), jget(API + '/latest').then(j => j.data, () => null)]);
-  const log = readLog();
-  const ctx = { map, buys: log.buys ?? null, ownEvents: log.events ?? null, latest: bulk ? async id => bulk[id] ?? null : fetchLatest, archive: readArchive(), book: readPrintBook() };
-  const results = await mapLimit(c.picks, SCAN_CONCURRENCY, async row => {
-    const f = await checkPick({ item: map ? String(row.itemId) : row.name, bid: row.bid, ask: row.ask, niche: row.mode, size: row.units }, ctx);
-    return { row, f, j: judge(f) };
-  });
-  console.log(scanReport(results, opts).join('\n'));
-  logVerdicts(results, { scan: true });
+  console.log(scanReport(await verifyRows(c.picks), opts).join('\n'));
 }
 
 function scanArgs(args) {

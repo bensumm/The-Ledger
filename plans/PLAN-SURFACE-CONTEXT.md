@@ -1,6 +1,6 @@
 # PLAN-SURFACE-CONTEXT — every pick and every held row is verified and carries one context block
 
-Status: **OPEN 2026-12-07, approved by Ben the same day; SVX1 and SVX2 SHIPPED 2026-12-07, SVX3–SVX11 pending.** Chunk prefix
+Status: **OPEN 2026-12-07, approved by Ben the same day; SVX1–SVX4 SHIPPED 2026-12-07, SVX5–SVX11 pending.** Chunk prefix
 `SVX`. Reviewed twice (nine and six findings, folded in). Ben, 2026-12-07: "a plan for
 surface consolidation on scan and positions that would automatically verify and warn suggested picks without
 depending on prose."
@@ -164,14 +164,18 @@ Each chunk ships a consumer with its lib, so no export lands unimported.
   owns `zoneAt`, and a row with the owner's listed ask reads that ask, not the tool's list price. Files: `pricecard-cache.mjs`, `chores.mjs`, `.gitignore`, the SVX1 surfaces.
   Tests: cache cells equal `stats` on the same filtered units; a missing or stale cache prints "card
   unavailable", never a rate. Real run: a positions read from the main checkout, then the cache file's age.
-- **SVX3 the scan verifies its printed rows in-process.** Files: `screen-flip-niches.mjs`, `verify-pick.mjs`.
+- **SVX3 SHIPPED 2026-12-07 (with SVX4). The scan verifies its printed rows in-process.** As built: the digest rows
+  (the rows the quiet default prints) are checked by `verifyRows`; lane-table rows outside the digest still need
+  `--scan`. One child process per digest row per digest scan; the added wall time prints under the block. The timed
+  loop scans without `--digest`, so it adds none. Files: `screen-flip-niches.mjs`, `verify-pick.mjs`.
   Verification moves ahead of rendering (`laneRows` are built after it today), covers the rows the scan prints,
   not every row `scanCandidates` takes, and prints the status on each. Cost: per row one 1h and one 5m fetch and
   one `read-window-range.mjs` child process, four at a time; print the added wall time. Verify rows are then
   logged on every scan, and the loop scans on a timer: measure the added child processes and rows per tick. Tests:
   a fixture scan prints a status per row. Real run: a digest scan. `--scan` stays, with its `@ask`: it is the only
   check of the rows the scan did not print, and "nothing clears" still needs it.
-- **SVX4 fail-closed.** R-SVX-10. Test: a fixture with a failed fetch prints zero picks and the count. Real run: a
+- **SVX4 SHIPPED 2026-12-07.** Fail-closed, R-SVX-10: an UNKNOWN row, an unchecked row and a check that threw all
+  leave the digest table and the size line, and are counted. The dump rows carry `verify` and `verifyNote`. Test: a fixture with a failed fetch prints zero picks and the count. Real run: a
   scan with the fetch forced to fail.
 - **SVX5 run-up, part 4.** Files: `classindex.mjs`, `context-block.mjs`, the surfaces (they pass `daily`). Also
   re-runs the run-up and forward-reach measurements with an under-100k class; no stable line there means R-SVX-11
@@ -223,7 +227,8 @@ Each chunk ships a consumer with its lib, so no export lands unimported.
   commit, as it already must since RL2. `join-reserve-policy.mjs` (FROZEN `05189c5`) lists `join-zone-fills.mjs`
   and `levelvol.mjs`: no chunk edits either. No chunk edits a file under `js/`.
 - **SCP2 population changes at SVX3**: verify rows are then written on every scan, not only when an agent ran
-  the sweep. The frozen script cannot split them; record the SVX3 landing time here for whoever reads its verdict.
+  the sweep. The frozen script cannot split them. SVX3 landed 2026-12-07 (local afternoon); rows the scan wrote carry
+  `params.inScan` in `suggestions.jsonl`.
 - EPL2e, EPL2b, EPL2c and TP3 read no file this plan edits beyond the DEPS above; re-check each `DEPS` list at
   dispatch.
 - No `APP_VERSION` bump (nothing under `js/`, `index.html`, `styles.css`). Doc ceilings: ask before any raise.

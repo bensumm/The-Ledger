@@ -72,6 +72,7 @@ import { askReachDecay, fadeEntryRead } from '../lib/market/hourly-lmh.mjs';   /
 // the spec's declared price-basis; rank = net × P(fill) ÷ TTF is the new displayed/graded metric.
 import { estimateRank, rankScore, ESTIMATORS, estSampleN, asymEstimate, estimatePair, estPairCells, estConfLean, EST_HEADERS, dayHighFrom5m, SELL_TOP_MODELS, MIRAGE_PLACEMENT, DEADBID_PFILL_FLOOR, reachFraction } from '../lib/signal/estimators.mjs';   // reachFraction (RB-5, PLAN-RECENCY-BASIS) = the ONE recency-basis rule; MIRAGE_PLACEMENT (EF1, PLAN-ESTIMATOR-FIDELITY) also bounds the churn ask-reach exemption; DEADBID_PFILL_FLOOR = the dead-bid reprice trigger the ↻ note names; dayHighFrom5m (PLAN-LIQUIDITY-REACH) = the observed 24h high off the in-hand 5m series; SELL_TOP_MODELS (PC3) = the named sell-top registry (--est-sell).
 import { loadMapping, loadGuide, loadAll24h, loadAll24hRolling, rolling24FromTs1h, loadAllLatest, loadBands, loadDaily, loadDailyRangeBulk, fetchTsCached, TS_TTL_1H, pruneCache, tsDepthShortCount } from '../lib/market/marketfetch.mjs';   // loadDailyRangeBulk (PLAN-LANE-ADMISSION Chunk A) — zero-fetch per-item daily intraday range powering Path-A's console sort. No `sleep` import (SP1): the two worker-pool bounds ARE the throttle.
+import { verifyRows, digestVerify } from './verify-pick.mjs';
 import { parseArgs, parseGp, mdTable, stdCells, writeLastReport, RANK_TABLE_HEADERS } from '../lib/render/cli.mjs';   // writeLastReport — AO1 agent-readable dump
 import { resolve, loadPipelineConfig, refusePublishIfNonNeutral, shadowModelsOf } from '../lib/market/compose.mjs';   // PC1 — the flag>config>default precedence resolver + the ONE publish-refusal guard; PC3 — shadowModelsOf pools the default-shadow sell models
 import { open as openArchive } from '../lib/market/archive.mjs';   // AF5b — READONLY handle for --archive-regime's 6h read (open() runs schema DDL unless readonly; never take that path on the live DB)
@@ -915,11 +916,11 @@ export function selectDigestRows(pool = DIGEST_ROWS) {
   return { main, bigExtra };
 }
 
-export function buildDigestBlock(pool = DIGEST_ROWS, { series1h = null, disloc = null, valueRows = [] } = {}) {
+export function buildDigestBlock(pool = DIGEST_ROWS, { series1h = null, disloc = null, valueRows = [], selected = null, verifyOf = null } = {}) {
   const lines = ['## DECISION DIGEST — cross-niche triage (INFORM-ONLY, PLACEHOLDER n≈0 — never gates; ranked by RANK = net × P(fill) ÷ TTF — scale-aware and wallet-free, so the order does not move with your cash. capEff = realizable ROI%/day and deploy = parkable capital are SHOWN as sizing, not ranked on)'];
   const valueLane = valueLaneLines(valueRows);
-  if (!pool.length) { lines.push(valueLane.length ? '(no flip candidates this pass)' : '(no candidates this pass)', ...valueLane); return lines.join('\n'); }
-  let { main, bigExtra } = selectDigestRows(pool);
+  if (!(selected ? selected.main.length + selected.bigExtra.length : pool.length)) { lines.push(valueLane.length ? '(no flip candidates this pass)' : '(no candidates this pass)', ...valueLane); return lines.join('\n'); }
+  let { main, bigExtra } = selected ?? selectDigestRows(pool);
   // DT3: enrich ONLY the rows about to render (main + the guaranteed big-ticket slice) — never the full pool.
   // Absent series1h (a caller that doesn't pass it, e.g. every pre-existing test) ⇒ enrichDigestAskDecay is a
   // no-op passthrough, so this stays byte-identical whenever the option is omitted.
@@ -928,12 +929,13 @@ export function buildDigestBlock(pool = DIGEST_ROWS, { series1h = null, disloc =
   const noteMap = new Map();   // id -> note lines, kind order: ↕ decay, ◇ dislocation
   main = enrichDigestAskDecay(main, series1h, noteMap);
   bigExtra = enrichDigestAskDecay(bigExtra, series1h, noteMap);
-  const tableRows = main.map(digestCells);
+  const cells = r => (verifyOf ? [...digestCells(r), { t: verifyOf(r) ?? '' }] : digestCells(r));
+  const tableRows = main.map(cells);
   if (bigExtra.length) {
-    tableRows.push([{ t: '— big-ticket lane (guaranteed visibility) —' }, { t: '' }, { t: '' }, { t: '' }, { t: '' }, { t: '' }, { t: '' }, { t: '' }, { t: '' }]);
-    for (const r of bigExtra) tableRows.push(digestCells(r));
+    tableRows.push([{ t: '— big-ticket lane (guaranteed visibility) —' }, { t: '' }, { t: '' }, { t: '' }, { t: '' }, { t: '' }, { t: '' }, { t: '' }, { t: '' }, ...(verifyOf ? [{ t: '' }] : [])]);
+    for (const r of bigExtra) tableRows.push(cells(r));
   }
-  lines.push(mdTable(['Item', 'capEff', 'deploy', 'reach', 'trend', 'phase', 'soft-buy', 'grade', 'verdict'], tableRows));
+  lines.push(mdTable(['Item', 'capEff', 'deploy', 'reach', 'trend', 'phase', 'soft-buy', 'grade', 'verdict', ...(verifyOf ? ['verify'] : [])], tableRows));
   if (disloc) {
     for (const r of [...main, ...bigExtra]) {
       let t = null; try { t = disloc(r.id, r.name); } catch { t = null; }
@@ -2598,9 +2600,17 @@ async function main() {
       if (ex) return 'no fetch slot: ' + ex.reason;
       return g && !g.cand.some(c => c.id === id) ? 'off the ' + p.mode + ' gate' : null;
     } });
-    const digestBlock = buildDigestBlock(DIGEST_ROWS, { series1h, disloc: dislocFn, valueRows: DIGEST_VALUE_ROWS });
-    REPORTS.push({ kind: 'screen', generatedAt: null, sections: [{ type: 'lines', lines: digestBlock.split('\n'), blank: false }] });
-    realLog('\n' + digestBlock + '\n');
+    // Every digest row is verified at its screen pair before it prints; an unverified row prints no pick.
+    const priced = digestRows.filter(r => r.bid > 0 && r.ask > 0), t0 = Date.now();
+    let checked = null;
+    try { checked = priced.length ? await verifyRows(priced, { scan: true, inScan: true }) : []; } catch { checked = null; }
+    const dv = digestVerify(digestRows, checked);
+    for (const r of digestRows) { const m = dv.marks.get(r.itemId + ':' + r.mode); r.verify = m.status; r.verifyNote = m.note; }
+    const markOf = r => dv.marks.get(r.id + ':' + (r.nicheKey ?? null))?.status ?? 'UNKNOWN', kept = r => markOf(r) !== 'UNKNOWN';
+    const digestBlock = buildDigestBlock(DIGEST_ROWS, { selected: { main: sel.main.filter(kept), bigExtra: sel.bigExtra.filter(kept) }, verifyOf: r => (markOf(r) === 'PASS' ? '✅' : 'NOT NOW'), series1h, disloc: dislocFn, valueRows: DIGEST_VALUE_ROWS });
+    const verifyLines = digestRows.length ? [...dv.lines, checked ? `(verify added ${((Date.now() - t0) / 1000).toFixed(1)}s for ${priced.length} row(s))` : '⚠ verify could not run: no digest row is a pick'] : [];
+    REPORTS.push({ kind: 'screen', generatedAt: null, sections: [{ type: 'lines', lines: [...digestBlock.split('\n'), '', ...verifyLines], blank: false }] });
+    realLog('\n' + digestBlock + '\n' + (verifyLines.length ? '\n' + verifyLines.join('\n') + '\n' : ''));
   }
   // YP2 (#2) WATCH CLOSELY — items entering a transition state (basing faller / spike on rising vs
   // falling lows), collected across the fetched pool. Descriptive prompts, NOT buy signals; kept out of
@@ -2635,7 +2645,7 @@ async function main() {
     ])];
   };
   if (digestRows) {
-    const under = [sizeLine(digestRows, { placeholderCapital: !VALUE_CAPITAL_EXPLICIT && !VALUE_CAPITAL_DERIVED }), diffLine, ...nicheCoverage()].filter(Boolean);
+    const under = [sizeLine(digestRows.filter(r => r.verify !== 'UNKNOWN'), { placeholderCapital: !VALUE_CAPITAL_EXPLICIT && !VALUE_CAPITAL_DERIVED }), diffLine, ...nicheCoverage()].filter(Boolean);
     if (under.length) {
       REPORTS.push({ kind: 'screen', generatedAt: null, sections: [{ type: 'lines', lines: under, blank: false }] });
       realLog(under.join('\n') + '\n');
@@ -2689,7 +2699,7 @@ async function main() {
   }
   // AO1: always write the pass's report objects to the last-report dump (one file per invocation), then
   // unless --verbose surface the ONE summary line + path in place of the suppressed markdown.
-  const rel = writeLastReport('screen', REPORTS, { ...(digestRows ? { digestRows } : {}), laneRows: buildLaneRows(LANE_ROWS, { sizeOf }) });
+  const rel = writeLastReport('screen', REPORTS, { ...(digestRows ? { digestRows } : {}), laneRows: buildLaneRows(LANE_ROWS, { sizeOf }).map(r => { const d = digestRows?.find(x => x.itemId === r.itemId && x.mode === r.mode); return d?.verify ? { ...r, verify: d.verify, verifyNote: d.verifyNote } : r; }) });
   if (digestRows) writeDigestPrev(digestPrevPath(), digestScope(), digestRows, { partial });
   if (!VERBOSE) realLog(`# screen (quiet default; --verbose for the table) — mode ${MODE}: ${RUN_MODES.map(m => `${m} ${Array.isArray(niches[m]) ? niches[m].length : 0}`).join(', ')} → ${rel} (value stays out of screen.json — the app — but rides the dump)`);
 }

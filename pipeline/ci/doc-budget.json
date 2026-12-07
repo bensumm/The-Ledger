@@ -2,7 +2,7 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 19468,
-    "README.md": 80984,
+    "README.md": 81077,
     "PLAN.md": 4022,
     "pipeline/MONITORING.md": 63928,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -416,6 +416,13 @@
       "from": 80947,
       "to": 80984,
       "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT (chores entry, SVX2)",
+      "date": "2026-12-07"
+    },
+    {
+      "file": "README.md",
+      "from": 80984,
+      "to": 81077,
+      "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT (verify-pick entry, SVX3)",
       "date": "2026-12-07"
     }
   ]

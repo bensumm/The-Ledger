@@ -168,6 +168,16 @@ ok('value rows render as their own unranked lane, also when no flip row exists',
   assert.ok(mixed.indexOf('Flip') < mixed.indexOf('value lane'), 'value lane follows the ranked table');
   assert.equal(buildDigestBlock([mkRow('Flip', 10)]), buildDigestBlock([mkRow('Flip', 10)], { valueRows: [] }));
 });
+ok('a given selection renders as given with a verify column: removing a row re-admits and drops nothing', () => {
+  const row = (name, i, big = false) => ({ ...mkRow(name, 50, 100 - i, 1, big), id: i });
+  const main = [...Array.from({ length: 7 }, (_, i) => row(`M${i}`, i)), row('BigA', 7, true)], bigExtra = [row('BigB', 8, true), row('BigC', 9, true)];
+  const kept = { main: main.filter(r => r.name !== 'M3'), bigExtra };
+  const out = buildDigestBlock([...main, ...bigExtra], { selected: kept, verifyOf: r => (r.name === 'M1' ? 'NOT NOW' : '✅') });
+  assert.doesNotMatch(out, /\| M3 \|/); assert.match(out, /big-ticket lane/);
+  for (const n of ['BigA', 'BigB', 'BigC']) assert.match(out, new RegExp(`\\| ${n} \\|.*✅ \\|`));
+  assert.match(out, /\| verdict \| verify \|/); assert.match(out, /\| M1 \|.*NOT NOW \|/);
+  assert.match(buildDigestBlock(main, { selected: { main: [], bigExtra: [] }, verifyOf: () => '✅' }), /no candidates this pass/);
+});
 ok('caps the display at 8 rows (a VIEW, not a data cap)', () => {
   const pool = Array.from({ length: 15 }, (_, i) => mkRow(`Item${i}`, 100 - i));
   const out = buildDigestBlock(pool);

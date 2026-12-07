@@ -1,6 +1,6 @@
 ---
 name: scan
-version: 4.16
+version: 4.17
 description: Screen the GE market for flip opportunities and apply Ben's judgment layer over the rated output. Triggers — "find me flips", "any opportunities", "what should I buy", "screen the market", "anything in <flip-niche>", "scan".
 ---
 
@@ -8,7 +8,8 @@ description: Screen the GE market for flip opportunities and apply Ben's judgmen
 
 ## Procedure — follow top to bottom
 
-1. **Scan** (§1): one `screen-flip-niches.mjs --digest` call, output read whole.
+1. **Scan** (§1): one `screen-flip-niches.mjs --digest` call, output read whole. It verifies each digest row at
+   its screen pair and prints the lines under the table; a row it could not verify is removed and counted.
 2. **Sweep** (§2 B): `verify-pick.mjs --scan`. It verifies the digest rows, every churn row and the
    band rows at the screen's own pair. The digest is not the candidate list: its rows can all
    fail while rows outside it pass.

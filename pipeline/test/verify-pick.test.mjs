@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { subtractOwn } from '../lib/market/levelvol.mjs';
 import { trailLow24, trailFrontier, bidOrders, parsePick, judge, formatLine, formatWhy, fieldsFrom, RULES, noLivePrint, askNeverReached, staleLivePrint, sellEarlyTrigger, bidPullingAway, foldUnderBreakEven,
   fadingBidAboveTodaysLow, askRarelyReached, noMarginAfterTax, bidAboveMaxBuy, askAbovePeakLevel, staleReach, bidNotTouched, buyLimitSpent, peakWindowMissing, bondFee, noListedLimit, trioArgs, nicheUnfolded, WARN_RULES, dumpRefusal, scanCandidates, scanReport, mapLimit, verifyEntry, ownOffersOn } from '../commands/verify-pick.mjs';
+import { digestVerify } from '../commands/verify-pick.mjs';
 import { breakEven, maxBuyForExit, QUICK_FRESH_MIN } from '../../js/quotecore.js';
 import { netMargin } from '../../js/money-math.js';
 
@@ -269,6 +270,18 @@ ok('--scan report: clean PASS, then warned PASS, then one tally line; --all adds
   assert.equal(out[2], '⚠ NOT NOW 2: bid above max buy 1, no margin after tax 1 · ❓ UNKNOWN 1: U');
   assert.deepEqual(out.slice(3), bidOrders(rs), 'the bid-order block closes the report');
   assert.equal(scanReport(rs, { all: true }).filter(l => /^⚠ NOT NOW F/.test(l)).length, 2);
+});
+ok('the scan\'s digest: a status per row; UNKNOWN, an unchecked row and a check that never ran are unverified', () => {
+  const D = (id, name) => ({ itemId: id, name, mode: 'churn' });
+  const r = (id, name, o) => { const f = base({ name, ...o }); return { row: D(id, name), f, j: judge(f) }; };
+  const rows = [D(1, 'P'), D(2, 'F'), D(3, 'U'), D(4, 'X')];
+  const dv = digestVerify(rows, [r(1, 'P'), r(2, 'F', { net: 0 }), r(3, 'U', { limit: null })]);
+  assert.deepEqual(rows.map(x => dv.marks.get(x.itemId + ':churn').status), ['PASS', 'FAIL', 'UNKNOWN', 'UNKNOWN']);
+  assert.equal(dv.lines.length, 4); assert.match(dv.lines[1], /^✅ PASS P /); assert.match(dv.lines[2], /^⚠ NOT NOW F /);
+  assert.match(dv.lines[3], /^unverified, removed from the digest \(2\): U \(.+\), X \(not checked\)$/);
+  const none = digestVerify(rows, null);
+  assert.equal(none.unverified.length, 4); assert.equal(none.lines.length, 2);
+  assert.ok([...none.marks.values()].every(m => m.status === 'UNKNOWN'));
 });
 ok('--scan says so when nothing passes', () => {
   assert.match(scanReport([res({ net: 0 })])[0], /nothing clears at screen prices \(1 checked\)/);
