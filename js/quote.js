@@ -32,7 +32,7 @@ const momTitleOf=row=>row.mom==='breakdown'?'live instasell below its own 2h flo
                     :'live prices inside the 2h band — ranging';
 export function quoteTableHtml(name, row){
   const cells=quoteCells(name, row);
-  const flag = row.falling ? ' <span class="qflag loss" title="multi-day regime falling — price to clear, don’t list above the drop">falling</span>'
+  const flag = row.falling ? ' <span class="qflag loss" title="multi-day regime falling (a description: it has not predicted a worse entry or hold)">falling</span>'
              : row.rising  ? ' <span class="qflag gold" title="multi-day regime rising">rising</span>' : '';
   const inv  = row.ordered ? '' : ' <span class="qflag loss" title="live low/high inverted in the feed — quote basis unreliable">⚠ basis</span>';
   const th=QUOTE_HEADERS.map((h,i)=>'<th'+(i===0?' class="left"':'')+(h==='Momentum'?' title="last-2h momentum: live vs its own 2h band"':'')+'>'+h+'</th>').join('');

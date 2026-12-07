@@ -21,12 +21,12 @@
  * GATES. ONE shared stack for every mode; --mode only swaps the step-3 EDGE DEFINITION + ranking. Shared:
  * two-sided liquidity (highPriceVolume>0 && lowPriceVolume>0, limiting side ≥ --floor — the ghost-spread
  * lesson), --min-price/--max-price on mid, top-N per-item regime confirm via computeQuote, and the per-spec
- * falling doctrine (P5: band/churn EXCLUDE fallers, scalp ACCEPTS + REQUIRES, value KNIFE-GUARDS — the
+ * falling doctrine (band/churn SHOW fallers labelled, scalp ACCEPTS + REQUIRES, value KNIFE-GUARDS — the
  * registry's `spec.falling` in js/flip-niches.mjs, NOT a global rule).
  *
  * FETCH POOL. The per-item timeseries fetch is the expensive step, so pool ORDER matters: loadDaily()'s bulk mid
  * archive (whole-market /1h @6h, D0 Tier-1 SQLite) feeds a NEVER-displayed regime PROXY (proxyDrift) that only
- * ORDERS the top-N pool — fallers down, a bounded rising reserve up — while the real regime + falling-exclusion
+ * ORDERS the top-N pool — fallers down, a bounded rising reserve up — while the real regime + falling doctrine
  * run post-fetch on computeQuote. Both per-item pools share ONE FETCH_CONCURRENCY worker bound — the politeness
  * throttle, no per-fetch sleep here — and land in id-keyed Maps, so completion order never reaches the output.
  *
@@ -97,7 +97,7 @@ import { dislocationRead, formatDislocation } from '../lib/signal/dislocation.mj
 // P4c: the niches are DECLARATIVE strategy specs. screen-flip-niches.mjs derives its mode-name lists from
 // the registry (the names live in ONE place — flip-niches.mjs) and reads each spec's inferred default
 // entry path for the suggestions ledger + the per-row path annotation.
-import { FLIP_NICHES, MODE_KEYS, ALL_MODE_KEYS, belowAdmitNet } from '../../js/flip-niches.mjs';   // PLAN-OSCILLATION-CYCLE Chunk 6 — driftInformNote = the per-thesis drift-adjusted-exit INFORM note (registry-driven, NO if(mode===) branch; off the shared driftExitFrom, NO fetch)
+import { FLIP_NICHES, MODE_KEYS, ALL_MODE_KEYS, belowAdmitNet, nicheRow } from '../../js/flip-niches.mjs';   // PLAN-OSCILLATION-CYCLE Chunk 6 — driftInformNote = the per-thesis drift-adjusted-exit INFORM note (registry-driven, NO if(mode===) branch; off the shared driftExitFrom, NO fetch)
 import { enumeratePaths, weighPaths } from '../../js/held-item-strategy.mjs';   // P4c: weighed entry-path menu per surfaced row (display-only)
 import { rateItem, GRADE_CUTOFFS, CONF_THIN_N_FLOOR } from '../lib/signal/rating.mjs';   // G1: the four grade caps live INSIDE rateItem (applyGradeCaps) — the render site passes cap values/flags and never calls capGrade itself. CONF_THIN_N_FLOOR (G6) = the (thin) confidence-marker tooltip.
 import { logSuggestions, suggestionEntry, liqClass, asymShadow, timedLapShadow, excludedShadow } from '../lib/render/suggestlog.mjs';   // shared asym reshaper; PLAN-DIURNAL-TIMING DT4: timedLap shadow reshaper
@@ -279,7 +279,7 @@ const THRESHOLDS = {
 };
 // --- S2 posture: overnight vs active. Posture TUNES the shared stack, it is not a new niche.
 //   active   (default) — current behavior.
-//   overnight          — only flat/rising regimes with a confident (reliable) band, no thin fast-lane,
+//   overnight          — a readable regime with a confident (reliable) band; no fallers-only niche, no thin fast-lane,
 //                        no breakdown momentum; ranked by NET EDGE (net/u) over velocity; excludes items
 //                        whose yesterday-overnight window printed materially below the current optimistic
 //                        bid (overnightStaleRisk — the "stale/underwater by morning" test).
@@ -359,15 +359,6 @@ const SELL_MODEL = resolve('sellModel', {
   shadowPool: shadowModelsOf(SELL_TOP_MODELS),
 });
 if (!SELL_TOP_MODELS[SELL_MODEL.active]) { console.error(`! unknown --est-sell "${A['est-sell']}". Use one of: ${Object.keys(SELL_TOP_MODELS).join(', ')}. ('pressure' was retired from exit pricing 2026-08-30 — join-exit-ev.mjs.)`); process.exit(1); }
-// --- Part B (opt-in): basing-rescue. OFF by default → default output is byte-identical (the only
-// default change is Part A's display annotation, which only APPENDS phase text to an existing Regime
-// cell — it never changes which rows are selected/excluded). When ON, an item the falling-exclusion
-// would normally DROP but whose phase()==='basing' (decayed off a spike, lows flattened) is instead
-// SURFACED, capped to PHASE_BASING_GRADE_CAP and flagged provisional. Conservative, gated trial —
-// thresholds are unvalidated placeholders. The cap is now applied inside rateItem's four-cap chain (G1,
-// PLAN-GRADE-REWORK): this constant is passed in as `phaseCap`, not stacked with a capGrade call here.
-const PHASE_RESCUE = resolve('phaseRescue', { flag: A['phase-rescue'] === true ? true : undefined, config: CONFIG.phaseRescue, fallback: false }).active;
-const PHASE_BASING_GRADE_CAP = 'B';   // named ceiling for a provisional basing-rescue surface
 if (A.asym !== undefined) { console.error('error: --asym was retired — its pAsk/pBid were the quantiles read back, not fill rates (CHANGELOG, pipeline 1.9.0)'); process.exit(1); }
 // --- AF5b (PLAN-ARCHIVE-FIRST-FUNNEL): --archive-regime sources the 6h REGIME series from the LOCAL
 // SQLite archive (1h rows aggregated to aligned 6h windows) instead of a per-item /timeseries call.
@@ -987,7 +978,7 @@ function gradeDist(dist) {
 }
 
 // YP2 (#2): items in a transition state worth watching, collected across all niches' fetched pools
-// (deduped by id). Populated in renderMode BEFORE the falling-exclusion so a basing faller is caught.
+// (deduped by id). Populated in renderMode BEFORE the falling doctrine so a basing faller is caught.
 const watchClosely = new Map();   // id -> { name, state, note }
 
 // P4c: the weighed ENTRY-path menu for a surfaced (unheld) candidate. Builds the DERIVED path-scoring
@@ -1088,9 +1079,8 @@ export function dropAccounting({ reject = 0, rejReasons = {}, rejected = [], ski
 function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, displaced = [], thinReserve = null }, qcache, map, series5m, series6h, series1h, v24, daily, { partitionIds = null, dailyRanges = {} } = {}) {
   const rows = [];
   const dist = {};
-  const disc = { falling: 0, notRising: 0, breakdown: 0, posture: 0, rescued: 0, reject: 0, caution: 0, negNet: 0, subBeNet: 0, notFalling: 0, partition: 0, partitionKept: 0 };  // post-fetch discard reasons (--stats)
+  const disc = { posture: 0, reject: 0, caution: 0, negNet: 0, subBeNet: 0, notFalling: 0, partition: 0, partitionKept: 0 };  // post-fetch discard reasons (--stats)
   const skippedNames = [];
-  const fallingRows = [];   // falling-excluded rows, logged as admitSkip 'falling' (provisional falling-skip-log)
   const skippedRows = [];   // the same drops, kept for the ledger — see the admitSkip marker at logSuggestions  // rows dropped by spec.admitMinNet — NAMED in the --full footer + `drops` summary (FD7), never a silent drop
   const rejected = [];   // reject names for the dump only (drops.rejected, capped at 100 in dropAccounting)
   const rejReasons = {};   // P2: reject reason → count, for the `rejected: N (top reasons)` footer (--full) + `drops` (FD7)
@@ -1102,31 +1092,24 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
   const repriceNotes = []; // EF1(a) (PLAN-ESTIMATOR-FIDELITY): the dead-bid ↻ repriced-entry alternative — a labeled sibling line, the headline rank/sort untouched (R-1)
   const exemptNotes = [];  // EF1(b): the placement-bounded churn-exemption R-1 visible swap — pre/post rank+P printed on every row the bound de-exempted
   for (const s of survivors) {
-    const row = qcache.get(s.id);
+    const row = nicheRow(FLIP_NICHES[mode], qcache.get(s.id));
     if (!row) continue;
     // Part A: phase() over the SAME ts6h this row was already quoted from (zero new fetch) —
     // observational trajectory shape, folded into the Regime cell below when informative.
     const ph = phase(series6h && series6h.get(s.id));
     // YP2 (#2): collect a transition-state item (basing faller / spike on rising vs falling lows)
-    // BEFORE the falling-exclusion below drops it — a basing faller is exactly the case we want to
+    // BEFORE the falling doctrine below — a basing faller is exactly the case we want to
     // watch. Descriptive prompt only; deduped across niches; never a buy signal.
     const trans = stateTransition(ph);
     if (trans && trans.watch && !watchClosely.has(s.id))
       watchClosely.set(s.id, { name: map.byId[s.id]?.name || ('#' + s.id), state: trans.state, note: trans.note });
-    // P1: the post-fetch survival doctrine (falling-exclusion + --phase-rescue basing rescue,
-    // rising-mode confirm, overnight-posture filters) is the pure surviveMode() in gatecandidates.mjs.
-    // Byte-identical to the old inline chain: `rescued` still increments disc.rescued at the point of
-    // rescue (even if a later gate drops the row), and discardReason maps 1:1 onto the disc counters.
-    const sv = surviveMode(mode, row, ph, { phaseRescue: PHASE_RESCUE, posture: POSTURE, thin: s.thin, series5m: series5m && series5m.get(s.id), held: HELD_IDS.has(s.id) });
-    if (sv.rescued) disc.rescued++;
+    // the post-fetch survival doctrine (scalp's falling confirm, overnight posture) is surviveMode() in gatecandidates.mjs.
+    const sv = surviveMode(mode, row, ph, { posture: POSTURE, thin: s.thin, series5m: series5m && series5m.get(s.id) });
     if (!sv.keep) {
       disc[sv.discardReason]++; dropWhy(mode, s.id, sv.discardReason);
-      if (sv.discardReason === 'falling' && POSTURE !== 'overnight') fallingRows.push({ id: s.id, row });
       continue;
     }
-    const rescued = sv.rescued;
     const name = map.byId[s.id]?.name || ('#' + s.id);
-    if (sv.heldFallingOverride) informNotes.push({ id: s.id, text: `⚠ ${name}: shown despite falling (${mode} normally excludes fallers) — you HOLD this item; price-to-clear, not a buy signal` });
     // P2/P3 validators. reachValidator (via the spec plan) scores the patient ask (optSell) against the
     // reach window off the Leg-B 1h series; a SECOND inform-only reach call below scores the patient BID
     // (optBuy) reachability — the 2h band min is an artifact-prone floor and an unreachable bid inflates
@@ -1441,7 +1424,6 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
     // confidence marker below.
     const reachFrac = (askReachExtra && askReachExtra.nDays) ? (askReachExtra.reachedDays / askReachExtra.nDays) : null;
     const r = rateItem({ row, rank: er.rank, activeWin: s.activeWin, nWin: s.activeWin != null ? N_WIN : null, thin: s.thin,
-      phaseCap: rescued ? PHASE_BASING_GRADE_CAP : null,
       subFloorCap: subFloor ? SUBFLOOR_GRADE_CAP : null,
       reachFrac, reachExempt: FLIP_NICHES[mode].fillShape === 'symmetric' && !er.exemptionBounded,
       pFillN: er.pFill.n, ttfN: er.ttf.n });
@@ -1457,22 +1439,19 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
     // new array each call); the app-side tooltip rides on `title` (cellText ignores it — stdout stays clean).
     if (s.via === 'explore') std[0] = { ...std[0], t: std[0].t + ' 🎲', title: 'exploration-rotation slot — pulled into the fetch pool by the rotating reserve this pass (not ranked in); inform-only' };
     // Part A: fold an informative phase into the existing Regime cell (no new column — the canonical
-    // width/contract is untouched). A rescued row gets an explicit provisional note; other spike/decay/
+    // width/contract is untouched). Spike/decay/
     // basing rows get a ` · <phase>` suffix; base/unknown add nothing. Mutates only this call's fresh
     // std copy (quoteCells returns a new array each call) — the shared `row` model is not touched.
     const rc = std[std.length - 1];
-    if (rescued) rc.t = rc.t + ' · basing after decay — provisional';
-    else if (ph.phase === 'spike' || ph.phase === 'decay' || ph.phase === 'basing') rc.t = rc.t + ' · ' + ph.phase;
+    if (ph.phase === 'spike' || ph.phase === 'decay' || ph.phase === 'basing') rc.t = rc.t + ' · ' + ph.phase;
     // insert Grade after Item, append the Rank net·P/ttf cell — both structured {t} so the app publish path is
     // uniform (Grade rendered as a pill app-side by header name; Score right-aligned num). A thin
     // (gp-flow-only) row carries a `title` on the Grade cell — the honesty tooltip (rendered app-side;
     // cellText ignores it so stdout stays clean). `row`/`grade` kept on the pushed object — the O1
     // suggestions ledger reads them below.
-    const gradeCell = rescued
-      ? { t: grade, title: 'basing after decay — provisional (falling-exclusion overridden by --phase-rescue); grade capped at ' + PHASE_BASING_GRADE_CAP }
-      : s.thin
-        ? { t: grade, title: `thin: ~${s.limitVol}/day two-sided — size in units, expect slow fills` }
-        : { t: grade };
+    const gradeCell = s.thin
+      ? { t: grade, title: `thin: ~${s.limitVol}/day two-sided — size in units, expect slow fills` }
+      : { t: grade };
     // P6c: every sub-floor row carries the label ON THE ROW (not just the banner) — grade prints as
     // `C (sub-floor)` so a copied/quoted row can never pass for a qualified one. (These rows are never
     // published, so the title is stdout-inert, but it keeps the cell honest if that ever changes.)
@@ -1659,17 +1638,10 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
       verdict: null, grade: null, posture: POSTURE, admitSkip: 'below-shown-net',
       asym: asymShadow(r.asymEr),
       estBuy: r.est ? r.est.estBuy : null, estSell: r.est ? r.est.estSell : null, estConfidence: estConfLean(r.est),
-    })))
-    // The falling exclusion's would-have-dropped rows, logged at their quote pair so falling-exclusion-study.mjs
-    // can score them (it was INCONCLUSIVE for want of exactly these rows). Never surfaced.
-    .concat(fallingRows.map(r => suggestionEntry(r.row, {
-      itemId: r.id, cls: liqClass(r.row), volDay: r.row.volDay, volSrc: VOL_SRC_LABEL,
-      verdict: null, grade: null, posture: POSTURE, admitSkip: 'falling',
     }))));
       // PLAN-REMOVE-DEPTH-PRESSURE-READS chunk 2: the DC3 `demandRegime` shadow field was REMOVED with demandRegime.
 
-  // P5: the falling note is per-spec — a 'accept' niche (scalp) deliberately INCLUDES fallers.
-  const fallNote = FLIP_NICHES[mode].falling === 'accept' ? 'fallers INCLUDED (the thesis)' : 'fallers excluded';
+  const fallNote = { accept: 'fallers INCLUDED (the thesis)', inform: 'fallers shown, labelled' }[FLIP_NICHES[mode].falling] || '';
   // P6c: the sub-floor banner replaces the normal header line — it states up front that ZERO candidates
   // cleared the configured floors, WHICH floor was relaxed and its value, the cap, and that these rows
   // are NOT qualified. The bar was re-run beneath the floor, never silently lowered.
@@ -1946,7 +1918,7 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
   if (displaced.length) extraSections.push({ type: 'lines', blank: false, lines: [`thin reserve ${thinReserve} displaced ${displaced.length} vs ${THIN_RESERVE_BASELINE}: ${displaced.map(c => map.byId[c.id]?.name || '#' + c.id).join(', ')}`] });
   if (STATS) {
     const fetched = survivors.length, kept = rows.length;
-    const reasons = `falling ${disc.falling}` + (mode === 'scalp' ? `, not-falling ${disc.notFalling}` : '') + (partitionIds ? `, band-lane partition ${disc.partition} (kept ${disc.partitionKept} not shown in band)` : '') + (POSTURE === 'overnight' ? `, posture ${disc.posture}` : '') + (PHASE_RESCUE ? `, basing-rescued ${disc.rescued}` : '') + `, validator-reject ${disc.reject}, validator-caution ${disc.caution}, neg-net ${disc.negNet}, below-shown-net ${disc.subBeNet}`;
+    const reasons = (mode === 'scalp' ? `not-falling ${disc.notFalling}, ` : '') + `validator-reject ${disc.reject}` + (partitionIds ? `, band-lane partition ${disc.partition} (kept ${disc.partitionKept} not shown in band)` : '') + (POSTURE === 'overnight' ? `, posture ${disc.posture}` : '') + `, validator-caution ${disc.caution}, neg-net ${disc.negNet}, below-shown-net ${disc.subBeNet}`;
     extraSections.push({ type: 'lines', blank: false, lines: [`stats: gated ${cand.length} | fetched ${fetched} | survivors ${kept} | yield ${fetched ? Math.round(kept / fetched * 100) : 0}% | discarded: ${reasons}${tsDepthShortCount() ? ` | series short of v1's 365 points so far: ${tsDepthShortCount()} (no archive depth)` : ''}`] });
   }
   // The trailing blank line that separated niches (the pre-VZ4 `console.log('')`) rides as a final
@@ -2166,7 +2138,7 @@ async function runWatchlist(map, ctx, guide, latest, qcache) {
     volSrcLabel: VOL_SRC_LABEL, posture: POSTURE,
   });
   logSuggestions('screen', { mode: 'watchlist', params: SCREEN_PARAMS }, sugg);
-  console.log(`## WATCHLIST — ${rows.length} item(s) (always shown; exempt from floors/gates; falling items shown with a warning)`);
+  console.log(`## WATCHLIST — ${rows.length} item(s) (always shown; exempt from floors/gates)`);
   console.log(mdTable(headers, rows.map(r => r.cells)));
   console.log('');
   return { headers, rows };
@@ -2256,7 +2228,7 @@ async function runReverseMode(realLog) {
       row = computeQuote({ id, latest: lt, ts5m, ts6h, vol24: v24all[id], guide: guideAll[id] ?? null, limit: map.byId[id]?.limit ?? null, held: true });
     } catch { /* a per-item fetch failure degrades this row to no-data — never aborts the screen */ }
     const traj = ts1h ? trajectoryFrom1h(ts1h) : null;   // { shape, … } | null → gate degrades to caution
-    const sellRef = row ? (row.optSell ?? row.quickSell ?? null) : null;   // patient 2h band top = the peak we sell into
+    const sellRef = row ? ((row.falling ? row.quickSell : row.optSell) ?? row.quickSell ?? null) : null;   // 2h band top; the instabuy on a falling row, as before RL2
     const rebuyRef = row ? (row.optBuy ?? row.quickBuy ?? null) : null;    // patient 2h band floor = the dip we rebuy at
     const d24 = v24all[id] || v24all[String(id)] || {};
     ctxById[id] = {

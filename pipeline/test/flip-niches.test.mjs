@@ -20,8 +20,10 @@
 import assert from 'node:assert/strict';
 import {
   FLIP_NICHE_LIST, FLIP_NICHES, MODE_KEYS, ALL_MODE_KEYS, ENTRY_PATH_KEYS,
-  validateNicheSpec, CHURN_MIN_VOL,
+  validateNicheSpec, CHURN_MIN_VOL, nicheRow,
 } from '../../js/flip-niches.mjs';
+import { netMargin } from '../../js/money-math.js';
+import { quotedPair } from '../../js/estimators.mjs';
 import { PATH_KEYS } from '../../js/held-item-strategy.mjs';
 import { ESTIMATOR_FAMILIES } from '../lib/signal/estimators.mjs';
 import { DEFAULT_THRESHOLDS } from '../lib/signal/gatecandidates.mjs';
@@ -55,7 +57,7 @@ ok('value is relabelled Invest (label-only; the KEY stays value so the suggestio
 });
 
 ok('P5/A2 per-spec falling doctrine + gate selector are registered as designed', () => {
-  for (const k of ['band', 'churn']) assert.equal(FLIP_NICHES[k].falling, 'exclude', `${k} keeps the falling exclusion`);
+  for (const k of ['band', 'churn']) assert.equal(FLIP_NICHES[k].falling, 'inform', `${k} shows a faller labelled (RL2)`);
   assert.equal(FLIP_NICHES.scalp.falling, 'accept', 'scalp EXPECTS a falling wide band');
   assert.equal(FLIP_NICHES.value.falling, 'knife-guard', 'value rejects the knife but accepts a value-low');
   for (const k of ['band', 'churn', 'scalp']) assert.equal(FLIP_NICHES[k].gate, 'band', `${k} uses the shared gate stack`);
@@ -89,7 +91,7 @@ ok('RF2 reverse niche is registered as an explicit-only, ownership-gated console
 ok('trajectory is INFORM in every flip-niche — value included (2026-08-08 demotion; measured backwards)', () => {
   const trajMode = k => FLIP_NICHES[k].validators.find(v => v.key === 'trajectory')?.mode;
   assert.equal(trajMode('value'), 'inform', 'value DEMOTES a knife buy-now→watch; it no longer drops it');
-  for (const k of ['band', 'churn', 'scalp']) assert.equal(trajMode(k), 'inform', `${k} keeps trajectory inform (already excludes fallers, or accepts by thesis)`);
+  for (const k of ['band', 'churn', 'scalp']) assert.equal(trajMode(k), 'inform', `${k} keeps trajectory inform`);
 });
 
 // The demotion is only honest if the finding still SURFACES. trajectory must be in value's inform specs so
@@ -293,6 +295,23 @@ ok('the band edge costs a bond row through the retrade-fee model, not the 2% sel
   const bonded = FLIP_NICHES.band.edge({ ...inp, bond: true, guide: 11_410_000 }, t);
   assert.equal(bonded, null, 'bond model: 700k spread − 1.141m retrade fee ⇒ negative ROI ⇒ the row is dropped');
   assert.equal(FLIP_NICHES.band.edge({ ...inp, bond: true, guide: null }, t), null, 'unknown guide ⇒ refused, never fee-free');
+});
+
+ok('scalp exits at the live instabuy on a falling row; band on the same row keeps the band top', () => {
+  // MUTANT: drop scalp's askAt, or make nicheRow return the row untouched — the scalp ask reads the band top — red.
+  const row = { quickBuy: 1000, quickSell: 1010, optBuy: 980, optSell: 1100, optNet: netMargin(980, 1100), optRoi: 1, falling: true, guide: 1000, retradeFee: null };
+  const sc = nicheRow(FLIP_NICHES.scalp, row), bd = nicheRow(FLIP_NICHES.band, row);
+  assert.equal(sc.optSell, 1010);
+  assert.equal(sc.optNet, netMargin(980, 1010), 'net recomputed at the instabuy');
+  assert.equal(sc.optRoi, netMargin(980, 1010) / 980 * 100);
+  assert.equal(quotedPair(FLIP_NICHES.scalp, sc).ask, 1010, 'the estimator pair reads the same ask');
+  assert.equal(bd, row, 'band: the row is returned untouched');
+  assert.equal(quotedPair(FLIP_NICHES.band, bd).ask, 1100);
+  assert.equal(row.optSell, 1100, 'the shared row is never mutated');
+  assert.equal(nicheRow(FLIP_NICHES.churn, row), row);
+  assert.equal(nicheRow(FLIP_NICHES.scalp, null), null);
+  assert.ok(validateNicheSpec({ ...FLIP_NICHES.scalp, askAt: 'band' }).length > 0, 'an unknown askAt is refused');
+  assert.ok(validateNicheSpec({ ...FLIP_NICHES.band, falling: 'exclude' }).length > 0, "the 'exclude' doctrine is gone");
 });
 
 console.log(`\nAll ${pass} conformance checks passed.`);

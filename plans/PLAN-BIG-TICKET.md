@@ -587,8 +587,8 @@ ships `(inform)`; PX1 is the only promotion path.
    `pressure-band`, `probes`; CHANGELOG).
 2. **BT22** (own-offer prints), **BT21's measurement** (both formulas), then **BT20**. **PX5** (the forward pace
    ledger) and PLAN-SCAN-PRECISION's SCP1 shipped 2026-12-04, ahead of them: rows accrue only from the build date.
-3. **BT19-R** (the reserve policy replay), with **BT8's replay** and its two strata (it also decides `falling-skip-log`,
-   2027-01-25).
+3. **BT19-R** (the reserve policy replay), with **BT8's replay** and its two strata (`falling-skip-log` was deleted with the
+   falling gate, PLAN-REGIME-LABELS RL2).
 4. **PX1 frozen** (after BT20, which changes the freshness its reads use).
 5. **EPL2b runs** at an archive end ≥ 2026-12-30 09h UTC, from its worktree.
 6. **PX1 runs** after EPL2b's verdict, at its printed power date. Its verdict is the candidate pass test for

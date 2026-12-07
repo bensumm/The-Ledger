@@ -67,11 +67,16 @@ ok('decay-knife held: value-hold & hold-recovery rank BELOW the exit-family (cut
 });
 
 // --- 2. evidence transparency: the low hold-family score carries WHY ---------------------------
-ok('decay-knife: value-hold viability carries falling + decay evidence notes', () => {
+ok('decay-knife: value-hold viability carries the decay evidence note, and no path reads the falling label', () => {
   const { weighed } = weighPaths(enumeratePaths(decayKnifeCtx()), decayKnifeCtx());
   const vh = weighed.find(p => p.key === PATH_KEYS.VALUE_HOLD);
   const signals = vh.evidence.map(e => e.signal);
-  assert.ok(signals.includes('falling'), 'falling penalty recorded');
+  // MUTANT: re-add any label-keyed weight — a 'falling' or 'be-unreachable' signal appears, or the flat twin differs — red.
+  const flat = weighPaths(enumeratePaths(decayKnifeCtx({ regime: 'flat' })), decayKnifeCtx({ regime: 'flat' })).weighed;
+  for (const p of weighed) {
+    assert.ok(!p.evidence.some(e => e.signal === 'falling' || e.signal === 'be-unreachable'), p.key);
+    assert.equal(p.viability, flat.find(q => q.key === p.key).viability, `${p.key}: falling and flat weigh the same`);
+  }
   assert.ok(signals.includes('decay'), 'decay penalty recorded');
   assert.ok(signals.includes('above-floor'), 'the above-floor bonus IS applied (but out-weighed)');
 });

@@ -34,7 +34,7 @@
  *     recent trade's lag is visible);
  *   - active offers = the live exchange log via offers.mjs (~0 lag): asks annotate their held row (listed
  *     n/m @ X, or NOT LISTED as an exit-discipline nudge); bids get their own section + verdicts (BID-OK /
- *     BID-BEHIND / CROSSING / CANCEL-BID — the last also alerts: a bid filling into a breakdown/falling
+ *     BID-BEHIND / CROSSING / CANCEL-BID — the last also alerts: a bid filling into a 2h breakdown
  *     market is adverse selection, cancel it).
  *   Noise guard: offers under NOISE_OFFER_GP total value collapse to one ignored line.
  *
@@ -164,7 +164,7 @@ const NOISE_OFFER_GP       = 100_000;
 // item is polled often enough. 3/5/15, not the hair-trigger 1/2/3: a GE fill takes minutes→hours,
 // not seconds, so tight is for actively MANAGING a live situation (a real breakdown/cut candidate
 // you're watching resolve), not just "something's held."
-const CADENCE_TIGHT = 3;   // actively managing: falling, or thin big-ticket volatile
+const CADENCE_TIGHT = 3;   // actively managing: a live breakdown, or thin big-ticket volatile
 const CADENCE_MED   = 5;   // active watch: ranging scalp, thin, or unconfirmed regime
 const CADENCE_LOOSE = 15;  // glance: stable liquid narrow-band
 
@@ -179,20 +179,18 @@ const CLASSES = {
 };
 
 /* Assign an item TYPE from its quotecore row. Priority order matters: the hazard classes
-   (falling, thin-big-ticket) win first, and the scalp class is only reachable on a liquid,
-   flat-regime, wide-band item — so the market-make playbook can NEVER attach to a trending
-   item. All inputs come from quotecore (regime/rising/falling/volDay/mom); no local math. */
+   (live breakdown, thin-big-ticket) win first, and the scalp class is only reachable on a liquid,
+   wide-band item with a readable, non-rising regime (a falling label does not exclude it). All inputs come from quotecore (regime/rising/falling/volDay/mom); no local math. */
 function classify(row) {
   const unit = row.mid ?? row.quickBuy ?? row.quickSell ?? null;
   const liquid = row.volDay != null && row.volDay >= LIQUID_FLOOR_PER_DAY;
   const spreadPct = (row.quickBuy && row.quickSell != null)
     ? (row.quickSell - row.quickBuy) / row.quickBuy * 100 : null;
-  // hazard first. The mom==='breakdown' → FALLING route is GATED on reliability (PLAN-3 Gate 0):
-  // a breakdown derived from a stale / one-sided / sparse quote isn't trustworthy, so don't route
-  // it to the 1-minute FALLING cut playbook. Multi-day row.falling stands on its own (regime, not mom).
-  if (row.falling || (row.mom === 'breakdown' && row.reliable)) return 'FALLING';
+  // hazard first: a live 2h breakdown on a reliable quote. The multi-day falling label does not route here
+  // (PLAN-REGIME-LABELS RL1: it predicts no worse entry or hold).
+  if (row.mom === 'breakdown' && row.reliable) return 'FALLING';
   if (!liquid && unit != null && unit >= BIG_TICKET_UNIT_GP) return 'THIN_BIG_TICKET_VOLATILE';
-  // scalp only on a confirmed-flat, liquid, wide-band item
+  // scalp only on a liquid, wide-band item whose regime reads and is not rising
   if (liquid && row.regime && row.regime.ok && !row.rising && spreadPct != null && spreadPct >= WIDE_SPREAD_PCT)
     return 'LIQUID_RANGING_WIDE';
   if (liquid && row.regime && row.regime.ok) return 'STABLE_LIQUID';
@@ -336,7 +334,7 @@ function heldAction(row, be, lotValue, ts5m, mv, display = null, thesis = null) 
 
 // --- ACTION line for a WATCHED (not held) target. Buy-side, with the scalp entry gated.
 function targetAction(row, cls, be) {
-  if (cls === 'FALLING') return `SKIP — falling / breaking down; don't buy into a drop.`;
+  if (cls === 'FALLING') return `SKIP — 2h breakdown; don't buy into a live drop.`;
   if (row.quickBuy == null) return `NO QUOTE — skip.`;
   if (cls === 'LIQUID_RANGING_WIDE') {
     const exit = row.optSell != null ? fmtP(row.optSell) : 'the band top';
@@ -348,17 +346,17 @@ function targetAction(row, cls, be) {
 }
 
 // --- ACTION line for an ACTIVE BID (resting buy offer). The hazard case is a fill you no
-// longer want: a bid filling into a breakdown/falling market IS adverse selection — the market
+// longer want: a bid filling into a 2h breakdown IS adverse selection — the market
 // dropped to meet you. Everything else is placement feedback (behind the band / inside / crossing).
 export function bidAction(row, off, pathCtx) {
   const filled = `${off.qty}/${fmt(off.max)} filled`;
   // decision via the SHARED offerVerdict (js/quotecore.js) so the console and the app Watch tab
   // can never disagree on a bid's state; the strings below are watch-positions.mjs's own (byte-identical).
   // P5: pathCtx (a declared scalp/value-hold thesis, or null) makes CANCEL-BID PATH-AWARE — a
-  // deliberate thesis expects a soft tape, so falling alone no longer cancels its bid.
+  // deliberate thesis expects a soft tape, so it cancels on its own tripwire.
   switch (offerVerdict(row, off.offer, pathCtx)) {
     case 'CANCEL-BID':
-      return `CANCEL-BID — ${pathCtx ? `${(typeof pathCtx==='object'?pathCtx.path:pathCtx)} tripwire hit (${row.mom==='breakdown'?'2h breakdown':'floor break'})` : row.falling ? `falling regime (${row.regimeLabel})` : '2h breakdown'}; a fill at ${fmtP(off.offer)} means the market dropped to meet you. Cancel unless you are deliberately pricing the fall.`;
+      return `CANCEL-BID — ${pathCtx ? `${(typeof pathCtx==='object'?pathCtx.path:pathCtx)} tripwire hit (${row.mom==='breakdown'?'2h breakdown':'floor break'})` : '2h breakdown'}; a fill at ${fmtP(off.offer)} means the market dropped to meet you. Cancel unless you are deliberately pricing the fall.`;
     case 'NO-QUOTE':
       return `NO QUOTE — can't judge the bid; leave it and re-check at a liquid window.`;
     case 'CROSSING':
@@ -370,14 +368,14 @@ export function bidAction(row, off, pathCtx) {
   }
 }
 
-// A bid is an ALERT only in the adverse-selection case (breakdown/falling) — the one state
+// A bid is an ALERT only in the adverse-selection case (a 2h breakdown) — the one state
 // where a RESTING order needs action. Placement feedback never alerts.
 function bidAlert(it) {
   const { row, name, bid } = it;
   // P5: path-aware — a bid declared under a scalp/value-hold thesis only CANCEL-BIDs on its OWN
   // tripwire (scalp: a live 2h breakdown; value-hold: a floor break), never on the falling regime alone.
   if (offerVerdict(row, bid.offer, it._bidPathCtx) === 'CANCEL-BID')
-    return { level: 'CANCEL-BID', msg: `CANCEL-BID ${name} @ ${fmtP(bid.offer)} — ${it._bidPathCtx ? `${(typeof it._bidPathCtx==='object'?it._bidPathCtx.path:it._bidPathCtx)} tripwire hit` : row.falling ? `falling regime (${row.regimeLabel})` : '2h breakdown'}; a fill here is adverse selection. Cancel unless you want the falling price.` };
+    return { level: 'CANCEL-BID', msg: `CANCEL-BID ${name} @ ${fmtP(bid.offer)} — ${it._bidPathCtx ? `${(typeof it._bidPathCtx==='object'?it._bidPathCtx.path:it._bidPathCtx)} tripwire hit` : '2h breakdown'}; a fill here is adverse selection. Cancel unless you want the falling price.` };
   return null;
 }
 
@@ -449,7 +447,6 @@ export function heldAlert(it) {
   return a ? { level: a.level, cause: a.cause, msg: `${a.msg} · cause: ${a.cause}` } : null;
 }
 
-const ownFits = it => ['bid', 'ask'].filter(s => it.own && it.own[s]).map(s => ` · ${it.own[s].fit}`).join('');
 const ownNotes = it => ['bid', 'ask'].filter(s => it.own && it.own[s]).map(s => `    ⚠ ${it.own[s].text}`);
 
 function heldAlertCore(it) {
@@ -494,13 +491,10 @@ function heldAlertCore(it) {
   // the Gate-D armed case (else it would fall straight to the plain UNDERWATER headline TG1 silences).
   if (gate && gate.armed && (gate.reason === 'cut-candidate-armed' || gate.reason === 'thesis-armed')) return null;
   // VN-3 (F2): inside the break-even dead-band the HOLD↔UNDERWATER flip is noise — the display
-  // reads PARKED and the ungated UNDERWATER headline is suppressed (falling-regime alert unchanged:
-  // PARKED requires a non-falling row, so a falling lot never reaches this suppression).
+  // reads PARKED and the ungated UNDERWATER headline is suppressed.
   if (it._display && it._display.parked) return null;
   if (instabuy != null && be != null && instabuy < be && !(it.own && it.own.ask))
-    return { level: 'UNDERWATER', cause: 'underwater', msg: `UNDERWATER ${name} — live sell ${fmtP(instabuy)} < break-even ${fmtP(be)}. Hold ≥ break-even only if regime is flat/rising; cut if it turns.` };
-  if (row.falling)
-    return { level: 'FALLING', cause: 'falling', msg: `FALLING ${name} — multi-day regime ${row.regime.classification || row.regimeLabel}${Number.isFinite(row.regime.driftPct) && Math.round(row.regime.driftPct) !== 0 ? ` (${Math.round(Math.abs(row.regime.driftPct))}% ${row.regime.driftPct < 0 ? 'below' : 'above'} 2wk)` : ''}. Price to clear at the instabuy ${fmtP(instabuy)}; don't defend the ask down.${ownFits(it)}` };
+    return { level: 'UNDERWATER', cause: 'underwater', msg: `UNDERWATER ${name} — live sell ${fmtP(instabuy)} < break-even ${fmtP(be)}. List at break-even or better; cut on a confirmed break, not the regime label.` };
   return null;
 }
 
@@ -876,7 +870,7 @@ async function main() {
     it.bid = s.offers[0]; it.bids = s.offers; // primary + all (multi-slot same-item bids)
     // P5: the DECLARED thesis for this bid (declare-thesis.mjs set --path), read-only. When present, its path
     // key + floor tripwire make the shared offerVerdict PATH-AWARE — a scalp/value-hold bid no longer
-    // CANCEL-BIDs off the falling regime alone (the falling-exclusion amendment). null when undeclared.
+    // CANCEL-BIDs off the falling regime alone. null when undeclared.
     const th = thesisFor(holdThesisStore, s.id);
     it._bidPathCtx = (th && th.path) ? { path: th.path, tripwire: th.tripwire ?? null } : null;
     bidItems.push(it);

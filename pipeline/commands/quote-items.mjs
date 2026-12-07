@@ -956,8 +956,8 @@ async function runPositions() {
     pushSoftBuy(notes, { ts1h: inp.ts1h, live: row.quickBuy ?? null, itemId, fc: fcHeld, durable: durableFloorRead(vres), row });
     // S2 morning-staleness watch (informational only — the Verdict column above is UNCHANGED). A resting
     // SELL is at risk of being stale/underwater by morning if it can't clear at profit now (instabuy <
-    // break-even) or the market is weakening (falling regime / live 2h breakdown).
-    if (row.reliable && ((row.quickSell != null && row.quickSell < be) || row.falling || row.mom === 'breakdown')) staleRisk.push(name);
+    // break-even) or the market is weakening (a live 2h breakdown).
+    if (row.reliable && ((row.quickSell != null && row.quickSell < be) || row.mom === 'breakdown')) staleRisk.push(name);
   }
   // O1 suggestions ledger: log the position verdicts at emit time, unconditionally.
   logSuggestions('quote', { mode: null, params: { positions: true } }, sugg);

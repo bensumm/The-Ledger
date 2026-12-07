@@ -78,12 +78,11 @@ async function fetchWatchQuote(id) {
 
 // The held verdict: the shared cut-trigger first (same inputs as watch-positions.mjs's heldVerdict —
 // lotCtx included, else Gate D's V3 softenings are unreachable and a fresh or filling lot paints CUT),
-// falling back to the same regime-based tokens when momVerdict defers. `now` stays undefined to match
+// falling back to the same tokens when momVerdict defers. `now` stays undefined to match
 // the pipeline call exactly (momVerdict defaults it to Date.now()).
 function heldVerdict(row, be, lotValue, ts5m, lotCtx) {
   const mv = momVerdict(row, be, lotValue, ts5m, undefined, lotCtx);
   if (mv) return { verdict: mv.verdict, mv };
-  if (row.falling) return { verdict: 'FALLING', mv: null };
   if (row.quickSell != null && be != null && row.quickSell < be) return { verdict: 'UNDERWATER', mv: null };
   return { verdict: row.quickSell != null ? 'HOLD' : 'NO-QUOTE', mv: null };
 }
@@ -233,8 +232,7 @@ function actionText(verdict, mv, row, be, listAt) {
       case 'HOLD_FRESH': return B('Hold @ ' + at, 'a fresh (&lt;1h) patient fill is definitionally underwater on the instant read — give the thesis its window; don’t cut a brand-new lot.');
     }
   }
-  if (verdict === 'FALLING') return B((row.quickSell != null && row.quickSell >= be ? 'Sell @ ' : 'Cut @ ') + at, 'falling regime — price to clear, don’t list above the drop.');
-  if (verdict === 'UNDERWATER') return B('Hold @ ' + fmtP(be), 'below break-even — hold ≥ break-even only while the regime holds; cut if it turns.');
+  if (verdict === 'UNDERWATER') return B('Hold @ ' + fmtP(be), 'below break-even — list at break-even or better; cut on a confirmed break.');
   if (verdict === 'NO-QUOTE') return B('No quote', 'no live instabuy to price against — re-check at a liquid window.');
   return B('List @ ' + at, 'band top, break-even-floored. A ranging market earns the premium.');
 }

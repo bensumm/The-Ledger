@@ -53,7 +53,7 @@ ok('severity rank: CUT=3, CUT-CANDIDATE/LIST-TO-CLEAR=2, everything else 0', () 
   assert.equal(verdictSeverity('CUT'), 3);
   assert.equal(verdictSeverity('CUT-CANDIDATE'), 2);
   assert.equal(verdictSeverity('LIST-TO-CLEAR'), 2);
-  for (const t of ['HOLD', 'UNDERWATER', 'FALLING', 'NO-READ', 'DIURNAL-WATCH', 'SHOCK-WATCH', 'HOLD — ask filling', 'PARKED'])
+  for (const t of ['HOLD', 'UNDERWATER', 'NO-READ', 'DIURNAL-WATCH', 'SHOCK-WATCH', 'HOLD — ask filling', 'PARKED'])
     assert.equal(verdictSeverity(t), 0, t + ' must rank 0');
 });
 
@@ -140,14 +140,15 @@ ok('FIXTURE 1: instabuy oscillating across BE inside the dead-band → ONE rende
   assert.deepEqual([...raws].sort(), ['HOLD', 'UNDERWATER'], 'honesty: the raw token still flips underneath');
 });
 
-ok('PARKED never masks an escalated/softened verdict, a falling regime, or an out-of-band print', () => {
+ok('PARKED never masks an escalated/softened verdict or an out-of-band print; a falling regime parks like any other', () => {
   const BE = 3_150_000;
   // an mv fired (CUT-CANDIDATE) → parked unreachable even at BE
   const d1 = heldDisplay({ row: rowOf({ quickSell: 3_150_000 }), be: BE,
     mv: { action: 'CUT', verdict: 'CUT-CANDIDATE', gate: 'D', listAt: 3_150_000 }, prior: null, nowMs: T0 });
   assert.equal(d1.parked, false);
-  // falling regime → parkedDeadband is null (the FALLING alert path is untouched)
-  assert.equal(parkedDeadband(rowOf({ falling: true, quickSell: 3_150_000 }), BE), null);
+  // MUTANT: restore `|| row.falling` in parkedDeadband — red.
+  assert.equal(parkedDeadband(rowOf({ falling: true, quickSell: 3_150_000 }), BE), parkedDeadband(rowOf({ quickSell: 3_150_000 }), BE));
+  assert.ok(parkedDeadband(rowOf({ falling: true, quickSell: 3_150_000 }), BE) > 0);
   // a print outside the dead-band → normal HOLD/UNDERWATER token
   const dead = Math.max(BE_DEADBAND_BAND_FRAC * 70_000, BE_DEADBAND_MIN_PCT * BE);
   const d2 = heldDisplay({ row: rowOf({ quickSell: BE - dead - 60_000 }), be: BE, mv: null, prior: null, nowMs: T0 });
@@ -359,9 +360,10 @@ ok('FIXTURE 4: NO-READ on pass N of a stable HOLD keeps the label + appends the 
   assert.ok(renderHeldVerdict(ctx, { mode: 'verbose' }).startsWith(d.label));
 });
 
-ok('rawHeldToken matches the pre-VN-1 watch-positions.mjs token chain (mv > FALLING > UNDERWATER > HOLD > NO-QUOTE)', () => {
+ok('rawHeldToken chain: mv > UNDERWATER > HOLD > NO-QUOTE; a falling regime alone is HOLD or UNDERWATER', () => {
   assert.equal(rawHeldToken(rowOf(), 3_100_000, { verdict: 'CUT-CANDIDATE' }), 'CUT-CANDIDATE');
-  assert.equal(rawHeldToken(rowOf({ falling: true }), 3_100_000, null), 'FALLING');
+  assert.equal(rawHeldToken(rowOf({ falling: true }), 3_100_000, null), 'HOLD');
+  assert.equal(rawHeldToken(rowOf({ falling: true, quickSell: 3_000_000 }), 3_100_000, null), 'UNDERWATER');
   assert.equal(rawHeldToken(rowOf({ quickSell: 3_000_000 }), 3_100_000, null), 'UNDERWATER');
   assert.equal(rawHeldToken(rowOf(), 3_100_000, null), 'HOLD');
   assert.equal(rawHeldToken(rowOf({ quickSell: null }), 3_100_000, null), 'NO-QUOTE');

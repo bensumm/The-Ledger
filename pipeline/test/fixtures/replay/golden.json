@@ -41,43 +41,37 @@
             {
               "id": 2003,
               "keep": true,
-              "discardReason": null,
-              "rescued": false
+              "discardReason": null
             },
             {
               "id": 2002,
               "keep": true,
-              "discardReason": null,
-              "rescued": false
+              "discardReason": null
             },
             {
               "id": 2001,
               "keep": true,
-              "discardReason": null,
-              "rescued": false
+              "discardReason": null
             },
             {
               "id": 2005,
-              "keep": false,
-              "discardReason": "falling",
-              "rescued": false
+              "keep": true,
+              "discardReason": null
             },
             {
               "id": 2004,
-              "keep": false,
-              "discardReason": "falling",
-              "rescued": false
+              "keep": true,
+              "discardReason": null
             }
           ],
           "kept": [
             2001,
             2002,
-            2003
+            2003,
+            2004,
+            2005
           ],
-          "dropped": {
-            "2004": "falling",
-            "2005": "falling"
-          }
+          "dropped": {}
         },
         "churn": {
           "gated": [
@@ -108,36 +102,31 @@
             {
               "id": 2002,
               "keep": true,
-              "discardReason": null,
-              "rescued": false
+              "discardReason": null
             },
             {
               "id": 2001,
               "keep": true,
-              "discardReason": null,
-              "rescued": false
+              "discardReason": null
             },
             {
               "id": 2005,
-              "keep": false,
-              "discardReason": "falling",
-              "rescued": false
+              "keep": true,
+              "discardReason": null
             },
             {
               "id": 2004,
-              "keep": false,
-              "discardReason": "falling",
-              "rescued": false
+              "keep": true,
+              "discardReason": null
             }
           ],
           "kept": [
             2001,
-            2002
+            2002,
+            2004,
+            2005
           ],
-          "dropped": {
-            "2004": "falling",
-            "2005": "falling"
-          }
+          "dropped": {}
         }
       }
     },
@@ -183,42 +172,37 @@
             {
               "id": 2003,
               "keep": false,
-              "discardReason": "posture",
-              "rescued": false
+              "discardReason": "posture"
             },
             {
               "id": 2002,
               "keep": true,
-              "discardReason": null,
-              "rescued": false
+              "discardReason": null
             },
             {
               "id": 2001,
               "keep": true,
-              "discardReason": null,
-              "rescued": false
+              "discardReason": null
             },
             {
               "id": 2005,
-              "keep": false,
-              "discardReason": "falling",
-              "rescued": false
+              "keep": true,
+              "discardReason": null
             },
             {
               "id": 2004,
-              "keep": false,
-              "discardReason": "falling",
-              "rescued": false
+              "keep": true,
+              "discardReason": null
             }
           ],
           "kept": [
             2001,
-            2002
+            2002,
+            2004,
+            2005
           ],
           "dropped": {
-            "2003": "posture",
-            "2004": "falling",
-            "2005": "falling"
+            "2003": "posture"
           }
         }
       }
@@ -265,32 +249,27 @@
             {
               "id": 2003,
               "keep": false,
-              "discardReason": "notFalling",
-              "rescued": false
+              "discardReason": "notFalling"
             },
             {
               "id": 2002,
               "keep": false,
-              "discardReason": "notFalling",
-              "rescued": false
+              "discardReason": "notFalling"
             },
             {
               "id": 2001,
               "keep": false,
-              "discardReason": "notFalling",
-              "rescued": false
+              "discardReason": "notFalling"
             },
             {
               "id": 2005,
               "keep": true,
-              "discardReason": null,
-              "rescued": false
+              "discardReason": null
             },
             {
               "id": 2004,
               "keep": true,
-              "discardReason": null,
-              "rescued": false
+              "discardReason": null
             }
           ],
           "kept": [

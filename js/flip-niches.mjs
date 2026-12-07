@@ -25,7 +25,7 @@
    BYTE-IDENTITY (the refactor-proof). The edge functions below are a MECHANICAL re-expression of the
    inline blocks gatecandidates.mjs used to run — same money math, same gate order. The P1 replay goldens
    (pipeline/fixtures/replay/golden.json) must pass UNCHANGED; any behavior delta is a defect. The
-   falling-exclusion lives in gatecandidates.mjs's surviveMode — the amended per-spec falling doctrine is
+   falling doctrine lives in gatecandidates.mjs's surviveMode — the amended per-spec falling doctrine is
    P5, and this registry is the seam it slots into.
 
    ⚠ The DEFAULT ENTRY PATH per flip-niche (band/churn → scalp) is a JUDGMENT proposal (Ben-vetoable) — it
@@ -189,15 +189,13 @@ function churnEdge(inp, t) {
      rank        fetch-pool ordering: 'velocity' (the shipped path — expGpDay × softFactor, then the
                  rising reserve front-loads high-proxy risers) | 'value' (valueScore). ('proxy' remains a
                  valid vocabulary value but no shipped spec uses it since rising was deleted.)
-     confirm     post-fetch survival note ('falling' | null) — DESCRIPTIVE. The scalp-confirm/posture
-                 doctrine still lives in surviveMode keyed on mode; this field documents the coupling.
-     falling     the PER-SPEC falling doctrine (P5 — the amended, no-longer-global rule). surviveMode
-                 reads THIS instead of a hardcoded exclusion:
-                   'exclude'     — falling ⇒ dropped (unless --phase-rescue basing). band/churn keep this.
-                   'accept'      — falling is a valid candidate (scalp EXPECTS a falling wide band; Ben's
-                                   2026-07-08 amendment). Not dropped for the regime alone.
-                   'knife-guard' — value: reject a real decay/downtrend knife but ACCEPT a flat/basing
-                                   value-low (handled in the term-structure valueGate, not surviveMode).
+     confirm     'falling' | null — surviveMode REQUIRES a falling row for a spec that sets it (scalp), and
+                 drops that spec under the overnight posture.
+     falling     the per-spec falling doctrine:
+                   'inform'      — band, churn: the label is shown and never drops the row.
+                   'accept'      — scalp, reverse: a faller is the candidate.
+                   'knife-guard' — value: the term-structure valueGate rejects a decay knife, not surviveMode.
+     askAt       'instabuy' (scalp) — the row's patient ask IS the live instabuy (nicheRow); absent = band top.
      gate        'band' (default — the shared liquidity+edge pre-fetch stack) | 'value' (the
                  term-structure valueGate in js/valuescreen.mjs; gateCandidates routes on this).
      admitMinNet the PER-NICHE profitability floor on the DISPLAYED pair. The existing render gate drops a
@@ -258,7 +256,7 @@ export const FLIP_NICHE_LIST = Object.freeze([
   {
     key: 'band', label: 'Band', inAll: true,
     edge:bandEdge, rank: 'velocity', confirm: null,
-    falling: 'exclude', gate: 'band',
+    falling: 'inform', gate: 'band',
     // DP1 dip-posture is INFORM (never drops a row — the validator can't reject anyway). Wired on
     // band + churn (both are resting-bid flip plays, where being past the dip's bottom is an ENTRY-
     // QUALITY note — NOT a bid-misses signal; that claim was falsified 2026-08-08, see the
@@ -274,7 +272,7 @@ export const FLIP_NICHE_LIST = Object.freeze([
   {
     key: 'churn', label: 'Churn', inAll: true,   // the high-volume buy-limit-cycle commodity lane
     edge:churnEdge, rank: 'velocity', confirm: null,
-    falling: 'exclude', gate: 'band',
+    falling: 'inform', gate: 'band',
     admitMinNet: 0,
     validators: [{ key: 'floor', mode: 'gate' }, { key: 'reach', mode: 'inform' }, { key: 'trajectory', mode: 'inform' }, { key: 'dip-posture', mode: 'inform' }, { key: 'limit', mode: 'gate' }],
     // PLAN-OSCILLATION-CYCLE Chunk 6 — a "don't buy near the drift-adjusted weekly high" MAGNITUDE caution
@@ -289,11 +287,9 @@ export const FLIP_NICHE_LIST = Object.freeze([
   {
     key: 'scalp', label: 'Scalp', inAll: false,   // P5 — off-by-default; explicit --mode scalp only (provisional, n≈0)
     edge:scalpEdge, rank: 'velocity', confirm: 'falling',
-    // scalp accepts AND REQUIRES a falling wide band (Step 5, Ben 2026-07-09): falling='accept' stops the
-    // exclusion, and surviveMode's scalp-confirm additionally DROPS a non-falling row ('notFalling') — a
-    // scalp on a non-falling item is just a band flip band already owns. trajectory + floor stay INFORM
-    // (never veto a scalp for being a faller; its stop lives in the path engine / offerVerdict, not a gate).
-    falling: 'accept', gate: 'band',
+    // scalp REQUIRES a falling wide band (surviveMode drops a non-falling row 'notFalling') and exits at the live
+    // instabuy (askAt). trajectory + floor stay INFORM; its stop lives in the path engine / offerVerdict.
+    falling: 'accept', gate: 'band', askAt: 'instabuy',
     admitMinNet: 0,
     validators: [{ key: 'floor', mode: 'inform' }, { key: 'reach', mode: 'inform' }, { key: 'trajectory', mode: 'inform' }, { key: 'limit', mode: 'gate' }],
     // PLAN-OSCILLATION-CYCLE Chunk 6 — sharpen the exit-pricing note on scalp's already-accepted falling
@@ -423,7 +419,7 @@ export function driftInformNote(spec, dae, { entry = null, fmt = String, nearFra
    no-throw + determinism — so P5 registering scalp/value gets conformance-checked for free. */
 const VALID_PATH_KEYS = new Set(Object.values(PATH_KEYS));
 const VALID_RANKS = new Set(['velocity', 'proxy', 'value']);
-const VALID_FALLING = new Set(['exclude', 'accept', 'knife-guard']);   // P5 per-spec falling doctrine
+const VALID_FALLING = new Set(['inform', 'accept', 'knife-guard']);   // P5 per-spec falling doctrine
 const VALID_GATE = new Set(['band', 'value', 'reverse']);  // P5 gate-stack selector (+ RF2 reverse — the owned-item reverse-flip gate, routed to gateReverseFlipCandidates)
 // P6b — the estimator family + price-basis vocabularies. VALID_ESTIMATORS mirrors pipeline/lib/
 // estimators.mjs's ESTIMATOR_FAMILIES (the runtime registry there is the home; this Set exists so a
@@ -466,6 +462,7 @@ export function validateNicheSpec(spec) {
   if (typeof spec.edge !== 'function') errs.push('edge must be a function');
   else if (spec.edge.length < 1) errs.push('edge must take (inputs, thresholds)');
   if (!VALID_RANKS.has(spec.rank)) errs.push(`rank must be one of ${[...VALID_RANKS].join('/')}`);
+  if (spec.askAt != null && spec.askAt !== 'instabuy') errs.push("askAt must be 'instabuy' when set");
   if (!VALID_FALLING.has(spec.falling)) errs.push(`falling must be one of ${[...VALID_FALLING].join('/')}`);
   if (!VALID_GATE.has(spec.gate)) errs.push(`gate must be one of ${[...VALID_GATE].join('/')}`);
   if (!(spec.confirm === null || typeof spec.confirm === 'string')) errs.push('confirm must be a string or null');
@@ -497,6 +494,15 @@ export function validateNicheSpec(spec) {
    `estNet` is estimatePair's net at the rendered Est. buy/Est. sell, never the raw thesis pair the rank is
    built on; the `admitMinNet` entry above governs why. A null floor or a null net both mean "do not drop" —
    absent information is not evidence of a bad trade. `<=` is deliberate: a zero-net trade is work for nothing. */
+/* nicheRow(spec, row) → the computeQuote row the niche prices from. `askAt: 'instabuy'` puts the patient ask at
+   the live instabuy with its net/ROI recomputed, so every consumer of optSell reads the niche's own exit. */
+export function nicheRow(spec, row) {
+  if (!row || !spec || spec.askAt !== 'instabuy' || row.quickSell == null) return row;
+  const optSell = row.quickSell;
+  const optNet = row.optBuy != null ? netMargin(row.optBuy, optSell, row.retradeFee != null ? { bond: true, guide: row.guide ?? null } : null) : null;
+  return { ...row, optSell, optNet, optRoi: optNet != null && row.optBuy ? optNet / row.optBuy * 100 : null };
+}
+
 export function belowAdmitNet(spec, estNet) {
   const floor = spec && spec.admitMinNet;
   return floor != null && estNet != null && estNet <= floor;

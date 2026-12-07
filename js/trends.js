@@ -143,7 +143,7 @@ export function classifyPositionTrend(s6h, R){
   // and m30 momentum signals are independent and stay.
   const rl=regimeLabel(regime);
   const m7=(R&&R.ok)?R.m7:null, m30=(R&&R.ok)?R.m30:null;
-  const falling=(R&&R.ok&&R.state==='down-confirmed') || rl.falling || (m30!=null&&m30<=-15);
+  const falling=(R&&R.ok&&R.state==='down-confirmed') || (m30!=null&&m30<=-15);
   const rising =(R&&R.ok&&R.state==='up') || rl.rising;
   return {falling, rising, regime, m7, m30};
 }
@@ -585,7 +585,7 @@ export async function runTrends(){
     // R2: read the CLASSIFICATION (regimeLabel), not raw driftPct ≤ −5 — same fix as classifyPositionTrend,
     // so a recovering item (healthy-trend, driftPct still negative) isn't told to price-to-clear on the
     // Trends search view. (Fable's follow-up sweep caught this second instance.)
-    const fallingNow = gs.state==='down' || regimeLabel(P.regime).falling;
+    const fallingNow = gs.state==='down';
     const PT=patientTargets(s5m, it, fallingNow);
     // ---- T2: sectioned plan blurb — small labeled blocks, each rendered only when it applies.
     // ⚠ Warnings stays FIRST; then Flip now; then Patient pricing / Price to clear (the header IS

@@ -598,7 +598,7 @@ export async function loadBands(hours = 2, { db } = {}) {
 
    Returns { [id]: [{ ts, mid }] } ascending by ts — the input shape a regime-drift proxy consumes.
    This is a PROXY for picking the fetch pool; the DISPLAYED regime is still the real per-item
-   computeQuote/regimeDrift, and the falling-exclusion + rising-confirm remain post-fetch.
+   computeQuote/regimeDrift, and the falling doctrine + rising-confirm remain post-fetch.
 
    { noFetch }: P3 — assemble the daily mids from ONLY what the archive already holds (raw obs + seed),
    skipping the whole-market /1h backfill. This is the read-only path a surface that must NOT change its

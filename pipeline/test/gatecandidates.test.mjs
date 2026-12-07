@@ -390,41 +390,11 @@ ok('rankAndSlice value: valueReserve ranks the remainder by amplitude, NOT value
   assert.equal(out[0].id, 3, 'the reserve slot goes to the biggest cycle amplitude, not the bigger valueScore');
 });
 
-/* --- held-item exception (2026-07-16): code-enforced version of the /scan skill's "items Ben
-   holds always show" prose rule — was NOT enforced anywhere before this, confirmed by grep. --- */
-ok('surviveMode: a falling row in an EXCLUDE-falling mode is dropped when NOT held (byte-identical default)', () => {
-  const sv = surviveMode('band', { falling: true }, null, { held: false });
-  assert.equal(sv.keep, false);
-  assert.equal(sv.discardReason, 'falling');
-  assert.equal(sv.heldFallingOverride, false);
-});
-
-ok('surviveMode: the SAME falling row is KEPT when held:true, and flags heldFallingOverride', () => {
-  const sv = surviveMode('band', { falling: true }, null, { held: true });
-  assert.equal(sv.keep, true);
-  assert.equal(sv.discardReason, null);
-  assert.equal(sv.heldFallingOverride, true);
-  assert.equal(sv.rescued, false, 'the held override is not the --phase-rescue path — distinct mechanism');
-});
-
-ok('surviveMode: held:true on a NON-falling row is a no-op (nothing to override)', () => {
-  const sv = surviveMode('band', { falling: false }, null, { held: true });
-  assert.equal(sv.keep, true);
-  assert.equal(sv.heldFallingOverride, false);
-});
-
-ok('surviveMode: held:true does NOT bypass scalp\'s notFalling confirm (the exception is falling-exclusion only)', () => {
+ok('surviveMode: the scalp notFalling confirm holds whatever opts carry', () => {
   const sv = surviveMode('scalp', { falling: false }, null, { held: true });
-  assert.equal(sv.keep, false, 'scalp REQUIRES falling — held does not manufacture a falling regime');
+  assert.equal(sv.keep, false, 'scalp REQUIRES falling');
   assert.equal(sv.discardReason, 'notFalling');
-});
-
-ok('surviveMode: held has no effect when the niche already ACCEPTS falling (scalp) — kept either way', () => {
-  const heldSv = surviveMode('scalp', { falling: true }, null, { held: true });
-  const notHeldSv = surviveMode('scalp', { falling: true }, null, { held: false });
-  assert.equal(heldSv.keep, true);
-  assert.equal(notHeldSv.keep, true);
-  assert.equal(heldSv.heldFallingOverride, false, 'no override needed — scalp never excluded this row to begin with');
+  assert.equal(surviveMode('scalp', { falling: true }, null, {}).keep, true);
 });
 
 /* === PLAN-FETCH-POOL-SCALING chunks 2-3: the capital-scaling curve (scaleSlots) ================== */

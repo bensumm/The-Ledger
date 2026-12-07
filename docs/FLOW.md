@@ -74,7 +74,7 @@ fetch liquid universe (/latest + /1h + rolling-24h)
 gateCandidates ──► per flip-niche SPEC (js/flip-niches.mjs: gate·edge·rank·confirm·falling·validators)
       │            band / churn / scalp / value  — declarative, driven by mode lookup (P4c)
       ▼
-two-sided liquidity + --min-gpd attention floor + per-spec falling doctrine   (S1, P5)
+two-sided liquidity + --min-gpd attention floor + per-spec falling doctrine   (S1)
       │
       ▼
 validators (js/validate.mjs: reach · floor · trajectory · limit · dip-posture)  ── gate|inform per spec

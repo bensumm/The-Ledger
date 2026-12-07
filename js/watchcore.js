@@ -9,13 +9,13 @@ import { fmtP } from './money-format.js';   // format.js is DOM-free/shared — 
 // Held-verdict → severity FAMILY for the card's left stripe + pill tint. Semantic colour encodes
 // STATE (green/amber/red); gold stays the accent, never good/bad (the design-system rule).
 //   hold  (green): the HOLD family — HOLD, "HOLD — list high", "HOLD — watch", "HOLD — ask filling"
-//   cut   (red):   CUT, CUT-CANDIDATE, LIST-TO-CLEAR, FALLING (all price-to-clear situations)
+//   cut   (red):   CUT, CUT-CANDIDATE, LIST-TO-CLEAR (all price-to-clear situations)
 //   watch (amber): DIURNAL-WATCH, SHOCK-WATCH, NO-READ, UNDERWATER, NO-QUOTE, "WATCH — fresh entry"
 //                  — caution, not a cut. (The V3 Gate-D softenings land in hold/watch by prefix.)
 export function verdictFamily(verdict){
   const v=String(verdict||'').toUpperCase();
   if(v.startsWith('HOLD')) return 'hold';
-  if(v==='CUT'||v==='CUT-CANDIDATE'||v==='LIST-TO-CLEAR'||v==='FALLING') return 'cut';
+  if(v==='CUT'||v==='CUT-CANDIDATE'||v==='LIST-TO-CLEAR') return 'cut';
   return 'watch';
 }
 

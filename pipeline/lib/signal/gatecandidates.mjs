@@ -18,15 +18,12 @@
  *      thin gp-flow qualifiers get a bounded reserve, then TOP-N slice, and `watchReserved` (shared with
  *      admission.mjs's default path) prepends a BOUNDED slice of watchlist.json items the slice cut.
  *   3. surviveMode(mode, row, phase, opts) — the POST-FETCH doctrine renderMode applies to each
- *      fetched row: falling-exclusion (+ --phase-rescue basing rescue), the scalp falling-confirm, and
- *      overnight-posture filters. Returns {keep, discardReason, rescued}; discardReason maps 1:1 to
- *      renderMode's `disc` counters (falling / notFalling / posture), and `rescued` drives
- *      the disc.rescued counter (which increments on rescue even if a later gate drops the row).
+ *      fetched row: the scalp falling-confirm and the overnight-posture filters. Returns
+ *      {keep, discardReason}; discardReason maps 1:1 to renderMode's `disc` counters (notFalling / posture).
  *   4. expUnits — the shared throughput predicate the above and the watchlist path reuse.
  *
- * FALLING DOCTRINE (P5): PER-SPEC, never a global exclusion — a faller is not necessarily a poor buy
- * ("we cannot judge falling without its history and typical fluctuations"). surviveMode reads
- * `spec.falling`; its header carries the per-value semantics and the held-item bypass.
+ * FALLING DOCTRINE: PER-SPEC, never a global exclusion. surviveMode reads
+ * `spec.falling`; its header carries the per-value semantics.
  *
  * ALL numeric math (the spec edges' tax, overnightStaleRisk, median) is the shared impl (tax lives in
  * flip-niches.mjs's edge functions now, imported from js/money-math.js there), so the numbers stay
@@ -236,7 +233,7 @@ export const expUnitsOvernight = (limit, volDay) =>
 // --- regime proxy off loadDaily's bulk {ts,mid} series: SAME 3d-vs-prior-~2wk shape as quotecore's
 // regimeDrift, but computed from the whole-market archive and NEVER displayed — it only ORDERS the
 // fetch pool so we spend the expensive per-item fetches on likely survivors. The real regime (and the
-// falling-exclusion + rising-confirm) is still the post-fetch computeQuote. ---
+// falling doctrine + rising-confirm) is still the post-fetch computeQuote. ---
 export function proxyDrift(points) {
   if (!points || points.length < 2) return null;
   const tEnd = points[points.length - 1].ts;
@@ -525,57 +522,23 @@ export function watchReserved(cand, admitted, limit = WATCH_RESERVE_DEFAULT) {
 }
 
 // --- post-fetch doctrine: does this fetched+quoted row SURVIVE its niche/posture? ------------------
-// Extracted verbatim from renderMode's inline loop (P1). Returns {keep, discardReason, rescued}:
-//   - keep=false ⇒ discardReason ∈ {'falling','notRising','breakdown','posture'}, mapping 1:1 to
-//     renderMode's `disc` counters. The caller does `disc[discardReason]++`.
-//   - rescued=true ⇒ a faller that --phase-rescue kept because it has decayed to a `basing` shape.
-//     It increments disc.rescued AT THE POINT OF RESCUE (before the rising/posture gates), exactly
-//     as the original did — so rescued is returned on EVERY branch after the rescue, whether the row
-//     is ultimately kept or dropped by a later gate. The caller: `if (rescued) disc.rescued++`.
-// opts: { phaseRescue, posture, thin, series5m } — series5m is THIS item's raw 5m series (for the
-// overnight staleness read), i.e. renderMode's `series5m && series5m.get(id)`.
-// P5 — the falling doctrine is PER-SPEC (the falling amendment: a faller is not necessarily a poor buy —
-// "we cannot judge falling without its history and typical fluctuations"). surviveMode reads
-// spec.falling; there is no hardcoded global exclusion:
-//   'exclude'     — falling ⇒ dropped (unless --phase-rescue basing, OR opts.held — see below). The
-//                   four original niches carry this, pinned by the replay goldens for a NON-held row.
-//                   'knife-guard' (value) also lands here defensively, but value never reaches
-//                   surviveMode — its knife guard is valueGate.
-//   'accept'      — falling is a VALID candidate (scalp EXPECTS a falling wide band); not dropped for
-//                   the regime alone. Its intraday tripwire lives in offerVerdict/the path engine.
-//                   Step 5: scalp goes further — a scalp-mode CONFIRM below REQUIRES falling
-//                   (a non-falling scalp is a band flip → dropped 'notFalling'), so scalp = fallers only.
+// Returns {keep, discardReason}; keep=false ⇒ discardReason ∈ {'notFalling','posture'}, renderMode's `disc` keys.
+// opts: { posture, thin, series5m } — series5m is THIS item's raw 5m series (the overnight staleness read).
+// The falling label never drops a row here (PLAN-REGIME-LABELS RL1); value's knife guard is valueGate's.
 export function surviveMode(mode, row, phase, opts = {}) {
-  const { phaseRescue = false, posture = 'active', thin = false, series5m = null, held = false } = opts;
+  const { posture = 'active', thin = false, series5m = null } = opts;
   const spec = FLIP_NICHES[mode];
-  const fallingDoctrine = spec ? spec.falling : 'exclude';
-  let rescued = false;
-  let heldFallingOverride = false;
-  // HELD-ITEM EXCEPTION — CODE, not /scan skill prose ("items Ben holds ... always show, with
-  // price-to-clear"), so it cannot silently depend on the agent remembering to check.
-  // A held item's regime can flip to 'falling' between one pass and the next with NO
-  // warning otherwise — this is the ONLY bypass the exception covers; posture/notFalling drops below
-  // are untouched (the exception is specifically about the exclude-fallers doctrine, not every gate).
-  if (row.falling && fallingDoctrine !== 'accept' && held) {
-    heldFallingOverride = true;
-  } else if (row.falling && fallingDoctrine !== 'accept') {
-    if (phaseRescue && phase && phase.phase === 'basing') rescued = true;   // decayed off a spike, lows flattened
-    else return { keep: false, discardReason: 'falling', rescued: false, heldFallingOverride: false };  // screen rule: never surface fallers
-  }
-  // Post-fetch CONFIRM — SPEC-DRIVEN (P4c → N2): read `spec.confirm`, never a `mode === …` branch.
-  // A spec that declares `confirm: 'falling'` (scalp) positively REQUIRES a falling regime:
-  // spec.falling='accept' stops the exclusion above from dropping the faller, and this confirm ALSO drops a
-  // NON-falling row ('notFalling') — a scalp on a non-falling item is just a band flip band already owns.
-  // Its ROI-bind (a fresh wide band clearing −ROI once tax is paid) is caught by renderMode's Step-2 net>0
-  // surface gate, so it isn't re-checked here.
-  if (spec && spec.confirm === 'falling' && !row.falling) return { keep: false, discardReason: 'notFalling', rescued, heldFallingOverride };
+  const drop = discardReason => ({ keep: false, discardReason });
+  // SPEC-DRIVEN confirm: `confirm: 'falling'` (scalp) REQUIRES a falling regime — a non-falling scalp is a band flip.
+  const fallersOnly = !!spec && spec.confirm === 'falling';
+  if (fallersOnly && !row.falling) return drop('notFalling');
   if (posture === 'overnight') {
-    // overnight posture: only a confident, patient, non-thin edge that won't be stale by morning.
-    if (thin) return { keep: false, discardReason: 'posture', rescued, heldFallingOverride };                                      // no thin fast-lane
-    if (!(row.regimeLabel === 'flat' || row.rising)) return { keep: false, discardReason: 'posture', rescued, heldFallingOverride }; // confident flat/rising only (drops unknown)
-    if (!row.reliable) return { keep: false, discardReason: 'posture', rescued, heldFallingOverride };                              // needs a trustworthy band
-    if (row.mom === 'breakdown') return { keep: false, discardReason: 'posture', rescued, heldFallingOverride };                    // no active pullback overnight
-    if (overnightStaleRisk(series5m, row.optBuy)) return { keep: false, discardReason: 'posture', rescued, heldFallingOverride };   // stale/underwater by morning
+    if (fallersOnly) return drop('posture');                                  // a fallers-only niche rests no overnight bid
+    if (thin) return drop('posture');                                         // no thin fast-lane
+    if (!(row.regimeLabel === 'flat' || row.rising || row.falling)) return drop('posture');   // needs a readable regime
+    if (!row.reliable) return drop('posture');                                // needs a trustworthy band
+    if (row.mom === 'breakdown') return drop('posture');                      // no active pullback overnight
+    if (overnightStaleRisk(series5m, row.optBuy)) return drop('posture');     // stale/underwater by morning
   }
-  return { keep: true, discardReason: null, rescued, heldFallingOverride };
+  return { keep: true, discardReason: null };
 }

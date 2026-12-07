@@ -55,8 +55,8 @@ ok('every heldAlert branch reachable without a 5m series ends with ONE cause tok
     [held(row({ mom: 'breakdown', quickSell: 1_150 }), { gate: { escalate: true, reason: 'clear' } }), '2h-break'],
     [held(row({ reliable: false, reliableReason: 'stale' })), 'no-read'],
     [held(row({})), 'underwater'],
-    [held(row({ quickSell: 1_150, falling: true, regime: { classification: 'falling', driftPct: -5 } })), 'falling'],
   ];
+  assert.equal(heldAlert(held(row({ quickSell: 1_150, falling: true, regime: { classification: 'cooling', driftPct: -5 } }))), null, 'a falling label alone raises no headline');
   for (const [it, want] of cases) {
     const a = heldAlert(it);
     assert.ok(a, `alert expected for ${want}`);

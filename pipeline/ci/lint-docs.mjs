@@ -141,13 +141,12 @@ export const DENYLIST = [
   },
   {
     id: 'falling-excluded-unqualified',
-    // The UNQUALIFIED global-exclusion framing, superseded by the per-strategy falling doctrine
-    // (Ben 2026-07-08, P5): band/churn exclude, scalp accepts+requires, value knife-guards.
+    // The global-exclusion framing: band/churn show fallers labelled, scalp requires them, value knife-guards.
     pattern: /Falling items are excluded/i,
     files: ['CLAUDE.md', 'README.md', 'index.html',
             '.claude/skills/scan/SKILL.md', '.claude/skills/positions/SKILL.md',
             '.claude/skills/overnight/SKILL.md', '.claude/skills/morning/SKILL.md'],
-    reason: 'falling-exclusion is PER-STRATEGY now (P5), not global — an unqualified "excluded" is stale',
+    reason: 'no niche excludes on the falling label (RL2) — "excluded" is stale',
   },
   // The --mode {spread,rising} bans are scoped to the ROUTING/operating docs + the deployed page —
   // NOT the skills. The scan skill's ONE mention ("`--mode spread` / `--mode rising` now error

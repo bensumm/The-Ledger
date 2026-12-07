@@ -18,7 +18,7 @@
 //
 // COMPOSITION (each driver is a robust structural signal, already computed for the quote):
 //   Seasonal    — diurnalRead: a quiet-hour trough that dipped-and-recovered yesterday → recover.
-//   Trend/phase — regimeLabel (rising/flat → recover · falling → drop) + phase (basing → recover ·
+//   Trend/phase — regimeLabel (rising/flat → recover · falling → no vote) + phase (basing → recover ·
 //                 decay → drop · spike → warning, caps confidence).
 //   Persistence — underwaterHours.coveredLiquidPeak (underwater THROUGH a liquid window → the
 //                 seasonal excuse is spent → drop) + position vs V2 structural support (at/above →
@@ -51,7 +51,6 @@ export function recoveryRead({ diurnal, regime, phase, underwater, price = null,
 
   // --- Trend: regime direction ---------------------------------------------------------------
   if (regime && regime.rising)      { recover++; drivers.push('rising regime'); }
-  else if (regime && regime.falling){ drop++;    drivers.push('falling regime'); }
   else if (regime && regime.label === 'flat') { recover++; drivers.push('flat regime'); }
 
   // --- Trend: phase shape --------------------------------------------------------------------
@@ -98,7 +97,7 @@ export function verdictPolarity(verdict) {
   if (verdict == null) return 'neutral';
   const v = String(verdict).toUpperCase();
   if (v.includes('CUT') || v.includes('CLEAR') || v.includes('CANCEL')
-    || v === 'FALLING' || v === 'UNDERWATER' || v === 'SKIP') return 'cut';
+    || v === 'UNDERWATER' || v === 'SKIP') return 'cut';
   if (v.includes('HOLD') || v.includes('WATCH') || v.includes('BID-OK')
     || v.includes('BID-BEHIND') || v.includes('DIURNAL') || v.includes('SHOCK')) return 'hold';
   return 'neutral';

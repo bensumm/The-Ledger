@@ -246,11 +246,10 @@ export function rotateLedger(now = Date.now(), { ledger = LEDGER, archiveDir = A
 // (active last = newest). Rotation splits the O1 dataset across files, so any reader that needs the
 // FULL history (join-outcomes.mjs's F1 calibration join) MUST read through here, not the active file
 // alone — reading LEDGER directly would silently halve the calibration set after the first rotation.
-// Falling-excluded rows (admitSkip 'falling') are left out unless asked for: they were never suggestions, and every
-// existing reader counted the ledger as such. falling-exclusion-study.mjs reads the files directly. Verify rows
+// Legacy falling-excluded rows (admitSkip 'falling') are always left out: they were never suggestions. Verify rows
 // (header, VERIFY ROWS) are left out the same way; SCP2's scorer asks for them.
 const FALLING_SKIP = '"admitSkip":"falling"', VERIFY_ROW = '"script":"verify"';
-export function readSuggestionLines({ ledger = LEDGER, archiveDir = ARCHIVE_DIR, includeFallingSkips = false, includeVerify = false } = {}) {
+export function readSuggestionLines({ ledger = LEDGER, archiveDir = ARCHIVE_DIR, includeVerify = false } = {}) {
   const files = [];
   if (fs.existsSync(archiveDir)) {
     for (const f of fs.readdirSync(archiveDir)) {
@@ -263,7 +262,7 @@ export function readSuggestionLines({ ledger = LEDGER, archiveDir = ARCHIVE_DIR,
   for (const file of files) {
     if (!fs.existsSync(file)) continue;
     for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/))
-      if (line.trim() && (includeFallingSkips || !line.includes(FALLING_SKIP)) && (includeVerify || !line.includes(VERIFY_ROW))) out.push(line);
+      if (line.trim() && !line.includes(FALLING_SKIP) && (includeVerify || !line.includes(VERIFY_ROW))) out.push(line);
   }
   return out;
 }
@@ -553,7 +552,7 @@ export function suggestionEntry(row, { itemId, cls, verdict, volSrc, posture, dw
   // P6c — which floor the EMPTY-RESULT SUB-FLOOR FALLBACK relaxed, so readers can segment or exclude
   // sub-floor rows instead of mistaking them for qualified suggestions. Pinned by subfloor.test.mjs.
   if (subFloor != null)      e.subFloor = subFloor;
-  if (admitSkip != null)     e.admitSkip = admitSkip;   // 'below-shown-net' (admitMinNet) or 'falling' (falling exclusion): logged, never surfaced
+  if (admitSkip != null)     e.admitSkip = admitSkip;   // 'below-shown-net' (admitMinNet): logged, never surfaced
   // R7 (PLAN-SIGNAL-RECENCY) — which grade CEILING bound the printed letter: legibility plus retro
   // segmentation of which cap most often clamps a would-be-higher letter.
   if (cappedBy != null)      e.cappedBy = cappedBy;

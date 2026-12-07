@@ -1,6 +1,6 @@
 ---
 name: overnight
-version: 1.36
+version: 1.37
 description: Two-phase end-of-day setup — resolve current positions, pause for Ben's free capital, then scan and size overnight bids with an accumulation-and-capital table. Triggers — "set up for overnight", "what should I leave running overnight", "overnight offers", "going to bed", "overnight".
 ---
 
@@ -88,7 +88,7 @@ propagate automatically; restate nothing from them. Skills never bump `APP_VERSI
    (band · churn) while the direct branch screened band ALONE — and, because it also passes `--publish`,
    wrote a band-only `screen.json` to the deployed app's Scan tab every night, so the flag is now explicit.
    For band/churn the posture does the
-   structural filtering for you: it keeps only flat/rising regimes with a confident (reliable)
+   structural filtering for you: it keeps every readable regime (fallers too) with a reliable
    band, drops the thin gp-flow fast-lane and any 2h breakdown, ranks by net edge over velocity,
    and EXCLUDES items whose yesterday-overnight window printed materially below the current
    optimistic bid (`overnightStaleRisk` — the built-in stale/underwater-by-morning test). The

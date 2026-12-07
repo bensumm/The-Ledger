@@ -372,7 +372,7 @@ export function pathPersistence(prior, {
 //
 // SEVERITY RANK drives the asymmetry: only an ESCALATION (a scarier candidate than the incumbent)
 // must arm-then-confirm; a calmer-or-EQUAL candidate is adopted IMMEDIATELY — de-escalation never
-// lingers on a scary label. HOLD / UNDERWATER / FALLING all rank 0, so the mv-null token set
+// lingers on a scary label. HOLD / UNDERWATER both rank 0, so the mv-null token set
 // renders exactly as today (the HOLD↔UNDERWATER flip is F2's PARKED dead-band, deliberately not
 // fixed here — clean chunk separation).
 //
@@ -391,7 +391,7 @@ export function pathPersistence(prior, {
 export const VERDICT_PERSIST_MS = ALERT_PERSIST_MS;
 
 // Severity rank of a display token. CUT (any CUT-headlined verdict) = 3; the escalated-but-softer CUT-CANDIDATE / LIST-TO-CLEAR = 2; everything else
-// (HOLD / UNDERWATER / FALLING / NO-READ / DIURNAL-WATCH / SHOCK-WATCH / the HOLD—… family) = 0,
+// (HOLD / UNDERWATER / NO-READ / DIURNAL-WATCH / SHOCK-WATCH / the HOLD—… family) = 0,
 // so those adopt immediately and today's rendering is unchanged for them.
 export function verdictSeverity(token) {
   if (token === 'CUT') return 3;

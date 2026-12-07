@@ -56,13 +56,9 @@ test('watchlistNote: a one-sided book is uncrossable, and outranks every other r
   // so only the ordering keeps this row honest.
   assert.match(watchlistNote({}, v24(500_000, 0), null, 1, 100, GATES), /one-sided book/);
   assert.match(watchlistNote({}, v24(0, 500_000), null, 1, 100, GATES), /one-sided book/);
-  // The ordering case: a row that is BOTH falling and one-sided must report the BOOK. An uncrossable
-  // book is a fact about whether the row can trade at all; "price to clear" is advice that presumes
-  // it can. (A falling-only row and a one-sided-only row both pass under either order, so neither
-  // alone tests this — verified by mutation: swapping the two checks leaves them green.)
+  // MUTANT: restore the falling note — red. The label is in the Regime cell; it is no reason a gate would hide the row.
   assert.match(watchlistNote({ falling: true }, v24(500_000, 0), null, 1, 100, GATES), /one-sided book/);
-  // falling is still checked before any volume test
-  assert.match(watchlistNote({ falling: true }, v24(500_000, 500_000), null, 1, 100, GATES), /falling/);
+  assert.doesNotMatch(watchlistNote({ falling: true }, v24(500_000, 500_000), null, 1, 100, GATES), /falling/);
 });
 
 test('watchlistNote: thin splits on gp-flow, not on volume alone', () => {

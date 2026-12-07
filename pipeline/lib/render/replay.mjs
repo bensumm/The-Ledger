@@ -26,7 +26,7 @@
  *
  * NICHE SET (Steps 3+4, Ben 2026-07-09): runReplay's default modes are now band + churn — the `spread`
  * and `rising` specs are DELETED (js/flip-niches.mjs). The falling doctrine is PER-SPEC (P5): band/churn
- * exclude fallers; the scalp scenario accepts AND requires them (spec.falling=accept + the scalp confirm);
+ * show fallers labelled; the scalp scenario accepts AND requires them (spec.falling=accept + the scalp confirm);
  * value has its own term-structure gate. Each doctrine diff IS recorded by regenerating the golden.
  * No live data (CLAUDE.md rule 4).
  */
@@ -109,21 +109,19 @@ export const ARCHETYPES = [
   },
   {
     id: 2004, name: 'Decay knife', behavior: 'decay-knife',
-    // liquid with a real band edge (PASSES the pre-fetch gate) but a falling regime → the classic
-    // knife caught POST-fetch by the falling-exclusion, before any edge is offered.
+    // liquid with a real band edge and a falling regime: shown in band/churn, required by scalp.
     recentMid: 40_000, priorMid: 45_000, band: [39_000, 41_000], active5m: 15, tradedWin: 20, sawLow: true, sawHigh: true,
-    // PLAN-VOL24: scaled to corrected volume — limitVol 95k clears FLOOR + CHURN_MIN_VOL (so it's gated in both, then dropped FALLING).
+    // PLAN-VOL24: scaled to corrected volume — limitVol 95k clears FLOOR + CHURN_MIN_VOL (so it's gated in both).
     v24: [39_000, 41_000, 110_000, 95_000], limit: 1_000, guide: 41_000,
-    expect: 'gated in band/churn, dropped FALLING there (falling check precedes all others); KEPT in scalp (falling is the thesis)',
+    expect: 'gated and KEPT in band/churn (the falling label informs, never drops); KEPT in scalp (falling is the thesis)',
   },
   {
     id: 2005, name: 'Falling wide band', behavior: 'falling wide-band',
-    // an even wider, fatter-looking band edge — but STILL falling. Pins that band width never rescues a
-    // faller (the edge is a trap): dropped falling despite the tempting spread.
+    // a wider band edge, still falling: kept everywhere.
     recentMid: 200_000, priorMid: 235_000, band: [188_000, 214_000], active5m: 12, tradedWin: 18, sawLow: true, sawHigh: true,
-    // PLAN-VOL24: scaled to corrected volume — limitVol 78k clears FLOOR + CHURN_MIN_VOL (gated in both, dropped FALLING).
+    // PLAN-VOL24: scaled to corrected volume — limitVol 78k clears FLOOR + CHURN_MIN_VOL (gated in both).
     v24: [190_000, 210_000, 90_000, 78_000], limit: 400, guide: 205_000,
-    expect: 'gated with a fat edge in band/churn, dropped FALLING there (width is not a rescue); KEPT in scalp',
+    expect: 'gated with a fat edge and KEPT in band/churn; KEPT in scalp',
   },
 ];
 
@@ -171,15 +169,14 @@ function snapshotDaily(snap) {
 /* runReplay(snapshot, opts) → the funnel result for each requested niche. This is the WHOLE P1 funnel:
    gateCandidates (pre-fetch gate) → rankAndSlice (fetch-pool order) → computeQuote (the row) + phase →
    surviveMode (post-fetch doctrine). Returns, per niche, the exact stage outputs the golden pins:
-     { gated:[{id,thin}], ranked:[id], survivors:[{id,keep,discardReason,rescued}], kept:[id], dropped:{id:reason} }
-   opts: { modes, thresholds, thinReserve, top, phaseRescue, posture } — all default to screen's defaults. */
+     { gated:[{id,thin}], ranked:[id], survivors:[{id,keep,discardReason}], kept:[id], dropped:{id:reason} }
+   opts: { modes, thresholds, thinReserve, top, posture } — all default to screen's defaults. */
 // @test-only: replay golden-fixture harness, driven by replay.test.mjs (no production entrypoint runs replay).
 export function runReplay(snap, {
   modes = ['band', 'churn'],   // Steps 3+4 (Ben 2026-07-09): spread + rising specs DELETED
   thresholds = DEFAULT_THRESHOLDS,
   thinReserve = THIN_RESERVE_DEFAULT,
   top = TOP_DEFAULT,
-  phaseRescue = false,
   posture = 'active',
 } = {}) {
   const ctx = snapshotCtx(snap);
@@ -197,8 +194,8 @@ export function runReplay(snap, {
         guide: it.guide, limit: it.limit, now: (snap.anchorTs ?? ANCHOR_TS) * 1000,
       });
       const ph = phase(it.ts6h);
-      const sv = surviveMode(mode, row, ph, { phaseRescue, posture, thin: s.thin, series5m: it.ts5m });
-      survivors.push({ id: s.id, keep: sv.keep, discardReason: sv.discardReason, rescued: sv.rescued });
+      const sv = surviveMode(mode, row, ph, { posture, thin: s.thin, series5m: it.ts5m });
+      survivors.push({ id: s.id, keep: sv.keep, discardReason: sv.discardReason });
       if (sv.keep) kept.push(s.id); else dropped[s.id] = sv.discardReason;
     }
     out[mode] = {

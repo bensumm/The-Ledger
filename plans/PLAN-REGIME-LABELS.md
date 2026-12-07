@@ -1,6 +1,7 @@
 # PLAN-REGIME-LABELS — do the regime labels predict what the tool uses them to decide?
 
-Status: **OPEN 2026-12-06.** RL1 ran the same day as an open measurement (Ben: "I want an answer now … we should be
+Status: **OPEN 2026-12-06; RL2's falling part SHIPPED 2026-12-06, rising untouched, RL3
+pending.** RL1 ran the same day as an open measurement (Ben: "I want an answer now … we should be
 calculating the threshold and then deciding if it's good enough"): not frozen, no pass/fail line. Chunk prefix `RL`.
 
 ## Decision it changes
@@ -30,8 +31,8 @@ inform-only (RL2); the label stays as a description. A label that predicts keeps
   - The WPC label study (`pipeline/experiments/wpc-label-study.mjs`): on era 1, at the 1h grain, the falling label
     moved the 4-day mid-to-mid return by nothing measurable. It produced the `◇ measured cell` line and the
     positions rule "falling is not a veto". It did not score a trade, the 6h gate grain, or era 2.
-  - `falling-exclusion-study.mjs`: inconclusive before 2026-09-30 and underpowered after; its provisional entry
-    `falling-skip-log` decides by 2027-01-25.
+  - `falling-exclusion-study.mjs`: inconclusive before 2026-09-30 and underpowered after; deleted in RL2 with its
+    provisional entry `falling-skip-log`.
   - BT8 (PLAN-BIG-TICKET, unrun): `falling` on retraced-to-base days against quiet base days, with two strata.
   - BT6: hold against cut is about zero on lots of 10m and over, era 1. `momVerdict` stays out of scope.
   - TP1 and the two post-hoc reads of 2026-12-06 (`coffer-reports/2026-12-06-tp1/`): the slope loses to "same as
@@ -54,8 +55,7 @@ inform-only (RL2); the label stays as a description. A label that predicts keeps
 - R-RL-6: **no threshold.** The run reports each size with its interval; Ben judges whether it is large enough.
 - R-RL-7: **descriptive, never deciding:** the six-way label, `crash-risk` alone, the `oscillating` qualifier, the
   label at the 1h grain and how often it disagrees with 6h, era 1.
-- R-RL-8: **no overlap with open registrations.** RL1 prints no retraced-to-base stratum (BT8 keeps it) and leaves
-  `falling-skip-log` to its own pass test. Open question for Ben: let RL1 settle that entry instead.
+- R-RL-8: **no overlap with open registrations.** RL1 prints no retraced-to-base stratum (BT8 keeps it) (`falling-skip-log` was deleted in RL2).
 - R-RL-9: **the cyclical question waits** (Ben, 2026-12-06: "only after we do the initial regime label test"). RL3
   is registered as a question, not designed.
 
@@ -89,7 +89,8 @@ adds no production code. RL2 edits the gates in their own homes; no new module.
   held one or two days). Era 2 deflation was large (the big-ticket index fell about 18%), so raw big-ticket holds
   peak near three days at the 14- and 28-day lows and lose past a week; era 1's best hold was longer (7 to 10
   days), so the best duration is not stable. Mid and churn levels mostly measure the spread, not the hold.
-- **RL2 act on the result (awaiting Ben's call on the sizes above).**
+- **RL2 act on the result. Falling part SHIPPED 2026-12-06** (Ben: "I agree we should stop gating on falling";
+  CHANGELOG same date). **Rising: awaiting Ben's call.** The rules it was built to:
   - `entry falling` NULL or REVERSED in a class: band and churn stop dropping falling rows in that class (the row
     shows, labelled), CANCEL-BID on the label alone goes, the `optSell` cap goes. SUPPORTED: unchanged.
   - `hold falling` NULL or REVERSED: the SELL / CUT wording and the CUT-FALLING push stop reading the label; the

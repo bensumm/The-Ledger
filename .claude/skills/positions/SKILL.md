@@ -1,6 +1,6 @@
 ---
 name: positions
-version: 2.5
+version: 2.6
 description: Review Ben's held GE positions against the live market and produce a prioritized cut/list/hold action plan. Triggers — "how are my positions", "check the market against what I hold", "am I underwater", "should I cut/hold anything", "review my holds", "positions".
 ---
 
@@ -85,9 +85,9 @@ one line, `overriding: <script's> → <yours> — <rule>`, then how the plan pla
 - **Filling ask.** `HOLD — ask filling` prints when the lot's own ask is transacting above the
   clear price (`js/quotecore.js`). Apply the same to a shallow `UNDERWATER`: an ask showing
   `listed n/m` progress above the clear beats repricing down.
-- **Falling label is not a veto.** _(judgment: measured, TF2)_ On `crash-risk` or `cooling`, when
-  the regime line ends `→ measured cell:`, read the `◇` line under it and any declared plan before
-  recommending a cut off the label alone. `mild-cooldown` keeps its full ceiling-slope caution.
+- **The falling label alone is no cut.** _(judgment: measured, RL1)_ `crash-risk` or `cooling` alone
+  is no reason to cut or sell; it only withholds SHOCK-WATCH on a break. Act on a confirmed break, the
+  tripwire or the plan. `mild-cooldown` keeps its full ceiling-slope caution.
 - **Read the `⇅ floor/ceiling` line against the verdict.** _(judgment: heuristic, never gates)_
   At the FLOOR and oscillating: price to the swing, do not cut. At the CEILING and cooling: clear.
   Near the ceiling: do not add.
@@ -126,7 +126,7 @@ one line, `overriding: <script's> → <yours> — <rule>`, then how the plan pla
 - **`⚠ declared exit X looks STALE`.** _(judgment: inform-only flag)_ Judge whether the premise
   holds. If the peak has moved, re-declare with the new `--exit`.
 - **Cadence follows the thesis.** _(judgment: cadence)_ A declared multi-hour hold wants a check
-  near its exit window and two or three passes a day. The tight loop is for falling and thin
+  near its exit window and two or three passes a day. The tight loop is for a live breakdown and thin
   big-ticket lots.
 
 ## 4. Price the exit and render the plan

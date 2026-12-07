@@ -1,6 +1,6 @@
 ---
 name: scan
-version: 4.15
+version: 4.16
 description: Screen the GE market for flip opportunities and apply Ben's judgment layer over the rated output. Triggers — "find me flips", "any opportunities", "what should I buy", "screen the market", "anything in <flip-niche>", "scan".
 ---
 
@@ -41,7 +41,7 @@ node pipeline/commands/screen-flip-niches.mjs --digest --mode all [--capital <gp
   `--max-price` overrides the derived cap; big tickets need no flag. `--posture overnight` comes from `/overnight`.
 - Not on a common pass: `--verbose` (one lane's table, only when Ben asks for that lane), `--full`
   (debugging render), `--no-publish` (throwaway read that must not touch `screen.json`), and the
-  trial or rollback flags `--phase-rescue`, `--admission legacy`, `--vol-source legacy`, `--raw`.
+  trial or rollback flags `--admission legacy`, `--vol-source legacy`, `--raw`.
 - Rows under the 250k gp/day attention floor are already dropped. `--min-gpd` only when Ben wants
   another bar.
 
@@ -251,8 +251,8 @@ the fresh trio at your prices; `@churn` judges a churn lap with the churn fold. 
 
 ### D. Fast rules for falling, froth and catalysts
 
-- **Falling is per-strategy.** _(judgment: Ben 2026-07-08; spec in `js/flip-niches.mjs`)_ A faller is
-  not automatically a bad buy, and band/churn hiding it is a lane rule, not a verdict.
+- **Falling is a label.** _(judgment: measured, RL1; spec in `js/flip-niches.mjs`)_ It predicted no
+  worse entry than flat: judge a labelled band or churn row on its own numbers.
 - **`decay`, `▽ floor breaking`, or daily highs stepping down is a prompt, not a refusal.** _(judgment: Ben 2026-09-08; tool `pipeline/commands/read-trajectory.mjs`)_
   Buy the floor, and quote the ceiling slope against the planned hold: a ceiling falling faster than
   the margin over that hold is the reason to pass.
@@ -303,10 +303,8 @@ the fresh trio at your prices; `@churn` judges a churn lap with the churn fold. 
 ## 3. Hard rules
 
 - **Falling handling by lane.** _(code-pointer: `spec.falling` in `js/flip-niches.mjs`)_ Band and churn
-  leave fallers out silently: never re-add or mention one, except an item Ben holds or asks about,
-  which always shows with a price-to-clear. Scalp requires a faller. A faller on the scalp or value
-  board was surfaced on purpose. A falling WATCHLIST item is not exempt: it appears only in the
-  Watchlist section.
+  show fallers labelled: never drop or downgrade one for the label alone. Scalp requires a faller.
+  A faller on the value board passed the knife guard.
 - **Watchlist section: always report, honestly.** _(judgment: relay discipline; list is `watchlist.json`)_
   Each row's Note says what a gate would have hidden. Never drop a row, never hype one past its read.
 - **Tables as printed.** _(judgment: app-code canon)_ When a lane table is pasted because Ben asked,

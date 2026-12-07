@@ -521,8 +521,7 @@ ok('computeQuote BOND: net reflects the 10%-guide fee + tax exemption; non-bond 
 //     - `mom` is derived from the PRE-clamp live-vs-band comparison: instasell below the 2h floor →
 //       'breakdown'; instabuy above the 2h top → 'breakup'; in-band → 'clean' (survives even when
 //       the display clamp annihilates the opt price).
-//     - A falling regime caps optSell at the live instabuy — never price a sell above a dropping
-//       market (the 0.20.0 price-to-clear rule).
+//     - A falling regime does NOT cap optSell (RL2).
 //     - regimeLabel flips at ±5% drift (falling ≤ −5, rising ≥ +5, else flat; unknown when !ok).
 //     - momCell renders a strong (double) arrow at/above MOM_STRONG_PCT past the band edge, a single
 //       arrow below it; clean → a muted en-dash.
@@ -573,8 +572,9 @@ ok('mom: pre-clamp live-vs-band → breakdown / breakup / clean (survives the cl
   assert.equal(cl.momPct, 0);
 });
 
-// --- TD3.1c. falling regime caps optSell at the live instabuy (0.20.0 price-to-clear)
-ok('falling regime caps optSell at the live instabuy (never price above a dropping market)', () => {
+// --- TD3.1c. the falling label does not move the patient sell (RL2)
+ok('a falling regime leaves optSell at the 2h top, the same as a flat one', () => {
+  // MUTANT: restore `if(falling && quickSell!=null) optSell=quickSell` — red.
   const latest = { low: 1000, high: 1010, lowTime: FRESH, highTime: FRESH };
   const flat = bandRow(latest, 990, 1050);                                  // ts6h empty → not falling
   assert.equal(flat.falling, false);
@@ -582,7 +582,7 @@ ok('falling regime caps optSell at the live instabuy (never price above a droppi
   const falling = bandRow(latest, 990, 1050, { ts6h: mk6h(900, 1000) });    // recent 900 vs prior 1000 = −10%
   assert.equal(falling.regimeLabel, 'falling');
   assert.equal(falling.falling, true);
-  assert.equal(falling.optSell, 1010, 'falling caps optSell at the live instabuy, not the 2h top');
+  assert.equal(falling.optSell, flat.optSell, 'the label is a description, not a price');
 });
 
 // --- TD3.1d. regimeLabel flips at ±5%

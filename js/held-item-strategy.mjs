@@ -63,7 +63,6 @@ export const PATH_BASE_VIABILITY     = 0.30;  // neutral prior before any eviden
 export const NO_DATA_VIABILITY       = 0.10;  // a path with NO applicable evidence → low, not zero (no-data note)
 export const UNRELIABLE_VIABILITY    = 0.05;  // ctx.reliable===false → no path is actionable off this read
 // hold-family (value-hold / hold-recovery) adjustments
-export const FALLING_HOLD_PENALTY    = 0.35;  // a falling regime erodes the premise of holding
 export const DECAY_HOLD_PENALTY      = 0.25;  // a decay phase (lows still stepping down) compounds it
 export const RISING_HOLD_BONUS       = 0.30;  // a confirmed uptrend rewards patience
 export const BASING_RECOVERY_BONUS   = 0.25;  // a basing phase (lows flattened) supports a recovery hold
@@ -71,13 +70,10 @@ export const ABOVE_FLOOR_VALUE_BONUS = 0.30;  // live above a durable multi-week
 export const BELOW_FLOOR_VALUE_PENALTY = 0.40; // live below the floor guts the value thesis
 // exit-family (be-escape / list-to-clear / cut) adjustments
 export const UNDERWATER_ESCAPE_BONUS = 0.15;  // underwater lot → escaping at cost becomes attractive
-export const FALLING_EXIT_BONUS      = 0.20;  // a falling regime rewards clearing/cutting
 export const DECAY_EXIT_BONUS        = 0.12;  // a decay phase (still bleeding) rewards it further
 export const BREAKDOWN_EXIT_BONUS    = 0.12;  // a live 2h breakdown adds urgency to an exit
-export const BE_UNREACHABLE_PENALTY  = 0.25;  // underwater AND falling → the band may never print BE
 // scalp adjustments
 export const SCALP_WIDE_BAND_BONUS   = 0.30;  // a fresh intraday band wide enough to clear tax+margin
-export const SCALP_FALLING_PENALTY   = 0.20;  // scalping a faller is the adverse-selection knife (P5)
 export const SCALP_MIN_BAND_PCT      = 0.03;  // band width ≥ this fraction ⇒ "wide enough" (placeholder)
 // P5 scalp path SEMANTICS (the "unsold scalp lap → cut, never hold-recovery" rule): a lot ENTERED
 // under scalp is flip-only/no-hold by construction — a lap that failed to sell is a cut, not a
@@ -154,7 +150,7 @@ function scorePath(key, ctx) {
     return { viability: UNRELIABLE_VIABILITY, evidence: [{ signal: 'unreliable', delta: 0, note: 'quote not reliable — no path is actionable off this read' }] };
   }
   const regime = ctx.regime, phase = ctx.phase;
-  const falling = regime === 'falling', rising = regime === 'rising';
+  const rising = regime === 'rising';   // the falling label moves no weight (PLAN-REGIME-LABELS RL1)
   const decay = phase === 'decay', basing = phase === 'basing';
   const underwater = ctx.underwater === true;
   const breakdown = ctx.mom === 'breakdown';
@@ -167,16 +163,14 @@ function scorePath(key, ctx) {
       if (ctx.aboveFloor === true)       add(+ABOVE_FLOOR_VALUE_BONUS, 'above-floor', 'live above the durable multi-week floor');
       else if (ctx.aboveFloor === false) add(-BELOW_FLOOR_VALUE_PENALTY, 'below-floor', 'live below the multi-week floor — value thesis gutted');
       else                                nodata('no multi-week floor read — value thesis unproven (P3 term structure)');
-      if (falling) add(-FALLING_HOLD_PENALTY, 'falling', 'falling regime erodes the floor the value thesis rests on');
-      else if (rising) add(+RISING_HOLD_BONUS, 'rising', 'confirmed uptrend rewards holding');
+      if (rising) add(+RISING_HOLD_BONUS, 'rising', 'confirmed uptrend rewards holding');
       if (decay) add(-DECAY_HOLD_PENALTY, 'decay', 'decay phase — the floor is still stepping down');
       if (scalpEntry) add(-SCALP_NO_HOLD_PENALTY, 'scalp-no-hold', 'entered as a scalp (flip-only) — an unsold lap is a cut, not a value hold');
       if (!haveRegime) nodata('no regime read');
       break;
     }
     case PATH_KEYS.HOLD_RECOVERY: {
-      if (falling) add(-FALLING_HOLD_PENALTY, 'falling', 'falling regime — a recovery hold is fighting the trend');
-      else if (rising) add(+RISING_HOLD_BONUS, 'rising', 'uptrend supports a recovery hold');
+      if (rising) add(+RISING_HOLD_BONUS, 'rising', 'uptrend supports a recovery hold');
       if (decay) add(-DECAY_HOLD_PENALTY, 'decay', 'decay phase — lows still stepping down, not recovering');
       else if (basing) add(+BASING_RECOVERY_BONUS, 'basing', 'basing phase — lows flattened, a recovery is plausible');
       if (scalpEntry) add(-SCALP_NO_HOLD_PENALTY, 'scalp-no-hold', 'entered as a scalp (flip-only) — an unsold lap migrates to cut, never a recovery hold');
@@ -187,22 +181,19 @@ function scorePath(key, ctx) {
     case PATH_KEYS.BE_ESCAPE: {
       if (underwater) add(+UNDERWATER_ESCAPE_BONUS, 'underwater', 'underwater — exiting at cost is a real objective');
       else nodata('not underwater — nothing to escape');
-      if (underwater && falling) add(-BE_UNREACHABLE_PENALTY, 'be-unreachable', 'falling while underwater — the band may never print break-even');
       break;
     }
     case PATH_KEYS.LIST_TO_CLEAR: {
-      if (falling) add(+FALLING_EXIT_BONUS, 'falling', 'falling regime rewards clearing at market');
       if (decay) add(+DECAY_EXIT_BONUS, 'decay', 'decay phase — bank it before it bleeds further');
       if (breakdown) add(+BREAKDOWN_EXIT_BONUS, 'breakdown', 'live 2h breakdown adds urgency to clear');
       if (!haveRegime && !havePhase) nodata('no regime/phase read — clear-at-market stays a neutral fallback');
       break;
     }
     case PATH_KEYS.CUT: {
-      if (falling) add(+FALLING_EXIT_BONUS, 'falling', 'falling regime — cut to stop the decline');
       if (decay) add(+DECAY_EXIT_BONUS, 'decay', 'decay phase — the knife is still falling');
       if (breakdown) add(+BREAKDOWN_EXIT_BONUS, 'breakdown', 'live 2h breakdown confirms the cut');
       if (underwater) add(+UNDERWATER_ESCAPE_BONUS, 'underwater', 'already underwater — cutting caps the loss');
-      if (!falling && !decay && !breakdown) nodata('no decline evidence — cutting is not indicated');
+      if (!decay && !breakdown) nodata('no decline evidence — cutting is not indicated');
       break;
     }
     case PATH_KEYS.SCALP: {
@@ -210,7 +201,6 @@ function scorePath(key, ctx) {
       if (bw != null && bw >= SCALP_MIN_BAND_PCT) add(+SCALP_WIDE_BAND_BONUS, 'wide-band', 'fresh intraday band wide enough to clear tax+margin');
       else if (bw != null)                        add(-SCALP_WIDE_BAND_BONUS, 'narrow-band', 'intraday band too narrow to clear tax+margin');
       else                                         nodata('no intraday band-width read — scalp edge unproven');
-      if (falling) add(-SCALP_FALLING_PENALTY, 'falling', 'scalping a faller is adverse selection on the knife (P5 provisional)');
       break;
     }
     case PATH_KEYS.AVOID: {

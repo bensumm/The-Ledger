@@ -52,12 +52,12 @@ From PLAN.md: verdict V1–V6 Watch-tab lines · in-app re-scan and fill probabi
 
 ## Standing ruling
 
-Falling is not auto-bad: the exclusion is per strategy (`docs/LORE.md`).
 Keep `--raw`: a placeholder-model Est. column must never be the only number available.
 FIFO pairs by offer PLACEMENT time (FILLS-PIPELINE §5.1). A true fill clock was replayed 2026-12-02: about 2% of realised, one July item, nil in the last 30 days. Kept.
 
 ## Measured: do not rebuild
 
+- No band/churn/bid/held-lot falling gate: RL1 found no worse than flat
 - No rank-based cap on the band table: 7 of 19 real buys sat at rank 16 or lower.
 - No queue wall at −5% of guide (placebo); avgHigh bias tiny.
 - 1h and 5m give identical reach counts; "5m hides fills" is false. A reach metric cannot rank estimators by price level.

@@ -77,7 +77,7 @@ revisit at F1, NOT retires — see the notable list at the bottom). All 30 memor
 | Peak-throughput sizing — one-window vs multi-day | KEEP-AS-JUDGMENT | Labeling discipline. |
 | Buy-limit-aware sizing | ENCODE | LM1 (2026-07-09): `pipeline/lib/capital/limits.mjs` `limitWindow` (rolling-4h math) → `js/validate.mjs` `limitValidator` (BUY-side: reject exhausted, caution near) on every suggesting surface (`screen-flip-niches.mjs`/`quote-items.mjs`); `quote-items.mjs` regime line shows bought/left/next-frees; `node pipeline/commands/read-buy-limits.mjs "<item>"` is the direct ask. The tranche-vs-multi-window framing stays judgment. Memory `buy-limit-caps-every-size`. |
 | Thin CURRENT 2h band ≠ no edge | KEEP-AS-JUDGMENT | Read via `pipeline/commands/read-window-range.mjs`; the "proven lane" call is judgment. |
-| Hard rules §3 (falling exclusion / watchlist section / preserve columns) | ENCODE | Falling doctrine per-spec in `js/flip-niches.mjs`; watchlist section + Note in `pipeline/commands/screen-flip-niches.mjs` (S3); columns pinned in `js/quotecore.js`. |
+| Hard rules §3 (falling handling / watchlist section / preserve columns) | ENCODE | Falling doctrine per-spec in `js/flip-niches.mjs`; watchlist section + Note in `pipeline/commands/screen-flip-niches.mjs` (S3); columns pinned in `js/quotecore.js`. |
 | Cover every flip-niche each pass | PARTIAL-ENCODE | Digest coverage line + `verify-pick.mjs --scan`; naming each lane in the reply is judgment. |
 | Every recommended price states its timing target AND its basis | KEEP-AS-JUDGMENT | Tool `pipeline/commands/read-window-range.mjs`; binding a number to a window is judgment; the basis token is QUOTED off the coded `⇄ dwell` line, never recomputed. |
 | Position-context pass §5 (stale-bid / overlap / held-ask) | KEEP-AS-JUDGMENT | Cross-check over `pipeline/commands/watch-positions.mjs`. |
@@ -145,7 +145,7 @@ skill); those are effectively already ENCODE-or-relocated and just need to stay 
 | two-sided-liquidity-gate | KEEP (pointer) | Already `→ /scan`; gate coded in `gatecandidates.mjs`. |
 | banded-liquid-item-beats-stable | KEEP (pointer) | Already `→ /scan`. |
 | analysis-output-table-format | ENCODE | Table shape pinned in `js/quotecore.js` `quoteCells`; the pointer row is fine. |
-| falling-exclusion-amended | ENCODE | Per-spec `falling` doctrine in `js/flip-niches.mjs` (P5). The authoritative amendment. |
+| falling-exclusion-amended | ENCODE | Per-spec `falling` doctrine in `js/flip-niches.mjs`; band/churn `inform` since RL2. |
 | docs-small-encode-in-scripts | KEEP-AS-JUDGMENT | The meta-rule this whole chunk executes. |
 | fix-at-the-source-not-derived-view | KEEP-AS-JUDGMENT | Pipeline discipline; `add-manual-fill.mjs` is the writer. |
 | opportunity-cost-can-beat-patient-hold | KEEP (pointer) | Already `→ gate tree + /positions`. |

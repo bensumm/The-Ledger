@@ -6,7 +6,7 @@
 import { fmtP } from '../../../js/money-format.js';
 import { frameListAt } from './emit.mjs';
 
-const GROUPS = [/^CUT/, /^(LIST|SELL)/, /^(WATCH|NO[ -]|FALLING|UNDERWATER|DIURNAL|SHOCK)/];
+const GROUPS = [/^CUT/, /^(LIST|SELL)/, /^(WATCH|NO[ -]|UNDERWATER|DIURNAL|SHOCK)/];
 const WATCH = 2;
 const groupOf = word => { const i = GROUPS.findIndex(r => r.test(word)); return i < 0 ? GROUPS.length : i; };
 const headWord = t => String(t || '').split(/ @| \(| —| ·/)[0].trim() || 'HOLD';
@@ -16,15 +16,14 @@ export function planLine(l) {
   const d = l.display, kind = d?.mvDisplay?.synthetic ? d.mvDisplay.kind : null;
   const frame = kind === 'frame', expired = kind === 'expired';
   const shown = headWord(d ? d.token : l.verdictText);
-  const falling = shown === 'FALLING' && l.live != null;   // the renderers turn FALLING into the order
-  const token = falling ? (l.live < l.be ? 'CUT' : 'SELL') : shown;
+  const token = shown;
   const overrode = frame && /^(CUT|LIST-TO-CLEAR)/.test(d.raw || '');
   const word = overrode ? 'HOLD (overrode cut)' : frame ? 'HOLD' : token;
   let g = frame ? GROUPS.length : groupOf(token);
   const arming = d?.arming && d.armedKey ? `${d.armedKey} arming` : null;
   if (expired || (arming && /^CUT/.test(d.armedKey))) g = Math.min(g, WATCH);
   const exitWord = !frame && groupOf(token) < WATCH;
-  const price = falling ? l.live : exitWord ? l.listAt : frame ? frameListAt(d.frameExit, l.be, l.holdListAt) : l.listAt >= l.be ? l.listAt : l.holdListAt;
+  const price = exitWord ? l.listAt : frame ? frameListAt(d.frameExit, l.be, l.holdListAt) : l.listAt >= l.be ? l.listAt : l.holdListAt;
   const reason = expired ? 'plan expired — reassess' : overrode && l.tripwire != null ? `abort < ${fmtP(l.tripwire)} (machinery: ${d.raw}${d.cause ? ` ${d.cause}` : ''})`
     : frame ? '' : arming ?? (/\(([^)]*)\)/.exec(l.verdictText || '') || [])[1] ?? '';
   const cur = d?.state?.displayVerdict;

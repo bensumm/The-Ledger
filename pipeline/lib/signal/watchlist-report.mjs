@@ -45,7 +45,6 @@ export function roughExpGpDay(d, bands, id, limit) {
 export function watchlistNote(row, d, bands, id, limit, { floor, gpFloor, minGpd }) {
   const hpv = d?.highPriceVolume || 0, lpv = d?.lowPriceVolume || 0;
   if (hpv <= 0 || lpv <= 0) return 'one-sided book — uncrossable (ghost-spread)';
-  if (row.falling) return 'falling — price to clear, do not accumulate';
   const limitVol = Math.min(hpv, lpv), mid = row.mid || ((d.avgHighPrice + d.avgLowPrice) / 2);
   if (limitVol < floor) return limitVol * mid >= gpFloor ? `thin (~${limitVol}/day — size in units)` : 'thin/illiquid — few trades/day';
   if (roughExpGpDay(d, bands, id, limit) < minGpd) return `below ${(minGpd / 1e3).toLocaleString()}k/day attention floor`;

@@ -308,7 +308,7 @@ per-flip-niche `screen.json` row. It is
 BOUNDED (`WATCH_RESERVE_DEFAULT`), sized off the logged count of watchlist candidates that cleared the
 gate and were still excluded per pass — not off the watchlist's length, which the reserve can never
 reach. Excluded-past-the-bound rows report `watch-reserve-full`. Reaching the fetch pool remains just
-that: the row still faces the falling doctrine and every post-fetch gate.
+that: the row still faces every post-fetch gate.
 PLAN-FETCH-POOL-SCALING (2026-07-24, blindspot-audit #1/#7) generalizes the reserve/sizing story across
 all lanes. Finding #7: the value lane had NO fetch-pool reserve at all — a big-ticket with a strong cycle
 but low `limitVol` is buried by the composite `valueScore` and never fetched. Fix = **`VALUE_RESERVE`**
@@ -450,14 +450,13 @@ A latest-price anchor is under a prospective test (`join-anchor-projection.mjs`,
   (byte-identical when one buy-limit tranche is affordable; binds only on expensive/big positions).
   `--throughput legacy` restores the capital-blind value. Home: `pipeline/lib/signal/gatecandidates.mjs`.
 
-### Falling doctrine — per-strategy, not global
-A faller is not necessarily a poor buy ("we cannot judge falling without its history and typical
-fluctuations"). Each flip-niche declares its own `falling` doctrine: **band/churn EXCLUDE** fallers
-(the default); **scalp ACCEPTS AND REQUIRES** them (a deliberate intraday flip expects a falling wide
-band; a non-falling scalp is a band flip → dropped `notFalling`); **value KNIFE-GUARDS** (reject a
-decay/downtrend knife, accept a flat/basing value-low). Resting bids follow suit: `offerVerdict` is
-path-aware — a bid under a declared scalp/value-hold thesis cancels only on its own tripwire, not on
-the falling regime alone. **Exception:** items Ben holds / asks about / watchlists are ALWAYS shown
+### Falling doctrine — a label, not a gate
+Measured 2026-12-06 (PLAN-REGIME-LABELS RL1): a `falling` label predicted no worse entry or hold than
+`flat` in any price class. Each flip-niche declares its own `falling` doctrine: **band/churn INFORM**
+(the row shows, labelled); **scalp ACCEPTS AND REQUIRES** fallers (a non-falling scalp is a band flip →
+dropped `notFalling`); **value KNIFE-GUARDS** (reject a decay/downtrend knife, accept a flat/basing
+value-low). The label alone cancels no bid, caps no sell and prints no SELL / CUT: `offerVerdict`
+cancels on a reliable 2h breakdown or a declared thesis's own tripwire. **Also:** items Ben holds / asks about / watchlists are ALWAYS shown
 (the S3 Watchlist section quotes each as a full row, floor/gate-exempt, with the reason a gate would
 have hidden it as a Note).
 
@@ -958,14 +957,13 @@ response an agent needs). Current per-script behavior (facts, not doctrine):
   rendered a shown sell netting −6/u and still graded S+, because grade follows rank and nothing re-read
   the displayed pair. The second gate NAMES what it dropped in a `skipped: …` footer rather than dropping
   silently: it runs on n≈0, so a wrong drop has to be visible to be safe, and each dropped row is still
-  written to `suggestions.jsonl` carrying an `admitSkip` marker (falling drops: `'falling'`, no asym).
+  written to `suggestions.jsonl` carrying an `admitSkip` marker (`'falling'` rows are legacy, no asym).
   A dropped row also carries the `asym` shadow (PP0) — the disagreement this sample exists to settle is
   reach-fold-vs-asym, and until that field was threaded the dropped rows could not answer it. Absent on a
   churn skip row by design (symmetric fill shape ⇒ no asym pair) and on every row logged before it shipped;
   `pipeline/lib/render/suggestlog.mjs`'s DATA CAVEATS block is the ONE home for that on-disk split.
   It EXEMPTS held and watchlist rows — the fetch-pool ranker (`rankAndSlice`/`pickFetchPool`, NOT
-  `gateCandidates`) reserves them a slot so they reach this gate, and a held row is more likely to read
-  sub-BE because only HELD rows also get `surviveMode`'s falling bypass. "Always" is the wrong word for a
+  `gateCandidates`) reserves them a slot so they reach this gate, "Always" is the wrong word for a
   watchlist row on the band stack: its reserve is BOUNDED (`WATCH_RESERVE_DEFAULT`, PP-R), so past the
   bound it is reported `watch-reserve-full` instead — and `null` opts a flip-niche out entirely
   (value/reverse render on their own branches and never reach it). **The first gate has NO such
@@ -985,7 +983,7 @@ response an agent needs). Current per-script behavior (facts, not doctrine):
   `phase()`: the pin cannot ADD depth, so while the archive is shorter than live's 91d the two are not
   same-span (Snape grass reads `spike` live / `decay` archive). On a real `--mode all` pass the regime
   cells matched 121/121 among rows present in both, but one item (Wyvern bones) flipped
-  `flat`→`falling/crash-risk` on a hair-width floor break and vanished from the board — so treat it as
+  `flat`→`falling/crash-risk` on a hair-width floor break (it then left the board) — so treat it as
   ~1.7% flip risk (the 2/120 crash-risk study), not the 0/165 same-span headline. Committing
   `screen.json` to git is a separate step
   (`sync-fills.mjs --publish`, on request); the local write itself touches no git.

@@ -66,7 +66,7 @@ async function main() {
   // Nothing is logged to suggestions.jsonl: an explicit read must not move the retro population.
   const report = {
     sections: [
-      { type: 'headline', text: `## WATCHLIST — ${rows.length} item(s) (always shown; exempt from floors/gates; falling items shown with a warning)` },
+      { type: 'headline', text: `## WATCHLIST — ${rows.length} item(s) (always shown; exempt from floors/gates)` },
       { type: 'table', headers, rows: rows.map(r => r.cells) },
     ],
   };

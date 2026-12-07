@@ -19,8 +19,6 @@
  * Regenerate BOTH after an intentional funnel/doctrine change: `node pipeline/test/replay.test.mjs --update`
  * (then hand-review the diff — that diff IS the behavior change, same discipline as survivemode.test.mjs).
  *
- * PIN (re-pinned at P5): the goldens encode the CURRENT pre-amendment falling-exclusion (falling ⇒
- * dropped in every niche). Ben's 2026-07-08 amendment lands at P5; these goldens change there.
  * Run: `node pipeline/test/replay.test.mjs`  (exits non-zero on any mismatch). No live data (CLAUDE.md rule 4).
  */
 process.env.TZ = 'UTC';   // MUST precede any Date use (phase() local-day bucketing) — set before imports run below
@@ -41,9 +39,8 @@ const GOLD_PATH = path.join(FX_DIR, 'golden.json');
 const SCENARIOS = {
   'active': { posture: 'active' },
   'overnight-band': { modes: ['band'], posture: 'overnight' },
-  // P5 + Step 5 — the falling-doctrine amendment made concrete: the `scalp` niche's spec.falling ===
-  // 'accept' stops surviveMode from dropping the decay-knife (2004) / falling-wide-band (2005) fallers it
-  // drops in every 'exclude' niche, AND scalp's mode-confirm (Step 5, Ben 2026-07-09) now REQUIRES falling
+  // P5 + Step 5 — the falling-doctrine amendment made concrete: the `scalp` niche keeps the decay-knife (2004) / falling-wide-band (2005) fallers,
+  // AND scalp's mode-confirm (Step 5, Ben 2026-07-09) now REQUIRES falling
   // — so the flat/rising rows (2001/2002/2003) are dropped 'notFalling' and ONLY the two fallers survive.
   // This scenario is the golden-visible doctrine change (the existing four-niche scenarios stay identical).
   'scalp': { modes: ['scalp'], posture: 'active' },
@@ -120,16 +117,16 @@ ok('thin big ticket (2003): gp-flow-admitted (thin), kept in band, dropped POSTU
   assert.ok(!active.churn.gated.some(g => g.id === 2003), '2003 never reaches the churn gate (limitVol<CHURN_MIN_VOL)');
 });
 
-ok('decay-knife (2004): dropped FALLING in band/churn but KEPT in scalp (falling is the thesis)', () => {
+ok('decay-knife (2004): KEPT in band/churn (the label informs) and in scalp (falling is the thesis)', () => {
   for (const m of ['band', 'churn']) {
     assert.ok(active[m].gated.some(g => g.id === 2004), `2004 gated in ${m} (it clears liquidity+edge)`);
-    assert.equal(active[m].dropped['2004'], 'falling', `2004 dropped falling in ${m}`);
+    assert.ok(active[m].kept.includes(2004) && !('2004' in active[m].dropped), `2004 kept in ${m}`);
   }
   assert.ok(scalp.scalp.kept.includes(2004), '2004 kept in scalp (spec.falling=accept + it IS falling)');
 });
 
-ok('falling wide-band (2005): a fat band edge does NOT rescue a faller in band/churn; KEPT in scalp', () => {
-  for (const m of ['band', 'churn']) assert.equal(active[m].dropped['2005'], 'falling', `2005 dropped falling in ${m}`);
+ok('falling wide-band (2005): KEPT in band/churn and in scalp', () => {
+  for (const m of ['band', 'churn']) assert.ok(active[m].kept.includes(2005), `2005 kept in ${m}`);
   assert.ok(scalp.scalp.kept.includes(2005), '2005 kept in scalp');
 });
 
@@ -138,8 +135,9 @@ ok('scalp (Step 5): STRICT falling-only — exactly the two fallers survive, the
   for (const id of [2001, 2002, 2003]) assert.equal(scalp.scalp.dropped[id], 'notFalling', `${id} dropped notFalling`);
 });
 
-ok('overnight posture keeps only the confident flat/rising non-thin rows (2001, 2002)', () => {
-  assert.deepEqual(overnight.band.kept, [2001, 2002]);
+ok('overnight posture keeps the readable-regime non-thin rows, fallers included; the thin row (2003) drops', () => {
+  assert.deepEqual(overnight.band.kept, [2001, 2002, 2004, 2005]);
+  assert.equal(overnight.band.dropped['2003'], 'posture');
 });
 
 console.log(`\nAll ${pass} acceptance checks passed.`);

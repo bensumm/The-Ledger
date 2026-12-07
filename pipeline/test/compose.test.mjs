@@ -7,7 +7,7 @@
  *   - the ACTIVE-PLUS-SHADOW return shape { active, shadow: [] } (shadow always [] for PC1).
  *   - BYTE-IDENTITY: with no config value present, resolve() returns exactly `flag ?? fallback`,
  *     i.e. the same value the pre-PC1 inline ternaries produced — for every flag the three CLIs route
- *     (mode / volSource / pressureExit / asym / phaseRescue).
+ *     (mode / volSource / pressureExit / asym).
  *   - the shared refusePublishIfNonNeutral() guard: explicit-publish under a non-neutral estimator is a
  *     hard error; default-on publish is quietly downgraded; a neutral run is untouched; order-of-checks.
  *
@@ -79,7 +79,7 @@ ok('no-config resolve reproduces the old ternaries exactly', () => {
   assert.equal(resolve('volSource', { flag: undefined, config: undefined, fallback: 'rolling' }).active, 'rolling');
   assert.equal(resolve('volSource', { flag: 'legacy', config: undefined, fallback: 'rolling' }).active, 'legacy');
   // boolean flags: absent → false; present → true
-  for (const cat of ['pressureExit', 'asym', 'phaseRescue']) {
+  for (const cat of ['pressureExit', 'asym']) {
     assert.equal(resolve(cat, { flag: undefined, config: undefined, fallback: false }).active, false);
     assert.equal(resolve(cat, { flag: true, config: undefined, fallback: false }).active, true);
   }

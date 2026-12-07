@@ -91,9 +91,9 @@ change, mapped in README "Map of the repo". Reconstruction detail: `FILLS-PIPELI
 
 - **Global falling-exclusion → per-strategy (P5, Ben 2026-07-08).** Falling was once a blanket
   screen exclusion. It is now PER-SPEC (`js/flip-niches.mjs` `spec.falling`:
-  `exclude`/`accept`/`knife-guard`) — band/churn still exclude, but scalp accepts a falling wide
-  band deliberately and value knife-guards. Memory `falling-exclusion-amended`. Any doc saying
-  "falling items are silently excluded" without the per-spec qualifier is stale.
+  `inform`/`accept`/`knife-guard`): band/churn excluded until RL2 (2026-12-06) and now show the
+  row labelled; scalp requires a faller; value knife-guards. Any doc saying band or churn excludes
+  fallers is stale.
 - **Niche roster: `spread`/`rising` DELETED (Ben 2026-07-09); `amplitude` DELETED (Ben 2026-11-30).**
   spread's 24h-average edge is narrower than the intraday band and surfaced ≈0 clean flips once the net>0
   gate landed; `rising` ⊆ `band`, and its proxy-first fetch ordering lives on as `rankAndSlice`'s rising

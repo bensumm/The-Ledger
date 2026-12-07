@@ -97,12 +97,11 @@ export function intradayStage(ctx, { ts5m = null, ts6h = null, ts1h = null, reac
 
 /* rawHeldToken — the ONE raw display token for a held lot (byte-identical to the pre-VN-1
    watch-positions.mjs heldVerdict()): the momVerdict verdict string when one fired, else the
-   FALLING / UNDERWATER / HOLD / NO-QUOTE fallbacks. This is what the ledger logs (raw, honest)
+   UNDERWATER / HOLD / NO-QUOTE fallbacks. This is what the ledger logs (raw, honest)
    and what feeds the persistence gate as the candidate. */
 export function rawHeldToken(row, be, mv) {
   if (mv) return mv.verdict;
   if (!row) return 'NO-QUOTE';
-  if (row.falling) return 'FALLING';
   if (row.quickSell != null && be != null && row.quickSell < be) return 'UNDERWATER';
   return row.quickSell != null ? 'HOLD' : 'NO-QUOTE';
 }
@@ -113,8 +112,7 @@ export function rawHeldToken(row, be, mv) {
 // the mv-null set stayed byte-identical in VN-1), so persistence alone can't stop that flap. When
 // live sits within a dead-band of BE on a CLEAN read, the display names the actual situation —
 // `PARKED — at break-even (±X)` — instead of alternating, and watch-positions.mjs suppresses the ungated
-// UNDERWATER headline inside the band (the falling-regime alert is unchanged — PARKED requires a
-// non-falling row). Display-only; the raw HOLD/UNDERWATER token still flips underneath (logged).
+// UNDERWATER headline inside the band. Display-only; the raw HOLD/UNDERWATER token still flips underneath (logged).
 // ⚠ BOTH PLACEHOLDERS (rule 4, n=1 session): dead-band = HALF the current 2h raw band width
 // (BE_DEADBAND_BAND_FRAC), floored at a fixed pct of BE (BE_DEADBAND_MIN_PCT) — shape, not
 // calibration; F1-retro owns tuning.
@@ -143,7 +141,7 @@ export function thesisUntil(thesis, nowMs = Date.now()) {
 }
 
 /* heldCause — the ONE firing-gate token for a fired verdict (PLAN-BIG-TICKET BT1); null for the
-   HOLD family. Callers with no mv name their own gate (underwater / falling). */
+   HOLD family. Callers with no mv name their own gate (underwater). */
 export function heldCause(mv) {
   if (!mv) return null;
   return mv.action === 'NO_READ'       ? 'no-read'
@@ -155,7 +153,7 @@ export function heldCause(mv) {
 }
 
 /* machineryShort — the frame's `(machinery: …)` clause; null on agreement (HOLD-family) AND on a
-   bare mv-null UNDERWATER (underwater IS the plan); fired verdicts + mv-null FALLING always show. */
+   bare mv-null UNDERWATER (underwater IS the plan); fired verdicts always show. */
 export function machineryShort(row, be, mv) {
   const HOLD_FAMILY = new Set(['HOLD_STRONG', 'HOLD_WATCH', 'HOLD_FILLING', 'HOLD_FRESH']);
   if (mv) {
@@ -168,7 +166,7 @@ export function machineryShort(row, be, mv) {
               : null;
     return `${mv.verdict}${why ? ` — ${why}` : ''}`;
   }
-  return rawHeldToken(row, be, null) === 'FALLING' ? 'FALLING' : null;
+  return null;
 }
 
 /* expiredPlanWrap — hard lapse: past the failure date the machinery verdict returns to the front,
@@ -193,10 +191,10 @@ export function thesisDiurnalExit(thesis, ts1h, row) {
 }
 
 /* isParkedAtBE — PURE: a held lot counts as PARKED when no momVerdict fired (a clean read — any
-   escalated/softened state keeps its own token), the regime is not falling, and |live − BE| sits
+   escalated/softened state keeps its own token) and |live − BE| sits
    inside the dead-band. Returns the dead-band gp (truthy) or null. */
 export function parkedDeadband(row, be) {
-  if (!row || be == null || row.quickSell == null || row.falling) return null;
+  if (!row || be == null || row.quickSell == null) return null;
   const bandW = (row.rawBandHi != null && row.rawBandLo != null) ? (row.rawBandHi - row.rawBandLo) : 0;
   const dead = Math.max(BE_DEADBAND_BAND_FRAC * bandW, BE_DEADBAND_MIN_PCT * be);
   return Math.abs(row.quickSell - be) <= dead ? dead : null;
@@ -498,11 +496,6 @@ function heldVerdictCompact(row, be, mv, thesis = null) {
     return wrap(`${mv.verdict}${at}${tag}`);
   }
   if (instabuy == null) return wrap('NO QUOTE');
-  if (row.falling) {
-    return wrap(instabuy >= be
-      ? `SELL @ ${fmtP(instabuy)} (falling — clear in profit)`
-      : `CUT @ ${fmtP(instabuy)} (falling & underwater — free capital)`);
-  }
   const listAt = (row.optSell != null && row.optSell >= be) ? row.optSell
                : (instabuy >= be ? instabuy : be);
   if (listAt >= be && (row.optSell != null && row.optSell >= be)) return wrap(`HOLD — list @ ${fmtP(listAt)}`);
@@ -540,11 +533,6 @@ function heldActionVerbose(row, be, lotValue, ts5m, mv, thesis = null) {
       return wrap(`HOLD — watch; a lone 2h dip vs an uptrend on a small lot is usually noise.`);
   }
   if (instabuy == null) return wrap('NO QUOTE — cannot price; do not act blind.');
-  if (row.falling) {
-    return wrap(instabuy >= be
-      ? `SELL @ ${fmtP(instabuy)} — falling regime, clear in profit. Not out-running the drop; taking the exit while it's still green.`
-      : `CUT @ ${fmtP(instabuy)} — falling & underwater; take the small loss to free capital before a bigger one.`);
-  }
   const listAt = (row.optSell != null && row.optSell >= be) ? row.optSell : Math.max(instabuy, be);
   const banded = row.optSell != null && row.optSell > instabuy;
   return wrap(`HOLD — list @ ${fmtP(listAt)} (break-even-floored${banded ? ', band top' : ''}). ` +
@@ -576,7 +564,7 @@ export function renderHeldVerdict(ctx, { mode = 'compact' } = {}) {
         : mv.verdict;
     if (mv.kind === 'parked')
       return mode === 'verbose'
-        ? `${mv.verdict} — live is inside the break-even dead-band (raw this pass: ${mv.raw}); the HOLD/UNDERWATER coin-flip on a BE-parked lot is noise, not a signal. A falling regime, an escalated verdict, or a print outside the band exits this state.`
+        ? `${mv.verdict} — live is inside the break-even dead-band (raw this pass: ${mv.raw}); the HOLD/UNDERWATER coin-flip on a BE-parked lot is noise, not a signal. An escalated verdict or a print outside the band exits this state.`
         : mv.verdict;
     return mode === 'verbose'
       ? `${mv.verdict} — displayed verdict is persistence-gated (raw read this pass: ${mv.raw}); a change confirms only once it holds, except a Gate-2 breakdown CUT which is always immediate.`

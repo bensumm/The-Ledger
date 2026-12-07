@@ -120,10 +120,8 @@ Print-only — it never writes trade data. Each run emits:
      chain — `watch-positions.mjs` sources the ask from the live exchange log, `quote-items.mjs --positions` from the
      root `offers.json` — so **`HOLD — ask filling` prints on BOTH** (previously only watch could, as
      quote-items.mjs had no offer read). Both surfaces render via the one `renderHeldVerdict`.
-   - **regime falling** (drift ≤ −5%) with no live break splits on break-even, and neither branch is
-     `CUT-CANDIDATE` (that word is Gate D's, and Gate D requires clean momentum): at-or-above BE it is
-     **`SELL @ <instabuy>` — falling regime, clear in profit**; below BE it is
-     **`CUT @ <instabuy>` — falling & underwater**. The 0.20.0 falling-item rule.
+   - **regime falling** with no live break prints no verdict of its own (RL2): the lot reads HOLD or
+     UNDERWATER like any other, and the label stays in the Regime cell.
    - **24h-cycle guard (unchanged) — input vs. decision.** The guard still governs its own
      question: *"the price is genuinely lower; is there a **proven, backtested hour-of-day
      recovery pattern** that justifies holding?"* — default **cut** unless proven. Daily/hourly
@@ -143,13 +141,13 @@ Print-only — it never writes trade data. Each run emits:
    - **Display-layer tokens (VN-2/VN-3 — rendered states, not momVerdict outputs).** The console
      surfaces can additionally render two persistence-layer states in the Verdict cell:
      **`PARKED — at break-even (±X)`** — live sits inside a dead-band of break-even on a clean
-     (mv-null, non-falling) read, so the per-print HOLD↔UNDERWATER coin-flip is noise; the ungated
+     (mv-null) read, so the per-print HOLD↔UNDERWATER coin-flip is noise; the ungated
      UNDERWATER headline is suppressed inside the band (dead-band = half the 2h raw band width,
      floored at ±0.5% of BE — `BE_DEADBAND_BAND_FRAC`/`BE_DEADBAND_MIN_PCT`, PLACEHOLDERS, n=1) —
      and **`PLAN <path> · day k/n · exit … · abort < … · until <date>`** (the VN-2 declared-plan
      frame, re-shaped by TF3 — above; `PLAN EXPIRED … — reassess · machinery: …` past its date).
      Both are DISPLAY states: the raw momVerdict/fallback token is unchanged underneath and stays
-     what the ledger logs; a falling regime, an escalated verdict, or a print outside the band
+     what the ledger logs; an escalated verdict or a print outside the band
      exits PARKED. Home: `heldDisplay` (`lib/item-context.mjs`), pinned in `verdictpersist.test.mjs`.
 5. **Flag** if an item's total held qty exceeds its exposure cap, or if held inventory is
    **UNLISTED** (bought but not in a sell offer).
@@ -200,7 +198,7 @@ loop at its wake, and report one line (`loop started: GLANCE ~15m`). A first tic
 The loop stopping itself never mutes.
 
 **Thesis-appropriate cadence (VN-0, Ben 2026-07-11).** The class cadences below are for the
-HAZARD cases (falling, thin big-ticket). A parked-at-break-even hold with a DECLARED exit
+HAZARD cases (2h breakdown, thin big-ticket). A parked-at-break-even hold with a DECLARED exit
 window (`declare-thesis.mjs set … --window`) wants a check **near its peak window plus ~2–3
 passes/day**, not a 3m hair-trigger loop — nothing actionable happens in 3 minutes on a lot moving
 ~1%/hour, and oversampling manufactures flip-flop reads (the 2026-07-11 verdict-churn
@@ -235,17 +233,15 @@ The default run reads the live exchange log via `offers.mjs` (~0 lag) alongside
 - **Bids** get their own section + verdict vocabulary: `BID-OK` (resting inside the band),
   `BID-BEHIND` (market moved away; name the next dip window, never chase),
   `CROSSING` (at/above live instasell — fills imminent, have the exit priced), and
-  **`CANCEL-BID`** (item falling or in a *reliable* 2h breakdown — a fill would be adverse
+  **`CANCEL-BID`** (item in a *reliable* 2h breakdown — a fill would be adverse
   selection: the market dropped to meet you). Only `CANCEL-BID` joins the alerts section;
   placement feedback never alerts.
   - **P5 path-aware CANCEL-BID.** `offerVerdict` now takes an optional declared-thesis path (from
-    `declare-thesis.mjs set --path`, read off the hold-thesis store). A bid placed under a DELIBERATE thesis
-    EXPECTS a soft/declining tape (Ben's 2026-07-08 falling amendment), so the falling REGIME alone no
-    longer cancels it — only the thesis's OWN tripwire does: **scalp** cancels on a live *reliable* 2h
+    `declare-thesis.mjs set --path`, read off the hold-thesis store). The falling REGIME never cancels a bid (RL2); a declared thesis
+    cancels on its OWN tripwire: **scalp** cancels on a live *reliable* 2h
     breakdown (the intraday band collapsing under the entry = the hard stop); **value-hold** cancels only
-    on a floor break (live below the declared floor tripwire), never on falling/breakdown alone. With NO
-    declared thesis the gate is UNCHANGED (falling OR reliable breakdown → CANCEL-BID) — and the deployed
-    app Watch tab, which calls `offerVerdict(row, price)` with no path arg, is byte-identical to before.
+    on a floor break (live below the declared floor tripwire), never on a breakdown alone. With NO
+    declared thesis (the app Watch tab's call) a reliable breakdown → CANCEL-BID.
 - **Noise guard:** offers under `NOISE_OFFER_GP` (100k) total value are collapsed to one
   ignored line — a stray supply order never earns a verdict.
 - **Window-context line (2026-07-05, the berserker-ring lesson):** every bid row (and every
@@ -339,9 +335,9 @@ attach to a trending item:
 
 | Class | Trigger | Cadence | Playbook |
 |---|---|---|---|
-| `FALLING` | regime falling **or** (`mom==='breakdown'` **and** the quote is reliable — PLAN-3 Gate 0) | **3m** | cut/clear discipline; targets → SKIP (don't buy a drop) |
+| `FALLING` | `mom==='breakdown'` **and** the quote is reliable (PLAN-3 Gate 0); never the regime label | **3m** | cut/clear discipline; targets → SKIP (don't buy a live drop) |
 | `THIN_BIG_TICKET_VOLATILE` | thin (`vol<floor`) & unit ≥ 1m | **3m** | adverse-selection warning; support is context (BT2) |
-| `LIQUID_RANGING_WIDE` | liquid & flat regime & spread ≥ 3% | **5m** | **SCALP** — ladder band low→top; the only class that gets market-making |
+| `LIQUID_RANGING_WIDE` | liquid & regime read, not rising (flat or falling) & spread ≥ 3% | **5m** | **SCALP** — ladder band low→top; the only class that gets market-making |
 | `STABLE_LIQUID` | liquid & confirmed regime, narrow band | **15m** | ordinary patient flip; glance |
 | `THIN_OTHER` | thin, not big-ticket | **5m** | caution; small size; adverse-selection warning |
 | `UNKNOWN` | liquid but regime unconfirmed / vol unknown | **5m** | caution until regime confirms |
@@ -455,13 +451,12 @@ of the numbered signals, in more detail:
 1. **DROP / CUT ALERTS** (held breakdowns + CANCEL-BID offers), in the headline block.
    Escalation reuses the shared `momVerdict()` gate tree: a **2h breakdown on a held
    lot escalates to CUT before the lagging multi-day regime confirms** (the bludgeon-exit
-   lesson). An item also alerts if it's simply UNDERWATER (`instabuy < break-even`) or its
-   multi-day regime is FALLING.
+   lesson). An item also alerts if it's simply UNDERWATER (`instabuy < break-even`).
    **CUT magnitude + `[flicker]` (HF3, PLAN-HOLD-FADE-ALERT):** CUT / CUT-CANDIDATE alert text
    carries the quick-sell's signed gap vs cost and vs BE (`cutGapClause`, watch-positions.mjs) and a
    `[flicker]` tag when |gap to BE| ≤ `FLICKER_GP` (the /positions small-lot override keys on it).
    **`cause:` (BT1):** every held-verdict alert (not FADE/bids) ends `· cause: <gate>` — `2h-break`, `persistence` (Gate D),
-   `underwater`, `falling`, `no-read`, `diurnal`, `shock` — its one
+   `underwater`, `no-read`, `diurnal`, `shock` — its one
    firing gate (`heldCause`, item-context.mjs). The support level never raises or suffixes an alert: it is the
    held note's own line (item 4), marked `live below it` when live is under it.
    **Own offer at live (BT22, encoded):** a side whose live print EQUALS a RESTING own offer (`ownOfferPrint`) is
@@ -469,7 +464,7 @@ of the numbered signals, in more detail:
    only hold the instasell UP: a bid flag is a note only and never clears a breakdown, CUT or CANCEL-BID. An own
    ask holds the instabuy DOWN: an ask flag skips UNDERWATER, the Gate-D headline and FADE's cushion-and-pace half
    (the hours half still fires). Only an ADVERSE read is skipped; a benign one stands. Note: `own offer at live, not
-   scored (… fill-backed|no own fill)`; FALLING only appends `own offer at the low|high`. verify-pick's reach rules
+   scored (… fill-backed|no own fill)`. verify-pick's reach rules
    and the read-window-range pace line skip both sides. offers.json is local-log only (phone offers never land);
    read-window-range does not sync, so a just-cancelled offer can still flag there (inform-only). Exception: a
    fill-backed own bid is usually a fresh lot, so BT18 still clears its CUT for FRESH_HOURS; `own-fill-not-break` decides it.
@@ -569,7 +564,7 @@ of the numbered signals, in more detail:
        edits the thesis — Ben re-declares via `declare-thesis.mjs` if he agrees. Honesty: touched ≠ filled,
        ~14 nights is a small sample; thin history degrades to silence. watch-positions.mjs does not run it yet.
      The headline alert count reflects only **confirmed** escalations + the always-immediate
-     breakdowns / UNDERWATER / FALLING / CANCEL-BID (any of these held verdicts is suppressed only
+     breakdowns / UNDERWATER / CANCEL-BID (any of these held verdicts is suppressed only
      when a declared hold thesis covers it above the tripwire — TG1/VN-2/ruling 7). Armed
      candidates (including thesis-armed) are visible in the notes, never the headline.
    - **`FADE` (HF2, PLAN-HOLD-FADE-ALERT — held lots, ADDITIVE beside the verdict alerts).** The
@@ -704,7 +699,7 @@ block format is for passes where something is held, alerted, or changed.
 `watch-positions.mjs` never frames a sell-side move as out-running the market. A downward reprice is one
 of exactly two things, and the tool says which:
 
-- **Downtrend (FALLING / breakdown)** → repricing down is **controlled loss-taking**: you're
+- **Downtrend (a live breakdown)** → repricing down is **controlled loss-taking**: you're
   choosing to stop the bleed and free the capital, not beating the market. `CUT`/`LIST-TO-CLEAR`
   at the instabuy.
 - **Ranging (flat regime, wide band)** → listing at the band top **realizes the band**; that's
@@ -735,9 +730,7 @@ pipeline + a scheduled session only, exactly like the monitoring routine above.
    overshoot ≥ `MOM_STRONG_PCT`) on a held item. The verdict comes from the **shared
    `momVerdict()` gate tree** in `js/quotecore.js` — byte-identical to `quote-items.mjs
    --positions` and the app's position review, never re-derived. No new prediction logic:
-   an alert fires on the *same* gate-tree evidence a CUT prints on. The falling-regime +
-   underwater CUT (the 0.20.0 clear rule, which `momVerdict` returns `null` for and
-   `quote-items.mjs`'s wrapper labels) is included as a fourth escalation path.
+   an alert fires on the *same* gate-tree evidence a CUT prints on. The falling regime alone raises none (RL2).
 2. **FILL** — a resting GE offer **filled/completed**, read from the exchange log via
    `offers.mjs`/`readExchangeLog()` (the same source `monitor-offers.mjs` uses). Each terminal
    `BOUGHT`/`SOLD` line in the last `FILL_WINDOW_MIN` is a distinct event.

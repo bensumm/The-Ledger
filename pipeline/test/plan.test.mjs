@@ -58,13 +58,13 @@ ok('a framed lot sorts with HOLD even when the machinery says CUT', () => {
   assert.deepEqual(out.map(l => l.match(/ ([FC]) ×/)[1]), ['C', 'F']);
 });
 const UP = { ...ROW, quickSell: 1_600_000, optSell: 1_620_000, rawBandHi: 1_620_000 };
-ok('a falling lot prints the order the verdict gives: CUT under break-even, SELL above, both at the instabuy', () => {
-  for (const thesis of [null, { ...THESIS, horizon: '2026-09-24' }]) {
-    const a = lot({ name: 'A', row: { ...ROW, falling: true }, thesis }), b = lot({ name: 'B', row: { ...UP, falling: true }, thesis });
-    if (!thesis) { assert.match(a.verdictText, /^CUT @ 1.30m/); assert.match(b.verdictText, /^SELL @ 1.60m/); }
-    const out = planLines([lot({ name: 'H', row: UP }), b, a]);
-    assert.match(out[0], /^CUT A/); assert.equal(price(out[0]), '1.30m');
-    assert.match(out[1], /^SELL B/); assert.equal(price(out[1]), '1.60m');
+ok('a falling lot prints the same line as a flat one: the label is no order', () => {
+  // MUTANT: restore the FALLING token or its SELL / CUT wording — red.
+  for (const thesis of [null, { ...THESIS, horizon: '2026-09-24' }]) for (const row of [ROW, UP]) {
+    const f = lot({ name: 'A', row: { ...row, falling: true }, thesis }), p = lot({ name: 'A', row, thesis });
+    assert.equal(f.verdictText, p.verdictText);
+    assert.doesNotMatch(f.verdictText, /^(CUT|SELL)|falling/);
+    assert.deepEqual(planLines([f]), planLines([p]));
   }
 });
 ok('a HOLD already listed over break-even keeps its band-top price', () => { assert.equal(price(planLines([lot({ row: UP, mv: { verdict: 'HOLD', action: 'HOLD', listAt: 1_700_000, reason: 'r' } })])[0]), '1.70m'); });
@@ -82,7 +82,7 @@ ok('sweep: the plan never contradicts the rendered verdict, and only an exit wor
   const mvs = [null, CUT, GATE2, { verdict: 'LIST-TO-CLEAR', action: 'CLEAR', gate: 2, listAt: 1_300_000, reason: 'r' }, { verdict: 'HOLD', action: 'HOLD', listAt: 1_300_000, reason: 'r' }];
   const theses = [null, THESIS, { ...THESIS, horizon: '2026-09-24' }, { ...THESIS, tripwire: 1_350_000 }, { ...THESIS, exitPrice: null }];
   for (const row of [ROW, UP]) for (const falling of [false, true]) for (const reliable of [true, false]) for (const mv of mvs) for (const thesis of theses)
-    for (const prior of [null, settled('HOLD'), settled('CUT'), settled('FALLING'), settled('UNDERWATER')]) {
+    for (const prior of [null, settled('HOLD'), settled('CUT'), settled('UNDERWATER')]) {
       const l = lot({ row: { ...row, falling, reliable }, mv, thesis, prior }), line = planLines([l])[0], kind = l.display.mvDisplay?.synthetic ? l.display.mvDisplay.kind : null;
       const word = line.split(' X ×')[0], exit = /^(CUT|LIST|SELL)/.test(word); n++;
       const real = /^(CUT|SELL|LIST-TO-CLEAR)/.exec(l.verdictText)?.[1];
@@ -90,6 +90,6 @@ ok('sweep: the plan never contradicts the rendered verdict, and only an exit wor
       if (!exit && !(kind === 'frame' && l.exitPrice != null)) assert.ok(l.listAt >= BE ? true : price(line) === '1.40m' || price(line) === '1.60m' || price(line) === '1.62m', line);
       if (l.display.raw && /^CUT/.test(l.display.raw) && kind === 'expired' && !l.display.arming) assert.ok(exit || l.display.token !== l.display.raw, line);
     }
-  assert.ok(n === 2 * 2 * 2 * 5 * 5 * 5);
+  assert.ok(n === 2 * 2 * 2 * 5 * 5 * 4);
 });
 console.log(`plan.test.mjs: ${pass} passed`);

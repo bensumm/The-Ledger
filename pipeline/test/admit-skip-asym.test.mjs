@@ -119,12 +119,9 @@ test('B the skipped row and a surfaced row reshape IDENTICALLY off the same asym
   assert.deepEqual(skipped.asym, surfaced.asym);
 });
 
-test('F1 a falling-excluded row is logged as admitSkip falling at its quote pair, never surfaced', () => {
-  // MUTANT: drop the push or the concat — red. (provisional falling-skip-log)
-  assert.match(SCREEN, /if \(sv\.discardReason === 'falling' && POSTURE !== 'overnight'\) fallingRows\.push\(\{ id: s\.id, row \}\);/);
-  assert.match(SCREEN, /\.concat\(fallingRows\.map\(r => suggestionEntry\(r\.row, \{[\s\S]{0,200}?verdict: null, grade: null, posture: POSTURE, admitSkip: 'falling',/);
+test('F1 the screen no longer logs falling skips; a legacy falling-skip row still reshapes', () => {
+  assert.doesNotMatch(SCREEN, /fallingRows|admitSkip: 'falling'/);
   const e = suggestionEntry({ quickBuy: 98, optBuy: 95, quickSell: 105, optSell: 110, regimeLabel: 'falling' },
     { itemId: 1, verdict: null, grade: null, admitSkip: 'falling' });
-  assert.equal(e.admitSkip, 'falling'); assert.equal(e.verdict, null);
-  assert.deepEqual([e.optBuy, e.optSell, e.regime], [95, 110, 'falling']);
+  assert.deepEqual([e.admitSkip, e.optBuy, e.optSell, e.regime], ['falling', 95, 110, 'falling']);
 });

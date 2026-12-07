@@ -130,7 +130,7 @@ ok('watchPaceBlock: a bid takes the shared verdict + deep|committed placement of
   const row = { quickBuy: 1000, optBuy: 980, band: { lo: 980 }, mom: 'flat', reliable: true, falling: false };
   const bid = (item, offer) => ({ state: 'BUYING', item, qty: 2, max: 10, offer });
   const blk = watchPaceBlock({
-    items: [{ id: 1, row }, { id: 2, row: { ...row, falling: true } }], lots: 1, alerts: 0, cadence: Infinity,
+    items: [{ id: 1, row }, { id: 2, row: { ...row, mom: 'breakdown' } }], lots: 1, alerts: 0, cadence: Infinity,
     bids: [bid(1, 990), bid(1, 900), bid(1, 1000), bid(2, 990), bid(3, 990)],
     others: [{ state: 'SELLING', item: 1, qty: 0, max: 5, offer: 1100 }, { state: 'BUYING', item: 4, qty: 0, max: 5, offer: 10 }],
   });

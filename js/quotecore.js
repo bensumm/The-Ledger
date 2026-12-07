@@ -176,8 +176,8 @@ const med = median;   // internal alias for the regime/phase/activity math below
 const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
 
 /* --- regime-shift guard (MOVED here from trends.js so Trends + quotes share one impl) ----
-   "Which way has the price LEVEL moved?" — the flat/rising/falling driver behind the screen's
-   falling-EXCLUSION gate (surviveMode) and rateItem's regimeFactor grade multiplier. Operates on a
+   "Which way has the price LEVEL moved?" — the flat/rising/falling label surviveMode's per-niche doctrine and
+   rateItem's regimeFactor read. Operates on a
    6h-timestep series (points with avgLowPrice/avgHighPrice/timestamp).
 
    R2 (PLAN-SIGNAL-RECENCY): the read is now floorCeilingTrack's slope-asymmetry CLASSIFICATION over
@@ -362,7 +362,7 @@ export function robustBand(los, his){
      vol24  : {highPriceVolume,lowPriceVolume}   /24h endpoint (limiting-side Vol/d)
      guide  : GE guide price (NOT the wiki mapping value) or null
      limit  : buy limit or null
-     held   : Ben holds an open lot (falling-exclusion exception — always shown w/ clear guidance)
+     held   : Ben holds an open lot (always shown)
      asked  : Ben explicitly loaded/asked this item (same exception) */
 export function computeQuote({latest, ts5m, ts6h, vol24, guide, limit, held, asked, now, id}={}){
   const quickBuy  = (latest && latest.low)  || null;   // your BUY fills at the instasell
@@ -434,9 +434,6 @@ export function computeQuote({latest, ts5m, ts6h, vol24, guide, limit, held, ask
   let optBuy=quickBuy, optSell=quickSell;
   if(quickBuy!=null)  optBuy  = bandLo!=null?Math.min(quickBuy, bandLo):quickBuy;
   if(quickSell!=null) optSell = bandHi!=null?Math.max(quickSell, bandHi):quickSell;
-  // Falling regime → price to clear: cap the optimistic sell at the instabuy, never above a
-  // dropping market (the 0.20.0 rule). Still bid low on the buy side.
-  if(falling && quickSell!=null) optSell=quickSell;
   const mid=(quickBuy!=null&&quickSell!=null)?(quickBuy+quickSell)/2:(quickBuy||quickSell||null);
   const volDay=vol24?Math.min(vol24.highPriceVolume||0, vol24.lowPriceVolume||0):null;
   // --- buy/sell PRESSURE (realized 24h volume imbalance) — zero extra fetch ----------------
@@ -748,7 +745,7 @@ export function momVerdict(row, breakEvenPrice, lotValue, ts5m, now, lotCtx){
    precedent, extracted from watch-positions.mjs's inline bidVerdict by the Watch-tab build). Pure:
    (row, offerPrice) → one of 'CANCEL-BID' | 'NO-QUOTE' | 'CROSSING' | 'BID-BEHIND' | 'BID-OK'.
    Gate ORDER is load-bearing and matches watch-positions.mjs's original inline logic exactly:
-     CANCEL-BID  falling regime OR a reliable 2h breakdown → a fill here is adverse selection
+     CANCEL-BID  a reliable 2h breakdown → a fill here is adverse selection
      NO-QUOTE    no live instasell to judge the bid against
      CROSSING    bid ≥ live instasell → expect fills about now
      BID-BEHIND  bid below the 2h band low → unlikely to fill soon
@@ -758,13 +755,9 @@ export function momVerdict(row, breakEvenPrice, lotValue, ts5m, now, lotCtx){
 
    P5 — PATH-AWARE (OPTIONAL third arg). `pathCtx` is the DECLARED thesis this resting bid was placed
    under: a bare path key ('scalp' / 'value-hold', the js/held-item-strategy.mjs PATH_KEYS values) OR an object
-   { path, tripwire }. It is OPTIONAL and DEGRADES: when omitted (undefined/null), offerVerdict is
-   BYTE-IDENTICAL to the pre-P5 gate — so the deployed app Watch tab, which calls
-   offerVerdict(row, offerPrice), is unaffected (the ts5m/now optional-degradation precedent; pinned
-   in watchcore.test.mjs). Path-awareness encodes Ben's 2026-07-08 falling amendment: a bid placed
-   under a DELIBERATE thesis EXPECTS a soft/declining tape, so the falling REGIME alone no longer
-   auto-cancels it — only the thesis's OWN structural tripwire does:
-     scalp       — flip-only intraday: falling is the thesis (not a cancel); it still CANCEL-BIDs on
+   { path, tripwire }. It is OPTIONAL: omitted, a live reliable 2h breakdown cancels (the app Watch tab's call).
+   The falling REGIME never cancels (PLAN-REGIME-LABELS RL1); a declared thesis cancels on its OWN tripwire:
+     scalp       — flip-only intraday: it CANCEL-BIDs on
                    its own tripwire, a live reliable 2h breakdown (the intraday band collapsing under
                    the entry = the hard-stop trigger).
      value-hold  — buy near a durable multi-week floor and hold through froth: neither a falling
@@ -783,7 +776,7 @@ export function offerVerdict(row, offerPrice, pathCtx){
   } else if(path==='value-hold'){
     const tw = (pathCtx && typeof pathCtx==='object') ? pathCtx.tripwire : null;
     if(tw!=null && row.quickBuy!=null && row.quickBuy < tw) return 'CANCEL-BID';   // floor broken → thesis dead
-  } else if(row.falling || liveBreak) return 'CANCEL-BID';   // path-less: the pre-P5 behavior (pinned byte-identical)
+  } else if(liveBreak) return 'CANCEL-BID';                  // path-less: the live 2h break only
   if(row.quickBuy==null) return 'NO-QUOTE';
   if(offerPrice>=row.quickBuy) return 'CROSSING';
   if(row.optBuy!=null && offerPrice<row.optBuy) return 'BID-BEHIND';

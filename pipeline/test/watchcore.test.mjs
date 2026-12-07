@@ -31,8 +31,8 @@ const ok = (name, fn) => { fn(); pass++; console.log('  ✓ ' + name); };
 ok('HOLD family maps to the green (hold) stripe', () => {
   for (const v of ['HOLD', 'HOLD — list high', 'HOLD — watch']) assert.equal(verdictFamily(v), 'hold');
 });
-ok('CUT family + FALLING map to the red (cut) stripe', () => {
-  for (const v of ['CUT', 'CUT-CANDIDATE', 'LIST-TO-CLEAR', 'FALLING']) assert.equal(verdictFamily(v), 'cut');
+ok('the CUT family maps to the red (cut) stripe', () => {
+  for (const v of ['CUT', 'CUT-CANDIDATE', 'LIST-TO-CLEAR']) assert.equal(verdictFamily(v), 'cut');
 });
 ok('caution verdicts map to the amber (watch) stripe', () => {
   for (const v of ['DIURNAL-WATCH', 'SHOCK-WATCH', 'NO-READ', 'UNDERWATER', 'NO-QUOTE', '']) assert.equal(verdictFamily(v), 'watch');
@@ -41,7 +41,7 @@ ok('caution verdicts map to the amber (watch) stripe', () => {
 /* --- alert counting (the whole spec-D definition) ----------------------------------------- */
 ok('isHeldAlert is true ONLY for the three CUT-family verdicts', () => {
   for (const v of ['CUT', 'CUT-CANDIDATE', 'LIST-TO-CLEAR']) assert.equal(isHeldAlert(v), true);
-  for (const v of ['HOLD', 'DIURNAL-WATCH', 'FALLING', 'UNDERWATER']) assert.equal(isHeldAlert(v), false);
+  for (const v of ['HOLD', 'DIURNAL-WATCH', 'UNDERWATER']) assert.equal(isHeldAlert(v), false);
 });
 ok('alertCount = CUT-family held + CANCEL-BID offers, ignoring placement feedback', () => {
   const held = ['HOLD', 'CUT', 'DIURNAL-WATCH', 'LIST-TO-CLEAR'];   // 2 alerts
@@ -127,8 +127,10 @@ ok('capitalSplit: working/(working+parked) %, null when nothing committed (YA1 #
 
 /* --- shared offer verdict (byte-identical gate order to watch-positions.mjs's original) -------------- */
 const orow = o => ({ quickBuy: 100, optBuy: 95, mom: 'clean', reliable: true, falling: false, ...o });
-ok('offerVerdict CANCEL-BID fires first on falling OR a reliable breakdown (adverse selection)', () => {
-  assert.equal(offerVerdict(orow({ falling: true }), 90), CANCEL_BID);
+ok('offerVerdict CANCEL-BID fires first on a reliable breakdown; the falling label alone never cancels', () => {
+  // MUTANT: restore `row.falling ||` in the path-less branch — red.
+  assert.equal(offerVerdict(orow({ falling: true }), 90), 'BID-BEHIND');
+  assert.equal(offerVerdict(orow({ falling: true }), 97), 'BID-OK');
   assert.equal(offerVerdict(orow({ mom: 'breakdown', reliable: true }), 90), CANCEL_BID);
   // a breakdown off an UNRELIABLE quote is NOT a cancel (Gate-0 discipline)
   assert.notEqual(offerVerdict(orow({ mom: 'breakdown', reliable: false }), 90), CANCEL_BID);
@@ -159,9 +161,7 @@ ok('P5 app-inertness: absent path context (undefined/null/{}) is byte-identical 
   }
 });
 ok('P5 scalp path: a faller does NOT CANCEL-BID off falling alone; its 2h-breakdown tripwire DOES', () => {
-  // ACCEPTANCE #1 — a path-less bid on the same faller still cancels; the scalp-path bid does not.
   const faller = orow({ falling: true });
-  assert.equal(offerVerdict(faller, 90), CANCEL_BID, 'path-less faller → CANCEL-BID (pinned)');
   assert.notEqual(offerVerdict(faller, 90, 'scalp'), CANCEL_BID, 'scalp expects falling → not a cancel');
   assert.equal(offerVerdict(faller, 90, 'scalp'), 'BID-BEHIND', 'falls through to placement feedback');
   // scalp STILL cancels on its own tripwire: a live reliable 2h breakdown (the intraday band collapse).

@@ -8,6 +8,40 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-06 — RL2: the falling label stops gating (APP_VERSION 0.76.15)
+
+RL1 and RL1b (`plans/PLAN-REGIME-LABELS.md`) scored the production `falling` label as a trade in both guide eras:
+a filled entry and a three-day hold on a falling-labelled item did no worse than on a flat one in any price class.
+Ben: "I agree we should stop gating on falling". The label is still computed and shown (Regime cell, `⇅` line,
+`◇ measured cell`); it no longer decides anything on its own.
+
+- **Screen.** Band and churn carry the new doctrine `falling: 'inform'` (`js/flip-niches.mjs`): `surviveMode` keeps
+  the row, the header reads `fallers shown, labelled`. Overnight posture keeps any readable regime; `unknown` still
+  drops. Scalp still requires a faller and is dropped whole under the overnight posture (the old flat-or-rising
+  line did that implicitly); value still knife-guards; reverse keeps the instabuy as its sell reference on a falling row. A falling watch
+  target that is liquid with a wide spread now reads as a band-low to band-top entry like a flat one.
+- **Price.** `computeQuote` no longer caps the patient sell at the instabuy on a falling row. Scalp pricing is
+  unchanged: its spec carries `askAt: 'instabuy'` and `nicheRow` (`js/flip-niches.mjs`) hands the screen a row
+  whose ask, net and ROI sit at the instabuy.
+- **Path weights.** `js/held-item-strategy.mjs` no longer moves a path on the label (the falling hold penalty,
+  exit bonus, break-even-unreachable penalty and scalp penalty are deleted); decay, breakdown, floor and rising
+  weights stand.
+- **Resting bid.** A path-less `offerVerdict` cancels on a reliable 2h breakdown only. watch-positions' `FALLING`
+  class (tight cadence, target `SKIP`) is reached by that breakdown alone.
+- **Held lot.** The `FALLING` token, the `SELL @` / `CUT @ … (falling …)` wording, the `FALLING` headline, the
+  `CUT-FALLING` push, the falling drop-vote in `recoveryRead` and the falling half of the stale-by-morning list are
+  gone. A falling lot reads HOLD, UNDERWATER or PARKED like any other; `momVerdict` and every tripwire are unchanged.
+- **App.** Watch tab: no FALLING verdict or "Sell / Cut — falling regime" action. Trends tab: the position trend and
+  the search view's "Price to clear" block no longer read the regime label (the guide-trend and 30-day-move triggers
+  stay). Quote flag tooltip reworded.
+- **Deleted.** The falling-skip logging (`admitSkip:'falling'`; `readSuggestionLines` still filters the old rows),
+  its provisional entry `falling-skip-log`, `pipeline/experiments/falling-exclusion-study.mjs`, the watchlist Note
+  "falling — price to clear".
+- **Deleted with it.** `--phase-rescue`, the held-item falling override, the `'exclude'` doctrine and
+  `readSuggestionLines`' `includeFallingSkips` had nothing left to act on. The `rising` haircut and RL3 are untouched.
+- **Tests.** Replay golden regenerated: items 2004 and 2005 move from dropped `falling` to kept in the band, churn
+  and overnight-band scenarios; nothing else moved.
+
 ## 2026-12-06 — PLAN-WIKI-V2 folded
 
 All five chunks shipped: WV1 + WV2 8890c13, WV3 c029140, WV4 f1ec8e8, WV5 1127e3a. The plan's rulings (parity, not

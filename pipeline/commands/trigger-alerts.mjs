@@ -109,15 +109,9 @@ function emit(obj, human) {
 export function positionSignal(row, be, lotValue, ts5m, lotCtx) {
   const mv = momVerdict(row, be, lotValue, ts5m, undefined, lotCtx);
   const strongDown = row.mom === 'breakdown' && (row.momPct || 0) >= MOM_STRONG_PCT;
-  const underwater = be != null && row.quickSell != null && row.quickSell < be;
   // (a) momVerdict escalated to a CUT-class decision (CUT or CUT-CANDIDATE both carry action CUT)
   if (mv && mv.action === 'CUT') {
     return { sig: mv.verdict + (strongDown ? '+↓↓' : ''), verdict: mv.verdict, why: mv.why, mom: strongDown ? '↓↓' : null };
-  }
-  // (b) falling regime + underwater with a clean/na mom (momVerdict returns null here) — this is
-  // the CUT quote-items.mjs --positions prints from its falling branch; surface it as a push too.
-  if (!mv && row.falling && underwater && row.reliable !== false) {
-    return { sig: 'CUT-FALLING', verdict: 'CUT', why: 'falling regime & underwater — free capital (0.20.0 clear rule).', mom: null };
   }
   // (c) strong 2h breakdown (↓↓) on a held lot is itself a trigger even before the verdict flips
   if (strongDown && row.reliable !== false) {

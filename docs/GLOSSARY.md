@@ -60,8 +60,7 @@ These are different things at different levels — kept as two words on purpose.
   the **forward forecast**.
 - **asymmetric fill** — the ideal flip shape: a *rare deep* entry bid + a *near-certain* high-reach
   exit, vs. a symmetric 50/50 band pair. *(abbrev `asym` → asymmetric.)*
-- **regime** — the multi-day trend: flat / rising / falling. The real trend signal (a 24h-drift read
-  is only a pre-filter).
+- **regime** — the multi-day trend: flat / rising / falling. `falling` no longer gates band or churn (RL2).
 - **phase** — where in a move an item is: **spike** / **decay** / **basing**. Display-only.
 - **momentum** — the last-2h directional tell: the live price leaving its own 2h band (breaking
   down / breaking up / ranging). Drives `momVerdict`.

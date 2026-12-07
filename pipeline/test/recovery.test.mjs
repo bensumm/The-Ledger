@@ -40,11 +40,13 @@ ok('quiet-trough + flat regime + at support → likely-recovers', () => {
   assert.deepEqual(r.drivers, ['post-trough hour', 'flat regime', 'at support']);
 });
 
-ok('falling regime + underwater through a liquid window → likely-drops', () => {
-  const r = recoveryRead({ diurnal: null, regime: falling, phase: null,
+ok('decaying lows + underwater through a liquid window → likely-drops; a falling regime casts no vote', () => {
+  // MUTANT: restore the falling drop vote — the drop count and the driver list go red.
+  const r = recoveryRead({ diurnal: null, regime: falling, phase: { phase: 'decay' },
     underwater: { coveredLiquidPeak: true }, price: null, support: null });
   assert.equal(r.lean, 'likely-drops');
-  assert.ok(r.drivers.includes('falling regime'));
+  assert.equal(r.drop, 2);
+  assert.ok(!r.drivers.some(d => /regime/.test(d)));
   assert.ok(r.drivers.includes('underwater through a liquid window'));
 });
 
@@ -55,10 +57,10 @@ ok('basing phase + rising regime → likely-recovers', () => {
   assert.deepEqual(r.drivers, ['rising regime', 'basing']);
 });
 
-ok('conflicting inputs (falling but at support) → uncertain', () => {
-  const r = recoveryRead({ diurnal: null, regime: falling, phase: null,
+ok('conflicting inputs (decaying lows but at support) → uncertain', () => {
+  const r = recoveryRead({ diurnal: null, regime: falling, phase: { phase: 'decay' },
     underwater: { coveredLiquidPeak: false }, price: 100, support: 95 });
-  // falling → drop 1 · at support → recover 1 · net 0
+  // decay → drop 1 · at support → recover 1 · net 0
   assert.equal(r.recover, 1);
   assert.equal(r.drop, 1);
   assert.equal(r.lean, 'uncertain');
@@ -87,7 +89,7 @@ ok('recoveryLine renders label + drivers + the "a lean, not a probability" cavea
   assert.equal(recoveryLine(r),
     'recovery-read: likely recovers — post-trough hour · flat regime · at support (a lean, not a probability)');
   assert.equal(recoveryLine(null), null);
-  const drops = recoveryRead({ regime: falling, underwater: { coveredLiquidPeak: true } });
+  const drops = recoveryRead({ phase: { phase: 'decay' }, underwater: { coveredLiquidPeak: true } });
   assert.ok(recoveryLine(drops).startsWith('recovery-read: likely drops — '));
 });
 

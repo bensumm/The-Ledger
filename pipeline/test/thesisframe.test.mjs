@@ -75,8 +75,8 @@ ok('machineryShort: HOLD-family reads agree → null (no parens noise)', () => {
 });
 ok('machineryShort: a bare mv-null UNDERWATER is SUPPRESSED — being underwater IS the plan', () =>
   assert.equal(machineryShort(rowOf({ quickSell: 32_000_000 }), 33_000_000, null), null));
-ok('machineryShort: mv-null FALLING shows (informative disagreement)', () =>
-  assert.equal(machineryShort(rowOf({ quickSell: 34_000_000, falling: true }), 33_000_000, null), 'FALLING'));
+ok('machineryShort: an mv-null falling row adds no machinery clause (the label is not a verdict)', () =>
+  assert.equal(machineryShort(rowOf({ quickSell: 34_000_000, falling: true }), 33_000_000, null), null));
 ok('machineryShort: fired verdicts show with a terse gate reason', () => {
   assert.equal(machineryShort(rowOf({}), 1, { action: 'CLEAR', verdict: 'LIST-TO-CLEAR', gate: 2 }),
     'LIST-TO-CLEAR — 2h breakdown');
