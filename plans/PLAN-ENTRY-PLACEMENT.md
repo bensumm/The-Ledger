@@ -530,6 +530,12 @@ same thing. If the ordering fails in both eras, the table and its line are delet
 **Honesty.** A buy "through-live" blends bids at live (~41%) with bids >1% above it (~80%). Pooled rates hide an item's own soft day (the boots); only items and levels Ben chose; era-2 rates differ
 from era 1 (churn through-live completions fell sharply), so the pooled number is a blend, printed with both parts.
 
+**Held-out check (open measurement, 2026-12-07; `coffer-reports/2026-12-07-price-card/`).** Leave-one-item-out, the
+card ranks completions and is calibrated against a flat side rate; class adds nothing over side × zone; a card built on
+era 1 over-predicts era 2's middle zones, and on offers from the behaviour boundary its edge over the flat rate is not
+clear while a 7-day touch count ranks better. Reading: the zone is an ordering, its level is era-bound, and market touch
+is a second signal inside a zone. It does not replace EPC3.
+
 ## Encoding boundary
 
 Encode: the trailing-low premium on the PASS line (EPL1-R; placement dropped by EPL2). Stays judgment: how many small bids to run, sizing, and

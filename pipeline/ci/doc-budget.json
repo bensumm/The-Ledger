@@ -23,7 +23,7 @@
     ".claude/skills/scan/SKILL.md": 28529,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
-    "docs/BACKLOG.md": 13737
+    "docs/BACKLOG.md": 14591
   },
   "allowances": [
     {
@@ -354,6 +354,20 @@
       "to": 80184,
       "reason": "owner-approved 2026-12-06: join-anchor-projection (TP3) entries and registry row",
       "date": "2026-12-06"
+    },
+    {
+      "file": "docs/BACKLOG.md",
+      "from": 13737,
+      "to": 14133,
+      "reason": "owner-approved 2026-12-07: pointer to the 2026-12-06 session report (misses for investigation)",
+      "date": "2026-12-07"
+    },
+    {
+      "file": "docs/BACKLOG.md",
+      "from": 14133,
+      "to": 14591,
+      "reason": "owner-approved 2026-12-07: convert-type chore for off-GE conversions (owner-ruled)",
+      "date": "2026-12-07"
     }
   ]
 }
