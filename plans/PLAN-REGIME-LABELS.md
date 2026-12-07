@@ -83,6 +83,12 @@ adds no production code. RL2 edits the gates in their own homes; no new module.
   - `crash-risk` is the one label that predicts the next low for big tickets (lower 57% of days against 50%), and a
     filled bid on it still earns about what a flat one does.
   - Reading: the labels are, if anything, contrarian. Nothing supports a falling gate; the rising haircut is supported.
+- **RL1b RAN (2026-12-06, Ben's variation; `low-entry-hold.txt` beside RL1's output).** Exit moved to the 70th
+  percentile of the exit day's hourly highs, results also net of a per-class market index, bid at the 1/3/7/14/28-day
+  low, hold 0 to 14 days. The label result stands (falling no different from flat for big tickets, rising worse
+  held one or two days). Era 2 deflation was large (the big-ticket index fell about 18%), so raw big-ticket holds
+  peak near three days at the 14- and 28-day lows and lose past a week; era 1's best hold was longer (7 to 10
+  days), so the best duration is not stable. Mid and churn levels mostly measure the spread, not the hold.
 - **RL2 act on the result (awaiting Ben's call on the sizes above).**
   - `entry falling` NULL or REVERSED in a class: band and churn stop dropping falling rows in that class (the row
     shows, labelled), CANCEL-BID on the label alone goes, the `optSell` cap goes. SUPPORTED: unchanged.
