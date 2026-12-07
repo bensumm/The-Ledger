@@ -246,9 +246,20 @@
   {
     "id": "context-forward-reach",
     "decideBy": "2027-03-31",
-    "passTest": "re-run the forward-reach table (PLAN-SURFACE-CONTEXT evidence, fix1-leave-two-out) on days since 2026-12-07: each printed state keeps its order (after a fall below quiet below after a run-up) for big and mid; otherwise delete FORWARD_REACH and print the count alone",
+    "passTest": "re-run the forward-reach table (PLAN-SURFACE-CONTEXT evidence, fix1-leave-two-out) on days since 2026-12-07: each printed state keeps its order (after a fall below quiet below after a run-up) for big, mid and under 100k; otherwise delete FORWARD_REACH and print the count alone",
     "files": [
-      "pipeline/lib/signal/context-block.mjs"
+      "pipeline/lib/signal/context-block.mjs",
+      "pipeline/lib/market/classindex.mjs"
+    ]
+  },
+  {
+    "id": "context-run-up",
+    "decideBy": "2027-03-31",
+    "passTest": "re-run the run-up table (PLAN-SURFACE-CONTEXT evidence, runup-giveback) on days since 2026-12-07: past each class line the next three days' change net of the class index is negative with an item-clustered interval excluding zero; a class that fails loses its line, and all three failing deletes the run-up part and the class index",
+    "files": [
+      "pipeline/lib/signal/context-block.mjs",
+      "pipeline/lib/market/classindex.mjs",
+      "pipeline/commands/build-price-card.mjs"
     ]
   }
 ]

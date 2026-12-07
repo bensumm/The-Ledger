@@ -51,7 +51,7 @@ Generated from the `@does` lines by `pipeline/ci/build-registry.mjs --write`.
 - `backfill-archive.mjs` — Repairs missing archive buckets; --dry-run (first) also prints the archive's depth
 - `backup-data.mjs` — Private off-repo backup of the trading record; runs itself when due
 - `build-fill-surface.mjs` — Builds the offline fill-surface cache from the archive
-- `build-price-card.mjs` — Rebuild the cached price card the context line reads; the sync runs it when due
+- `build-price-card.mjs` — Rebuild the cached price card and class index the context line reads; the sync runs it when due
 - `declare-owned.mjs` — Maintains the owned-item registry (seed, classify, list)
 - `declare-reverse-flip.mjs` — Records or advances a declared reverse-flip cycle
 - `declare-thesis.mjs` — Records a hold thesis; with --path it gates the held verdict
@@ -240,7 +240,7 @@ One line per file; `git ls-files` is the truth, this is the purpose index. A mod
 - `pipeline/lib/capital/freed-capital.mjs` — pure freed-capital detector for the watch loop (surface-only)
 - `pipeline/lib/capital/limits.mjs` — pure GE buy-limit window math (`read-buy-limits.mjs` is its CLI)
 - `pipeline/lib/capital/ownedledger.mjs` — owned-item registry store and the pure owned-qty fold (`computeOwnedQty`, `keepIds`, `keepMisclassificationRisks`)
-- `pipeline/lib/config/chores.mjs` — `dueChores`/`runChores`: recurring upkeep the tool tracks itself (runs `backup-data.mjs` when due, prunes and hole-fills the archive, rebuilds the price-card cache daily, announces stale outcomes after a local sync); `COFFER_NO_CHORES` opts out; skipped under `CI` and in a linked worktree
+- `pipeline/lib/config/chores.mjs` — `dueChores`/`runChores`: recurring upkeep the tool tracks itself (runs `backup-data.mjs` when due, prunes and hole-fills the archive, rebuilds the price-card and class-index caches daily, announces stale outcomes after a local sync); `COFFER_NO_CHORES` opts out; skipped under `CI` and in a linked worktree
 - `pipeline/lib/config/watchlist.mjs` — the ONE reader of `watchlist.json` + `watchlist-meta.json` (`loadWatchlistIds`/`Entries`/`Names`, options `{map, root, tolerant}`); a bad file degrades to empty, an object entry throws `WatchlistFormatError` unless `tolerant` (then one stdout banner per process)
 - `pipeline/lib/ignored.mjs` — the merch-book quarantine reader/matcher for `ignored-items.json` (a view filter, never a deletion)
 - `pipeline/lib/loop/pace.mjs` — pure `pace(bookState)` (no imports) over the ACTIVE/GLANCE/DEEP/DRY/IDLE ladder, plus `loopPresumedDead`; `startable` gates auto-start
@@ -285,8 +285,9 @@ One line per file; `git ls-files` is the truth, this is the purpose index. A mod
 - `pipeline/lib/render/suggestlog.mjs` — the append-only suggestions ledger and the SCHEMA CONTRACT for `suggestions.jsonl`, incl. its DATA CAVEATS block; `rotateLedger`, `readSuggestionLines`, the `*Shadow` reshapers, `isCoLogRow` (the exit-estimator co-log admission predicate shared by `join-reach-outcomes` and `join-outcomes`)
 - `pipeline/lib/signal/admission.mjs` — unified fetch-pool admission scorer (`pickFetchPool`, stamps `preRank`/`prePool`)
 - `pipeline/lib/signal/cluster-ci.mjs` — paired cluster-bootstrap interval and Holm step shared by the joiners (seeded, pure)
+- `pipeline/lib/market/classindex.mjs` — the per-class market index (median daily log change in level over big, mid and under-100k items) and its cache `pipeline/.cache/class-index.json` (gitignored). Written by `build-price-card.mjs` on the first sync of a local day; read by the context line to net a two-day run-up against the market. Test `pipeline/test/classindex.test.mjs`.
 - `pipeline/lib/market/pricecard-cache.mjs` — reads and writes `pipeline/.cache/price-card.json` (gitignored): the owner's 24h completion rate for first offers by side and placement zone, before and since 2026-12-05. Written by `build-price-card.mjs` from a daily chore; read by the context line. Test `pipeline/test/pricecard-cache.test.mjs`.
-- `pipeline/lib/signal/context-block.mjs` — the one `◎ context` line on a held lot, resting bid or pick: pace against the hour's usual, the price-card zone, and the reach count with its measured forward rate. Pure, inform-only, provisional; read by `quote-items.mjs --positions` and `watch-positions.mjs`; test `pipeline/test/context-block.test.mjs`.
+- `pipeline/lib/signal/context-block.mjs` — the one `◎ context` line on a held lot, resting bid or pick: pace against the hour's usual, the price-card zone, the reach count with its measured forward rate, and a two-day run-up past its class line. Pure, inform-only, provisional; read by `quote-items.mjs --positions` and `watch-positions.mjs`; test `pipeline/test/context-block.test.mjs`.
 - `pipeline/lib/signal/digest.mjs` — the digest's ask-reach read: basis (`digestReachFrac`), stale-live guard (`digestReachAndPlacement`), `MIRAGE_REACH_FRAC`; importable so `join-reach-basis.mjs` scores the value the screen applies
 - `pipeline/lib/signal/dislocation.mjs` — WK4 inform-only dislocation/yield read (plan folded: `git show 6d0d970:plans/PLAN-WEEKLY-CYCLE.md`)
 - `pipeline/lib/signal/estimators.mjs`, `pipeline/lib/signal/rating.mjs` — one-line re-export shims of `js/estimators.mjs` and `js/rating.mjs`

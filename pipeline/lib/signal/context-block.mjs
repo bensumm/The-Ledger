@@ -10,29 +10,31 @@
  *   sits at or under that level, so the rate is a floor.
  * The thresholds and rates are open measurements of 2026-12-07 (coffer-reports, outside the repo): pace
  * `2026-12-07-own-pace/own-pace-held.txt` and `2026-12-07-b5/pace-gap-outcomes.txt`; reach
- * `2026-12-07-b5/fix1-leave-two-out.txt` (era 2, the index-adjusted two-day change; this file reads the raw change
- * until the class index lands). Each has a `provisional.json` entry. */
+ * `2026-12-07-b5/fix1-leave-two-out.txt` and `2026-12-07-svx5/reach-churn.txt` (era 2, the index-adjusted two-day
+ * change); run-up `2026-12-07-spike/runup-giveback.txt`. Each has a `provisional.json` entry.
+ * Part 4, run-up: yesterday's level against the level two days before, net of the class index (classindex.mjs),
+ *   printed past the class line. Without a fresh index the change is raw and the line says so. */
 
+import { classOf, median, dayKey, indexChange } from '../market/classindex.mjs';
+
+export { classOf };
 const DAY = 86400, HOUR = 3600;
 export const PACE_FRESH_MIN = 60;          // a print older than this is not a pace read
 export const PACE_MIN_SAMPLE = 4;          // same-hour buckets needed for a usual
 export const PACE_BUY_OVER = 0.04;         // buy side: above this the pitched ask was reached less often, and the buys earned more
 export const PACE_HELD_UNDER = 0.01;       // held side: such lots returned less than on-pace ones
 export const PACE_HELD_MIN_H = 2, PACE_HELD_MAX_H = 12;   // the record was read two and six hours after the buy
-export const BIG_GP = 1e7, MID_GP = 1e5;
-export const RUN_LINE = { big: 0.03, mid: 0.08 }, QUIET = 0.01;
+export const RUN_LINE = { big: 0.03, mid: 0.08, churn: 0.08 }, QUIET = 0.01;
 /* Share of the next three days that reached a level, by class, state and the level's trailing rung. */
 export const FORWARD_REACH = {
   big: { quiet: { half: 0.39, most: 0.58, every: 0.69 }, runup: { half: 0.69, most: 0.83, every: 0.90 }, fall: { half: 0.14, most: 0.33, every: 0.53 } },
   mid: { quiet: { half: 0.41, most: 0.61, every: 0.71 }, runup: { half: 0.68, most: 0.85, every: 0.91 }, fall: { half: 0.20, most: 0.38, every: 0.58 } },
+  churn: { quiet: { half: 0.51, most: 0.70, every: 0.80 }, runup: { half: 0.65, most: 0.81, every: 0.89 }, fall: { half: 0.36, most: 0.56, every: 0.72 } },
 };
 const SPLIT = '12-05';   // the patience change the card's two groups straddle
 const STATE_TEXT = { quiet: 'on quiet days', runup: 'after a run-up', fall: 'after a fall' };
 
-const median = xs => { const s = [...xs].sort((a, b) => a - b), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
-const dayKey = ts => { const d = new Date(ts * 1000); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
 const secOf = now => Math.floor(now.getTime() / 1000);
-export const classOf = gp => (gp == null ? null : gp >= BIG_GP ? 'big' : gp >= MID_GP ? 'mid' : 'churn');
 
 /* The live instabuy against this hour's usual. → null | { gap, usual, hour } | { stale, ageMin } */
 export function paceGap({ series1h, live, liveAgeMin = null, now = new Date() }) {
@@ -59,30 +61,39 @@ function lastSevenDays(series1h, now) {
   for (let back = 7; back >= 1; back--) {
     const v = by.get(dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - back, 12).getTime() / 1000));
     if (!v || v.length < 8) return null;
-    out.push({ top: Math.max(...v), level: median(v) });
+    out.push({ top: Math.max(...v), level: median(v), key: dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - back, 12).getTime() / 1000) });
   }
   return out;
 }
 
+/* Yesterday's level against the level two days before it, net of the class index when one is given.
+ * → null | { change, net, cls, line, state } — state runup / fall past the class line, quiet inside QUIET, else null. */
+export function runUp({ series1h, price, index = null, now = new Date(), days = lastSevenDays(series1h, now) }) {
+  const cls = classOf(price), line = RUN_LINE[cls] ?? null;
+  if (!days || line == null) return null;
+  const a = days[6], b = days[4];
+  if (!(a.level > 0 && b.level > 0)) return null;
+  const mkt = indexChange(index, cls, b.key, a.key), change = Math.log(a.level / b.level) - (mkt ?? 0);
+  return { change, net: mkt != null, cls, line, state: change > line ? 'runup' : change < -line ? 'fall' : Math.abs(change) < QUIET ? 'quiet' : null };
+}
+
 /* How many of the last seven days reached `level`, and the measured forward rate for the state.
  * → null | { hit, n, rung, state, change, forward } — `forward` is null where nothing was measured. */
-export function forwardReach({ series1h, level, price = null, now = new Date() }) {
+export function forwardReach({ series1h, level, price = null, index = null, now = new Date() }) {
   if (!(level > 0)) return null;
   const days = lastSevenDays(series1h, now);
   if (!days) return null;
   const hit = days.filter(d => d.top >= level).length;
   const rung = hit === 7 ? 'every' : hit >= 6 ? 'most' : hit >= 4 ? 'half' : null;
-  const cls = classOf(price ?? level), line = RUN_LINE[cls] ?? null;
-  const a = days[6].level, b = days[4].level, change = a > 0 && b > 0 ? Math.log(a / b) : null;
-  const state = line == null || change == null ? null : change > line ? 'runup' : change < -line ? 'fall' : Math.abs(change) < QUIET ? 'quiet' : null;
-  const forward = rung && state ? FORWARD_REACH[cls][state][rung] : null;
-  return { hit, n: 7, rung, state, change, forward };
+  const ru = runUp({ series1h, price: price ?? level, index, now, days }), state = ru ? ru.state : null;
+  const forward = rung && state ? FORWARD_REACH[ru.cls][state][rung] : null;
+  return { hit, n: 7, rung, state, change: ru ? ru.change : null, forward };
 }
 
 /* side 'held' (a lot, with `level` the ask it names: `own` when it is the owner's listed ask) or 'buy' (a bid).
  * `zone` is a `zoneRead`. `ownText` marks a live print that is the
  * owner's own offer, and `noRead` an unreliable quote: neither is a pace read. */
-export function contextBlock({ side, level = null, own = false, zone = null, price = null, series1h, live, liveAgeMin = null, heldSince = null, ownText = null, noRead = null, now = new Date() }) {
+export function contextBlock({ side, level = null, own = false, zone = null, index = null, price = null, series1h, live, liveAgeMin = null, heldSince = null, ownText = null, noRead = null, now = new Date() }) {
   const raw = paceGap({ series1h, live, liveAgeMin, now });
   const pace = noRead ? { own: noRead } : ownText && raw && raw.gap < 0 ? { own: ownText } : raw;   // a lagging print that is the owner's own offer is no read
   let mark = null;
@@ -91,8 +102,9 @@ export function contextBlock({ side, level = null, own = false, zone = null, pri
     if (side === 'held' && heldH != null && heldH >= PACE_HELD_MIN_H && heldH <= PACE_HELD_MAX_H && pace.gap < -PACE_HELD_UNDER) mark = 'under';
     if (side === 'buy' && pace.gap > PACE_BUY_OVER && classOf(price) === 'churn') mark = 'over';   // both halves hold under 100k only
   }
-  const reach = side === 'held' ? forwardReach({ series1h, level, price, now }) : null;
-  return { side, pace, mark, reach, level, own, zone };
+  const reach = side === 'held' ? forwardReach({ series1h, level, price, index, now }) : null;
+  const run = runUp({ series1h, price: price ?? level, index, now });
+  return { side, pace, mark, reach, level, own, zone, run: run && run.state === 'runup' ? run : null };
 }
 
 const hh = h => String(h).padStart(2, '0') + 'h';
@@ -105,14 +117,14 @@ const MARK_TEXT = {
 /* → one line, or null when no part has a read. */
 export function formatContextBlock(block, { fmt = v => String(Math.round(v)) } = {}) {
   if (!block) return null;
-  const bits = [], { pace, mark, reach, level, own, zone } = block;
+  const bits = [], { pace, mark, reach, level, own, zone, run } = block;
   if (pace && pace.own) bits.push(`pace n/a (${pace.own})`);
   else if (pace && pace.stale) bits.push(`pace n/a (live print ${Math.ceil(pace.ageMin)}m old)`);
   else if (pace && pace.gap != null) bits.push(`pace ${pct(pace.gap)} vs the ${hh(pace.hour)} usual ${fmt(pace.usual)}${mark ? ` ${MARK_TEXT[mark]}` : ''}`);
   if (reach) {
     let t = `${own ? 'your ask' : 'list @'} ${fmt(level)} reached ${reach.hit}/${reach.n} days`;
     if (reach.forward != null) t += ` → ${STATE_TEXT[reach.state]} such a level was reached on ${Math.round(reach.forward * 100)}% or more of the next three days`;
-    else if (reach.state === 'fall' || reach.state === 'runup') t += ` (${STATE_TEXT[reach.state]}, ${pct(reach.change)} over two days)`;
+    else if (reach.state === 'fall') t += ` (${STATE_TEXT[reach.state]}, ${pct(reach.change)} over two days)`;
     bits.push(t);
   }
   if (zone) {
@@ -126,5 +138,6 @@ export function formatContextBlock(block, { fmt = v => String(Math.round(v)) } =
     }
     bits.push(t);
   }
+  if (run) bits.push(`run-up ${pct(run.change)} over two days${run.net ? ' net of its class' : ' (raw: no class index)'}, past the ${Math.round(run.line * 100)}% line: since 9-30 such moves gave back about a tenth to a sixth over the next three days`);
   return bits.length ? `context: ${bits.join(' · ')}` : null;
 }

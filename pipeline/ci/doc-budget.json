@@ -2,7 +2,7 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 19468,
-    "README.md": 81077,
+    "README.md": 81530,
     "PLAN.md": 4022,
     "pipeline/MONITORING.md": 63928,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -10,7 +10,7 @@
     "docs/FLOW.md": 15498,
     "docs/GLOSSARY.md": 13001,
     "docs/LORE.md": 11935,
-    "docs/MARKET-ANALYSIS.md": 96309,
+    "docs/MARKET-ANALYSIS.md": 96382,
     "docs/PLANNING.md": 6644,
     "docs/SIGNAL-AUDIT.md": 44328,
     "docs/SKILL-TRIAGE.md": 18456,
@@ -423,6 +423,20 @@
       "from": 80984,
       "to": 81077,
       "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT (verify-pick entry, SVX3)",
+      "date": "2026-12-07"
+    },
+    {
+      "file": "README.md",
+      "from": 81077,
+      "to": 81530,
+      "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT new-file entries (SVX5)",
+      "date": "2026-12-07"
+    },
+    {
+      "file": "docs/MARKET-ANALYSIS.md",
+      "from": 96309,
+      "to": 96382,
+      "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT reconciliation (SVX5)",
       "date": "2026-12-07"
     }
   ]

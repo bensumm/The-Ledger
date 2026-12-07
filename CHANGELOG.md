@@ -8,6 +8,23 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-07 — SVX5: a run-up line net of the market, and reach rates under 100k (pipeline-only, no APP_VERSION bump)
+
+The `◎ context` line gains its fourth part and the under-100k class.
+
+- **Run-up.** When yesterday's level sits above the level two days earlier by more than the class line (3% from
+  10m, 8% below), net of how the class as a whole moved, the line says so and that since 9-30 such moves gave back
+  about a tenth to a sixth over the next three days (the big-ticket line has no support before that date). It prints on held lots and resting bids.
+- **Class index.** `pipeline/lib/market/classindex.mjs`: per price class, the median daily change in level over
+  the archive's items. Cached in `pipeline/.cache/class-index.json` by `build-price-card.mjs`, which the sync now
+  starts on the first read of a local day (the index needs yesterday). With no fresh index the change is raw and
+  the line says `raw: no class index`.
+- **The reach state now reads the net change**, as the measurement did. Chunk 1 read the raw change.
+- **Under 100k.** The forward-reach measurement was re-run for that class
+  (`coffer-reports/2026-12-07-svx5/reach-churn.txt`): both eras agree, so those rows now carry a forward rate.
+  The existing run-up table already had the class: it gives back from 8%.
+- New provisional entry `context-run-up`; `context-forward-reach` now covers three classes.
+
 ## 2026-12-07 — SVX3 + SVX4: the scan verifies its own digest, and prints no unverified pick (pipeline-only, no APP_VERSION bump)
 
 Until now a digest row was verified only if an agent ran `verify-pick.mjs --scan` afterwards. The scan now checks

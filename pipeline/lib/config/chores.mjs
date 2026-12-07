@@ -42,6 +42,7 @@ export function dueChores({ backupAge, attemptAge, outcomesAge, noticeAge, prune
 
 const detach = args => { const p = spawn(process.execPath, args, { detached: true, stdio: 'ignore', windowsHide: true }); p.on('error', () => {}); p.unref(); };
 const mtimeAge = (f, now) => { try { return now - fs.statSync(f).mtimeMs; } catch { return null; } };
+const sameLocalDay = (f, now) => { try { return new Date(fs.statSync(f).mtimeMs).toDateString() === new Date(now).toDateString(); } catch { return false; } };
 const stamp = f => { fs.mkdirSync(dirname(f), { recursive: true }); fs.writeFileSync(f, String(Date.now())); };
 
 // A linked worktree (its .git is a file) holds committed stubs, not the live data.
@@ -51,7 +52,7 @@ export const isLinkedWorktree = root => { try { return fs.statSync(join(root, '.
 export function runChores({ now = Date.now(), env = process.env } = {}) {
   if (env.CI || env.COFFER_NO_CHORES || isLinkedWorktree(join(PIPELINE, '..'))) return;
   try {
-    const r = dueChores({ backupAge: mtimeAge(BACKUP_STAMP, now), attemptAge: mtimeAge(ATTEMPT_STAMP, now), outcomesAge: mtimeAge(OUTCOMES, now), noticeAge: mtimeAge(ANNOUNCE_STAMP, now), pruneAge: mtimeAge(PRUNE_STAMP, now), holeFillAge: mtimeAge(HOLEFILL_STAMP, now), priceCardAge: mtimeAge(PRICECARD_STAMP, now) });
+    const r = dueChores({ backupAge: mtimeAge(BACKUP_STAMP, now), attemptAge: mtimeAge(ATTEMPT_STAMP, now), outcomesAge: mtimeAge(OUTCOMES, now), noticeAge: mtimeAge(ANNOUNCE_STAMP, now), pruneAge: mtimeAge(PRUNE_STAMP, now), holeFillAge: mtimeAge(HOLEFILL_STAMP, now), priceCardAge: sameLocalDay(PRICECARD_STAMP, now) ? mtimeAge(PRICECARD_STAMP, now) : null });
     if (r.runPrune) {
       stamp(PRUNE_STAMP);
       const before = new Date(now - ARCHIVE_RETAIN_DAYS * 24 * HOUR).toISOString();

@@ -1,6 +1,6 @@
 # PLAN-SURFACE-CONTEXT — every pick and every held row is verified and carries one context block
 
-Status: **OPEN 2026-12-07, approved by Ben the same day; SVX1–SVX4 SHIPPED 2026-12-07, SVX5–SVX11 pending.** Chunk prefix
+Status: **OPEN 2026-12-07, approved by Ben the same day; SVX1–SVX5 SHIPPED 2026-12-07, SVX6–SVX11 pending.** Chunk prefix
 `SVX`. Reviewed twice (nine and six findings, folded in). Ben, 2026-12-07: "a plan for
 surface consolidation on scan and positions that would automatically verify and warn suggested picks without
 depending on prose."
@@ -108,8 +108,8 @@ Proposed defaults, flagged for veto:
 - R-SVX-10 **the scan prints no pick without a verify result.** `checkPick` turns a failed fetch into UNKNOWN, so
   UNKNOWN and a thrown check both move the row to a counted "unverified" line. `laneRows`, and so `screen.json`
   and `read-rows.mjs`, carry the mark.
-- R-SVX-11 **parts 3 and 4 are silent under 100k**: neither measurement has that class, and both anchors are in
-  it. Pace and the verify result are what cover them until a churn run exists (SVX5 adds it or says it cannot).
+- R-SVX-11 **superseded by SVX5**: parts 3 and 4 were to stay silent under 100k for want of a measurement. The
+  class was then measured and both parts print there.
 
 ## Measured and rejected: do not build
 
@@ -177,9 +177,12 @@ Each chunk ships a consumer with its lib, so no export lands unimported.
 - **SVX4 SHIPPED 2026-12-07.** Fail-closed, R-SVX-10: an UNKNOWN row, an unchecked row and a check that threw all
   leave the digest table and the size line, and are counted. The dump rows carry `verify` and `verifyNote`. Test: a fixture with a failed fetch prints zero picks and the count. Real run: a
   scan with the fetch forced to fail.
-- **SVX5 run-up, part 4.** Files: `classindex.mjs`, `context-block.mjs`, the surfaces (they pass `daily`). Also
-  re-runs the run-up and forward-reach measurements with an under-100k class; no stable line there means R-SVX-11
-  stands. Real run: a scan and a positions read on a flagged day.
+- **SVX5 SHIPPED 2026-12-07. Run-up, part 4.** As built: the index is a cache (`class-index.json`) written by
+  `build-price-card.mjs` on the first sync of a local day, not a `daily` argument; the under-100k re-run
+  (`2026-12-07-svx5/reach-churn.txt`) agreed across both eras, so that class has forward rates and an 8% run-up
+  line. The give-back share is an era-2 figure; big's 3% line has no era-1 support. The block prints on the two
+  positions reads only; scan rows get it in SVX7. Run for real on a positions read (one big-ticket bid past its
+  line); the held-side run-up line and the raw fallback have run in tests only.
 - **SVX6 weekday, part 5.** Local-time day. Real run as SVX5.
 - **SVX7 the marks and the block on `verify-pick.mjs`.** `formatLine` prints `✅` with no word, `❌ FAIL`, `?
   UNKNOWN`; the block prints under each verify line and each scan row; block parts are logged as `ctx`

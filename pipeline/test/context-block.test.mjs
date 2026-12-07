@@ -12,7 +12,8 @@
  * Synthetic fixtures only. Run: `node pipeline/test/context-block.test.mjs`.
  */
 import assert from 'node:assert/strict';
-import { paceGap, forwardReach, contextBlock, formatContextBlock, classOf, FORWARD_REACH } from '../lib/signal/context-block.mjs';
+import { paceGap, forwardReach, runUp, contextBlock, formatContextBlock, classOf, FORWARD_REACH } from '../lib/signal/context-block.mjs';
+import { dayKey } from '../lib/market/classindex.mjs';
 
 let pass = 0, fail = 0;
 const ok = (name, fn) => { try { fn(); pass++; console.log(`  ✓ ${name}`); } catch (e) { fail++; console.log(`  ✗ ${name}\n    ${e.message}`); } };
@@ -79,14 +80,14 @@ ok('reach: after a run-up', () => {
   const r = forwardReach({ series1h: big(back => (back <= 1 ? 32e6 : 30e6)), level: 30e6, price: 30e6, now: NOW });
   assert.equal(r.state, 'runup'); assert.equal(r.forward, FORWARD_REACH.big.runup.every);
 });
-ok('reach: under 100k, an in-between change and a rarely reached level print the count alone', () => {
+ok('reach: under 100k carries its own rates; an in-between change and a rarely reached level print the count alone', () => {
   const churn = forwardReach({ series1h: flat, level: 4000, price: 3900, now: NOW });
-  assert.equal(classOf(3900), 'churn'); assert.equal(churn.forward, null); assert.equal(churn.state, null);
+  assert.equal(classOf(3900), 'churn'); assert.equal(churn.forward, FORWARD_REACH.churn.quiet.every); assert.equal(churn.state, 'quiet');
   const between = forwardReach({ series1h: big(back => (back <= 1 ? 30.6e6 : 30e6)), level: 30e6, price: 30e6, now: NOW });
   assert.equal(between.state, null); assert.equal(between.forward, null);
   const rare = forwardReach({ series1h: big(() => 30e6), level: 31e6, price: 30e6, now: NOW });
   assert.equal(rare.hit, 0); assert.equal(rare.rung, null); assert.equal(rare.forward, null);
-  assert.match(formatContextBlock({ side: 'held', pace: null, mark: null, reach: churn, level: 4000 }), /^context: list @ 4000 reached 7\/7 days$/);
+  assert.match(formatContextBlock({ side: 'held', pace: null, mark: null, reach: between, level: 30e6 }), /^context: list @ 30000000 reached 7\/7 days$/);
 });
 ok('an unreliable quote is no pace read', () => {
   const b = contextBlock({ side: 'held', level: 872, price: 835, series1h: series(() => 866), live: 803, heldSince: T - 4 * H, noRead: 'feed-inversion', now: NOW });
@@ -107,11 +108,25 @@ ok('zone: the owner\'s rate there, the recent group and one zone shallower; a mi
   const cell = { side: 'sell', zone: 'beyond-band', base: { n: 17, rate: 0.29 }, recent: { n: 21, rate: 0.14 } };
   const zone = { side: 'sell', zone: 'beyond-band', cell, shallower: { base: { n: 45, rate: 0.51 }, zone: 'live-to-band' }, unavailable: false };
   const line = formatContextBlock(contextBlock({ side: 'held', level: 893, own: true, zone, price: 835, series1h: flat, live: null, now: NOW }));
-  assert.equal(line, 'context: your ask 893 reached 7/7 days · zone beyond-band: 29% of your 17 first asks placed there completed in 24h before 12-05 (14% of 21 since) · live-to-band 51%');
+  assert.equal(line, 'context: your ask 893 reached 7/7 days → on quiet days such a level was reached on 80% or more of the next three days · zone beyond-band: 29% of your 17 first asks placed there completed in 24h before 12-05 (14% of 21 since) · live-to-band 51%');
   const thin = formatContextBlock({ zone: { side: 'buy', zone: 'live-to-band', cell: { base: null, recent: null }, shallower: null, unavailable: false } });
   assert.equal(thin, 'context: zone live-to-band');
   assert.equal(formatContextBlock({ zone: { side: 'buy', zone: 'through-live', cell: null, shallower: null, unavailable: true } }), 'context: zone through-live (card unavailable)');
   assert.match(formatContextBlock(contextBlock({ side: 'held', level: 4000, price: 3900, series1h: flat, live: null, now: NOW })), /^context: list @ 4000 reached/);
+});
+ok('run-up: net of the class index, printed past the class line on either side; the Sanfew shape', () => {
+  const s = series(back => (back <= 1 ? 16500 : 15000)), day = back => dayKey(new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() - back, 12).getTime() / 1000);
+  const raw = runUp({ series1h: s, price: 16000, now: NOW });
+  assert.equal(raw.state, 'runup'); assert.equal(raw.net, false); assert.ok(Math.abs(raw.change - Math.log(1.1)) < 1e-9);
+  const index = { churn: { [day(1)]: 0.05, [day(2)]: 0.04 } };
+  const net = runUp({ series1h: s, price: 16000, index, now: NOW });
+  assert.equal(net.net, true); assert.ok(Math.abs(net.change - (Math.log(1.1) - 0.09)) < 1e-9); assert.equal(net.state, 'quiet', 'the class moved with it');
+  assert.equal(runUp({ series1h: s, price: 16000, index: { churn: { [day(1)]: 0.05 } }, now: NOW }).net, false, 'a missing index day falls back to the raw change, and says so');
+  const b = contextBlock({ side: 'buy', price: 16000, series1h: s, live: null, now: NOW });
+  assert.match(formatContextBlock(b), /^context: run-up \+9\.5% over two days \(raw: no class index\), past the 8% line: since 9-30 such moves gave back/);
+  assert.match(formatContextBlock(contextBlock({ side: 'buy', price: 16000, series1h: s, live: null, index: { churn: { [day(1)]: 0, [day(2)]: 0 } }, now: NOW })), /net of its class, past the 8% line/);
+  assert.equal(contextBlock({ side: 'buy', price: 16000, series1h: flat, live: null, now: NOW }).run, null);
+  assert.equal(contextBlock({ side: 'buy', price: 16000, series1h: series(back => (back <= 1 ? 13000 : 15000)), live: null, now: NOW }).run, null, 'a fall is the reach line\'s to name');
 });
 ok('format: nothing to say is null', () => {
   assert.equal(formatContextBlock(contextBlock({ side: 'buy', series1h: [], live: null, now: NOW })), null);
