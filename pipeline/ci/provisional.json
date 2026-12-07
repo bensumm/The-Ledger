@@ -274,5 +274,13 @@
       "pipeline/lib/signal/context-block.mjs",
       "pipeline/experiments/svx-weekday-by-date.mjs"
     ]
+  },
+  {
+    "id": "anchor-projection",
+    "decideBy": "2027-01-31",
+    "passTest": "run pipeline/commands/join-anchor-projection.mjs once the archive reaches 2027-01-05 (the official run, from a worktree at FROZEN-AT if its dependencies have moved): a class whose VERDICT line names ANCHOR or ANCHOR+REV gets the anchored next-day band built (BACKLOG TP4); FLAT on every line deletes the command and its test",
+    "files": [
+      "pipeline/commands/join-anchor-projection.mjs"
+    ]
   }
 ]

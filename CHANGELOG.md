@@ -8,6 +8,14 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-07 — Fold PLAN-TREND-PROJECTION and PLAN-REGIME-LABELS (docs-only)
+
+Both plans had shipped everything buildable. Trend projection: TP1 ran (flat won), TP2 deleted the slope shift; the
+one open item, the frozen TP3 anchor test, now has a `provisional.json` entry (`anchor-projection`) and its
+follow-on is BACKLOG's TP4 line. Regime labels: RL1 and RL1b ran, RL2 removed every gate on the `falling` label;
+Ben ruled the `rising` grade haircut stays as RL1 supported it, and the undesigned RL3 question is a BACKLOG line.
+Plan text: `git show 19b8c36:plans/<NAME>.md`.
+
 ## 2026-12-07 — Fold PLAN-SURFACE-CONTEXT (SVX1–SVX11 shipped)
 
 Every chunk has an outcome. What stays open is the five `context-*` and `price-card` entries in

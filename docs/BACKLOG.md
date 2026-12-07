@@ -46,6 +46,8 @@
 - One-off dump blurb (Ben 12-04, experimental): flag a trail low when its cheapest hour holds ≥80% of the 24h volume within 2% of it, it was reached on ≤1 of the 14 prior days, and it sits ≥3 robust sigma and ≥2% under the 14-day median daily low. Fires on 3.2% of item-days (1.5% liquid big tickets); flagged lows came back within 72h 33% vs 62% for equal-depth unconcentrated lows (N 5,187 / 6,036, item-days cluster). Market-wide days tag as update shock. Ships provisional; thresholds frozen. Study: `../coffer-reports/2026-12-04-trail24-handoff/archive-check/`.
 - Rebuild a rebid read once the engine is tuned (the /positions Rebid advisory printed "oscillates, rebid viable" with no prices; deleted).
 - LEAN, unmeasured: `node -e` < 10% of shell calls, `/scan` ≤ 18k and `/positions` ≤ 14k tokens.
+- TP4 (waits on TP3, `provisional.json` `anchor-projection`, scoreable 2027-01-05): a price class whose verdict line passes gets the anchored next-day low/high band on the window reads; FLAT deletes the study. Old plan: `git show 19b8c36:plans/PLAN-TREND-PROJECTION.md`.
+- RL3 cyclical patterns (undesigned): is an item classed oscillating or based more predictable the next day, and does a range projection beat "same as today" on those items only? Old plan: `git show 19b8c36:plans/PLAN-REGIME-LABELS.md`. Owner-ruled 12-07: the `rising` grade haircut stays (RL1: a rising hold was worse in every class, a big-ticket rising entry worse).
 
 ## Dropped (owner veto window)
 

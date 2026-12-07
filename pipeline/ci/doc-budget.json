@@ -23,7 +23,7 @@
     ".claude/skills/scan/SKILL.md": 28659,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
-    "docs/BACKLOG.md": 14968
+    "docs/BACKLOG.md": 15608
   },
   "allowances": [
     {
@@ -514,6 +514,13 @@
       "from": 15498,
       "to": 15864,
       "reason": "Ben 2026-12-07: approved for the verify and context lines (PLAN-SURFACE-CONTEXT close-out)",
+      "date": "2026-12-07"
+    },
+    {
+      "file": "docs/BACKLOG.md",
+      "from": 14968,
+      "to": 15608,
+      "reason": "Owner-approved 2026-12-07: TP4 and RL3 follow-on lines from folding PLAN-TREND-PROJECTION and PLAN-REGIME-LABELS",
       "date": "2026-12-07"
     }
   ]
