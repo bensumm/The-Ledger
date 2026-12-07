@@ -12,7 +12,7 @@ itself proves wrong, fix it HERE (reconciliation, not append — the CLAUDE.md r
    what are the gaps, what would differ built from scratch. Verify every code claim against the
    actual code (file:line) before asserting it — plans built on unverified claims rot instantly.
 3. **Give it a file in `plans/`** and delete that file when its last chunk ships: results go to CHANGELOG,
-   leftovers and measured negatives to one line each in `docs/BACKLOG.md`, the landing sha to `PLAN.md`.
+   leftovers and measured negatives to one line each in `docs/BACKLOG.md`, its sha to `SHIPPED.md`.
 4. **Execute** per PLAN.md's Executor rules + dispatch model (coordinator + Opus subagents,
    worktree lanes only for parallel work, hand-serialized landing).
 
@@ -49,7 +49,7 @@ itself proves wrong, fix it HERE (reconciliation, not append — the CLAUDE.md r
 
 - Small, independent, evidence-gated; each independently shippable and fixture-pinned.
 - **Chunk ids must be unique across the WHOLE `plans/` corpus, not just within their plan.** Commit
-  messages, `PLAN.md` shas and in-code comments all cite chunks by bare id, so a reused id is
+  messages, shipped shas and in-code comments all cite chunks by bare id, so a reused id is
   ambiguous at exactly the moment someone is trying to trace why a line exists. Measured 2026-08-14:
   `AC1–AC6` was live in THREE plans at once (ESTIMATOR-POSTURE, REACH-CALIBRATION, PERF-1H-ARCHIVE),
   so "AC4" named three different open chunks; `R1–R8`, `A1–A6`, `WC1–WC3` and `Q1–Q4` each collided

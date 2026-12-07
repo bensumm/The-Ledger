@@ -162,7 +162,7 @@ One line per file; `git ls-files` is the truth, this is the purpose index. A mod
 - `suggestions.jsonl` — tracked append-only ledger of every emitted recommendation (`suggestlog.mjs`; the header there is the one home of the lean-field schema and data caveats; bounded to the current month, completed months roll out via `rotateLedger`); also holds per-niche admission-exclusion aggregate lines that carry no `itemId`, and verify-pick's `verify` rows (`readSuggestionLines` skips them unless asked)
 - `pipeline/suggestions-archive/` — gitignored completed-month `suggestions-YYYY-MM.jsonl` (read with the active file via `readSuggestionLines`, which every full-history reader must use); not committed or published (size), so rolled months exist on one disk only
 - `screen.json` — the published opportunity screen the Scan tab renders (`screen-flip-niches.mjs`, published to the repo root by default; `--no-publish` opts out; file write only, never a commit): rows `{id, cells}`, a pre-rendered `html` per flip-niche, an optional `analysis` blurb set by `set-scan-analysis.mjs`
-- `PLAN.md` — executor rules and the shipped-sha table rule 9 checks; `CHANGELOG.md` — shipped changes and why; `CLAUDE.md` — operating instructions; `LICENSE`
+- `PLAN.md` — executor rules, used chunk ids; `SHIPPED.md` — the landed shas rule 9 checks; `CHANGELOG.md` — shipped changes and why; `CLAUDE.md` — operating instructions; `LICENSE`
 - `.gitattributes` — EOL normalization (text sources `eol=lf`, `*.cmd` `eol=crlf`, `*.png` binary); `.gitignore`
 - `serve.cmd` — local dev server (ES modules need HTTP) that also starts the `watch-log.mjs` daemon; `watch-log.cmd` — the log watcher alone
 - `.github/workflows/checks.yml` — CI: the offline `checks` job and the headless `smoke` job
@@ -224,7 +224,7 @@ One line per file; `git ls-files` is the truth, this is the purpose index. A mod
 - `pipeline/commands/join-reach-basis.mjs` — settles the digest's recent-3 vs full-window ask-reach basis: the pre-registered don't-build branch fired (both bases lose to never-gate at equal costs; shipped basis optimal only for cost ratio r roughly 1.29 to 1.76); primary is r*, not accuracy; code unchanged; `joinreachbasis.test.mjs`
 - `pipeline/commands/join-frontier-outcomes.mjs` — registered SZF5 test (PLAN-SIZE-FRONTIER): levelvol's time to fill, coverage and ranking as of placement against Ben's logged offer episodes (fills.json, cancels censored); FROZEN-AT guarded, read-only
 - `pipeline/commands/join-rank-outcomes.mjs` — SZF6b (PLAN-SIZE-FRONTIER): buy rankings vs gp per slot-hour; pace, fast fill; frozen
-- `pipeline/commands/join-anchor-projection.mjs` — TP3 (PLAN-TREND-PROJECTION): prospective test of a latest-price anchor for the next daily low/high vs today's level; frozen, powered 2027-01-05
+- `pipeline/commands/join-anchor-projection.mjs` — TP3 (PLAN-TREND-PROJECTION): prospective latest-price anchor test for the next daily low/high; frozen, powered 2027-01-05
 - `pipeline/commands/join-trend-projection.mjs` — TP1 (PLAN-TREND-PROJECTION): flat, OLS-5, Theil-Sen and damped trend projections of the next daily low/high, scored on the archive; frozen
 - `pipeline/commands/join-reserve-policy.mjs` — BT19-R (PLAN-BIG-TICKET): thin-reserve policies replayed on the archive, first fetch and entry net; frozen
 - `pipeline/commands/join-zone-fills.mjs` — EPL4 price card; exports `priceCard`/`priceCardLoo` for EPC2/EPC3

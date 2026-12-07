@@ -45,7 +45,7 @@ Worked in repeated sessions: check `git log` and this file before assuming novel
 | Which skill prose is encoded vs judgment (CI: `lint-skills.mjs`) | `docs/SKILL-TRIAGE.md` |
 | Open work with no plan, and the measured "do not rebuild" list: read before proposing work | `docs/BACKLOG.md` |
 | Active plans; planning process | `plans/`; `docs/PLANNING.md` |
-| Executor rules and shipped shas | `PLAN.md` |
+| Executor rules; shipped shas | `PLAN.md`; `SHIPPED.md` |
 
 A folded plan's text: `git show 1cfdda0:plans/<NAME>.md`. A "don't rebuild" invariant lives in the header of
 the module or test that governs it; read the header before editing the file (e.g.
@@ -149,8 +149,8 @@ leak.
    an entry at creation: purpose, contents, who produces and consumes it. A change to a file's purpose or
    contract updates its entry in the same commit.
 9. **Post-wave cleanup.** `git branch -D` the squash-landed lane branches. Git reads them as unmerged, so
-   verify each against the shas in `PLAN.md`, NOT `git branch --merged`. A confirmed-stale branch (tip is an
-   ancestor of `origin/main`, or squash-landed per `PLAN.md`) may be deleted without asking, local or remote;
+   verify each against `SHIPPED.md`, NOT `git branch --merged`. A confirmed-stale branch (tip is an
+   ancestor of `origin/main`, or squash-landed per it) may be deleted without asking, local or remote;
    if staleness is unconfirmed, ask before `git push origin --delete`. Check `git status` for orphan untracked
    artifacts. Multi-lane dispatch: `/ship` §7.
 10. **Adversarial review is the default, not an escalation.** Before any substantive change (a shipped chunk,
