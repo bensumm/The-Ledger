@@ -3,7 +3,7 @@
   "docs": {
     "CLAUDE.md": 19468,
     "README.md": 80183,
-    "PLAN.md": 3965,
+    "PLAN.md": 4022,
     "pipeline/MONITORING.md": 63928,
     "pipeline/FILLS-PIPELINE.md": 74685,
     "docs/ARCHITECTURE.md": 18712,
@@ -367,6 +367,13 @@
       "from": 14133,
       "to": 14591,
       "reason": "owner-approved 2026-12-07: convert-type chore for off-GE conversions (owner-ruled)",
+      "date": "2026-12-07"
+    },
+    {
+      "file": "PLAN.md",
+      "from": 3965,
+      "to": 4022,
+      "reason": "Ben 2026-12-07: allowance to record the SVX1-SVX11 chunk ids for PLAN-SURFACE-CONTEXT",
       "date": "2026-12-07"
     }
   ]
