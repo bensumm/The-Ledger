@@ -8,6 +8,13 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-07 — Fold PLAN-SURFACE-CONTEXT (SVX1–SVX11 shipped)
+
+Every chunk has an outcome. What stays open is the five `context-*` and `price-card` entries in
+`pipeline/ci/provisional.json` (each names its pass test) and the do-not-rebuild line in `docs/BACKLOG.md`.
+SVX11 moved the measurement scripts to `pipeline/experiments/svx-*.mjs` with a `--since` flag and gave
+`verifyBlock` a 45-second deadline. Plan text: `git show 96b26a4:plans/PLAN-SURFACE-CONTEXT.md`.
+
 ## 2026-12-07 — SVX9 + SVX10: every surface that prints a buy price verifies it (pipeline-only, no APP_VERSION bump)
 
 One entry, `verifyBlock` in `verify-pick.mjs`, now runs behind each read that suggests a buy. It prints the same

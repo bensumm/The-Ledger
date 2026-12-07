@@ -8,14 +8,14 @@
  * Part 3, reach: how many of the last seven days reached a level, beside how often the level reached on that many
  *   days was reached over the next three, in the same state (quiet / after a run-up / after a fall). A list price
  *   sits at or under that level, so the rate is a floor.
- * The thresholds and rates are open measurements of 2026-12-07 (coffer-reports, outside the repo): pace
- * `2026-12-07-own-pace/own-pace-held.txt` and `2026-12-07-b5/pace-gap-outcomes.txt`; reach
- * `2026-12-07-b5/fix1-leave-two-out.txt` and `2026-12-07-svx5/reach-churn.txt` (era 2, the index-adjusted two-day
- * change); run-up `2026-12-07-spike/runup-giveback.txt`. Each has a `provisional.json` entry.
+ * The thresholds and rates are open measurements of 2026-12-07; the scripts are `pipeline/experiments/svx-*.mjs`:
+ * pace `svx-own-pace-held` and `svx-pace-gap-outcomes`; reach `svx-forward-reach` (era 2, the index-adjusted
+ * two-day change); run-up `svx-runup-giveback`; weekday `svx-weekday-by-date`. Each has a `provisional.json`
+ * entry.
  * Part 4, run-up: yesterday's level against the level two days before, net of the class index (classindex.mjs),
  *   printed past the class line. Without a fresh index the change is raw and the line says so.
  * Part 5, weekday: for items from 10m, on how many era-2 dates the class sat above or under its own week on this
- *   local weekday (`2026-12-07-weekday/`, clustered by date). Two weekdays qualify. */
+ *   local weekday (clustered by date). Two weekdays qualify. */
 
 import { classOf, median, dayKey, indexChange, BIG_GP } from '../market/classindex.mjs';
 
