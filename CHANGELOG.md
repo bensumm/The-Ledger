@@ -12,7 +12,8 @@ For anything older or not captured here, the commit history + `git show <sha>` i
 
 One entry, `verifyBlock` in `verify-pick.mjs`, now runs behind each read that suggests a buy. It prints the same
 status line and context line as a typed `verify-pick.mjs` pair, and `? UNKNOWN <item>: not checked` when the check
-could not run. One row whose check throws no longer takes the rest with it.
+could not run. One row whose check throws no longer takes the rest with it, and a block that has not answered in
+45 seconds prints its rows as not checked, so a hung price API cannot hold a positions read.
 
 - `quote-items.mjs "<item>"`: the Est. buy / Est. sell pair of each quoted item (logged as a verify row, marked
   `from: quote`).
@@ -68,6 +69,7 @@ The `◎ context` line gains its fourth part and the under-100k class.
   (`coffer-reports/2026-12-07-svx5/reach-churn.txt`): both eras agree, so those rows now carry a forward rate.
   The existing run-up table already had the class: it gives back from 8%.
 - New provisional entry `context-run-up`; `context-forward-reach` now covers three classes.
+- Run for real on one big-ticket resting bid. The held-side run-up line and the raw fallback have run in tests only.
 
 ## 2026-12-07 — SVX3 + SVX4: the scan verifies its own digest, and prints no unverified pick (pipeline-only, no APP_VERSION bump)
 
@@ -84,7 +86,7 @@ each digest row at its screen pair before printing, with the same rules and the 
   needs it. Its body is now the shared `verifyRows`.
 - The table gains a `verify` column, so a failed row says NOT NOW on its own row.
 - Verify rows are now logged on every digest scan (marked `params.inScan`), which changes the population the
-  pending SCP2 study reads; the plan records the landing time. The timed loop scans without the digest, so it adds
+  pending SCP2 study reads (landed 2026-12-07, local afternoon). The timed loop scans without the digest, so it adds
   no check and no row.
 - /scan 4.17 notes the new lines; the prose steps come out in SVX8.
 

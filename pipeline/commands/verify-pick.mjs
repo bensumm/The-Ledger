@@ -335,7 +335,7 @@ async function checkPick(p, { map, buys, ownEvents = null, latest = fetchLatest,
 }
 
 export const SCAN_BAND_DEFAULT = Infinity;
-const SCAN_CONCURRENCY = 4;
+const SCAN_CONCURRENCY = 4, BLOCK_DEADLINE_MS = 45000;
 const SCREEN_DUMP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.cache', 'last-report', 'screen.json');
 
 export function dumpRefusal(payload, now = Date.now()) {
@@ -413,10 +413,10 @@ export async function verifyBlock(pairs, params, opts) {
   if (!pairs.length) return [];
   const t0 = Date.now();
   let res = null;
-  try { res = await verifyRows(pairs, params, opts); } catch { res = null; }
-  const by = new Map((res || []).map(x => [x.row, x]));
+  try { res = await Promise.race([verifyRows(pairs, params, opts), new Promise(r => { const t = setTimeout(r, BLOCK_DEADLINE_MS, null); t.unref?.(); })]); } catch { res = null; }
+  const by = new Map((res || []).map(x => [x.row, x])), shown = x => { try { return [formatLine(x.f, x.j), ...contextLine(x.f)]; } catch { return null; } };
   return [`verify: each pair as printed (${((Date.now() - t0) / 1000).toFixed(1)}s; a different price needs its own check)`,
-    ...pairs.flatMap(p => { const x = by.get(p); return x ? [formatLine(x.f, x.j), ...contextLine(x.f)] : [`${SHOWN.UNKNOWN} ${p.name}: not checked`]; })];
+    ...pairs.flatMap(p => { const x = by.get(p); return (x && shown(x)) || [`${SHOWN.UNKNOWN} ${p.name}: not checked`]; })];
 }
 
 export function digestVerify(rows, results) {

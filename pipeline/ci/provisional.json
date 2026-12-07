@@ -238,36 +238,41 @@
   {
     "id": "context-pace-gap",
     "decideBy": "2027-03-31",
-    "passTest": "re-run the own-record pace table (PLAN-SURFACE-CONTEXT evidence, own-pace-held) on positions bought since 2026-12-07: with at least 30 held positions under usual at two or six hours, that group returns less on capital than the on-pace group; otherwise delete the mark and keep the bare gap. The buy-side wording is deleted unless a re-run of pace-gap-outcomes on later picks still shows both halves",
+    "passTest": "re-run the own-record pace table (pipeline/experiments/svx-own-pace-held.mjs --since=2026-12-07) on positions bought since 2026-12-07: with at least 30 held positions under usual at two or six hours, that group returns less on capital than the on-pace group; otherwise delete the mark and keep the bare gap. The buy-side wording is deleted unless a re-run of pipeline/experiments/svx-pace-gap-outcomes.mjs --since=2026-12-07 on later picks still shows both halves",
     "files": [
-      "pipeline/lib/signal/context-block.mjs"
+      "pipeline/lib/signal/context-block.mjs",
+      "pipeline/experiments/svx-own-pace-held.mjs",
+      "pipeline/experiments/svx-pace-gap-outcomes.mjs"
     ]
   },
   {
     "id": "context-forward-reach",
     "decideBy": "2027-03-31",
-    "passTest": "re-run the forward-reach table (PLAN-SURFACE-CONTEXT evidence, fix1-leave-two-out) on days since 2026-12-07: each printed state keeps its order (after a fall below quiet below after a run-up) for big, mid and under 100k; otherwise delete FORWARD_REACH and print the count alone",
+    "passTest": "re-run the forward-reach table (pipeline/experiments/svx-forward-reach.mjs --since=2026-12-07) on days since 2026-12-07: each printed state keeps its order (after a fall below quiet below after a run-up) for big, mid and under 100k; otherwise delete FORWARD_REACH and print the count alone",
     "files": [
       "pipeline/lib/signal/context-block.mjs",
-      "pipeline/lib/market/classindex.mjs"
+      "pipeline/lib/market/classindex.mjs",
+      "pipeline/experiments/svx-forward-reach.mjs"
     ]
   },
   {
     "id": "context-run-up",
     "decideBy": "2027-03-31",
-    "passTest": "re-run the run-up table (PLAN-SURFACE-CONTEXT evidence, runup-giveback) on days since 2026-12-07: past each class line the next three days' change net of the class index is negative with an item-clustered interval excluding zero; a class that fails loses its line, and all three failing deletes the run-up part and the class index",
+    "passTest": "re-run the run-up table (pipeline/experiments/svx-runup-giveback.mjs --since=2026-12-07) on days since 2026-12-07: past each class line the next three days' change net of the class index is negative with an item-clustered interval excluding zero; a class that fails loses its line, and all three failing deletes the run-up part and the class index",
     "files": [
       "pipeline/lib/signal/context-block.mjs",
       "pipeline/lib/market/classindex.mjs",
-      "pipeline/commands/build-price-card.mjs"
+      "pipeline/commands/build-price-card.mjs",
+      "pipeline/experiments/svx-runup-giveback.mjs"
     ]
   },
   {
     "id": "context-weekday",
     "decideBy": "2027-03-31",
-    "passTest": "re-run the weekday table clustered by calendar date (PLAN-SURFACE-CONTEXT evidence, weekday-by-date) on dates since 2026-12-07: each printed weekday keeps its side on at least three dates in four; a weekday that fails is deleted, and with none left the part goes",
+    "passTest": "re-run the weekday table clustered by calendar date (pipeline/experiments/svx-weekday-by-date.mjs --since=2026-12-07) on dates since 2026-12-07: each printed weekday keeps its side on at least three dates in four; a weekday that fails is deleted, and with none left the part goes",
     "files": [
-      "pipeline/lib/signal/context-block.mjs"
+      "pipeline/lib/signal/context-block.mjs",
+      "pipeline/experiments/svx-weekday-by-date.mjs"
     ]
   }
 ]

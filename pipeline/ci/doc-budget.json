@@ -2,7 +2,7 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 19468,
-    "README.md": 81916,
+    "README.md": 82157,
     "PLAN.md": 4022,
     "pipeline/MONITORING.md": 63928,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -500,6 +500,13 @@
       "from": 19472,
       "to": 19500,
       "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT (SVX9, SVX10 review fixes)",
+      "date": "2026-12-07"
+    },
+    {
+      "file": "README.md",
+      "from": 81916,
+      "to": 82157,
+      "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT new-file entries (SVX11)",
       "date": "2026-12-07"
     }
   ]
