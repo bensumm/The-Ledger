@@ -2,7 +2,7 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 19468,
-    "README.md": 81530,
+    "README.md": 81673,
     "PLAN.md": 4022,
     "pipeline/MONITORING.md": 63928,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -10,7 +10,7 @@
     "docs/FLOW.md": 15498,
     "docs/GLOSSARY.md": 13001,
     "docs/LORE.md": 11935,
-    "docs/MARKET-ANALYSIS.md": 96382,
+    "docs/MARKET-ANALYSIS.md": 96537,
     "docs/PLANNING.md": 6644,
     "docs/SIGNAL-AUDIT.md": 44328,
     "docs/SKILL-TRIAGE.md": 18456,
@@ -19,8 +19,8 @@
     ".claude/skills/cleanup/SKILL.md": 12095,
     ".claude/skills/morning/SKILL.md": 15535,
     ".claude/skills/overnight/SKILL.md": 16166,
-    ".claude/skills/positions/SKILL.md": 19309,
-    ".claude/skills/scan/SKILL.md": 28529,
+    ".claude/skills/positions/SKILL.md": 19317,
+    ".claude/skills/scan/SKILL.md": 28659,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
     "docs/BACKLOG.md": 14968
@@ -437,6 +437,41 @@
       "from": 96309,
       "to": 96382,
       "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT reconciliation (SVX5)",
+      "date": "2026-12-07"
+    },
+    {
+      "file": "README.md",
+      "from": 81530,
+      "to": 81647,
+      "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT reconciliation (SVX6, SVX7)",
+      "date": "2026-12-07"
+    },
+    {
+      "file": "docs/MARKET-ANALYSIS.md",
+      "from": 96382,
+      "to": 96537,
+      "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT reconciliation (SVX6, SVX7)",
+      "date": "2026-12-07"
+    },
+    {
+      "file": ".claude/skills/scan/SKILL.md",
+      "from": 28529,
+      "to": 28659,
+      "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT reconciliation (SVX6, SVX7)",
+      "date": "2026-12-07"
+    },
+    {
+      "file": ".claude/skills/positions/SKILL.md",
+      "from": 19309,
+      "to": 19317,
+      "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT reconciliation (SVX6, SVX7)",
+      "date": "2026-12-07"
+    },
+    {
+      "file": "README.md",
+      "from": 81647,
+      "to": 81673,
+      "reason": "Ben 2026-12-07: allowance for PLAN-SURFACE-CONTEXT (context entry, SVX7)",
       "date": "2026-12-07"
     }
   ]

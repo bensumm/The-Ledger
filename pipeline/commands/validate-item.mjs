@@ -170,7 +170,7 @@ async function main() {
 
   out.push('', '### Verdict');
   const w = verdictWords(main);
-  out.push(`${tagOf(main.j.status)}${main.j.warns.length ? ' (warn)' : ''} at ${fmt(bid)} → ${fmt(ask)} (${signed(netMargin(bid, ask))}/u).`);
+  out.push(`${tagOf(main.j.status)}${main.j.status === 'PASS' ? ' checks passed' : ''}${main.j.warns.length ? ' (warn)' : ''} at ${fmt(bid)} → ${fmt(ask)} (${signed(netMargin(bid, ask))}/u).`);
   for (const l of w.lines) out.push(`- fails: ${l}`);
   for (const l of w.unk) out.push(`- unknown: ${l}`);
   for (const l of w.warns) out.push(`- warns: ${l}`);

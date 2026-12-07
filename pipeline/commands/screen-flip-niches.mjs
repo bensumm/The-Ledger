@@ -2607,7 +2607,7 @@ async function main() {
     const dv = digestVerify(digestRows, checked);
     for (const r of digestRows) { const m = dv.marks.get(r.itemId + ':' + r.mode); r.verify = m.status; r.verifyNote = m.note; }
     const markOf = r => dv.marks.get(r.id + ':' + (r.nicheKey ?? null))?.status ?? 'UNKNOWN', kept = r => markOf(r) !== 'UNKNOWN';
-    const digestBlock = buildDigestBlock(DIGEST_ROWS, { selected: { main: sel.main.filter(kept), bigExtra: sel.bigExtra.filter(kept) }, verifyOf: r => (markOf(r) === 'PASS' ? '✅' : 'NOT NOW'), series1h, disloc: dislocFn, valueRows: DIGEST_VALUE_ROWS });
+    const digestBlock = buildDigestBlock(DIGEST_ROWS, { selected: { main: sel.main.filter(kept), bigExtra: sel.bigExtra.filter(kept) }, verifyOf: r => dv.marks.get(r.id + ':' + (r.nicheKey ?? null))?.shown ?? '', series1h, disloc: dislocFn, valueRows: DIGEST_VALUE_ROWS });
     const verifyLines = digestRows.length ? [...dv.lines, checked ? `(verify added ${((Date.now() - t0) / 1000).toFixed(1)}s for ${priced.length} row(s))` : '⚠ verify could not run: no digest row is a pick'] : [];
     REPORTS.push({ kind: 'screen', generatedAt: null, sections: [{ type: 'lines', lines: [...digestBlock.split('\n'), '', ...verifyLines], blank: false }] });
     realLog('\n' + digestBlock + '\n' + (verifyLines.length ? '\n' + verifyLines.join('\n') + '\n' : ''));

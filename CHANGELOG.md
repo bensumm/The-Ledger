@@ -8,6 +8,22 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-07 — SVX6 + SVX7: the weekday part, new status marks, and the context line on every verified pick (pipeline-only, no APP_VERSION bump)
+
+- **Marks** (Ben: a warning glyph beside PASS read as "skip"). `verify-pick.mjs` lines and the scan's verify
+  column now open with `✅` (checks passed, no word), `❌ FAIL` or `? UNKNOWN`. `⚠ NOT NOW` is gone. The logged
+  `status` is still PASS / FAIL / UNKNOWN, so nothing that reads the log changes.
+- **The context line prints under every verify line**: typed pairs, `--scan`, and the scan's digest block. For a
+  pick it reads the bid (pace, zone, run-up, weekday) and the ask (reach count and forward rate).
+- **Usual exit under break-even.** For a pick under 10m, when the level six of the last seven days reached is at
+  or under the pick's break-even, the line says so. It is a description, not a rule.
+- **Weekday.** For items from 10m, on Wednesdays (under their week's level) and Saturdays (above it), with the
+  count of dates since 9-30 it held on. Clustered by date, no other weekday or class is clear of zero: most of
+  the raw weekday gaps came from the 10-17 to 10-22 release week.
+- Verify rows log the block as `ctx` (pace gap, mark, zone, reach count and state, run-up, every-day flag,
+  weekday side).
+- /scan 4.18 and /positions name the marks. New provisional entry `context-weekday`.
+
 ## 2026-12-07 — SVX5: a run-up line net of the market, and reach rates under 100k (pipeline-only, no APP_VERSION bump)
 
 The `◎ context` line gains its fourth part and the under-100k class.

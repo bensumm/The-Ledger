@@ -12,7 +12,7 @@
  * Synthetic fixtures only. Run: `node pipeline/test/context-block.test.mjs`.
  */
 import assert from 'node:assert/strict';
-import { paceGap, forwardReach, runUp, contextBlock, formatContextBlock, classOf, FORWARD_REACH } from '../lib/signal/context-block.mjs';
+import { paceGap, forwardReach, runUp, contextBlock, formatContextBlock, classOf, FORWARD_REACH, WEEKDAY_SIDE } from '../lib/signal/context-block.mjs';
 import { dayKey } from '../lib/market/classindex.mjs';
 
 let pass = 0, fail = 0;
@@ -127,6 +127,24 @@ ok('run-up: net of the class index, printed past the class line on either side; 
   assert.match(formatContextBlock(contextBlock({ side: 'buy', price: 16000, series1h: s, live: null, index: { churn: { [day(1)]: 0, [day(2)]: 0 } }, now: NOW })), /net of its class, past the 8% line/);
   assert.equal(contextBlock({ side: 'buy', price: 16000, series1h: flat, live: null, now: NOW }).run, null);
   assert.equal(contextBlock({ side: 'buy', price: 16000, series1h: series(back => (back <= 1 ? 13000 : 15000)), live: null, now: NOW }).run, null, 'a fall is the reach line\'s to name');
+});
+ok('weekday: from 10m, the two local weekdays with a clear shape, as a count of dates', () => {
+  const on = (d, price) => contextBlock({ side: 'buy', price, series1h: [], live: null, now: new Date(2026, 11, d, 23, 30) });
+  assert.deepEqual(on(9, 30e6).weekday, { day: 3, ...WEEKDAY_SIDE.big[3] });
+  assert.equal(formatContextBlock(on(9, 30e6)), "context: Wed: items from 10m sat under their week's level on 10 of 10 Wednesdays since 9-30");
+  assert.match(formatContextBlock(on(12, 30e6)), /^context: Sat: items from 10m sat above .* on 8 of 9 Saturdays/);
+  for (const d of [6, 7, 8, 10, 11]) assert.equal(on(d, 30e6).weekday, null);
+  assert.equal(on(9, 5e5).weekday, null, 'nothing under 10m'); assert.equal(on(9, 4000).weekday, null);
+});
+ok('pick: the ask carries the reach part; an every-day level at or under break-even is named under 10m only', () => {
+  const s = series((back, hour) => (hour === 15 ? 4100 : 4000));
+  const b = contextBlock({ side: 'buy', level: 4100, be: 4100, price: 4000, series1h: s, live: null, now: NOW });
+  assert.deepEqual(b.everyUnder, { most: 4100, be: 4100 });
+  assert.match(formatContextBlock(b), /^context: ask 4100 reached on 7 of the last 7 days → on quiet days .*; the level six of those days reached, 4100, is at or under break-even 4100$/);
+  assert.equal(contextBlock({ side: 'buy', level: 4100, be: 4050, price: 4000, series1h: s, live: null, now: NOW }).everyUnder, null);
+  assert.equal(contextBlock({ side: 'buy', level: 30e6, be: 31e6, price: 30e6, series1h: big(() => 30e6), live: null, now: NOW }).everyUnder, null, 'nothing from 10m up');
+  assert.equal(contextBlock({ side: 'held', level: 4100, be: 4100, price: 4000, series1h: s, live: null, now: NOW }).everyUnder, null);
+  assert.equal(contextBlock({ side: 'buy', price: 4000, series1h: s, live: null, now: NOW }).reach, null, 'a resting bid names no ask');
 });
 ok('format: nothing to say is null', () => {
   assert.equal(formatContextBlock(contextBlock({ side: 'buy', series1h: [], live: null, now: NOW })), null);

@@ -1,6 +1,6 @@
 # PLAN-SURFACE-CONTEXT — every pick and every held row is verified and carries one context block
 
-Status: **OPEN 2026-12-07, approved by Ben the same day; SVX1–SVX5 SHIPPED 2026-12-07, SVX6–SVX11 pending.** Chunk prefix
+Status: **OPEN 2026-12-07, approved by Ben the same day; SVX1–SVX7 SHIPPED 2026-12-07, SVX8–SVX11 pending.** Chunk prefix
 `SVX`. Reviewed twice (nine and six findings, folded in). Ben, 2026-12-07: "a plan for
 surface consolidation on scan and positions that would automatically verify and warn suggested picks without
 depending on prose."
@@ -183,8 +183,11 @@ Each chunk ships a consumer with its lib, so no export lands unimported.
   line. The give-back share is an era-2 figure; big's 3% line has no era-1 support. The block prints on the two
   positions reads only; scan rows get it in SVX7. Run for real on a positions read (one big-ticket bid past its
   line); the held-side run-up line and the raw fallback have run in tests only.
-- **SVX6 weekday, part 5.** Local-time day. Real run as SVX5.
-- **SVX7 the marks and the block on `verify-pick.mjs`.** `formatLine` prints `✅` with no word, `❌ FAIL`, `?
+- **SVX6 SHIPPED 2026-12-07. Weekday, part 5.** As built: from 10m only, Wednesday (under the week) and Saturday (above), with the count of era-2 dates.
+  Clustered by date nothing else is clear of zero; the raw table's gaps were mostly one release week. No
+  "carried over the weekend" wording was built: own closed lots per buy day are too few.
+- **SVX7 SHIPPED 2026-12-07** (as built: `⚠ NOT NOW` is gone here, not in SVX11; the `ctx` schema is `ctxRow` in
+  `verify-pick.mjs`, and `suggestlog.mjs` is not edited). **The marks and the block on `verify-pick.mjs`.** `formatLine` prints `✅` with no word, `❌ FAIL`, `?
   UNKNOWN`; the block prints under each verify line and each scan row; block parts are logged as `ctx`
   (`pipeline/lib/render/suggestlog.mjs` schema note). Tests: logged `status` stays in PASS / FAIL / UNKNOWN; the
   held-side `⚠ pace` fixture. Real run: a scan, one typed pair, one positions read.

@@ -25,6 +25,10 @@ import { MODE_KEYS } from '../../js/flip-niches.mjs';
 import { open as openArchive } from '../lib/market/archive.mjs';
 import { history1h, deepRange, archiveSeries } from '../lib/market/archive-series.mjs';
 import { ownFillDeltas, subtractOwn, rollingBlocks, sizeLevel, frontier, mergeM5, BLOCKS, FILL_K } from '../lib/market/levelvol.mjs';
+import { contextBlock, formatContextBlock } from '../lib/signal/context-block.mjs';
+import { readCard } from '../lib/market/pricecard-cache.mjs';
+import { readIndex } from '../lib/market/classindex.mjs';
+import { zoneAt } from './build-price-card.mjs';
 
 const TRIO = path.join(path.dirname(fileURLToPath(import.meta.url)), 'read-window-range.mjs');
 const USAGE = `usage: node pipeline/commands/verify-pick.mjs "<item>@<bid>:<ask>[@<flip-niche>]" [...more] [--why]   niche: ${MODE_KEYS.join('|')} (default band)
@@ -188,7 +192,7 @@ const baseToken = b => {
   const [a, z] = b.floorDay <= b.ceilingDay ? [lo, hi] : [hi, lo];
   return [`base ${b.n}d live p${fin(b.pos) ? Math.round(b.pos * 100) : '—'} ${a === lo ? '↗' : '↘'} ${fmt(a[0])} (${md(a[1])}) → ${fmt(z[0])} (${md(z[1])})`];
 };
-export const SHOWN = { PASS: '✅ PASS', FAIL: '⚠ NOT NOW', UNKNOWN: '❓ UNKNOWN' };
+export const SHOWN = { PASS: '✅', FAIL: '❌ FAIL', UNKNOWN: '? UNKNOWN' };
 export function trailLow24(series, now = new Date()) {
   const end = Math.floor(+now / 1000 / 3600) * 3600;
   let low = null;
@@ -238,6 +242,9 @@ const r1 = n => fin(n) ? Math.round(n * 10) / 10 : null;
 const legRow = l => l ? { hit: l.hit ?? null, n: l.n ?? null, recentHit: l.recency?.recentHit ?? null, recentDays: l.recency?.recentDays ?? null,
   stale: l.recency?.staleOptimistic ?? null, trend: l.rm?.trend ?? null, cushionNow: l.rm?.cushionNow ?? null,
   paceLive: l.rm?.pace?.liveNow ?? null, paceMedian: l.rm?.pace?.medianAtHour ?? null } : null;
+const ctxRow = c => ({ pace: c.pace?.gap != null ? Math.round(c.pace.gap * 1e4) / 1e4 : null, mark: c.mark, zone: c.zone?.zone ?? null, reach: c.reach ? c.reach.hit : null, state: c.reach?.state ?? null,
+  run: c.run ? Math.round(c.run.change * 1e4) / 1e4 : null, everyUnder: !!c.everyUnder, weekday: c.weekday ? c.weekday.dir : null });
+export const contextLine = f => { const t = f.ctx ? formatContextBlock(f.ctx, { fmt }) : null; return t ? [`  ◎ ${t}`] : []; };
 export function verifyEntry(f, j, { ownOffers = null } = {}) {
   const rules = Object.fromEntries(RULES.map(r => { const x = r(f); return [r.name, x.fail ? (WARN_RULES.has(r) ? 'warn' : 'fail') : x.unknown ? 'unknown' : 'ok']; }));
   const pk = f.peak;
@@ -252,6 +259,7 @@ export function verifyEntry(f, j, { ownOffers = null } = {}) {
     limitLeft: f.limit?.remaining ?? null, trail24: f.trail24 ?? null, trailBid: f.trailSized?.bid ?? null,
     decay: f.decay ? { fracs: f.decay.perDay.map(d => fin(d.frac) ? Math.round(d.frac * 1000) / 1000 : null), decaying: f.decay.decaying } : null,
     fade: f.fade ? { trigger: f.fade.trigger, hours: f.fade.hours } : null,
+    ...(f.ctx ? { ctx: ctxRow(f.ctx) } : {}),
     ...(ownOffers ? { ownOffers } : {}),
     ...(f.own ? { ownPrint: ownSides(f.own) } : {}),
   };
@@ -268,7 +276,7 @@ export function readPrintBook() { const b = readOwnBook(REPO_DIR), live = readLi
 
 const atBand = (s, bid, trail) => (s && fin(s.bid) && fin(bid) && s.bid >= bid ? { ...s, bid, atBand: true, above: trail > bid } : s);
 
-export function fieldsFrom({ itemId = null, name, bid, ask, niche = null, trio, series, m5 = null, trailSize = null, ownEvents = null, latest, limit, bond = false, deep = null, book = null, now = new Date() }) {
+export function fieldsFrom({ itemId = null, name, bid, ask, niche = null, trio, series, m5 = null, trailSize = null, ownEvents = null, latest, limit, bond = false, deep = null, book = null, card = null, index = null, now = new Date() }) {
   const ageMin = t => fin(t) ? (now / 1000 - t) / 60 : null;
   const live = latest && { low: latest.low ?? null, high: latest.high ?? null, lowAgeMin: ageMin(latest.lowTime), highAgeMin: ageMin(latest.highTime) };
   const isStale = age => !(fin(age) && age <= QUICK_FRESH_MIN);
@@ -289,6 +297,7 @@ export function fieldsFrom({ itemId = null, name, bid, ask, niche = null, trio, 
     day: st && { bid: dayLeg('bid', bid), ask: dayLeg('ask', ask), todayLow: st.forming?.low ?? null },
     peak: trio ? { resolved: trio.window?.resolvedFrom === 'peak', window: trio.window, level: pk?.level, gap: pk?.user?.gap ?? null, rarelyPrints: trio.exit?.rarelyPrints,
       bid: trioLeg(trio.bid, trio.bid?.touchedDays), ask: trioLeg(trio.ask, trio.ask?.reachedDays) } : null,
+    ctx: series?.length ? contextBlock({ side: 'buy', level: ask, be: breakEven(bid), price: bid, zone: zoneAt(card, 'buy', bid, m5, +now), index, series1h: series, live: latest?.high ?? null, liveAgeMin: ageMin(latest?.highTime), now }) : null,
     // SCP1: logged for SCP2's cells only; no rule reads them.
     decay: series?.length ? askReachDecay(series, { days: 3, ask }) : null,
     fade: series?.length ? fadeEntryRead(series, { ask, liveLo: live?.low ?? null, liveHi: live?.high ?? null, staleLo: pace?.staleLo ?? true, staleHi: pace?.staleHi ?? true, now }) : null,
@@ -312,7 +321,7 @@ export function readLog() {
 
 function readArchive() { try { return openArchive(undefined, { readonly: true }); } catch { return null; } }
 
-async function checkPick(p, { map, buys, ownEvents = null, latest = fetchLatest, archive = null, book = null }) {
+async function checkPick(p, { map, buys, ownEvents = null, latest = fetchLatest, archive = null, book = null, card = null, index = null }) {
   const r = map?.resolve(p.item);
   if (!r) return { name: p.item + ' (not in the item mapping)', bid: p.bid, ask: p.ask, be: breakEven(p.bid), net: netMargin(p.bid, p.ask) };
   const or = v => v.catch(() => null);
@@ -321,6 +330,7 @@ async function checkPick(p, { map, buys, ownEvents = null, latest = fetchLatest,
   const m5 = archive ? mergeM5(archiveSeries(archive, r.id, '5m', { from: end - (BLOCKS + 1) * 86400, to: end }), m5live) : m5live;
   const deep = archive && isBigTicketUnit(p.bid) ? history1h(archive, r.id, series, { days: BASE_LOOKBACK_DAYS + 1 }) : null;
   return fieldsFrom({ itemId: r.id, name: r.name, bid: p.bid, ask: p.ask, niche: p.niche, trio, series, m5, trailSize: p.size ?? null, ownEvents, latest: live, bond: isBond(r.id), deep, book,
+    card, index,
     limit: buys && limitWindow({ buys: buys.get(r.id) || [], limit: map.byId[r.id]?.limit ?? null }) });
 }
 
@@ -372,7 +382,7 @@ export function bidOrders(results, k = 8) {
 export function scanReport(results, { all = false, why = false } = {}) {
   const of = s => results.filter(x => x.j.status === s);
   const passes = of('PASS'), fails = of('FAIL'), unknowns = of('UNKNOWN');
-  const line = ({ row, f, j }) => [formatLine(f, j) + ` · ${row.mode} ${row.grade ?? '—'}`, ...(why ? [formatWhy(f)] : [])];
+  const line = ({ row, f, j }) => [formatLine(f, j) + ` · ${row.mode} ${row.grade ?? '—'}`, ...contextLine(f), ...(why ? [formatWhy(f)] : [])];
   const counts = new Map();
   for (const { f } of fails) counts.set(leadingReason(f), (counts.get(leadingReason(f)) || 0) + 1);
   const tally = [...counts].sort((a, b) => b[1] - a[1]).map(([r, k]) => `${r} ${k}`).join(', ');
@@ -388,7 +398,7 @@ export function scanReport(results, { all = false, why = false } = {}) {
 export async function verifyRows(rows, params = { scan: true }) {
   const [map, bulk] = await Promise.all([loadMapping().catch(() => null), jget(API + '/latest').then(j => j.data, () => null)]);
   const log = readLog();
-  const ctx = { map, buys: log.buys ?? null, ownEvents: log.events ?? null, latest: bulk ? async id => bulk[id] ?? null : fetchLatest, archive: readArchive(), book: readPrintBook() };
+  const ctx = { map, buys: log.buys ?? null, ownEvents: log.events ?? null, latest: bulk ? async id => bulk[id] ?? null : fetchLatest, archive: readArchive(), book: readPrintBook(), card: readCard(), index: readIndex() };
   const results = await mapLimit(rows, SCAN_CONCURRENCY, async row => {
     const f = await checkPick({ item: map ? String(row.itemId) : row.name, bid: row.bid, ask: row.ask, niche: row.mode, size: row.units }, ctx);
     return { row, f, j: judge(f) };
@@ -402,9 +412,9 @@ export function digestVerify(rows, results) {
   const marks = new Map(), lines = [], unverified = [];
   for (const r of rows) {
     const x = by.get(r.itemId + ':' + r.mode), status = x ? x.j.status : 'UNKNOWN';
-    marks.set(r.itemId + ':' + r.mode, { status, note: x ? [...x.j.fails, ...x.j.unknowns, ...x.j.warns.map(w => 'warn: ' + w)].join('; ') || null : 'not checked' });
+    marks.set(r.itemId + ':' + r.mode, { status, shown: SHOWN[status], note: x ? [...x.j.fails, ...x.j.unknowns, ...x.j.warns.map(w => 'warn: ' + w)].join('; ') || null : 'not checked' });
     if (status === 'UNKNOWN') unverified.push(x ? `${r.name} (${x.j.unknowns.join('; ') || 'no read'})` : `${r.name} (not checked)`);
-    else lines.push(formatLine(x.f, x.j));
+    else lines.push(formatLine(x.f, x.j), ...contextLine(x.f));
   }
   const head = 'verify: each digest pick at its screen pair (a re-priced pair needs its own check; rows outside the digest: verify-pick.mjs --scan)';
   return { marks, unverified, lines: [head, ...lines, ...(unverified.length ? [`unverified, removed from the digest (${unverified.length}): ${unverified.join(', ')}`] : [])] };
@@ -436,11 +446,11 @@ async function main() {
   }
   const picks = args.filter(a => a !== '--why').map(a => a.startsWith('--') ? null : parsePick(a));
   if (!picks.length || picks.includes(null)) { console.error(USAGE); process.exit(1); }
-  const map = await loadMapping().catch(() => null), log = readLog(), buys = log.buys ?? null, ownEvents = log.events ?? null, archive = readArchive(), book = readPrintBook();
+  const map = await loadMapping().catch(() => null), log = readLog(), buys = log.buys ?? null, ownEvents = log.events ?? null, archive = readArchive(), book = readPrintBook(), card = readCard(), index = readIndex();
   const results = [];
   for (const p of picks) {
-    const f = await checkPick(p, { map, buys, ownEvents, archive, book }), j = judge(f);
-    console.log(formatLine(f, j));
+    const f = await checkPick(p, { map, buys, ownEvents, archive, book, card, index }), j = judge(f);
+    console.log([formatLine(f, j), ...contextLine(f)].join('\n'));
     if (why) console.log(formatWhy(f));
     results.push({ f, j });
   }

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { subtractOwn } from '../lib/market/levelvol.mjs';
 import { trailLow24, trailFrontier, bidOrders, parsePick, judge, formatLine, formatWhy, fieldsFrom, RULES, noLivePrint, askNeverReached, staleLivePrint, sellEarlyTrigger, bidPullingAway, foldUnderBreakEven,
   fadingBidAboveTodaysLow, askRarelyReached, noMarginAfterTax, bidAboveMaxBuy, askAbovePeakLevel, staleReach, bidNotTouched, buyLimitSpent, peakWindowMissing, bondFee, noListedLimit, trioArgs, nicheUnfolded, WARN_RULES, dumpRefusal, scanCandidates, scanReport, mapLimit, verifyEntry, ownOffersOn } from '../commands/verify-pick.mjs';
-import { digestVerify } from '../commands/verify-pick.mjs';
+import { digestVerify, contextLine, SHOWN } from '../commands/verify-pick.mjs';
 import { breakEven, maxBuyForExit, QUICK_FRESH_MIN } from '../../js/quotecore.js';
 import { netMargin } from '../../js/money-math.js';
 
@@ -178,11 +178,11 @@ for (const s of ['', 'Soul rune', 'Soul rune@371', '@371:395', 'Soul rune@x:395'
   ok(`parsePick refuses ${JSON.stringify(s)}`, () => assert.equal(parsePick(s), null));
 
 ok('one line per pick, with the fields in order', () => {
-  assert.equal(formatLine(base(), judge(base())), '✅ PASS Test rune 1,000→1,100 +78 BE 1,021 · reach bid 12/14 ask 12/14 (peak ask 12/14) · 10,000 left');
+  assert.equal(formatLine(base(), judge(base())), '✅ Test rune 1,000→1,100 +78 BE 1,021 · reach bid 12/14 ask 12/14 (peak ask 12/14) · 10,000 left');
   const f = base({ maxBuy: 999 }), x = formatLine(f, judge(f));
-  assert.match(x, /^⚠ NOT NOW /); assert.ok(!x.includes('\n'));
+  assert.match(x, /^❌ FAIL /); assert.ok(!x.includes('\n'));
   const u = formatLine({ name: 'x', bid: 1, ask: 2 }, judge({ name: 'x', bid: 1, ask: 2 }));
-  assert.match(u, /^❓ UNKNOWN x 1→2 — BE — · reach bid — ask —/); assert.ok(!u.includes('\n'));
+  assert.match(u, /^\? UNKNOWN x 1→2 — BE — · reach bid — ask —/); assert.ok(!u.includes('\n'));
 });
 ok('--why survives a missing block and names every rule', () => {
   for (const f of [base(), { name: 'x', bid: 1, ask: 2 }]) for (const r of RULES) assert.ok(formatWhy(f).includes(r.name), r.name);
@@ -227,6 +227,19 @@ ok('SCP1 verifyEntry: every rule recorded, a warning recorded without changing s
   const u = verifyEntry({ itemId: 1, bid: 1, ask: 2 }, judge({ bid: 1, ask: 2 }));
   assert.equal(u.status, 'UNKNOWN'); assert.equal(u.live, null); assert.equal(u.decay, null);
 });
+ok('the context block rides the entry as ctx and prints under the line; the logged status stays PASS / FAIL / UNKNOWN', () => {
+  const ctx = { side: 'buy', pace: { gap: 0.05612, usual: 15150, hour: 12 }, mark: 'over', reach: { hit: 5, n: 7, state: 'fall', forward: 0.36, change: -0.1, every: 900 }, level: 1100, zone: { side: 'buy', zone: 'live-to-band', cell: null, shallower: null, unavailable: false },
+    run: null, everyUnder: { most: 900, be: 1021 }, weekday: null };
+  const f = base({ itemId: 7, ctx }), e = verifyEntry(f, judge(f));
+  assert.deepEqual(e.ctx, { pace: 0.0561, mark: 'over', zone: 'live-to-band', reach: 5, state: 'fall', run: null, everyUnder: true, weekday: null });
+  assert.equal(e.status, 'PASS'); assert.equal(e.warned, false, 'a pace mark is no warning');
+  for (const o of [{}, { net: 0 }, { limit: null }]) assert.ok(['PASS', 'FAIL', 'UNKNOWN'].includes(verifyEntry(base(o), judge(base(o))).status));
+  assert.equal(verifyEntry(base(), judge(base())).ctx, undefined, 'no block, no key');
+  const [line] = contextLine(f);
+  assert.match(line, /^  ◎ context: pace \+5\.6% vs the 12h usual 15,150 \(under 100k, .*\) · ask 1,100 reached on 5 of the last 7 days → after a fall .*; the level six of those days reached, 900, is at or under break-even 1,021 · zone live-to-band$/);
+  assert.deepEqual(contextLine(base()), []);
+  assert.deepEqual(Object.values(SHOWN), ['✅', '❌ FAIL', '? UNKNOWN']);
+});
 ok('SCP1 ownOffersOn keeps only that item; a null book stays null', () => {
   const book = [{ itemId: 7, side: 'buy', price: 990, qty: 5, filled: 1, placedTs: 1, slot: 2, item: 'x' }, { itemId: 8, side: 'sell', price: 1, qty: 1, filled: 0, placedTs: 2 }];
   assert.deepEqual(ownOffersOn(book, 7), [{ side: 'buy', price: 990, qty: 5, filled: 1, placedTs: 1 }]);
@@ -266,10 +279,10 @@ const res = (o, row) => { const f = base(o); return { row: L(1, 'churn', row), f
 ok('--scan report: clean PASS, then warned PASS, then one tally line; --all adds the FAIL lines', () => {
   const rs = [res({ maxBuy: 999, name: 'F1' }), res({ peak: peak({ gap: 5, level: 1095 }), name: 'W' }), res({ limit: null, name: 'U' }), res({ name: 'P' }, { grade: null, mode: 'band' }), res({ maxBuy: null, net: 0, name: 'F2' })];
   const out = scanReport(rs);
-  assert.match(out[0], /^✅ PASS P .* · band —$/); assert.match(out[1], /^✅ PASS W .*warn: .* · churn B$/);
-  assert.equal(out[2], '⚠ NOT NOW 2: bid above max buy 1, no margin after tax 1 · ❓ UNKNOWN 1: U');
+  assert.match(out[0], /^✅ P .* · band —$/); assert.match(out[1], /^✅ W .*warn: .* · churn B$/);
+  assert.equal(out[2], '❌ FAIL 2: bid above max buy 1, no margin after tax 1 · ? UNKNOWN 1: U');
   assert.deepEqual(out.slice(3), bidOrders(rs), 'the bid-order block closes the report');
-  assert.equal(scanReport(rs, { all: true }).filter(l => /^⚠ NOT NOW F/.test(l)).length, 2);
+  assert.equal(scanReport(rs, { all: true }).filter(l => /^❌ FAIL F/.test(l)).length, 2);
 });
 ok('the scan\'s digest: a status per row; UNKNOWN, an unchecked row and a check that never ran are unverified', () => {
   const D = (id, name) => ({ itemId: id, name, mode: 'churn' });
@@ -277,7 +290,7 @@ ok('the scan\'s digest: a status per row; UNKNOWN, an unchecked row and a check 
   const rows = [D(1, 'P'), D(2, 'F'), D(3, 'U'), D(4, 'X')];
   const dv = digestVerify(rows, [r(1, 'P'), r(2, 'F', { net: 0 }), r(3, 'U', { limit: null })]);
   assert.deepEqual(rows.map(x => dv.marks.get(x.itemId + ':churn').status), ['PASS', 'FAIL', 'UNKNOWN', 'UNKNOWN']);
-  assert.equal(dv.lines.length, 4); assert.match(dv.lines[1], /^✅ PASS P /); assert.match(dv.lines[2], /^⚠ NOT NOW F /);
+  assert.equal(dv.lines.length, 4); assert.match(dv.lines[1], /^✅ P /); assert.match(dv.lines[2], /^❌ FAIL F /);
   assert.match(dv.lines[3], /^unverified, removed from the digest \(2\): U \(.+\), X \(not checked\)$/);
   const none = digestVerify(rows, null);
   assert.equal(none.unverified.length, 4); assert.equal(none.lines.length, 2);
@@ -327,10 +340,10 @@ ok('bidOrders: the top by gp/window at each bid, side by side, tagged with statu
   const r = (name, net, trail24, units, status = 'PASS', lifted = false) => ({ row: { units }, f: { name, net, ask: 1100, trail24, trailSized: trail24 == null ? null : { bid: trail24, lifted } }, j: { status } });
   const lines = bidOrders([r('A', 50, 1060, 100), r('B', 40, 900, 100, 'FAIL'), r('C', 60, null, 10), r('D', 99, 900, null)]);
   assert.equal(lines.length, 4);
-  assert.ok(lines[1].startsWith('  1. A +5,000 (✅ PASS) | B +') && lines[1].includes('(⚠ NOT NOW)'), lines[1]);
-  assert.ok(lines[3].startsWith('  3. C +600 (✅ PASS) | ') && lines[3].endsWith('| '), 'no trail24 → absent from the trail column; no units → absent from both');
+  assert.ok(lines[1].startsWith('  1. A +5,000 (✅) | B +') && lines[1].includes('(❌ FAIL)'), lines[1]);
+  assert.ok(lines[3].startsWith('  3. C +600 (✅) | ') && lines[3].endsWith('| '), 'no trail24 → absent from the trail column; no units → absent from both');
   assert.deepEqual(bidOrders([r('D', 99, 900, null)]), []);
-  assert.ok(bidOrders([r('A', 50, 1060, 100, 'PASS', true)])[1].endsWith(`| A +${(netMargin(1060, 1100) * 100).toLocaleString('en-US')} @1,060↑ (✅ PASS)`), 'a lifted trail bid shows the price used');
+  assert.ok(bidOrders([r('A', 50, 1060, 100, 'PASS', true)])[1].endsWith(`| A +${(netMargin(1060, 1100) * 100).toLocaleString('en-US')} @1,060↑ (✅)`), 'a lifted trail bid shows the price used');
   const thin = { row: { units: 100 }, f: { name: 'T', net: 50, ask: 1100, trail24: 900, trailSized: { bid: null } }, j: { status: 'PASS' } };
   assert.ok(bidOrders([thin])[1].endsWith('| '), 'a thin trail level leaves the trail column');
 });
