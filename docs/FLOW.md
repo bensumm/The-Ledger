@@ -93,6 +93,9 @@ The flip-niche is a **data spec**, not a code branch: adding a niche registers a
 selects which specs run (`all` = band+churn; value is explicit-only via `--mode value`/`--mode invest`). Doctrine home: `js/flip-niches.mjs` header
 + the `/scan` skill.
 
+**Verify.** A digest scan checks each digest row at its screen pair (`verifyRows` in `verify-pick.mjs`) before
+printing; a row with no result prints no pick. Every other read that prints a buy price calls `verifyBlock`.
+
 ---
 
 ## Flow C — held-position judgment (`quote-items.mjs --positions`, `watch-positions.mjs`)
@@ -119,6 +122,8 @@ hold-thesis.json          │        │
   conviction, path weights, armed escalations). `quote-items.mjs` reads it READ-ONLY so the two
   surfaces can't disagree. A declared thesis (`declare-thesis.mjs` → `hold-thesis.json`)
   reframes the verdict as "exit / abort per plan" instead of band-flip churn (VN-2).
+- Every held lot and resting bid carries the `◎ context` line (`pipeline/lib/signal/context-block.mjs`), which
+  describes and changes no verdict.
 
 ---
 
