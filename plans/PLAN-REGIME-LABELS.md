@@ -1,7 +1,7 @@
 # PLAN-REGIME-LABELS — do the regime labels predict what the tool uses them to decide?
 
-Status: **DRAFT 2026-12-06, awaiting Ben's review** (Ben: "write the regime label test plan"). Chunk prefix `RL`.
-Nothing is frozen or run until the rulings below are confirmed.
+Status: **OPEN 2026-12-06.** RL1 ran the same day as an open measurement (Ben: "I want an answer now … we should be
+calculating the threshold and then deciding if it's good enough"): not frozen, no pass/fail line. Chunk prefix `RL`.
 
 ## Decision it changes
 
@@ -42,21 +42,16 @@ inform-only (RL2); the label stays as a description. A label that predicts keeps
 
 - R-RL-1: **the label is the production one, recomputed point in time.** `regimeLabel(regimeDrift(aggregate1hTo6h(rows
   before local midnight)))`, the `regimeAt` pattern of `join-entry-placement.mjs:123`. No reimplementation.
-- R-RL-2: **retrospective on era 2** (origins from 2026-09-30 to an archive end fixed in the header). The label's
-  era-2 trade outcome has not been read; the prior looks above are listed in the header. Alternative for veto: a
-  prospective month like TP3, cleaner and a month slower.
+- R-RL-2: **retrospective, both eras, not frozen** (Ben, 2026-12-06). The scoring rule was written here before the
+  run; the script and its output sit together in `coffer-reports/2026-12-06-regime-labels/`.
 - R-RL-3: **the entry outcome is a trade, not a level.** At each origin day D0: bid D0's low, resting through D1;
   filled when D1's low reaches it (an upper bound on fills); sold at the median hourly high of D2, after tax.
   Descriptive beside it: the typical and best high over D2–D4, the fill rate, the net per attempt.
 - R-RL-4: **the held-lot outcome is hold against sell now.** For every origin: the after-tax sale at D1's median
   hourly high against the same at D4's. A label that should trigger a sale shows a worse hold.
-- R-RL-5: **three contrasts, each with its own verdict line per price class** (churn under 100k, mid, big from 10m;
-  thresholds pinned in the file): `entry falling − flat`, `entry rising − flat`, `hold falling − flat`.
-  Item-clustered bootstrap, 95%.
-- R-RL-6: **verdict rule, per line.** SUPPORTED when the interval lies wholly on the label's side beyond a minimum
-  effect of 0.25 percentage point of net (falling worse; rising worse, since rising is haircut); REVERSED when wholly
-  beyond it on the other side; otherwise NULL. A class line decides that class; the pooled line decides nothing a
-  class line contradicts. Fewer than 15 items in a cell: NULL.
+- R-RL-5: **three contrasts per price class** (churn under 100k, mid, big from 10m): `entry falling − flat`, `entry
+  rising − flat`, `hold falling − flat` (and rising). Item-clustered bootstrap, 95%.
+- R-RL-6: **no threshold.** The run reports each size with its interval; Ben judges whether it is large enough.
 - R-RL-7: **descriptive, never deciding:** the six-way label, `crash-risk` alone, the `oscillating` qualifier, the
   label at the 1h grain and how often it disagrees with 6h, era 1.
 - R-RL-8: **no overlap with open registrations.** RL1 prints no retraced-to-base stratum (BT8 keeps it) and leaves
@@ -78,11 +73,17 @@ adds no production code. RL2 edits the gates in their own homes; no new module.
 
 ## Staged chunks
 
-- **RL1 the frozen replay.** `join-regime-outcomes.mjs` + `pipeline/test/join-regime-outcomes.test.mjs` (fixtures for
-  the label call, the fill and sale arithmetic, each verdict branch, DEPS equal to the import closure). Freeze
-  commit, pin commit, then one run. Prints the nine verdict lines, then the descriptive tables. README entries, an
-  `@ask` tag only with Ben's leave for the CLAUDE.md cap.
-- **RL2 act on the verdict, line by line.**
+- **RL1 RAN (2026-12-06, 2,552 items, 255,204 origins).** Differences against flat, era 2 (era 1 agrees in sign):
+  - `falling` entry: no worse in any class. Filled-entry net: big −0.16 points [−0.51, +0.21], mid +0.64 [−0.64,
+    +1.89], churn far better. Per attempt: big −0.09 [−0.27, +0.11], mid −0.11 [−0.83, +0.59].
+  - `falling` hold (three more days against selling now): never worse. Big +0.21 [−0.24, +0.64], mid +0.80 [+0.45,
+    +1.16], churn +2.35 [+1.85, +2.84].
+  - `rising`: holding is worse in every class (big −0.71 [−1.17, −0.26], mid −1.36 [−1.72, −0.99], churn −1.45
+    [−1.94, −0.96]); a big-ticket entry is worse (−0.56 [−0.92, −0.19]).
+  - `crash-risk` is the one label that predicts the next low for big tickets (lower 57% of days against 50%), and a
+    filled bid on it still earns about what a flat one does.
+  - Reading: the labels are, if anything, contrarian. Nothing supports a falling gate; the rising haircut is supported.
+- **RL2 act on the result (awaiting Ben's call on the sizes above).**
   - `entry falling` NULL or REVERSED in a class: band and churn stop dropping falling rows in that class (the row
     shows, labelled), CANCEL-BID on the label alone goes, the `optSell` cap goes. SUPPORTED: unchanged.
   - `hold falling` NULL or REVERSED: the SELL / CUT wording and the CUT-FALLING push stop reading the label; the
