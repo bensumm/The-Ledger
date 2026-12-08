@@ -8,6 +8,19 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-07 — LS1: read RuneLite's own state files (pipeline-only, no APP_VERSION bump)
+
+`pipeline/lib/live/runelite-state.mjs` is the one reader of the client's profile properties file (GE offer
+slots, trade history) and the Data Export containers (bank, inventory, equipment). `read-live-state.mjs` prints
+what they show: every occupied slot, including finished and cancelled ones waiting to be collected, the file
+ages, and coins in bank plus inventory. Nothing consumes it yet; the Exchange Logger remains the record of
+fills and times (PLAN-LIVE-STATE ruling 1).
+
+First finding, run against the real files the same evening: the properties file is saved on a timer, not on each
+offer change, and showed offers the log had already cancelled. The plan's slot rule changed from
+"freshest file wins" to "per slot, the newer source wins", and `pipeline/FILLS-PIPELINE.md` §10 no longer says
+profile files save only on client close.
+
 ## 2026-12-07 — Fold PLAN-TREND-PROJECTION and PLAN-REGIME-LABELS (docs-only)
 
 Both plans had shipped everything buildable. Trend projection: TP1 ran (flat won), TP2 deleted the slope shift; the

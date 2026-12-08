@@ -61,9 +61,11 @@ Why the files cannot replace the log (checked 2026-12-07, one read):
 
 Not confirmed, and each is a chunk's first job, not an assumption:
 
-- **How soon the properties file is written after an offer changes.** `pipeline/FILLS-PIPELINE.md` §10 says
-  profile config flushes on client close; the brief says shortly after a change. On the one read taken, the
-  file and the live log were modified within the same minute. One read is not a measurement (LS2).
+- **How soon the properties file is written after an offer changes.** First evidence (LS1, 2026-12-07 evening):
+  the file is saved on a timer, on the zero second, not on each offer change. It showed offers the log had already
+  cancelled; the log was ahead each time. While logged out the slots freeze with no bound on the lag, and any
+  plugin re-saves the file, so its age is not the slots' age. LS2 measures the gap; FILLS-PIPELINE §10 is
+  corrected.
 - **Whether `tradeHistory` holds fills that happened while logged out**, and what time it stamps them with (LS6).
 - **What the `buylimit` instant means.** One value sat about four hours after a buy, so it looks like the
   reset time. Unverified.
@@ -80,8 +82,10 @@ Decided (Ben, 2026-12-07):
 
 Proposed defaults, each open to veto:
 
-4. **Freshest source wins for slots, and the output says which.** If the properties file is older than the
-   newest log line by more than the lag LS2 measures, the log's view stands and the line names the stale file.
+4. **Per slot, the newer source wins, and the output says which.** A log row for a slot stamped after the
+   properties file's save time wins for that slot. The properties file wins only where the log has nothing newer,
+   which is the restart-blind case. (Revised 2026-12-07 after LS1: a whole-file comparison would let a stale
+   save resurrect a cancelled offer.)
 5. **A holdings mismatch never edits the book.** The tool prints the ready `add-manual-fill.mjs` line; Ben or
    the session runs it. The source logs stay the only thing a correction writes to.
 6. **Read-only, and no account id in the repo.** The reader never writes under `~/.runelite`. The active
@@ -110,7 +114,7 @@ parse a file. The log stays the source of fills and times.
 
 ## Staged chunks
 
-**LS1 — the reader and a print command.** `runelite-state.mjs` and `read-live-state.mjs` (`@ask` "what's in
+**LS1 — the reader and a print command. Built 2026-12-07.** `runelite-state.mjs` and `read-live-state.mjs` (`@ask` "what's in
 my slots right now?", "what does RuneLite say I hold?"). Prints slots with state, the three containers' ages,
 and the coin total. No consumer changes.
 *Files:* the two new files, a test, README entries. *Verify:* fixtures for escaping, an empty slot, two
@@ -123,8 +127,10 @@ matches the log within two minutes every time. *Fail:* LS3 is dropped, the reade
 LS5 if those still stand, and the brief's "saved shortly after" claim is corrected in FILLS-PIPELINE §10
 either way. The two-minute bar is a placeholder; LS2's own data replaces it.
 
-**LS3 — slots from the properties file.** Offer existence, state and filled qty come from `geoffer`; times
-come from the log by joining on slot, item and price. A finished, uncollected slot counts as occupied and
+**LS3 — slots from both sources, per slot (ruling 4).** Where the log has no row for a slot newer than the
+properties file's save, offer existence, state and filled qty come from `geoffer`. Times always come from the
+log, joined on slot, item and price. The ignored-items quarantine applies to both views (bonds are
+quarantined, so `offers.json` omits them while the properties file lists them). A finished, uncollected slot counts as occupied and
 prints as `collect slot N`. `offers.json` gains nothing the app must read.
 *Files:* `offers.mjs`, `book-model.mjs`, `read-book.mjs`, `watch-positions.mjs`, `monitor-offers.mjs`, tests.
 *Verify:* a fixture where the log is restart-blind and the properties file is not; the book's slot count on

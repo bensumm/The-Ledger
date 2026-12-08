@@ -471,9 +471,9 @@ Consolidated here by PLAN.md chunk K3 (2026-07-04); CLAUDE.md keeps a one-line p
 The field-name mapping and cancel semantics also appear in §9's done-checklist — that
 detail is authoritative there; the operational rules below are the single home.
 
-- **RuneLite config lives under `~/.runelite/profiles2/*.properties`.** Changes made
-  in-game only flush to disk on client close/restart — if a just-changed setting still
-  reads the old value, ask Ben to restart the client before re-checking.
+- **RuneLite config lives under `~/.runelite/profiles2/*.properties`.** The client saves them on
+  a timer, so a just-changed value can read minutes stale (PLAN-LIVE-STATE LS2); still old after
+  that, ask Ben to restart the client.
 - **Exchange Logger plugin log:** `~/.runelite/exchange-logger/`, JSON lines.
   **Format switch 2026-08-26 (between 2026-08-21 and 2026-08-26; PLAN-SALE-LOG-TAX):** the plugin
   stopped writing `exchange_YYYY-MM-DD.log` and now writes `exchange_YYYY-MM-DD.json` (+ the live

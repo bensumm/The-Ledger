@@ -1,8 +1,8 @@
 {
   "plans": 5,
   "docs": {
-    "CLAUDE.md": 19468,
-    "README.md": 82157,
+    "CLAUDE.md": 19668,
+    "README.md": 82940,
     "PLAN.md": 4022,
     "pipeline/MONITORING.md": 63928,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -522,6 +522,20 @@
       "to": 15608,
       "reason": "Owner-approved 2026-12-07: TP4 and RL3 follow-on lines from folding PLAN-TREND-PROJECTION and PLAN-REGIME-LABELS",
       "date": "2026-12-07"
+    },
+    {
+      "file": "CLAUDE.md",
+      "from": 19468,
+      "to": 19668,
+      "reason": "LS1 read-live-state @ask row (generated); Ben approved 2026-12-07",
+      "date": "2026-12-08"
+    },
+    {
+      "file": "README.md",
+      "from": 82157,
+      "to": 82940,
+      "reason": "LS1 registry entries for runelite-state.mjs, read-live-state.mjs and its test; Ben approved 2026-12-07",
+      "date": "2026-12-08"
     }
   ]
 }
