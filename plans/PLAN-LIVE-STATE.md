@@ -140,10 +140,11 @@ the anchor incident reads five occupied.
 disagreement: delete `logblind.mjs`, `restartBlindSuspects`, `suspectBidEscrow`, their notes and tests, the
 book's upper-bound caveat, and BACKLOG item 20. A mechanical deletion, separate from LS3's behaviour change.
 
-**LS4 — cash from the containers (ruling 2; does not wait on LS2).** Coins in bank plus inventory (plus
-platinum tokens) become the anchor, dated at the older of the two files, when that is newer than the stored anchor. The forward derivation and
-the injection detector are unchanged. `/positions` §5 and `/overnight` stop asking for available capital when
-the anchor is fresh.
+**LS4 — cash from the containers (ruling 2). Built 2026-12-08.** Coins in bank plus inventory (plus platinum
+tokens) become a LIQUID anchor (coins + unspent gp of bids open then), dated at the NEWER file: the export
+rewrites on each change, and the older date double-counted a bid placed between the two writes. Flow after it
+is each offer's growth, so a resting bid is not subtracted twice. A drop with no bank save since is held
+(a deposit box, seen on the first read). Design and limits: the header of `derive-cash-tiers.mjs`.
 *Honest limit:* coins sitting in an uncollected GE slot are in neither file; LS3's slot view supplies them.
 
 **LS5 — holdings check (ruling 3; does not wait on LS2).** For each open lot: book qty against bank + inventory + equipment + the unsold
@@ -188,8 +189,8 @@ conditional on anchor age. Dispositions are recorded in `docs/SKILL-TRIAGE.md` i
 ## Honesty
 
 - The lag bar in LS2 and the one-week wait in LS3b are placeholders with no data behind them.
-- The bank file is only as fresh as the last time the bank was opened. Every figure from it prints its age,
-  and LS4 and LS5 stand down when it is older than the thing they check.
+- The bank file is only as fresh as the last time the bank was opened. Every figure from it prints its age;
+  LS4 holds a coin drop with no bank save since its anchor, and LS5 stands down when it is older than the lot it checks.
 - Fills made on the phone or while logged out reach the account files only at the next login and bank
   open. LS6 recovers the quantity; it recovers the price only if `tradeHistory` records the trade.
 - A count can disagree for reasons that are not a desync (personal use, loot, a keep): LS5 prints the gap, it

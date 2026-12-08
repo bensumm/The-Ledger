@@ -12,11 +12,16 @@
  * bid classifier, deep escrow landing in deployablePool, and the CONSERVATIVE default (a missing
  * marketRef classifies a bid COMMITTED so deployablePool never over-counts deployable capital).
  *
- * PURE-function test — synthetic events/offers only, no fetch/fs, no live ledger (CLAUDE.md rule 4).
+ * Synthetic events/offers; the LS4 live-anchor loader checks use temp dirs only, no live ledger (rule 4).
  * Run: `node pipeline/test/derive-cash-tiers.test.mjs`  (exits non-zero on any failure).
  */
 import assert from 'node:assert/strict';
-import { deriveCash, restingBuyEscrow, classifyBid, DEEP_BID_PCT } from '../lib/capital/derive-cash-tiers.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { deriveCash, restingBuyEscrow, classifyBid, DEEP_BID_PCT, liveAnchor, chooseAnchor, loadDerivedCash, LIVE_DROP_TOLERANCE_GP } from '../lib/capital/derive-cash-tiers.mjs';
+import { readCash } from '../lib/capital/cash-anchor.mjs';
+import { EXPORT_DIR } from '../lib/live/runelite-state.mjs';
 import { GE_TAX } from '../lib/reconstruct/reconstruct.mjs';
 
 let pass = 0;
@@ -194,6 +199,156 @@ ok('under an inferred injection deployablePool == reservedDeep and the ordering 
   assert.equal(r.reservedDeep, 15_000_000);
   assert.equal(r.deployablePool, r.reservedDeep);              // 0 free + 15m reclaimable
   assert.ok(r.availableCash <= r.deployablePool && r.deployablePool <= r.liquidCapital);
+});
+
+// LS4 live anchor
+const LT = 1_800_000_000;                       // epoch seconds
+const lev = (ts, slot, type, state, price, qty, filled, spent) => ({ ts, slot, itemId: 500 + slot, type, state, price, qty, filled, spent });
+const resting = (slot, price, qty, filled, ts) => ({ slot, side: 'buy', itemId: 500 + slot, price, qty, filled, placedTs: ts * 1000 });
+const coinsAt = (gp, sec) => ({ gp, newestMs: sec * 1000 });
+
+
+ok('liquid anchor = coins + unspent gp of a bid open at the export write', () => {
+  const events = [lev(LT - 100, 1, 'buy', 'placed', 1000, 50_000, 0, 0)];
+  const a = liveAnchor(events, [resting(1, 1000, 50_000, 0, LT - 100)], coinsAt(10_000_000, LT));
+  assert.equal(a.coinsGp, 10_000_000);
+  assert.equal(a.escrowGp, 50_000_000);
+  assert.equal(a.cashGp, 60_000_000);
+  const d = deriveCash(events, a, [resting(1, 1000, 50_000, 0, LT - 100)]);
+  assert.equal(d.liquidCapital, 60_000_000);
+  assert.equal(d.availableCash, 10_000_000, 'the resting bid is subtracted once, not twice');
+});
+
+ok('a bid part-filled before and after the anchor counts only its growth', () => {
+  const events = [
+    lev(LT - 100, 1, 'buy', 'placed', 1000, 50_000, 0, 0),
+    lev(LT - 50, 1, 'buy', 'partial', 1000, 50_000, 10_000, 10_000_000),
+    lev(LT + 100, 1, 'buy', 'partial', 1000, 50_000, 30_000, 30_000_000),
+  ];
+  const offers = [resting(1, 1000, 50_000, 30_000, LT - 100)];
+  const a = liveAnchor(events, offers, coinsAt(10_000_000, LT));
+  assert.equal(a.escrowGp, 40_000_000);
+  const d = deriveCash(events, a, offers);
+  assert.equal(d.buyOut, 20_000_000);
+  assert.equal(d.liquidCapital, 30_000_000);
+  assert.equal(d.availableCash, 10_000_000, 'fills out of escrow leave the free coins unchanged');
+});
+
+ok('a sell filling after the anchor adds only its post-anchor net', () => {
+  const events = [
+    lev(LT - 100, 2, 'sell', 'placed', 10_000, 100, 0, 0),
+    lev(LT - 10, 2, 'sell', 'partial', 10_000, 100, 40, 400_000),
+    lev(LT + 100, 2, 'sell', 'complete', 10_000, 100, 100, 1_000_000),
+  ].map(e => ({ ...e, worthNet: true }));
+  const a = liveAnchor(events, [], coinsAt(5_000_000, LT));
+  assert.equal(a.cashGp, 5_000_000);
+  assert.equal(deriveCash(events, a, []).sellIn, 600_000);
+});
+
+ok('a phantom open bid in fills.json adds nothing; a bid closed after the anchor counts', () => {
+  const events = [
+    lev(LT - 500, 3, 'buy', 'placed', 2000, 1000, 0, 0),           // phantom: never closed, not resting
+    lev(LT - 100, 4, 'buy', 'placed', 3000, 1000, 0, 0),
+    lev(LT + 60, 4, 'buy', 'cancelled', 3000, 1000, 0, 0),         // real: closed after the anchor
+  ];
+  const a = liveAnchor(events, [], coinsAt(1_000_000, LT));
+  assert.equal(a.escrowGp, 3_000_000);
+});
+
+ok('two manual-slot offers in the same second keep separate identities', () => {
+  const events = [
+    { ts: LT - 900, slot: 8, itemId: 1, type: 'buy', state: 'complete', price: 9_500_000, qty: 1, filled: 1, spent: 9_500_000 },
+    { ts: LT - 900, slot: 8, itemId: 2, type: 'buy', state: 'complete', price: 16_760_000, qty: 1, filled: 1, spent: 16_760_000 },
+  ];
+  const a = liveAnchor(events, [], coinsAt(1_000_000, LT));
+  assert.equal(deriveCash(events, a, []).buyOut, 0, 'pre-anchor fills never re-count as post-anchor flow');
+});
+
+ok('chooseAnchor: drop with no bank save is held; a bank save takes it; a rise is taken', () => {
+  const stored = { cashGp: 100e6, statedAt: new Date(LT * 1000).toISOString(), source: 'runelite', bankMs: LT * 1000 };
+  const candidate = { cashGp: 0, statedAt: new Date((LT + 60) * 1000).toISOString(), source: 'runelite' };
+  const base = { stored, candidate, invMs: (LT + 60) * 1000, storedLiquid: 100e6 };
+  const held = chooseAnchor({ ...base, bankMs: LT * 1000, candidateLiquid: 0 });
+  assert.equal(held.accepted, false);
+  assert.match(held.held, /no bank save/);
+  assert.equal(chooseAnchor({ ...base, bankMs: (LT + 30) * 1000, candidateLiquid: 0 }).accepted, true);
+  assert.equal(chooseAnchor({ ...base, bankMs: LT * 1000, candidateLiquid: 130e6 }).accepted, true);
+  assert.equal(chooseAnchor({ ...base, bankMs: LT * 1000, candidateLiquid: 100e6 - LIVE_DROP_TOLERANCE_GP }).accepted, true);
+});
+
+ok('chooseAnchor: the first live anchor over a stated one waits for the bank export to be newer', () => {
+  const stored = { cashGp: 50e6, statedAt: new Date((LT - 86400) * 1000).toISOString() };
+  const candidate = { cashGp: 60e6, statedAt: new Date(LT * 1000).toISOString(), source: 'runelite' };
+  const args = { stored, candidate, storedLiquid: 50e6, candidateLiquid: 60e6 };
+  assert.equal(chooseAnchor({ ...args, bankMs: (LT - 300) * 1000, invMs: LT * 1000 }).accepted, false);
+  assert.equal(chooseAnchor({ ...args, bankMs: LT * 1000, invMs: (LT - 300) * 1000 }).accepted, true);
+  const newerStated = { ...stored, statedAt: new Date((LT + 5) * 1000).toISOString() };
+  assert.equal(chooseAnchor({ ...args, stored: newerStated, bankMs: LT * 1000, invMs: LT * 1000 }).accepted, false);
+});
+
+ok('loader: fixture dirs only; accepts, persists, then holds a deposit-box drop', () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'ls4-repo-'));
+  const rl = fs.mkdtempSync(path.join(os.tmpdir(), 'ls4-rl-'));
+  try {
+    fs.mkdirSync(path.join(rl, EXPORT_DIR));
+    const bank = path.join(rl, EXPORT_DIR, 'container_bank.json');
+    const inv = path.join(rl, EXPORT_DIR, 'container_inventory.json');
+    const put = (file, coins, sec) => {
+      fs.writeFileSync(file, coins ? JSON.stringify({ id: 995, quantity: coins, name: 'Coins' }) + '\n' : '');
+      fs.utimesSync(file, sec, sec);
+    };
+    fs.writeFileSync(path.join(repo, 'fills.json'), JSON.stringify({ events: [] }));
+    fs.writeFileSync(path.join(repo, 'offers.json'), JSON.stringify({ offers: [] }));
+    assert.equal(loadDerivedCash(repo).known, false, 'no runeliteDir → the real home is never read');
+    put(inv, 40_000_000, LT - 10); put(bank, 2_000_000, LT);
+    const d1 = loadDerivedCash(repo, { runeliteDir: rl });
+    assert.equal(d1.anchorSource, 'runelite');
+    assert.equal(d1.availableCash, 42_000_000);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(repo, '.capital-state.json'), 'utf8')).source, 'runelite');
+    put(inv, 0, LT + 60);                                         // coins into a deposit box
+    const d2 = loadDerivedCash(repo, { runeliteDir: rl });
+    assert.equal(d2.availableCash, 42_000_000);
+    assert.match(d2.liveAnchorHeld, /no bank save/);
+    put(bank, 42_000_000, LT + 120);                              // bank opened
+    assert.equal(loadDerivedCash(repo, { runeliteDir: rl }).availableCash, 42_000_000);
+    assert.equal(loadDerivedCash(repo, { runeliteDir: rl }).liveAnchorHeld, null);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+    fs.rmSync(rl, { recursive: true, force: true });
+  }
+});
+
+const readCashFrom = text => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ls4c-')); try { fs.writeFileSync(path.join(d, '.capital-state.json'), text); return readCash(d); } finally { fs.rmSync(d, { recursive: true, force: true }); } };
+
+ok('live: escrow is recomputed after a sync, never frozen in the stored anchor', () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'ls4f-repo-'));
+  const rl = fs.mkdtempSync(path.join(os.tmpdir(), 'ls4f-rl-'));
+  try {
+    fs.mkdirSync(path.join(rl, EXPORT_DIR));
+    const put = (f, c, s) => { const p = path.join(rl, EXPORT_DIR, `container_${f}.json`); fs.writeFileSync(p, JSON.stringify({ id: 995, quantity: c, name: 'Coins' }) + '\n'); fs.utimesSync(p, s, s); };
+    const e = (ts, state) => ({ ts, slot: 1, itemId: 501, type: 'buy', state, price: 1000, qty: 50000, filled: 0, spent: 0 });
+    const w = (events, offers) => { fs.writeFileSync(path.join(repo, 'fills.json'), JSON.stringify({ events })); fs.writeFileSync(path.join(repo, 'offers.json'), JSON.stringify({ offers })); };
+    put('bank', 10e6, LT - 600); put('inventory', 0, LT - 500);
+    w([e(LT - 500, 'placed')], [resting(1, 1000, 50000, 0, LT - 500)]);
+    assert.equal(loadDerivedCash(repo, { runeliteDir: rl }).liquidCapital, 60e6);
+    put('inventory', 50e6, LT - 100);                             // cancelled and collected; log not yet synced
+    loadDerivedCash(repo, { runeliteDir: rl });
+    w([e(LT - 500, 'placed'), e(LT - 100, 'cancelled')], []);      // the sync lands
+    assert.equal(loadDerivedCash(repo, { runeliteDir: rl }).liquidCapital, 60e6);
+    put('inventory', 49.9e6, LT + 300);                           // a small shop spend is taken, not held
+    const d = loadDerivedCash(repo, { runeliteDir: rl });
+    assert.equal(d.liquidCapital, 59.9e6);
+    assert.equal(d.liveAnchorHeld, null);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(repo, '.capital-state.json'), 'utf8')).cashGp, undefined, 'no escrow figure persists');
+  } finally { fs.rmSync(repo, { recursive: true, force: true }); fs.rmSync(rl, { recursive: true, force: true }); }
+});
+
+ok('live: an unreadable anchor file is not "no anchor"; the bank-save wait still applies', () => {
+  const stored = readCashFrom('{"cashGp": 12');
+  assert.equal(stored.corrupt, true);
+  const candidate = { cashGp: 5e6, statedAt: new Date(LT * 1000).toISOString(), source: 'runelite' };
+  assert.equal(chooseAnchor({ stored, candidate, bankMs: (LT - 60) * 1000, invMs: LT * 1000, storedLiquid: null, candidateLiquid: 5e6 }).accepted, false);
+  assert.equal(chooseAnchor({ stored, candidate, bankMs: LT * 1000, invMs: (LT - 60) * 1000, storedLiquid: null, candidateLiquid: 5e6 }).accepted, true);
 });
 
 console.log(`\ncashderive: ${pass} checks passed.`);

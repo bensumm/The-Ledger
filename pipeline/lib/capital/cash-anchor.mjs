@@ -16,20 +16,31 @@ import { REPO_DIR } from '../paths.mjs';   // chunk 6: was '../commands/sync-fil
 
 const FILE = repoDir => path.join(repoDir, '.capital-state.json');
 
-/* readCash() -> { cashGp, statedAt } | null (null = unknown → footer shows committed absolute only). */
+/* readCash() -> the stored record | { corrupt: true } (present, unreadable) | null (absent → unknown). */
 export function readCash(repoDir = REPO_DIR) {
+  let text;
+  try { text = fs.readFileSync(FILE(repoDir), 'utf8'); } catch { return null; }
   try {
-    const j = JSON.parse(fs.readFileSync(FILE(repoDir), 'utf8'));
-    if (j && typeof j.cashGp === 'number') return { cashGp: j.cashGp, statedAt: j.statedAt || null };
-  } catch { /* absent/unreadable → unknown */ }
-  return null;
+    const j = JSON.parse(text);
+    if (j && (typeof j.cashGp === 'number' || (j.source === 'runelite' && typeof j.coinsGp === 'number'))) return { ...j, statedAt: j.statedAt || null };
+  } catch { /* fall through */ }
+  return { corrupt: true };
+}
+
+function writeAtomic(repoDir, rec) {
+  const tmp = FILE(repoDir) + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(rec, null, 2) + '\n');
+  fs.renameSync(tmp, FILE(repoDir));
+  return rec;
 }
 
 /* writeCash(gp) -> the persisted record; stamps statedAt so the footer can age/staleness-banner it. */
 export function writeCash(cashGp, repoDir = REPO_DIR) {
-  const rec = { cashGp, statedAt: new Date().toISOString() };
-  fs.writeFileSync(FILE(repoDir), JSON.stringify(rec, null, 2) + '\n');
-  return rec;
+  return writeAtomic(repoDir, { cashGp, statedAt: new Date().toISOString() });
+}
+
+export function writeLiveAnchor({ coinsGp, statedAt, bankMs }, repoDir = REPO_DIR) {
+  return writeAtomic(repoDir, { source: 'runelite', coinsGp, statedAt, bankMs });
 }
 
 /* clearCash() -> true if a stored balance was removed (forget the stated figure). */

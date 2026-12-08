@@ -5,7 +5,8 @@
 // @read an amount overwrites the anchor; a session budget goes to --capital instead
 /* derive-cash.mjs — DERIVE / re-anchor the idle-cash balance the total-capital footer uses (watch-positions.mjs).
  *
- *   node pipeline/commands/derive-cash.mjs          DERIVE cash now = anchor + Σ(sells after tax) − Σ(buys) − resting escrow
+ *   node pipeline/commands/derive-cash.mjs          DERIVE cash now = anchor + Σ(sells after tax) − Σ(buys) − resting escrow;
+ *                                   the anchor is RuneLite's bank+inventory coins when those files are newer (LS4)
  *   node pipeline/commands/derive-cash.mjs 16m      RE-ANCHOR to 16,000,000 (accepts k/m/b + commas) — the manual reset:
  *                                   your first anchor, or the one DOWN correction when you're short / spent
  *                                   gp off-ledger (the only case the log can't see — PLAN-CASH-TRACKING)
@@ -13,10 +14,9 @@
  *
  * Cash is conserved (zero-sum): it only moves when a buy fills (out), a sell fills (in, after the 2% tax),
  * or you inject/withdraw. The fills log records the first two, so idle cash is DERIVED from a stored anchor
- * (lib/derive-cash-tiers.mjs), not a figure to re-state every pass — this supersedes the old "the cash stack can
- * only be stated" model (cash-anchor.mjs). The INJECTION DETECTOR auto-raises the anchor when resting bids
+ * (lib/derive-cash-tiers.mjs), not a figure to re-state every pass. The INJECTION DETECTOR auto-raises the anchor when resting bids
  * exceed the tracked balance (you clearly added capital); the ONE thing it can't see is an off-ledger
- * outflow / missed log, which you correct with a bare re-anchor. Output-only — NEVER a verdict/alert input. */
+ * outflow / missed log, corrected by a re-anchor. NEVER a verdict/alert input. */
 import { parseGp, fmtP } from '../../js/money-format.js';
 import { writeCash, clearCash } from '../lib/capital/cash-anchor.mjs';
 import { loadDerivedCash } from '../lib/capital/derive-cash-tiers.mjs';
@@ -44,7 +44,11 @@ if (arg == null) {
   // provenance: how the derivation got here from the anchor
   const flow = d.netFlow === 0 ? 'no fills since'
     : `${d.netFlow > 0 ? '+' : ''}${fmtP(d.netFlow)} since (${d.sellN} sell${d.sellN === 1 ? '' : 's'} / ${d.buyN} buy${d.buyN === 1 ? '' : 's'})`;
-  console.log(`${head}\n  derived from anchor ${fmtP(d.cashGp0)} stated ${ageStr(d.statedAt)} · ${flow}`);
+  const src = d.anchorSource === 'runelite'
+    ? `anchored from RuneLite bank+inventory ${ageStr(d.statedAt)} (${fmtP(d.coinsGp)} coins + ${fmtP(d.anchorEscrowGp)} in GE bids)`
+    : `derived from anchor ${fmtP(d.cashGp0)} stated ${ageStr(d.statedAt)}`;
+  console.log(`${head}\n  ${src} · ${flow}`);
+  if (d.liveAnchorHeld) console.log(`  RuneLite anchor held: ${d.liveAnchorHeld}`);
   if (d.inferredInjection > 0) {
     console.log(`  ⤴ inferred +${fmtP(d.inferredInjection)} capital added — resting bids exceeded the tracked balance; re-anchor to confirm.`);
   }
@@ -62,4 +66,4 @@ if (!Number.isFinite(gp) || gp < 0) {
   process.exit(1);
 }
 const rec = writeCash(gp);
-console.log(`cash anchor set to ${fmtP(rec.cashGp)} · stated just now. Cash is now DERIVED forward from here (buys/sells/escrow); re-anchor only when you're short or spent gp off-ledger.`);
+console.log(`cash anchor set to ${fmtP(rec.cashGp)} · stated just now. Cash is now DERIVED forward from here (buys/sells/escrow); re-anchor only when you're short or spent gp off-ledger. The next RuneLite bank or inventory save replaces it.`);

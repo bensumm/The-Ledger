@@ -3,8 +3,7 @@
  * PLAN-CASH-TRACKING: cash is conserved (zero-sum) — it only moves when a buy fills (out), a sell
  * fills (in, after the 2% tax), or Ben injects/withdraws. The fills log records the first two with
  * the full offer lifecycle, so idle cash is a DERIVED balance off a starting anchor, not a figure to
- * poll a human for. This supersedes cash-anchor.mjs's old "the cash stack can only be stated" premise:
- * a stated `{cashGp, statedAt}` is now the ANCHOR the derivation runs forward from, not the answer.
+ * poll a human for.
  *
  * The THREE-TIER accounting model (relative to anchor {cashGp0, statedAt}) — Ben's insight: not all
  * resting bids are equally reclaimable, so "how much can I deploy?" has three honest answers, and they
@@ -42,40 +41,35 @@
  * committed more gp than the anchor knew he had, only possible if he INJECTED capital the anchor missed.
  * Resting escrow is therefore a HARD LOWER BOUND on the true balance: raise the anchor to fit and report
  * the inferred injection. It cannot self-heal the other way — an off-ledger WITHDRAWAL or a MISSED LOG
- * (RuneLite off / an untracked device — a missed sell looks like an injection, a missed buy looks like an
- * over-estimate) leaves the derived cash too HIGH. Ben's rule collapses that whole class to one rare
- * manual DOWN signal ("I'm short") = a re-anchor via derive-cash.mjs. HONEST LIMIT (process rule 4): this is
- * DETERMINISTIC ACCOUNTING, exactly as correct as the log is complete — the injection detector is a
- * convenience, not a proof of correctness.
+ * leaves the derived cash too HIGH. Ben's rule collapses that whole class to one rare
+ * manual DOWN signal ("I'm short") = a re-anchor via derive-cash.mjs. HONEST LIMIT: exactly as correct as
+ * the log is complete.
  *
- * Known v1 assumption (the one genuine subtlety): a BUY placed before statedAt but filling after is
- * counted as a full post-anchor outflow even though its reservation was already excluded from a
- * coin-stack anchor — a small straddle error. Mitigated by stating the anchor between trades, the
- * injection detector, and the manual re-anchor. Documented, not yet modelled.
+ * STATED anchors are a coin stack, and two gaps stay unmodelled (they would move every figure Ben sizes
+ * against; fix with a fixture and his sign-off): a bid placed before the anchor and filling after counts as
+ * a whole post-anchor outflow, and a bid still resting at the anchor has its escrow subtracted twice (anchor
+ * 100m + a resting 50m bid reads available 50m, truth 100m).
  *
- * SECOND known v1 gap, found 2026-08-09 and NOT covered by the paragraph above (which is only about the
- * fill-after-anchor straddle): a bid ALREADY RESTING at anchor time has its escrow subtracted TWICE.
- * `reserved` (the resting-escrow sum) has no time filter, while `netFlow` counts only fills closing after
- * `anchorSec` — but a coin-stack anchor ALREADY excludes gp sitting in a pre-anchor bid, because it is
- * the literal in-game stack (`cash-anchor.mjs`). So anchor 100m + one pre-anchor 50m bid still resting
- * reports liquid 100m / available 50m / deployable 50m against a truth of 150m / 100m / 100m — all three
- * tiers understated by the full escrow. Downstream that can make `run-loop.mjs` skip discovery on a
- * phantom-low `deployablePool` and `read-book.mjs` under-size a tranche, and the injection detector can
- * misread the correction as "capital was added the anchor missed".
- * CURRENTLY INERT — no `.capital-state.json` anchor exists and `offers.json` is empty, so nothing today
- * exercises it; no fixture covers a pre-anchor resting bid. Left UNFIXED deliberately: the arithmetic
- * change would move every capital number Ben sizes against, and per the standing doctrine the deployable
- * figure is SHOWN and corrected at the SOURCE rather than modelled (memory
- * `deployable-shown-correct-at-source`). Fix it with a fixture and Ben's sign-off, not in passing.
+ * LIVE anchor (PLAN-LIVE-STATE LS4): loadDerivedCash takes RuneLite's bank+inventory coins when those exports
+ * are newer than the stored anchor; only the coins, D and the bank write persist. Exports rewrite on change,
+ * so the sum holds from the NEWER write, D. The anchor is LIQUID: coins + unspent gp of each buy open at D that
+ * offers.json still holds or that closed after D, recomputed from the current log on every read (a late sync
+ * corrects it). Flow after D is each offer's growth, so neither stated-anchor gap applies once the log reaches
+ * D. Under-counts that heal at the next export write: an uncollected slot, part-sale proceeds of a sell open
+ * at D, a deposit box. A mobile session is invisible. A manual re-anchor newer than D wins until the next write.
+ * DROP HOLD (chooseAnchor): a candidate over LIVE_DROP_TOLERANCE_GP under the current derivation with no bank
+ * save since is held until a bank opens (first read: a deposit box, inventory 157m → 0). The first live anchor
+ * over a stated or unreadable one waits for the bank export to be the newer file.
  *
- * PURE (deriveCash) + a thin fs loader (loadDerivedCash). Never a verdict/alert input — output-only,
+ * PURE (deriveCash, liveAnchor) + a thin fs loader (loadDerivedCash). Never a verdict/alert input — output-only,
  * like the cashstate figure it derives from. Node-only consumer → no APP_VERSION concern. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { collapseOffers, dedupeSnapshots, sellNetEach } from '../reconstruct/reconstruct.mjs';
-import { readCash } from './cash-anchor.mjs';
+import { readCash, writeLiveAnchor } from './cash-anchor.mjs';
 import { readOffersSnapshot } from '../reconstruct/offers.mjs';
 import { REPO_DIR } from '../paths.mjs';   // chunk 6: was '../commands/sync-fills.mjs' (a lib importing a command inverted the layering + ran its top-level)
+import { readContainers, RUNELITE_DIR } from '../live/runelite-state.mjs';
 
 /* DEEP_BID_PCT — a resting BUY is DEEP (reclaimable) when its price is at least this fraction below the
  * market reference. PLACEHOLDER (start 5%, n≈0) pending calibration against realized fill data (process
@@ -139,13 +133,47 @@ export function restingBuyEscrow(liveOffers, marketRef = null) {
  *   marketRef  — SUPPLIED market reference (Map | object itemId→{live,bandLow} | classifier callback) used to split
  *                resting-bid escrow into DEEP (reclaimable) vs COMMITTED. Absent / a bid's item missing → that bid is
  *                COMMITTED (conservative: deployablePool falls toward availableCash, never over-counts). NO fetch here. */
+/* Offer identity across a prefix and a full collapse (manual-log offers share a slot and second). */
+const offerKey = o => `${o.slot}:${o.tsOpen}:${o.itemId}:${o.type}:${o.price}:${o.qty}`;
+const sellNet = o => (o.filled > 0 ? sellNetEach(o) * o.filled : 0);
+const collapseUpTo = (events, cutSec) => collapseOffers(dedupeSnapshots((events || []).filter(e => e.ts <= cutSec)));
+
+export const LIVE_ANCHOR_SLACK_SEC = 2;   // log events stamp whole seconds; a placement rewrites the inventory then
+
+/* liveAnchor(events, liveOffers, readContainers().coins) -> the LIVE anchor (header), or null. PURE. */
+export function liveAnchor(events, liveOffers, coins) {
+  if (!coins || !(coins.gp >= 0) || !(coins.newestMs > 0)) return null;
+  const cutSec = Math.floor(coins.newestMs / 1000) + LIVE_ANCHOR_SLACK_SEC;
+  const finalByKey = new Map(collapseOffers(dedupeSnapshots(events || [])).map(o => [offerKey(o), o]));
+  const resting = new Set((liveOffers || []).filter(o => o && o.side === 'buy' && o.placedTs)
+    .map(o => offerKey({ ...o, type: 'buy', tsOpen: Math.floor(o.placedTs / 1000) })));
+  let escrowGp = 0;
+  for (const a of collapseUpTo(events, cutSec)) {
+    if (a.type !== 'buy' || a.done) continue;
+    const f = finalByKey.get(offerKey(a));
+    if (!resting.has(offerKey(a)) && !(f && f.done && f.tsClose > cutSec)) continue;
+    escrowGp += Math.max(0, (a.qty || 0) * (a.price || 0) - (a.spent || 0));
+  }
+  return { cashGp: coins.gp + escrowGp, statedAt: new Date(coins.newestMs).toISOString(), source: 'runelite',
+    coinsGp: coins.gp, escrowGp, cutSec };
+}
+
 export function deriveCash(events, anchor, liveOffers = null, { marketRef = null } = {}) {
   const cashGp0 = anchor && typeof anchor.cashGp === 'number' ? anchor.cashGp : null;
   const anchorSec = anchor && anchor.statedAt ? Date.parse(anchor.statedAt) / 1000 : 0;
   const offers = collapseOffers(dedupeSnapshots(events || []));
+  const live = anchor && anchor.source === 'runelite' && Number.isFinite(anchor.cutSec);
+  const atCut = live ? new Map(collapseUpTo(events, anchor.cutSec).map(o => [offerKey(o), o])) : null;
 
   let buyOut = 0, sellIn = 0, buyN = 0, sellN = 0;
   for (const o of offers) {
+    if (live) {   // growth since the live anchor (LIVE ANCHOR, header)
+      const a = atCut.get(offerKey(o));
+      const d = o.type === 'buy' ? o.spent - (a ? a.spent : 0) : o.type === 'sell' ? sellNet(o) - (a ? sellNet(a) : 0) : 0;
+      if (d > 0 && o.type === 'buy') { buyOut += d; buyN++; }
+      else if (d > 0 && o.type === 'sell') { sellIn += d; sellN++; }
+      continue;
+    }
     // settled = the fill closed after the anchor (cash moved since we last knew the balance). A currently-
     // resting partial buy still counts its FILLED spend here (those units are bought); its UNFILLED
     // remainder is the escrow leg below — summed once each, never the whole qty×price twice.
@@ -160,7 +188,9 @@ export function deriveCash(events, anchor, liveOffers = null, { marketRef = null
   const netFlow = Math.round(sellIn - buyOut);
   const base = { netFlow, reserved: Math.round(reserved), reservedDeep: Math.round(reservedDeep),
     reservedCommitted: Math.round(reservedCommitted), buyOut: Math.round(buyOut),
-    sellIn: Math.round(sellIn), buyN, sellN, restingN, restingDeepN, inferredInjection: 0 };
+    sellIn: Math.round(sellIn), buyN, sellN, restingN, restingDeepN, inferredInjection: 0,
+    anchorSource: live ? 'runelite' : (cashGp0 == null ? null : 'stated'),
+    coinsGp: live ? anchor.coinsGp : null, anchorEscrowGp: live ? anchor.escrowGp : null };
   if (cashGp0 == null) {
     return { known: false, cashGp0: null, statedAt: null, liquidCapital: null, deployablePool: null, availableCash: null, ...base };
   }
@@ -192,11 +222,52 @@ export function loadEvents(repoDir = REPO_DIR) {
   } catch { return []; }
 }
 
-/* loadDerivedCash(repoDir, { marketRef }) -> deriveCash over the committed fills.json (flow) + the live
- * offers.json (escrow) + the stored anchor. The impure seam the consumers (derive-cash.mjs, watch-positions.mjs footer,
+/* Off-ledger spending under this re-anchors down without a bank save. PLACEHOLDER (n≈0). */
+export const LIVE_DROP_TOLERANCE_GP = 1_000_000;
+
+/* chooseAnchor(...) -> { anchor, accepted, held: reason|null }. PURE; *Liquid = each anchor's liquidCapital now. */
+export function chooseAnchor({ stored, candidate, bankMs, invMs, storedLiquid, candidateLiquid }) {
+  if (!candidate) return { anchor: stored, accepted: false, held: null };
+  const storedMs = stored && stored.statedAt ? Date.parse(stored.statedAt) : NaN;
+  if (storedMs >= Date.parse(candidate.statedAt)) return { anchor: stored, accepted: false, held: null };
+  if (!stored) return { anchor: candidate, accepted: true, held: null };
+  const fromLive = stored.source === 'runelite' && !stored.corrupt;
+  if (!fromLive && !(bankMs >= invMs)) {
+    return { anchor: stored, accepted: false, held: 'first RuneLite anchor waits for a bank save (bank export older than inventory)' };
+  }
+  const refBankMs = fromLive ? stored.bankMs : storedMs;
+  const drop = storedLiquid - candidateLiquid;
+  if (drop > LIVE_DROP_TOLERANCE_GP && !(bankMs > refBankMs)) {
+    return { anchor: stored, accepted: false, held: `RuneLite coins read ${(drop / 1e6).toFixed(2)}m under the derivation with no bank save since (deposit box?); open a bank to re-anchor` };
+  }
+  return { anchor: candidate, accepted: true, held: null };
+}
+
+/* loadDerivedCash(repoDir, { marketRef, runeliteDir }) -> deriveCash over the committed fills.json (flow) + the live
+ * offers.json (escrow) + the stored or live anchor. runeliteDir defaults to ~/.runelite for the real repo only. The impure seam the consumers (derive-cash.mjs, watch-positions.mjs footer,
  * loop-tick scan-gate, screen-flip-niches.mjs --capital) call. `marketRef` is threaded through unchanged so a caller
  * that has live prices in hand can classify deep-vs-committed bids; absent it, deployablePool == availableCash. */
-export function loadDerivedCash(repoDir = REPO_DIR, { marketRef = null } = {}) {
+export function loadDerivedCash(repoDir = REPO_DIR, { marketRef = null, runeliteDir } = {}) {
   const liveOffers = readOffersSnapshot(path.join(repoDir, 'offers.json'));
-  return deriveCash(loadEvents(repoDir), readCash(repoDir), liveOffers, { marketRef });
+  const events = loadEvents(repoDir);
+  let anchor = readCash(repoDir), held = null;
+  if (anchor && anchor.source === 'runelite') {   // rehydrate: escrow from the current log, never a stored figure
+    anchor = { ...liveAnchor(events, liveOffers, { gp: anchor.coinsGp, newestMs: Date.parse(anchor.statedAt) }), bankMs: anchor.bankMs };
+  }
+  const dir = runeliteDir !== undefined ? runeliteDir : (path.resolve(repoDir) === path.resolve(REPO_DIR) ? RUNELITE_DIR : null);
+  if (dir) {
+    try {
+      const { containers, coins } = readContainers(dir);
+      const candidate = liveAnchor(events, liveOffers, coins);
+      if (candidate) {
+        candidate.bankMs = containers.bank.mtimeMs;
+        const liq = a => (a ? deriveCash(events, a, liveOffers).liquidCapital : null);
+        const pick = chooseAnchor({ stored: anchor, candidate, bankMs: containers.bank.mtimeMs,
+          invMs: containers.inventory.mtimeMs, storedLiquid: liq(anchor), candidateLiquid: liq(candidate) });
+        if (pick.accepted) writeLiveAnchor(candidate, repoDir);
+        anchor = pick.anchor; held = pick.held;
+      }
+    } catch { /* unreadable exports → stored anchor */ }
+  }
+  return { ...deriveCash(events, anchor, liveOffers, { marketRef }), liveAnchorHeld: held };
 }

@@ -8,6 +8,17 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-08 — LS4: cash anchors on RuneLite's coins (pipeline-only, no APP_VERSION bump)
+
+`loadDerivedCash` now anchors idle cash on coins in the bank and inventory exports whenever those files are
+newer than the stored anchor, so the cash figure no longer goes stale. Coins exclude gp sitting in GE slots,
+so this anchor is liquid: coins plus the unspent gp of every bid open at the export write. The flow after it
+counts each offer's growth since then. Only the coins and their time persist; the escrow is recomputed from the log on every read, so a late sync corrects it. That keeps a bid resting at the anchor from being subtracted twice,
+the gap a stated coin-stack anchor still has. One guard came from the first live read: at Motherlode, coins
+went into a deposit box, the inventory showed 0 and the bank export did not rewrite. A drop with no bank save
+since the current anchor is therefore held until a bank opens. `derive-cash.mjs` and the watch SUMMARY say
+`anchored from RuneLite bank+inventory`; `/positions` and `/overnight` stop asking for capital when it does.
+
 ## 2026-12-07 — LS1: read RuneLite's own state files (pipeline-only, no APP_VERSION bump)
 
 `pipeline/lib/live/runelite-state.mjs` is the one reader of the client's profile properties file (GE offer

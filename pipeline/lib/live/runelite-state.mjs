@@ -101,11 +101,17 @@ function readFile(p) {
 
 /* The fs seam. `dir` is the .runelite directory (tests pass a fixture dir; never fake the home directory).
  * Returns { profile: {mtimeMs, accounts, slots, tradeHistory} | {err}, containers: {bank, inventory, equipment}
- * each {mtimeMs, items} | {err}, coins: {gp, asOfMs} | null }. coins needs bank and inventory both read;
- * asOfMs is the older of the two files. */
+ * each {mtimeMs, items} | {err}, coins: {gp, asOfMs, newestMs} | null }. coins needs bank and inventory both
+ * read; asOfMs is the older of the two files, newestMs the newer (the export rewrites a file on each change, so
+ * the sum holds from the newer write on: the cash anchor dates it there, derive-cash-tiers.mjs). */
 export function readLiveState(dir = RUNELITE_DIR) {
   const pf = readFile(path.join(dir, PROFILE_FILE));
   const profile = pf.err ? { err: pf.err } : { mtimeMs: pf.mtimeMs, ...parseProfile(parseProperties(pf.text)) };
+  return { profile, ...readContainers(dir) };
+}
+
+/* readContainers(dir) -> { containers, coins }: the export half of readLiveState, without the profile. */
+export function readContainers(dir = RUNELITE_DIR) {
   const containers = {};
   for (const c of CONTAINERS) {
     const f = readFile(path.join(dir, EXPORT_DIR, `container_${c}.json`));
@@ -113,6 +119,7 @@ export function readLiveState(dir = RUNELITE_DIR) {
   }
   const { bank, inventory } = containers;
   const coins = bank.items && inventory.items
-    ? { gp: coinsIn(bank.items, inventory.items), asOfMs: Math.min(bank.mtimeMs, inventory.mtimeMs) } : null;
-  return { profile, containers, coins };
+    ? { gp: coinsIn(bank.items, inventory.items), asOfMs: Math.min(bank.mtimeMs, inventory.mtimeMs),
+        newestMs: Math.max(bank.mtimeMs, inventory.mtimeMs) } : null;
+  return { containers, coins };
 }

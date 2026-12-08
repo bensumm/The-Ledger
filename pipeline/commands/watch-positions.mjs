@@ -1209,8 +1209,10 @@ async function main() {
     const flowTxt = dc.netFlow ? ` ${dc.netFlow > 0 ? '+' : ''}${fmtP(dc.netFlow)} since` : '';
     // Derivation carries an old anchor forward correctly; only off-ledger gp (personal-use buys, gp moved
     // elsewhere) makes it drift, which the log cannot see. Past a week, say how to correct it.
-    const oldHint = min != null && min > 7 * 24 * 60 ? ' (gp moved off-ledger since? re-anchor: derive-cash.mjs <amount>)' : '';
-    const prov = min != null ? ` · idle derived from anchor ${ageTxt} ago${flowTxt}${oldHint}` : '';
+    const live = dc.anchorSource === 'runelite';
+    const oldHint = !live && min != null && min > 7 * 24 * 60 ? ' (gp moved off-ledger since? re-anchor: derive-cash.mjs <amount>)' : '';
+    const heldTxt = dc.liveAnchorHeld ? ` (RuneLite anchor held: ${dc.liveAnchorHeld})` : '';
+    const prov = min != null ? ` · idle ${live ? 'anchored from RuneLite bank+inventory' : 'derived from anchor'} ${ageTxt} ago${flowTxt}${oldHint}${heldTxt}` : '';
     const inj = dc.inferredInjection > 0 ? ` ⚠ +${fmtP(dc.inferredInjection)} inferred injection — re-anchor to confirm (derive-cash.mjs)` : '';
     summaryLines.push(`  total capital ~${fmtP(tc.totalGp)} · committed ${fmtP(tc.committedGp)} (${tc.committedPct}%) / idle cash ~${fmtP(tc.cashGp)} (${tc.idlePct}%)${prov}${inj}`);
     // Three-tier deployable capital — never a silent binary. Printed only when something is resting (else all

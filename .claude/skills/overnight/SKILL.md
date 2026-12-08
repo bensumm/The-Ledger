@@ -1,6 +1,6 @@
 ---
 name: overnight
-version: 1.37
+version: 1.38
 description: Two-phase end-of-day setup — resolve current positions, pause for Ben's free capital, then scan and size overnight bids with an accumulation-and-capital table. Triggers — "set up for overnight", "what should I leave running overnight", "overnight offers", "going to bed", "overnight".
 ---
 
@@ -73,10 +73,10 @@ propagate automatically; restate nothing from them. Skills never bump `APP_VERSI
      for free — the mirror error of the chase bid.
    Canonical doctrine: `/scan` §2 "Entry AND exit aggression follow the DWELL HORIZON"; this
    step is its overnight enforcement.
-3. **STOP and wait.** Ben executes the cuts/re-lists in-game, then states **how much
-   capital he has free to commit overnight**. Resolving current positions is what
-   determines free capital + free GE slots, so the capital statement is the phase
-   boundary of /overnight. Do not proceed to Phase 2 on a guessed number.
+3. **STOP and wait.** Ben executes the cuts/re-lists in-game. Resolving positions
+   determines free capital + free GE slots, so this is the phase boundary of /overnight.
+   Capital: `derive-cash.mjs` if it reads `anchored from RuneLite` (no `held`), else Ben's
+   word. Do not proceed to Phase 2 on a guessed number.
 
 ## Phase 2 — scan, filter, size against stated capital
 

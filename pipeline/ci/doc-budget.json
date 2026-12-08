@@ -2,7 +2,7 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 19668,
-    "README.md": 82940,
+    "README.md": 83027,
     "PLAN.md": 4022,
     "pipeline/MONITORING.md": 63928,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -535,6 +535,13 @@
       "from": 82157,
       "to": 82940,
       "reason": "LS1 registry entries for runelite-state.mjs, read-live-state.mjs and its test; Ben approved 2026-12-07",
+      "date": "2026-12-08"
+    },
+    {
+      "file": "README.md",
+      "from": 82940,
+      "to": 83027,
+      "reason": "LS4: RuneLite cash auto-anchor registry entries (owner-approved 2026-12-08)",
       "date": "2026-12-08"
     }
   ]
