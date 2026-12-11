@@ -632,8 +632,7 @@ export function formatFloorCeiling(fc, fmt, { label = '', live = null, drift = n
    prints roughly once every three minutes, and each side only updates on its own transactions) and "we
    served a stale tick". That ambiguity cost a real misdiagnosis — two reads minutes apart returned
    byte-identical live prices and were reported as a caching bug. There is no cache on this path:
-   `/latest` is UNCACHED (`cachedJget` is a straight passthrough unless COFFER_FETCH_CACHE=1, which
-   nothing sets; `FETCH_TTL.latest` is declared but inert), so both were live GETs and no new trade had
+   `/latest` is UNCACHED, so both were live GETs and no new trade had
    simply printed — the TTL is not the mechanism either. What makes the age trustworthy is that
    `lowTime`/`highTime` are TRADE timestamps: an unchanged price whose age keeps GROWING proves no trade
    printed. Showing the age unconditionally makes an unchanged-but-current price self-evident.

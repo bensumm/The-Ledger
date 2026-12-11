@@ -13,7 +13,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createHash } from 'node:crypto';
 import { open as openArchive } from './archive.mjs';   // D0: Tier-1 SQLite market archive
 import { seriesV1, TS_LOOKBACK, TS_STEP_S } from './series-v1.mjs';
 
@@ -72,48 +71,6 @@ export const BUCKET_STEP = { '1h': 3600, '5m': 300 };
 export const EMPTY_SETTLE_MS = 120_000;
 export const settledAt = (grain, ts, at) => at - (ts + BUCKET_STEP[grain]) * 1000 >= EMPTY_SETTLE_MS;
 export const storable = (grain, ts, data, now = Date.now()) => !!data && (Object.keys(data).length > 0 || settledAt(grain, ts, now));
-
-/* --- FC1: opt-in cross-invocation fetch cache (PLAN-YIELD) -----------------------------------
-   OFF by default. Enable with COFFER_FETCH_CACHE=1 (env) or setFetchCache(true). When enabled, the
-   per-item GET reads below (fetchLatest / fetchTs / fetch24hOne) are served from a gitignored
-   per-URL file cache under .cache/fetch/ when younger than a per-endpoint TTL — a PURE wrapper: a
-   cache HIT returns the exact payload a live fetch would have returned within the TTL, so numbers
-   stay byte-identical. This kills the redundant re-pulls when a screen → windowrange → watch on the
-   same item all fire seconds apart. Default-OFF is deliberate: every existing decision path
-   (quote --positions, the watch verdict pass) stays byte-identical unless a caller opts in, and the
-   TTLs are sized so even when enabled a live price can only be seconds stale — NEVER enable the
-   cache on a position-management or write-committing run (a verdict wants the live book). The bulk
-   screen loaders keep their own readCache/writeCache store; FC1 only wraps the per-item fetchers
-   that had no cross-process cache. .cache/ is already gitignored (OR2), so no new ignore entry. */
-const FETCH_DIR = path.join(CACHE_DIR, 'fetch');
-let cacheEnabled = process.env.COFFER_FETCH_CACHE === '1';
-// @test-only: fetch-cache control for deterministic tests (fetchcache.test.mjs); production leaves the cache at its default.
-export function setFetchCache(on) { cacheEnabled = !!on; }
-// @test-only: fetch-cache state probe for tests (fetchcache.test.mjs).
-export function fetchCacheEnabled() { return cacheEnabled; }
-// per-endpoint TTLs (ms): live /latest + the 5m band move fast → short; /24h + the 1h/6h series move
-// slowly → longer. Sized so a cached value can never feed a decision a stale price it would regret.
-export const FETCH_TTL = { latest: 60e3, ts5m: 60e3, tsSlow: 15 * 60e3, vol24: 15 * 60e3 };
-const fetchCacheName = url => createHash('sha1').update(url).digest('hex') + '.json';
-// pure-ish cache primitives (dir injectable so they're fixture-testable without the network)
-export function _fetchCacheGet(dir, url, ttlMs, now = Date.now()) {
-  try {
-    const o = JSON.parse(fs.readFileSync(path.join(dir, fetchCacheName(url)), 'utf8'));
-    if (o && o.url === url && (now - o.ts) < ttlMs) return o.data;
-  } catch {}
-  return undefined;   // miss (absent, wrong url, or expired) — never a fabricated payload
-}
-export function _fetchCachePut(dir, url, data, now = Date.now()) {
-  try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, fetchCacheName(url)), JSON.stringify({ ts: now, url, data })); } catch {}
-}
-export async function cachedJget(url, ttlMs) {
-  if (!cacheEnabled || !(ttlMs > 0)) return jget(url);          // disabled → straight passthrough (byte-identical)
-  const hit = _fetchCacheGet(FETCH_DIR, url, ttlMs);
-  if (hit !== undefined) return hit;
-  const data = await jget(url);
-  _fetchCachePut(FETCH_DIR, url, data);
-  return data;
-}
 
 /* --- mapping (id<->name, buy limit). 24h TTL, cache shared with add-manual-fill.mjs.
    Returns { byId:{id:{name,limit}}, resolve(nameOrId)->{id,name}|null } --- */
@@ -182,11 +139,11 @@ export async function loadGuide() {
 }
 
 /* --- single-item live inputs (quote-items.mjs / --positions) --- */
-export async function fetchLatest(id) { const j = await cachedJget(API + '/latest?id=' + id, FETCH_TTL.latest); return (j.data && (j.data[id] || j.data[String(id)])) || null; }
+export async function fetchLatest(id) { const j = await jget(API + '/latest?id=' + id); return (j.data && (j.data[id] || j.data[String(id)])) || null; }
 export async function fetchTsLive(id, step) {
   const lb = TS_LOOKBACK[step];
   if (!lb) throw new Error('fetchTs: unknown step ' + step);
-  const j = await cachedJget(API + '/timeseries?id=' + id + '&lookback=' + lb, step === '5m' ? FETCH_TTL.ts5m : FETCH_TTL.tsSlow);
+  const j = await jget(API + '/timeseries?id=' + id + '&lookback=' + lb);
   if (j.timestep !== TS_STEP_S[step] || (j.startTimestamp != null && j.startTimestamp % TS_STEP_S[step] !== 0)) {
     const msg = `wiki v2 timestep changed: lookback ${lb} served ${j.timestep}s from ${j.startTimestamp}, expected ${TS_STEP_S[step]}s aligned (item ${id})`;
     process.stderr.write(msg + '\n');
@@ -207,25 +164,18 @@ export async function fetchTs(id, step) {
   if (r.short) tsShort++;
   return r.series;
 }
-export async function fetch24hOne(id) {
-  const day = (Math.floor(Date.now() / 86400e3) - 1) * 86400;
-  let j = await cachedJget(API + '/24h?timestamp=' + day, FETCH_TTL.vol24);
-  if (!j.data || !Object.keys(j.data).length) j = await cachedJget(API + '/24h?timestamp=' + (day - 86400), FETCH_TTL.vol24);
-  return (j.data && (j.data[id] || j.data[String(id)])) || null;
-}
-
-/* --- fetchItemInputs(id): the combined latest + 5m + 6h series + 24h-vol read every per-item
-   consumer needs, with polite 60ms spacing across a multi-item ask. THE one copy — was a
-   byte-identical `fetchInputs()` inlined in quote-items.mjs / watch-positions.mjs / trigger-alerts.mjs (X1 dedup;
-   resolves the lane-N note). Feeds straight into computeQuote({ ...inp, guide, limit, … }). --- */
-export async function fetchItemInputs(id, { ts1h = false } = {}) {
+/* --- fetchItemInputs(id): latest + 5m, 6h and 1h series, and vol24, for every per-item consumer, with
+   polite 60ms spacing. Feeds straight into computeQuote({ ...inp, guide, limit, … }). vol24 is the trailing
+   24h rolled up from the 1h series (vol24FromInputs); for an item too new for that, the warm bulk /24h
+   file, else null. No per-item /24h request. A { ts1h } option from a caller is ignored: ts1h is always read. --- */
+export async function fetchItemInputs(id) {
   const latest = await fetchLatest(id); await sleep(60);
   const ts5m = await fetchTs(id, '5m'); await sleep(60);
   const ts6h = await fetchTs(id, '6h'); await sleep(60);
-  const vol24 = await fetch24hOne(id);
-  const out = { latest, ts5m, ts6h, vol24 };
-  if (ts1h) { await sleep(60); out.ts1h = await fetchTs(id, '1h'); } // window-context line (watch-positions.mjs only)
-  return out;
+  const ts1h = await fetchTs(id, '1h');
+  const warm = readWarmAll24h();
+  const vol24 = vol24FromInputs({ ts1h, vol24: (warm && (warm[id] || warm[String(id)])) || null }).vol24;
+  return { latest, ts5m, ts6h, ts1h, vol24 };
 }
 
 /* --- fetchTsCached(id, step, ttlMs): fetchTs with a short-TTL per-item disk cache under .cache/ts/,
@@ -295,7 +245,7 @@ export async function loadAllLatest() {
    24h — 4/30. Bulk offset scan, full market: 3767/3767 at offset 0; 414 at -1h, 383 at +1h (thin
    items with empty boundary hours also match, so it is overwhelming, not zero — do not claim 0).
    Do NOT use a ±10% band to identify the window; offset -1h scores 244/247 within ±10%.
-   v2 rejects ?id=: fetch24hOne reads the per-item day as bulk ?timestamp= (the whole market for one row).
+   v2 rejects ?id=; nothing reads a per-item day any more (fetchItemInputs rolls vol24 up from the 1h series).
 
    ⚠⚠ TRAP THAT COST THREE REVIEW ROUNDS. lastCompleteHour() makes the composed trailing window
    coincide with PER-ITEM's served day ONLY during 00:00-01:00 UTC (= 17:00-18:00 PDT, the hour
@@ -346,7 +296,7 @@ export function rolling24FromTs1h(ts1h, now = Date.now()) {
 }
 /* vol24FromInputs(inp, now) → { vol24, volSrc, buckets } — the CORRECTED per-item volume for a quote/watch read.
    Prefers the TRUE trailing 24h composed from the item's IN-HAND 1h series (rolling24FromTs1h, zero new
-   fetch: quote COD-4, watch window line). DEGRADES to the raw /24h read (volSrc 'peritem-24h') when that
+   fetch: quote COD-4, watch window line). DEGRADES to inp.vol24 (volSrc 'peritem-24h'; fetchItemInputs passes the warm bulk /24h row or null) when that
    series is absent or fails the coverage guard below. Returns computeQuote's vol24 shape, so it is a
    drop-in override that also corrects the pressure ratio + the avgLow24/avgHigh24 dip reference.
    computeQuote itself is untouched (js/quotecore.js is app-imported, byte-identical).
@@ -385,7 +335,7 @@ export function vol24FromInputs(inp, now = Date.now()) {
     }
     return fallback(buckets);
   }
-  return fallback(0);   // DEGRADED: the raw per-item /24h read
+  return fallback(0);   // DEGRADED: whatever inp.vol24 carries
 }
 export async function loadAll24hRolling({ db } = {}) {
   const cached = readCache('all24h-rolling.json', ALL24H_TTL);
@@ -775,7 +725,7 @@ export async function loadHistDaily(reqs, days = 17, stepHours = 6) {
   });
 }
 
-/* --- loadSnapshot({ db, budgetIds, ts1h }): the Pipeline-v2 (D0) per-pass CONTEXT. ONE immutable
+/* --- loadSnapshot({ db, budgetIds }): the Pipeline-v2 (D0) per-pass CONTEXT. ONE immutable
    object describing the whole market AS OF one instant, composed ENTIRELY from the existing loaders
    (loadMapping / loadGuide / loadAll24h / loadAllLatest) — this function changes NO loader behavior,
    it just gathers them into a frozen context and, as a side effect, PASSIVELY ACCRUES the Tier-1
@@ -794,10 +744,10 @@ export async function loadHistDaily(reqs, days = 17, stepHours = 6) {
    - archive   : the open Tier-1 handle (Tier-1 term structure / seriesFor reads)
    - series(id): memoized Tier-2 per-item read (fetchItemInputs) — BUDGETED to `budgetIds`; an id not
                  in the budget returns null so a caller can't accidentally fan out a whole-market
-                 per-item fetch through the context. Pass ts1h to include the 1h window series.
+                 per-item fetch through the context.
    The caller owns the archive lifecycle when it passes `db`; otherwise loadSnapshot opens one and
    leaves it open (a per-pass context is short-lived; close via ctx.archive.close() when done). --- */
-export async function loadSnapshot({ db, budgetIds = [], ts1h = false } = {}) {
+export async function loadSnapshot({ db, budgetIds = [] } = {}) {
   const ts = Date.now();
   const mapping = await loadMapping();
   const guide = await loadGuide();
@@ -823,7 +773,7 @@ export async function loadSnapshot({ db, budgetIds = [], ts1h = false } = {}) {
     // Cache the in-flight PROMISE, not the resolved value (chunk 5): two concurrent series(n) calls
     // for the same id would both miss a value-cache and double-fetch. A rejection is evicted so a
     // later call can retry (matches the old resolved-value cache's fail-and-retry behavior).
-    const p = fetchItemInputs(n, { ts1h });
+    const p = fetchItemInputs(n);
     seriesCache.set(n, p);
     p.catch(() => { if (seriesCache.get(n) === p) seriesCache.delete(n); });
     return p;

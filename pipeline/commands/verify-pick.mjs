@@ -8,7 +8,7 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { API, jget, loadMapping, fetchLatest, fetchTs, cachedAgeToken } from '../lib/market/marketfetch.mjs';
+import { API, jget, loadMapping, fetchLatest, fetchTs, fetchTsCached, cachedAgeToken } from '../lib/market/marketfetch.mjs';
 import { parseGp } from '../lib/render/cli.mjs';
 import { ageMin, STALE_MIN } from '../lib/render/last-report-rows.mjs';
 import { limitWindow, buysByItem } from '../lib/capital/limits.mjs';
@@ -307,11 +307,11 @@ export function readLog() {
 
 function readArchive() { try { return openArchive(undefined, { readonly: true }); } catch { return null; } }
 
-async function checkPick(p, { map, buys, ownEvents = null, latest = fetchLatest, archive = null, book = null, card = null, index = null }) {
+async function checkPick(p, { map, buys, ownEvents = null, latest = fetchLatest, ts = fetchTs, archive = null, book = null, card = null, index = null }) {
   const r = map?.resolve(p.item);
   if (!r) return { name: p.item + ' (not in the item mapping)', bid: p.bid, ask: p.ask, be: breakEven(p.bid), net: netMargin(p.bid, p.ask) };
   const or = v => v.catch(() => null);
-  const [live, series, m5live, trio] = await Promise.all([or(latest(r.id)), or(fetchTs(r.id, '1h')), or(fetchTs(r.id, '5m')), or(runTrio(r.id, p))]);
+  const [live, series, m5live, trio] = await Promise.all([or(latest(r.id)), or(ts(r.id, '1h')), or(ts(r.id, '5m')), or(runTrio(r.id, p))]);
   const m5 = recent5m(archive, r.id, m5live);
   const deep = archive && isBigTicketUnit(p.bid) ? history1h(archive, r.id, series, { days: BASE_LOOKBACK_DAYS + 1 }) : null;
   return fieldsFrom({ itemId: r.id, name: r.name, bid: p.bid, ask: p.ask, niche: p.niche, trio, series, m5, trailSize: p.size ?? null, atCard: !!p.atCard, ownEvents, latest: live, bond: isBond(r.id), deep, book,
@@ -321,6 +321,7 @@ async function checkPick(p, { map, buys, ownEvents = null, latest = fetchLatest,
 
 export const SCAN_BAND_DEFAULT = Infinity;
 const SCAN_CONCURRENCY = 4, BLOCK_DEADLINE_MS = 45000;
+const IN_SCAN_TS_TTL_MS = 5 * 60 * 1000;
 const SCREEN_DUMP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.cache', 'last-report', 'screen.json');
 
 export function dumpRefusal(payload, now = Date.now()) {
@@ -383,7 +384,7 @@ export function scanReport(results, { all = false, why = false } = {}) {
 export async function verifyRows(rows, params = { scan: true }, { log: logIt = true } = {}) {
   const [map, bulk] = await Promise.all([loadMapping().catch(() => null), jget(API + '/latest').then(j => j.data, () => null)]);
   const log = readLog();
-  const ctx = { map, buys: log.buys ?? null, ownEvents: log.events ?? null, latest: bulk ? async id => bulk[id] ?? null : fetchLatest, archive: readArchive(), book: readPrintBook(), card: readCard(), index: readIndex() };
+  const ctx = { map, buys: log.buys ?? null, ownEvents: log.events ?? null, latest: bulk ? async id => bulk[id] ?? null : fetchLatest, ts: params.inScan ? (id, step) => fetchTsCached(id, step, IN_SCAN_TS_TTL_MS) : fetchTs, archive: readArchive(), book: readPrintBook(), card: readCard(), index: readIndex() };
   const results = (await mapLimit(rows, SCAN_CONCURRENCY, async row => {
     try {
       const f = await checkPick({ item: map && row.itemId != null ? String(row.itemId) : row.name, bid: row.bid, ask: row.ask, niche: row.mode, size: row.cardSize ?? row.units, atCard: row.card === 'frontier' }, ctx);

@@ -611,7 +611,7 @@ snapshot is already `quickSell − quickBuy` on every row, deliberately not dupl
 lean-field inventory lives in the `suggestlog.mjs` header (the ONE schema home).
 **`volSrc` (SF-3 — `'bulk'` | `'peritem'`, lean-included):** WHICH `/24h` endpoint the volume behind
 `class` came from — `screen-flip-niches.mjs` reads the whole-market bulk `/24h` (`loadAll24h`/`all24h.json`) so it
-always logs `'bulk'`; `quote-items.mjs` fetches per-item `/24h`, but when a recent scan left `all24h.json`
+always logs `'bulk'`; `quote-items.mjs` rolls per-item volume up from the item's 1h series, but when a recent scan left `all24h.json`
 WARM (within its 10-min TTL) it reuses that bulk volume for `class` (a fetch-free file read via
 `loadAll24hWarm`, NEVER forcing the ~4000-item bulk dump for a 1-item ask) and logs `'bulk'` too —
 converging with screen; a cold quote keeps its per-item volume and logs `'peritem'`. The point: the two

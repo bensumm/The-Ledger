@@ -43,7 +43,7 @@ import { fileURLToPath } from 'node:url';
 // any working directory AND against whichever checkout it lives in (worktree or main). loadMapping exposes
 // .byId + .resolve (NO .byName — never reach for it).
 import { hourProfile } from '../../js/windowread.mjs';
-import { fetchTs, loadMapping, setFetchCache } from '../lib/market/marketfetch.mjs';
+import { fetchTs, loadMapping } from '../lib/market/marketfetch.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(HERE, 'fixtures', 'diurnal-recency-replay.json');
@@ -65,7 +65,6 @@ const ANCHORS = [
 const fmtM = v => (v == null ? '—' : v >= 1e6 ? (v / 1e6).toFixed(3) + 'm' : String(Math.round(v)));
 
 async function liveSeries({ truncate = false } = {}) {
-  setFetchCache(true);
   await loadMapping();                           // exercises .byId/.resolve availability (no .byName use)
   const cut = Math.floor(new Date(CUT_ISO).getTime() / 1000);
   const out = {};

@@ -9,6 +9,17 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
 
+## 2026-12-11 — No per-item /24h request; verify reuses the scan's series; the per-URL fetch cache is gone (0.76.17)
+
+Chunk 4(a) of the cleanup plan (archive-first fetch), measured with a fetch-counting preload:
+- `fetchItemInputs` no longer downloads the whole-market `/24h?timestamp=` day to read one row. It always reads the
+  item's 1h series and rolls vol24 up from it (`vol24FromInputs`, the corrected trailing 24h every caller already
+  applied). An item too new for that falls back to the warm bulk `/24h` file, else null. `fetch24hOne` is deleted.
+- Verify run inside the scan reads the 1h and 5m series the scan just cached (`fetchTsCached`, 5-minute TTL)
+  instead of fetching each again.
+- Deleted the opt-in per-URL fetch cache (FC1: `COFFER_FETCH_CACHE`, `cachedJget`, `.cache/fetch/`) and its suite;
+  nothing enabled it. APP_VERSION bump (to 0.76.17 on landing) is for a stale comment in `js/windowread.mjs` that named it.
+
 ## 2026-12-11 — Sell-side reads never block a buy; verify warnings pruned; scalp lane retired; CUT off the headline (APP_VERSION 0.76.16)
 
 - Only three gates set a verify status: no instasell print, no margin (no profit after tax, or the bid above the most

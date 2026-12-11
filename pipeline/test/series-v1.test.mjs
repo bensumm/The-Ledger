@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { open } from '../lib/market/archive.mjs';
 import { seriesV1, V1_POINTS, TS_STEP_S } from '../lib/market/series-v1.mjs';
-import { fetchTsLive, fetchTs, fetch24hOne, setTsArchive } from '../lib/market/marketfetch.mjs';
+import { fetchTsLive, fetchTs, fetchItemInputs, setTsArchive } from '../lib/market/marketfetch.mjs';
 
 let pass = 0;
 const ok = async (name, fn) => { await fn(); pass++; console.log('  ✓ ' + name); };
@@ -21,13 +21,24 @@ function stubFetch(body, onUrl = () => {}) {
   return () => { globalThis.fetch = real; };
 }
 
-await ok('jget rounds averages half up on a bulk map; fetch24hOne reads yesterday as ?timestamp=', async () => {
-  let url = null;
-  const restore = stubFetch({ data: { [ID]: { avgHighPrice: 668463.5, avgLowPrice: 655858.4, highPriceVolume: 7 } } }, u => { url = u; });
+await ok('jget rounds averages half up; fetchItemInputs rolls vol24 up from the 1h series with no /24h request', async () => {
+  const urls = [], end = Math.floor(Date.now() / 1000 / H) * H - H;
+  const real = globalThis.fetch;
+  globalThis.fetch = async u => {
+    urls.push(String(u));
+    const lb = /lookback=(\w+)/.exec(u)?.[1];
+    const body = !lb ? { data: { [ID]: { high: 2, low: 1 } } }
+      : lb === '7d' ? { timestep: H, startTimestamp: end - 47 * H, data: Array.from({ length: 48 }, (_, i) => ({ ...row(end - (47 - i) * H, 1000), avgHighPrice: 668463.5 })) }
+      : { timestep: TS_STEP_S[lb === '24h' ? '5m' : '6h'], startTimestamp: null, data: [] };
+    return { ok: true, json: async () => body };
+  };
+  setTsArchive(null);
   try {
-    assert.deepEqual(await fetch24hOne(ID), { avgHighPrice: 668464, avgLowPrice: 655858, highPriceVolume: 7 });
-    assert.ok(url.endsWith('/api/v2/osrs/24h?timestamp=' + (Math.floor(Date.now() / 86400e3) - 1) * 86400), url);
-  } finally { restore(); }
+    const inp = await fetchItemInputs(ID);
+    assert.equal(inp.ts1h.at(-1).avgHighPrice, 668464);
+    assert.deepEqual(inp.vol24, { highPriceVolume: 72, lowPriceVolume: 96, avgHighPrice: 668464, avgLowPrice: 1000 });
+    assert.equal(urls.filter(u => u.includes('/24h')).length, 0, urls.join(' '));
+  } finally { globalThis.fetch = real; setTsArchive(undefined); }
 });
 
 await ok('a gappy item keeps the last 365 NON-EMPTY points, reaching past any time window', () => {
