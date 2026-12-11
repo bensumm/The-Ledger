@@ -40,6 +40,8 @@ These are different things at different levels — kept as two words on purpose.
 - **Guide** — the real GE guide price (never the wiki `value`/alch field).
 - **Quick** — transact-now prices: buy at live instasell, sell at live instabuy.
 - **Optimistic** — patient 2h-band edges (bid the band low, ask the band top).
+- **confident / optimistic rung** — `liveRead`: a frontier past the last 4h of prints defaults to the last print
+  (confident) beside the last 24h's level beyond it (optimistic). Not the Optimistic column.
 - **Est. buy / Est. sell** — the strategy-aware reconciliation estimate (console default): where a
   given strategy would actually place, folding band + diurnal + reach + break-even.
 - **band** — the price range traded over the last ~2h (24×5m points).

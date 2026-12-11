@@ -2,6 +2,10 @@
 // size, the size frontier (today and k of n blocks), and time to fill (no surface prints it). One home (PLAN-SIZE-FRONTIER).
 // Rulings (Ben 2026-12-04/05): coverage is k = 6 of 8 rolling days and today must cover; the frontier CAPS size, never
 // the size term; no unit multiplier (SZF5 failed, so the cushion stays open: provisional frontier-cushion).
+// Ruling (Ben, not provisional): a past-days level is read against the last 4h of prints (liveRead). Past the
+// whole range on the side that fills at once (`through`) the default is the last print; ≥3 nets the far side (`away`) it
+// stays and warns, except a conversion buy leg (urgent) takes the last print. No pace input, no price-class split.
+// Evidence and re-check recipe: ../coffer-reports/2026-12-10-card-replay/HARDENED-PLAN.md.
 import { breakEven } from '../../../js/quotecore.js';
 import { netMargin } from '../../../js/money-math.js';
 
@@ -72,9 +76,39 @@ export function frontier(blocks, size, k = FILL_K) {
   return { size, bid, ask, net: fin(bid) && fin(ask) && ask >= breakEven(bid) ? netMargin(bid, ask) : null };
 }
 
+// A past-days level against the last 4h of prints on its side (recent: those rows; blocks: the 24h blocks, block 0 the
+// last 24h). Under 3 prints: unknown, unchanged. through = a bid above the 4h high or an ask below the 4h low: use the
+// last print (confident) and show the last 24h's size level beyond it (optimistic). away = ≥3 nets (the pair's net, at
+// least 0.5% of the level) past the far end: keep the level and warn; urgent takes the last print. days = blocks reaching it. An ask over 1 unit keeps the
+// level (the last instabuy covered the size far less often than the frontier did: unmeasured as a default).
+const LIVE_MIN_PRINTS = 3, AWAY_NETS = 3, LIVE_NET_FLOOR = 0.005;
+export const lastHours = (rows, endSec, h = 4) => (rows || []).filter(b => b.timestamp >= endSec - h * H && b.timestamp < endSec);
+const g = n => n.toLocaleString('en-US');
+export function liveRead({ side, level, size = 1, net = null, recent, blocks = [], urgent = false, label = 'frontier' }) {
+  const ps = (recent || []).filter(b => vol(b, side) > 0 && fin(px(b, side))).sort((a, b) => a.timestamp - b.timestamp);
+  if (!fin(level) || ps.length < LIVE_MIN_PRINTS) return { state: 'unknown', side, level, price: level, use: 'level', token: '' };
+  const prices = ps.map(b => px(b, side)), lo = Math.min(...prices), hi = Math.max(...prices), last = prices[prices.length - 1];
+  const bid = side === 'bid', unit = Math.max(fin(net) && net > 0 ? net : 0, LIVE_NET_FLOOR * level);
+  const day = blocks[0]?.rows ?? [], reached = p => blocks.filter(b => b.rows.some(x => vol(x, side) > 0 && beyond(px(x, side), side, p))).length;
+  const rung = p => ({ price: p, days: reached(p) });
+  const pct = r => (blocks.length ? ' (reached ' + r.days + '/' + blocks.length + ' days)' : '');
+  const nets = bid ? (lo - level) / unit : (level - hi) / unit, through = bid ? level > hi : level < lo;
+  const range = '4h range ' + g(lo) + '–' + g(hi), base = { side, level, lo, hi, last, prints: ps.length, nets };
+  if (through) {
+    const o = sizeLevel(day, side, size), confident = rung(last), optimistic = fin(o) && (bid ? o < last : o > last) ? rung(o) : null, keep = !bid && size > 1;
+    return { ...base, state: 'through', confident, optimistic, use: keep ? 'level' : 'confident', price: keep ? level : last,
+      token: `${label} ${g(level)} ${bid ? 'above' : 'below'} the ${range} · confident ${g(last)}${pct(confident)}${optimistic ? ' · optimistic ' + g(o) + pct(optimistic) : ''}${keep ? ' (size ' + g(size) + ': the frontier ask stands)' : ''}` };
+  }
+  if (nets >= AWAY_NETS) {
+    const confident = rung(last), optimistic = rung(level);
+    return { ...base, state: 'away', confident, optimistic, use: urgent ? 'confident' : 'level', price: urgent ? last : level,
+      token: `⚠ ${label} ${g(level)} ${nets.toFixed(1)} nets ${bid ? 'under' : 'over'} the ${range}${urgent ? ' · confident ' + g(last) + pct(confident) + ' · optimistic ' + g(level) + pct(optimistic) : ''}` };
+  }
+  return { ...base, state: 'in', price: level, use: 'level', token: '' };
+}
 
 // The price card for a new pick: over sizes up to capUnits (limit left, capital), the bid volume covers in the buy window
-// (bidBlocks, e.g. 4h) and the ask it covers over a day (askBlocks), at the size making the most gp per flip (net x size).
+// (bidBlocks, e.g. 4h) and the ask it covers over a day (askBlocks), each through liveRead, at the size making the most gp per flip (net x size).
 // null when no size nets CARD_MIN_ROI after tax (the /scan thin-flip bar). capUnits null = today's bid-side volume in the buy window.
 export const CARD_MIN_ROI = 0.005;
 export function cardSize(bidBlocks, askBlocks, capUnits, minRoi = CARD_MIN_ROI) {
@@ -84,9 +118,13 @@ export function cardSize(bidBlocks, askBlocks, capUnits, minRoi = CARD_MIN_ROI) 
   for (let n = cap; n >= 1; n *= 0.9) grid.add(Math.floor(n));   // ~10% steps: the size is within 10% of the volume's
   let best = null;
   for (const n of [...grid].filter(x => x >= 1 && x <= cap)) {
-    const bid = frontier(bidBlocks, n).bid, ask = frontier(askBlocks, n).ask;
+    const fb = frontier(bidBlocks, n).bid, fa = frontier(askBlocks, n).ask, day = askBlocks[0]?.rows ?? [];
+    const fnet = fin(fb) && fin(fa) ? netMargin(fb, fa) : null;
+    const live = { bid: liveRead({ side: 'bid', level: fb, size: n, net: fnet, recent: bidBlocks[0]?.rows, blocks: askBlocks }),
+      ask: liveRead({ side: 'ask', level: fa, size: n, net: fnet, recent: lastHours(day, askBlocks[0]?.to), blocks: askBlocks, label: 'frontier ask' }) };
+    const bid = live.bid.price, ask = live.ask.price;
     const net = fin(bid) && fin(ask) && ask >= breakEven(bid) ? netMargin(bid, ask) : null;
-    if (fin(net) && net > 0 && net >= minRoi * bid && (!best || net * n > best.gp)) best = { size: n, bid, ask, net, gp: net * n, capped: n === cap };
+    if (fin(net) && net > 0 && net >= minRoi * bid && (!best || net * n > best.gp)) best = { size: n, bid, ask, net, gp: net * n, capped: n === cap, frontier: { bid: fb, ask: fa }, live };
   }
   return best;
 }
@@ -98,7 +136,8 @@ export function askFrontierRead({ arch5m, live5m, events, itemId, qty, endSec, k
   if (seen < k) return { ask: null, short: true, seen, n };
   const medHi = rows => { const s = rows.map(b => b.avgHighPrice).filter(fin).sort((x, y) => x - y); return s.length ? s[s.length >> 1] : null; };
   const h24 = medHi(blocks[0].rows), h6 = medHi(blocks[0].rows.filter(b => b.timestamp >= endSec - 6 * H));
-  return { ask: frontier(blocks, qty, k).ask, days: blocks.filter(b => fin(sizeLevel(b.rows, 'ask', qty))).length, today: fin(sizeLevel(blocks[0].rows, 'ask', qty)), drift: h24 && h6 ? h6 / h24 - 1 : null, k, n };
+  const ask = frontier(blocks, qty, k).ask, live = liveRead({ side: 'ask', level: ask, size: qty, recent: lastHours(blocks[0].rows, endSec), blocks, label: 'frontier ask' });
+  return { ask, live, days: blocks.filter(b => fin(sizeLevel(b.rows, 'ask', qty))).length, today: fin(sizeLevel(blocks[0].rows, 'ask', qty)), drift: h24 && h6 ? h6 / h24 - 1 : null, k, n };
 }
 
 // One item's 5m series: raw (touches) and net of own fills (units, frontier), each also as rolling blocks.

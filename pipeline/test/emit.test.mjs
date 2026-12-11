@@ -300,6 +300,13 @@ ok('formatAskFrontier: the exit price, the pace clause only when the ask is at o
   assert.match(formatAskFrontier({ ...fa, drift: -0.03 }, { ...o, ask: null }), /days \(front of queue; no fill time\) · the last 6h run 3% under/, 'the slide shows with no ask listed');
   assert.match(formatAskFrontier({ ...fa, drift: -0.005 }, { ...o, ask: 4149 }), /a lagging pace alone/, 'a sub-1% slide still protects');
   assert.equal(formatAskFrontier(null, o), null);
+  const up = { ...fa, live: { state: 'through', use: 'confident', price: 4400, token: 'frontier ask 4,249 below the 4h range 4,350–4,420 · confident 4,400 (reached 5/8 days)' } };
+  assert.match(formatAskFrontier(up, { ...o, ask: 4249 }), /no fill time\) · frontier ask 4,249 below the 4h range .* · your ask 4,249 is under the confident ask: list @ 4,400 \(\+151\/u\)$/, 'the sell mirror names the repricing gain');
+  assert.match(formatAskFrontier(up, { ...o, ask: 4400 }), /your ask 4,400 is at or under it/);
+  assert.match(formatAskFrontier(up, { ...o, ask: 4450 }), /your ask 4,450 is above it$/);
+  assert.match(formatAskFrontier({ ...fa, live: { ...up.live, use: 'level', price: 4249 } }, { ...o, ask: 4249 }), /at or under it/, 'a held lot over 1 unit: token only, no reprice nudge');
+  const warn = { ...fa, live: { state: 'away', price: 4249, token: '⚠ frontier ask 4,249 3.2 nets over the 4h range 4,100–4,180' } };
+  assert.match(formatAskFrontier(warn, { ...o, ask: 4249 }), /no fill time\) · ⚠ frontier ask 4,249 3\.2 nets over .* at or under it/);
 });
 
 const end = 30 * 86400, nowMs = end * 1000;

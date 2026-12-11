@@ -52,11 +52,11 @@ export function sizeLine(digestRows, { placeholderCapital = false } = {}) {
   const cell = d => {
     const why = [BOUND_WORD[d.bound], d.limit == null ? 'limit unknown' : null].filter(Boolean).join(', ');
     if (d.units == null) return `${d.name} ?${why ? ' ' + why : ''}`;
-    const pair = d.card === 'frontier' ? ` @ ${d.bid.toLocaleString('en-US')}→${d.ask.toLocaleString('en-US')} +${d.netEach.toLocaleString('en-US')}/u` : '';
+    const pair = d.card === 'frontier' ? ` @ ${d.bid.toLocaleString('en-US')}→${d.ask.toLocaleString('en-US')} +${d.netEach.toLocaleString('en-US')}/u${d.cardLive ? ` [${d.cardLive}]` : ''}` : '';
     if (d.units === 0) return `${d.name} 0u ${why}${d.card === 'frontier' ? ` (card ${d.cardSize.toLocaleString('en-US')}u${pair})` : ''}${dayShareText(d.dayShare)}`;
     return `${d.name} ${d.units.toLocaleString('en-US')}u ${fmtP(d.gp)}${pair}${d.windows ? ` x${d.windows}w` : ''} ${why}${dayShareText(d.dayShare)}`;
   };
-  return `size per 4h window (price card: the bid the market's volume covered in the last 4h and the same 4h on 6/8 days, the ask it covered over 24h, at the size making the most gp per flip (net ≥ the ROI gate) inside buy limit left or whole-pool ${placeholderCapital ? 'PLACEHOLDER ' : ''}capital; volume = that volume binds; it assumes the front of the queue; xNw = windows to fill the 2-day deploy column; % of 24h vol = units ÷ both sides' 24h volume, lower fills faster, an ordering not a time): ${digestRows.map(cell).join(' | ')}`;
+  return `size per 4h window (price card: the bid the market's volume covered in the last 4h and the same 4h on 6/8 days, the ask it covered over 24h, each read against the last 4h of prints ([…] when it moved or warns), at the size making the most gp per flip (net ≥ the ROI gate) inside buy limit left or whole-pool ${placeholderCapital ? 'PLACEHOLDER ' : ''}capital; volume = that volume binds; it assumes the front of the queue; xNw = windows to fill the 2-day deploy column; % of 24h vol = units ÷ both sides' 24h volume, lower fills faster, an ordering not a time): ${digestRows.map(cell).join(' | ')}`;
 }
 
 const age = ms => ms < 3600e3 ? `${Math.max(0, Math.round(ms / 60e3))}m` : ms < 48 * 3600e3 ? `${(ms / 3600e3).toFixed(1)}h` : `${Math.round(ms / 86400e3)}d`;

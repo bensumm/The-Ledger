@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { loadMapping, fetchLatest, fetchTs } from '../lib/market/marketfetch.mjs';
 import { open as openArchive } from '../lib/market/archive.mjs';
 import { archiveSeries } from '../lib/market/archive-series.mjs';
-import { BLOCKS, frontier, itemBlocks } from '../lib/market/levelvol.mjs';
+import { BLOCKS, frontier, itemBlocks, liveRead, lastHours } from '../lib/market/levelvol.mjs';
 import { RECIPES, resolveRecipe, legNet, taxSaved, remainingCeiling } from '../lib/market/conversion.mjs';
 import { rungLevels } from './validate-item.mjs';
 import { buildUnits, assignZones, priceCard, liveBand, zoneOf, classOf, isThin } from './join-zone-fills.mjs';
@@ -184,14 +184,16 @@ async function main() {
     const id = ids[n], [latest, live5m] = await Promise.all([or(fetchLatest(id)), or(fetchTs(id, '5m'))]);
     const arch5m = archive ? archiveSeries(archive, id, '5m', { from: endSec - (BLOCKS + 1) * DAY, to: endSec }) : [];
     const b = itemBlocks({ arch5m, live5m: live5m || [], events, itemId: id, endSec }), fr = frontier(b.blocks, 1);
-    return { n, id, limit: map.byId[id]?.limit ?? null, lv: rungLevels(b.raw), lb: { buy: liveBand(b.m5, 'buy', endSec), sell: liveBand(b.m5, 'sell', endSec) },
-      price: { id, instabuy: latest?.high ?? null, instasell: latest?.low ?? null, frontierBid: fr.bid, frontierAsk: fr.ask } };
+    const recent = lastHours(b.blocks[0].rows, endSec), blocks = b.blocks;
+    const rd = { bid: liveRead({ side: 'bid', level: fr.bid, net: fr.net, recent, blocks, urgent: true }), ask: liveRead({ side: 'ask', level: fr.ask, net: fr.net, recent, blocks, label: 'frontier ask' }) };
+    return { n, id, fr, rd, limit: map.byId[id]?.limit ?? null, lv: rungLevels(b.raw), lb: { buy: liveBand(b.m5, 'buy', endSec), sell: liveBand(b.m5, 'sell', endSec) },
+      price: { id, instabuy: latest?.high ?? null, instasell: latest?.low ?? null, frontierBid: rd.bid.price, frontierAsk: rd.ask.price } };
   }));
   const prices = Object.fromEntries(legs.map(l => [l.n, l.price]));
   const out = [`## ${recipe.set} ⇄ ${recipe.pieces.join(' + ')} · size 1 per leg`,
     'pack = buy the pieces, sell the set; unpack = the reverse. Pack/unpack at the GE clerk is assumed free and instant (a game fact the repo cannot confirm).', '',
-    mdTable(['Leg', 'Instabuy', 'Instasell', 'Frontier bid', 'Frontier ask', '4h limit'], legs.map(l => [l.n, fmt(l.price.instabuy), fmt(l.price.instasell), fmt(l.price.frontierBid), fmt(l.price.frontierAsk), fmt(l.limit)])), '',
-    mdTable(['Basis', 'Pack net', 'Unpack net'], [['instant (certain downside)', 'instant'], ['live edge', 'liveEdge'], [`frontier (k 6/${BLOCKS})`, 'frontier']]
+    mdTable(['Leg', 'Instabuy', 'Instasell', 'Frontier bid', 'Frontier ask', '4h read (bid; ask)', '4h limit'], legs.map(l => [l.n, fmt(l.price.instabuy), fmt(l.price.instasell), fmt(l.fr.bid), fmt(l.fr.ask), [l.rd.bid, l.rd.ask].map(r => r.token || (r.state === 'unknown' ? 'under 3 prints in 4h' : 'in range')).join('; '), fmt(l.limit)])), '',
+    mdTable(['Basis', 'Pack net', 'Unpack net'], [['instant (certain downside)', 'instant'], ['live edge', 'liveEdge'], [`frontier (k 6/${BLOCKS}), read against the last 4h: a moved or urgent leg at its confident rung`, 'frontier']]
       .map(([k, b]) => [k, ...['pack', 'unpack'].map(d => signed(legNet(recipe, prices, { direction: d, basis: b })?.net))]))];
   const ts = taxSaved(recipe, prices);
   out.push(`tax saved (counterfactual: pieces sold one by one at instasell vs the set's capped tax; never in a net): ${fmt(ts)}`);

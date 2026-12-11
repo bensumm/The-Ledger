@@ -13,7 +13,7 @@ import { reachMarginTrigger } from '../../js/windowread.mjs';
 import { dayShareText } from '../lib/render/digest-extras.mjs';
 import { breakEven, isBigTicketUnit, grossFromNet } from '../../js/quotecore.js';
 import { netMargin, isBond } from '../../js/money-math.js';
-import { BLOCKS, FILL_K, unitsAt, kOfN, frontier, px, vol, beyond, itemBlocks } from '../lib/market/levelvol.mjs';
+import { BLOCKS, FILL_K, unitsAt, kOfN, frontier, px, vol, beyond, itemBlocks, liveRead, lastHours } from '../lib/market/levelvol.mjs';
 import { askFrontierNote } from '../lib/render/emit.mjs';
 import { readOpenPositions } from '../lib/reconstruct/positions.mjs';
 import { REPO_DIR } from '../lib/paths.mjs';
@@ -105,8 +105,11 @@ async function main() {
   const sizes = o.sizes ?? (big ? [1, 2, 3] : [5000, 10000]), S = o.size ?? sizes[0];
 
   const notes = [];
-  const frS = frontier(blocks, S), bid = o.bid ?? frS.bid ?? lv.bid.q75 ?? latest?.low;
-  if (!o.bid) notes.push(`bid ${fmt(bid)} = ${fin(frS.bid) ? `the size-${fmt(S)} frontier bid (volume covers the size today and in ≥${FILL_K}/${BLOCKS} blocks)` : 'the ~75% rolling bid-touch level'}`);
+  const recent = lastHours(blocks[0].rows, endSec);
+  const live = (side, level, size, net) => liveRead({ side, level, size, net, recent, blocks, label: side === 'bid' ? 'frontier' : 'frontier ask' });
+  const frS = frontier(blocks, S), lrS = live('bid', frS.bid, S, frS.net), bid = o.bid ?? lrS.price ?? lv.bid.q75 ?? latest?.low;
+  if (!o.bid) notes.push(`bid ${fmt(bid)} = ${fin(frS.bid) ? `the size-${fmt(S)} frontier bid (volume covers the size today and in ≥${FILL_K}/${BLOCKS} blocks)${lrS.state === 'through' ? ', read down to the last print' : ''}` : 'the ~75% rolling bid-touch level'}`);
+  if (lrS.token) notes.push(`4h read: ${lrS.token}`);
   const askPick = [['every-day', lv.ask.everyDay], ['~75%', lv.ask.q75], ['~50%', lv.ask.q50]].find(([, a]) => fin(a) && a > breakEven(bid));
   const ask = o.ask ?? askPick?.[1] ?? lv.ask.q50;
   if (!o.ask) notes.push(`ask ${fmt(ask)} = the ${askPick ? askPick[0] : '~50%'} rolling ask level ${askPick ? `(lowest rung above BE ${fmt(breakEven(bid))})` : `(no rung clears BE ${fmt(breakEven(bid))})`}`);
@@ -160,12 +163,14 @@ async function main() {
   const left = fin(limit?.remaining) ? limit.remaining : limitN;
   out.push(mdTable(['Size', 'Size with price: bid → ask', 'Net/u', 'gp/flip', 'Share of 24h vol', 'Limit'],
     sizes.map(s => {
-      const fr = frontier(blocks, s), ok = fin(fr.net);
-      return [fmt(s), fin(fr.bid) && fin(fr.ask) ? `${fmt(fr.bid)} → ${fmt(fr.ask)}` : '—', signed(fr.net), ok ? signed(fr.net * s) : '—',
+      const fp = frontier(blocks, s), b = live('bid', fp.bid, s, fp.net), a = live('ask', fp.ask, s, fp.net);
+      const fr = { bid: b.price, ask: a.price, net: fin(b.price) && fin(a.price) && a.price >= breakEven(b.price) ? netMargin(b.price, a.price) : null }, ok = fin(fr.net);
+      const moved = (r, p) => (r.price !== p ? `${fmt(r.price)} (frontier ${fmt(p)})` : `${fmt(r.price)}${r.state === 'away' ? ' ⚠' : ''}`);
+      return [fmt(s), fin(fr.bid) && fin(fr.ask) ? `${moved(b, fp.bid)} → ${moved(a, fp.ask)}` : '—', signed(fr.net), ok ? signed(fr.net * s) : '—',
         vol24 > 0 ? dayShareText(s / vol24).replace(' of 24h vol', '').trim() : '—',
         !fin(limitN) ? 'limit unknown' : s > left ? `over ${fmt(left)} left of ${fmt(limitN)}` : 'ok'];
     })));
-  out.push('share of 24h vol = size ÷ both sides\' last-24h volume (own fills out): lower fills faster, an ordering not a time; the frontier answers price for size only.');
+  out.push('price = the frontier read against the last 4h of prints (past the range: the last print, frontier in brackets; ⚠ = 3+ nets the far side); share of 24h vol = size ÷ both sides\' last-24h volume (own fills out): lower fills faster, an ordering not a time; the frontier answers price for size only.');
   if (big) out.push(`concentration: ${sizes.map(s => `${s}u = ${kfmt(bid * s)}`).join(', ')} on one item; a crash cannot be exited at size (information only, never caps size).`);
 
   out.push('', '### Verdict');

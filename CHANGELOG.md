@@ -8,6 +8,24 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-10 — Size-frontier prices read against the last 4h (pipeline-only, no APP_VERSION bump)
+
+The size frontier is built from 8 days of volume, so on a moving item it lags. The Inquisitor's great helm's frontier
+bid was 89.23m while it traded 87.0–87.67m in the last 4h; it was bought at 87.25m and printed 85.0m within three
+hours. The plateskirt's was 112.14m while it traded 114.6–117.5m; it took 116.10m after seven reprices.
+
+`liveRead` in `levelvol.mjs` reads each frontier price against the last 4h of prints on its side. Past the whole range
+on the side that fills at once (a bid above it, an ask below it), the default is the last print (the confident rung),
+shown beside the last 24h's level beyond it (the optimistic rung) and the frontier number. Three nets or more on the
+far side, the frontier stays and warns; a conversion buy leg takes the last print. Under 3 prints, unchanged. It
+applies to the scan card, verify's trail and overpay warning, validate-item, read-conversion's legs and the held-lot
+frontier ask. On a 1-unit held lot the sell side reads `your ask X is under the confident ask: list @ C (+D/u)`; over
+1 unit the ask keeps the frontier and shows the line (the last instabuy covered a larger size far less often).
+
+Owner ruling, not provisional: no pace input (pace agreed with the state in 96–100% of reads) and no price-class split.
+Evidence and the re-check recipe: `../coffer-reports/2026-12-10-card-replay/HARDENED-PLAN.md`. The other past-days
+prices (Est. sell, rung ladders, asym and diurnal lines, the watch loop) are unmeasured and unchanged.
+
 ## 2026-12-10 — Two price-card fixes (pipeline-only, no APP_VERSION bump)
 
 A card pick no longer trips `bidAboveFrontier` against itself: the card's 4h bid sits above the 24h size frontier by

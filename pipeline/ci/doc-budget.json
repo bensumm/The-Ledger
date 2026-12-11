@@ -2,13 +2,13 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 19668,
-    "README.md": 83027,
+    "README.md": 83239,
     "PLAN.md": 4022,
     "pipeline/MONITORING.md": 63928,
     "pipeline/FILLS-PIPELINE.md": 74685,
     "docs/ARCHITECTURE.md": 18712,
     "docs/FLOW.md": 15864,
-    "docs/GLOSSARY.md": 13001,
+    "docs/GLOSSARY.md": 13191,
     "docs/LORE.md": 11935,
     "docs/MARKET-ANALYSIS.md": 96537,
     "docs/PLANNING.md": 6644,
@@ -23,7 +23,7 @@
     ".claude/skills/scan/SKILL.md": 28659,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
-    "docs/BACKLOG.md": 15892
+    "docs/BACKLOG.md": 15947
   },
   "allowances": [
     {
@@ -550,6 +550,27 @@
       "to": 15892,
       "reason": "owner-approved 12-10: pointer to the 2026-12-10 session report",
       "date": "2026-12-10"
+    },
+    {
+      "file": "README.md",
+      "from": 83027,
+      "to": 83239,
+      "reason": "owner-approved 12-10: live-read fixture registry entry and liveRead in the levelvol entry",
+      "date": "2026-12-11"
+    },
+    {
+      "file": "docs/GLOSSARY.md",
+      "from": 13001,
+      "to": 13191,
+      "reason": "owner-approved 12-10: confident/optimistic rung vs the Optimistic column",
+      "date": "2026-12-11"
+    },
+    {
+      "file": "docs/BACKLOG.md",
+      "from": 15892,
+      "to": 15947,
+      "reason": "owner-approved 12-10: 4h-read do-not-rebuild line and the 7-day-low note",
+      "date": "2026-12-11"
     }
   ]
 }

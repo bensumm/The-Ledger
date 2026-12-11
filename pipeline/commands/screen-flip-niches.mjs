@@ -2099,7 +2099,7 @@ function renderValueMode({ cand, survivors }, qcache, map, series6h, series1h, g
 // A missing/locked archive degrades to no dislocation note, never a throw.
 let WF_ARCHIVE_H = null, WF_ARCHIVE_TRIED = false;
 // The price card sets each digest row's pair and size before verify (cardSize): the bid the market's volume covered in the
-// 4h buy window, the ask it covered over 24h, at the size making the most gp per flip inside the limit/capital units,
+// 4h buy window, the ask it covered over 24h (each read against the last 4h: liveRead), at the size making the most gp per flip inside the limit/capital units,
 // netting the band ROI gate (churn: CARD_MIN_ROI). No card = no pick: the digest drops the row. With no capital free (units 0)
 // the card still sets the pair, sized at the limit left (cardSize), and the size line keeps 0u capital.
 const CARD_BUY_WINDOW_S = 4 * 3600;   // the GE buy-limit window
@@ -2117,7 +2117,7 @@ export function applyCard(rows, { archive, live5m, events, vol24Of, limitLeftOf 
     if (!c) { Object.assign(r, { card: short ? 'short' : 'none', units: null, gp: null, windows: null, dayShare: null }); continue; }
     const v24 = vol24Of(r.itemId);
     Object.assign(r, { bid: c.bid, ask: c.ask, netEach: Math.round(c.net), be: breakEven(c.bid), roi: Math.round(c.net / c.bid * 10000) / 100,
-      cardSize: c.size, card: 'frontier', ...(broke ? {} : { units: c.size, gp: Math.round(c.size * c.bid), dayShare: v24 > 0 ? c.size / v24 : null,
+      cardSize: c.size, card: 'frontier', cardFrontier: c.frontier, cardLive: [c.live.bid.token, c.live.ask.token].filter(Boolean).join(' · ') || null, ...(broke ? {} : { units: c.size, gp: Math.round(c.size * c.bid), dayShare: v24 > 0 ? c.size / v24 : null,
       ...(c.capped ? {} : { bound: 'volume', windows: null }) }) });
   }
   return rows;

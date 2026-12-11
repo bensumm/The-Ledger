@@ -60,7 +60,7 @@ FIFO pairs by offer PLACEMENT time (FILLS-PIPELINE §5.1). A true fill clock was
 
 ## Measured: do not rebuild
 
-- 12-10 card replay (`../coffer-reports/2026-12-10-card-replay/`): no forward card window; no card as the quote/add default; no frontier-gap direction label; no ratio-recentred bid.
+- 12-10 card replay (`../coffer-reports/2026-12-10-card-replay/`): no forward card window, card quote default, ratio-recentred bid, or direction label, pace gate or price split on the 4h read. Its optimistic rung is the 24h level: the 7-day-low ruling stands.
 - From PLAN-SURFACE-CONTEXT (2026-12-07, evidence named there): no exit card keyed on regime and range position (noise); no hard fail for an every-day exit at or under break-even; no dropping of run-up days from a reach count; no bid at the 7-day low on flagged falling days; no curved-fit slope as a falling signal; no buy-side pace gate (it marks winners on the own record).
 - No band/churn/bid/held-lot falling gate: RL1 found no worse than flat
 - No rank-based cap on the band table: 7 of 19 real buys sat at rank 16 or lower.

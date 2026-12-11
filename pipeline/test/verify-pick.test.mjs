@@ -358,7 +358,13 @@ ok('bidOrders: the top by gp/window at each bid, side by side, tagged with statu
 ok('trailFrontier: lift-only to where the size traded today and on ≥ k of n days; short history and thin are told apart', () => {
   const E = 1_800_000_000 - (1_800_000_000 % 300), at = (d, px, v) => ({ timestamp: E - d * 86400 - 7200, avgLowPrice: px, lowPriceVolume: v });
   const flat = Array.from({ length: 8 }, (_, d) => at(d, 100, 10));
-  assert.deepEqual(trailFrontier(flat, { trail: 95, size: 10, endSec: E }), { bid: 100, lifted: true, days: 8, need: 6, n: 8 });
+  const { bid, lifted, days, need, n, frontier: fr, live } = trailFrontier(flat, { trail: 95, size: 10, endSec: E });
+  assert.deepEqual({ bid, lifted, days, need, n, fr, state: live.state }, { bid: 100, lifted: true, days: 8, need: 6, n: 8, fr: 100, state: 'unknown' });
+  const stepDown = [...flat.map(b => ({ ...b, timestamp: b.timestamp - 4 * 3600 })), ...[3, 2, 1].map(h => ({ timestamp: E - h * 1200, avgLowPrice: 97 + (3 - h), lowPriceVolume: 1 }))];
+  const sd = trailFrontier(stepDown, { trail: 90, size: 10, endSec: E });
+  assert.equal(sd.live.state, 'through'); assert.equal(sd.frontier, 100); assert.equal(sd.bid, 99, 'the frontier above the whole 4h range → the last print');
+  assert.ok(sd.live.token.startsWith('frontier 100 above the 4h range 97–99 · confident 99'), sd.live.token);
+  assert.equal(trailFrontier(stepDown, { trail: 99.5, size: 10, endSec: E }).bid, 99.5, 'still never under trail24');
   assert.equal(trailFrontier(flat, { trail: 105, size: 10, endSec: E }).bid, 105, 'never under trail24');
   const rising = [at(0, 95, 5), at(0, 105, 20), ...Array.from({ length: 7 }, (_, i) => at(i + 1, 90, 50))];
   assert.equal(trailFrontier(rising, { trail: 95, size: 10, endSec: E }).bid, 105, 'cheaper old days cannot vouch alone: today covers only at 105');

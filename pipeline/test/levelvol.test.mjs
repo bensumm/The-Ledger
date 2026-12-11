@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import { mergeM5, ownFillDeltas, subtractOwn, askFrontierRead, cardSize, rollingBlocks } from '../lib/market/levelvol.mjs';
+import fs from 'node:fs';
+import { mergeM5, ownFillDeltas, subtractOwn, askFrontierRead, cardSize, rollingBlocks, liveRead, lastHours, frontier } from '../lib/market/levelvol.mjs';
 
 let pass = 0;
 const ok = (name, fn) => { fn(); pass++; console.log('  ✓ ' + name); };
@@ -51,7 +52,14 @@ ok('askFrontierRead: the k-th best day capped by today, own sells out, short his
   const end = 30 * 86400, day = (d, p) => Array.from({ length: 288 }, (_, i) => ({ timestamp: end - (d + 1) * 86400 + i * 300, avgHighPrice: i === 0 ? p : null, highPriceVolume: i === 0 ? 10 : 0, lowPriceVolume: 0 }));
   const week = today => [day(0, today), ...Array.from({ length: 7 }, (_, d) => day(d + 1, 101 + d))].flat();
   const live = week(100);
-  assert.deepEqual(askFrontierRead({ arch5m: [], live5m: live, events: [], itemId: 1, qty: 10, endSec: end }), { ask: 100, days: 8, today: true, drift: null, k: 6, n: 8 }, 'today (100) caps the 6th best day; one print in 24h, none in the last 6h');
+  const { live: lv0, ...base } = askFrontierRead({ arch5m: [], live5m: live, events: [], itemId: 1, qty: 10, endSec: end });
+  assert.deepEqual(base, { ask: 100, days: 8, today: true, drift: null, k: 6, n: 8 }, 'today (100) caps the 6th best day; one print in 24h, none in the last 6h');
+  assert.equal(lv0.state, 'unknown', 'no 4h prints: the frontier ask stands');
+  const lifted = [...live, ...[3, 2, 1].map(i => ({ timestamp: end - i * 1200, avgHighPrice: 104 + i, highPriceVolume: 1, lowPriceVolume: 0 }))];
+  const up = askFrontierRead({ arch5m: [], live5m: lifted, events: [], itemId: 1, qty: 1, endSec: end });
+  assert.deepEqual([up.live.state, up.live.price], ['through', 105], 'one unit, every 4h instabuy above the frontier ask: the last one is the confident ask');
+  const upN = askFrontierRead({ arch5m: [], live5m: lifted, events: [], itemId: 1, qty: 10, endSec: end });
+  assert.deepEqual([upN.ask, upN.live.state, upN.live.price], [100, 'through', 100], 'ten units: the frontier ask stands');
   assert.equal(askFrontierRead({ arch5m: [], live5m: week(110), events: [], itemId: 1, qty: 10, endSec: end }).ask, 103, 'the 6th best of 110, 107…101 is 103');
   const late = [...live, { timestamp: end - 600, avgHighPrice: 90, highPriceVolume: 1, lowPriceVolume: 0 }];
   assert.equal(askFrontierRead({ arch5m: [], live5m: late, events: [], itemId: 1, qty: 10, endSec: end }).drift.toFixed(3), '-0.100', 'last 6h median 90 against the 24h median 100 (upper of two)');
@@ -70,8 +78,51 @@ ok('cardSize: buy-window volume caps the size; the ask comes from the day blocks
   assert.ok(c.size > 180 && c.size <= 200, 'the last 4h hold 4 x 50 bid units each day: ' + c.size);
   assert.equal(c.bid, 1000); assert.equal(c.ask, 1100); assert.equal(c.capped, false);
   assert.equal(cardSize(bid4, day, 150).capped, true, 'a cap under the volume binds');
+  const dip = rows.map(r => (r.timestamp >= end - 4 * 3600 ? { ...r, avgLowPrice: 980 } : r));
+  const m = cardSize(rollingBlocks(dip, end, 8, 4 * 3600), rollingBlocks(dip, end, 8), 10000);
+  assert.deepEqual([m.frontier.bid, m.live.bid.state, m.bid, m.ask], [1000, 'through', 980, 1100], 'the 4h trades under the frontier: the card bids the last print, frontier kept');
   const flat = rows.map(r => ({ ...r, avgHighPrice: 1012 }));   // clears BE, nets under 0.5%
   assert.equal(cardSize(rollingBlocks(flat, end, 8, 4 * 3600), rollingBlocks(flat, end, 8), 10000), null);
 });
 
+ok('liveRead: in range unchanged; a bid above / an ask below the 4h range takes the last print; 3+ nets the far side warns, urgent takes the last print', () => {
+  const r = (t, lo, hi, v = 2) => ({ timestamp: t, avgLowPrice: lo, lowPriceVolume: v, avgHighPrice: hi, highPriceVolume: v });
+  const recent = [r(100, 98, 103), r(200, 97, 104), r(300, 99, 102)], blocks = [{ rows: [r(10, 90, 110, 10), ...recent] }, { rows: [r(5, 99, 101)] }, { rows: [r(4, 105, 95)] }];
+  assert.equal(liveRead({ side: 'bid', level: 98, recent, blocks }).state, 'in');
+  assert.equal(liveRead({ side: 'bid', level: 98, recent, blocks }).price, 98);
+  const th = liveRead({ side: 'bid', level: 101, recent, blocks });
+  assert.deepEqual([th.state, th.price, th.lo, th.hi, th.optimistic.price], ['through', 99, 97, 99, 90], 'the last print by time, not the low; the 24h size level beyond it');
+  assert.deepEqual([th.confident.days, th.optimistic.days], [2, 1], 'blocks whose instasells reached 99 / 90');
+  assert.equal(th.token, 'frontier 101 above the 4h range 97–99 · confident 99 (reached 2/3 days) · optimistic 90 (reached 1/3 days)');
+  const ask = liveRead({ side: 'ask', level: 101, recent, blocks, label: 'frontier ask' });
+  assert.deepEqual([ask.state, ask.price, ask.optimistic.price], ['through', 102, 110], 'the sell mirror: an ask under every 4h instabuy lifts to the last one');
+  const askN = liveRead({ side: 'ask', level: 101, size: 5, recent, blocks, label: 'frontier ask' });
+  assert.deepEqual([askN.state, askN.price, askN.use], ['through', 101, 'level'], 'over 1 unit the ask stays: the last print covered the size far less often');
+  assert.ok(askN.token.endsWith('(size 5: the frontier ask stands)'), askN.token);
+  const away = liveRead({ side: 'bid', level: 80, net: 2, recent, blocks });
+  assert.deepEqual([away.state, away.price, away.use, away.nets], ['away', 80, 'level', 8.5]);
+  assert.ok(away.token.startsWith('⚠ frontier 80 8.5 nets under the 4h range 97–99') && !away.token.includes('confident'), away.token);
+  const urgent = liveRead({ side: 'bid', level: 80, net: 2, recent, blocks, urgent: true });
+  assert.deepEqual([urgent.price, urgent.use], [99, 'confident']); assert.ok(urgent.token.includes('· confident 99'), urgent.token);
+  assert.equal(liveRead({ side: 'bid', level: 95, net: 2, recent, blocks }).state, 'in', '1 net under is in range');
+  assert.equal(liveRead({ side: 'bid', level: 95, recent, blocks }).state, 'away', 'no net: the 0.5%-of-level floor is the net (4 nets)');
+  assert.deepEqual(liveRead({ side: 'bid', level: 101, recent: recent.slice(0, 2), blocks }), { state: 'unknown', side: 'bid', level: 101, price: 101, use: 'level', token: '' });
+  assert.equal(liveRead({ side: 'bid', level: null, recent, blocks }).price, null);
+  assert.deepEqual(lastHours([r(0), r(3600 * 5), r(3600 * 8)], 3600 * 8).map(b => b.timestamp), [3600 * 5]);
+});
+ok('liveRead on the 12-10 cases (archive fixture): helm through, plateskirt away, hauberk and Frost in range', () => {
+  const { cases } = JSON.parse(fs.readFileSync(new URL('./fixtures/live-read-cases.json', import.meta.url), 'utf8'));
+  const read = name => {
+    const c = cases[name], m5 = c.rows.map(([timestamp, avgLowPrice, lowPriceVolume, avgHighPrice, highPriceVolume]) => ({ timestamp, avgLowPrice, lowPriceVolume, avgHighPrice, highPriceVolume }));
+    const blocks = rollingBlocks(m5, c.end), fr = frontier(blocks, c.size);
+    return { fr, bid: liveRead({ side: 'bid', level: fr.bid, size: c.size, net: fr.net, recent: lastHours(m5, c.end), blocks, urgent: c.urgent }) };
+  };
+  const helm = read("Inquisitor's great helm");
+  assert.deepEqual([helm.fr.bid, helm.bid.state, helm.bid.price, helm.bid.optimistic.price], [89226663, 'through', 87000000, 85711487], 'the helm bought at 87.25m printed 85.0m by 13:50');
+  const skirt = read("Inquisitor's plateskirt");
+  assert.deepEqual([skirt.fr.bid, skirt.bid.state, skirt.bid.nets.toFixed(1), skirt.bid.price], [112136470, 'away', '4.4', 115050000], 'an urgent leg 4.4 nets under takes the last print (filled at 116.10m)');
+  assert.equal(read("Inquisitor's hauberk").bid.state, 'in');
+  const frost = read('Frost dragon bones');
+  assert.deepEqual([frost.fr.bid, frost.bid.state, frost.bid.price], [6365, 'in', 6365], 'Frost: the frontier stands, so a 6,400 hand bid still warns');
+});
 console.log(`levelvol: ${pass} passed`);

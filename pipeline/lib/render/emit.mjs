@@ -336,9 +336,11 @@ export function formatAskFrontier(fa, { qty, ask, fmt }) {
   if (fa.ask == null) return `volume frontier ask: none, ${fmt(qty)} ${fa.today ? `traded on only ${fa.days} of ${fa.n} days (need ${fa.k})` : 'not traded in the last 24h'}`;
   const sliding = fa.drift != null && fa.drift < -0.01;
   const slide = sliding ? ` · the last 6h run ${Math.round(-fa.drift * 100)}% under the last 24h: it still holds the older peak, a ceiling, and does not hold an ask up` : '';
-  const mine = ask == null ? '' : ask > fa.ask ? ` · your ask ${fmt(ask)} is above it`
+  const lv = fa.live, up = lv?.state === 'through' && lv.use === 'confident';
+  const mine = ask == null ? '' : up && ask < lv.price ? ` · your ask ${fmt(ask)} is under the confident ask: list @ ${fmt(lv.price)} (+${fmt(lv.price - ask)}/u)`
+    : ask > (up ? lv.price : fa.ask) ? ` · your ask ${fmt(ask)} is above it`
     : ` · your ask ${fmt(ask)} is at or under it${sliding ? '' : ': a lagging pace alone is no reason to step it down'}`;
-  return `volume frontier ask ${fmt(fa.ask)}: ${fmt(qty)} traded at or above it in the last 24h and on ≥${fa.k} of ${fa.n} days (front of queue; no fill time)${mine}${slide}`;
+  return `volume frontier ask ${fmt(fa.ask)}: ${fmt(qty)} traded at or above it in the last 24h and on ≥${fa.k} of ${fa.n} days (front of queue; no fill time)${lv?.token ? ` · ${lv.token}` : ''}${mine}${slide}`;
 }
 
 export function askFrontierNote({ archive = null, live5m = null, events = [], itemId, qty, ask = null, nowMs = Date.now(), fmt = fmtP }) {

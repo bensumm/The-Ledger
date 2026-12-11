@@ -1,6 +1,6 @@
 ---
 name: scan
-version: 4.22
+version: 4.23
 description: Screen the GE market for flip opportunities and apply Ben's judgment layer over the rated output. Triggers — "find me flips", "any opportunities", "what should I buy", "screen the market", "anything in <flip-niche>", "scan".
 ---
 
@@ -54,7 +54,7 @@ node pipeline/commands/screen-flip-niches.mjs --digest --mode all [--capital <gp
 | `soft-buy` | Buy-side clock. `@floor` / `+X%` = where live sits against the dip floor, **not an instruction to delay**: a resting bid goes in at the floor level now; dip hours are for an attended take. `▲ favorable` is a prompt. Any `▽ caution` on an `@floor` row means it is not a discount until you have read why (floor breaking = knife; exit side fading = floor of a fading day). |
 | `verdict` | A triage word (`fill-now`, `mirage top`, `weak deploy`, `starter / hold-to-next-peak`, `low-conviction`), never an order and never a verification. |
 | `per-item notes` | `↕` ask-reach decay, `◇` dislocation. Relay an item's notes with its row. A `◇` measured-yield line stands even on a falling-labelled item. `◇ elevated` is a caution, never a credit. |
-| `size per 4h window` | The price card: pair and size for ONE window from the market's volume (`cardSize`), what binds (`volume` / `limit` / `capital`). Quote this pair and size. `0u capital (card N @ pair)`: the pair stands. `no card` = not a pick at size. A ceiling (front of queue). `xNw` windows to fill the deploy column, `% of 24h vol` = lower fills faster (an ordering, not a time). `limit unknown` and `PLACEHOLDER capital` are printed when true: say so. |
+| `size per 4h window` | The price card: pair and size for ONE window from the market's volume (`cardSize`), read against the last 4h (`[…]` = moved or ⚠), what binds (`volume` / `limit` / `capital`). Quote this pair and size. `0u capital (card N @ pair)`: the pair stands. `no card` = not a pick at size. A ceiling (front of queue). `xNw` windows to fill the deploy column, `% of 24h vol` = lower fills faster (an ordering, not a time). `limit unknown` and `PLACEHOLDER capital` are printed when true: say so. |
 | `<lane>: N shown · N rejected · N crowded out` | A `⚠ X beats digest row Y (… never fetched)` tail is a real edge that lost its fetch slot: name X on that lane's line and quote it if capital needs a home. |
 | `Δ vs Nm ago` | Change against the last same-scope scan. `no change` on a looped scan: say so and skip the digest. |
 | `coverage:` | Every lane has a slot (`NOT RUN` if it did not run). Source for the per-lane lines in §4. |
@@ -133,7 +133,7 @@ estimate that passed may be pitched as it stands, labelled `(screen est.)` with 
   - Fill-now is per-time profit, rest-day is per-flip; neither is wrong, undeclared is wrong.
   - **New lane**: the first entry into an unproven ILLIQUID or big-ticket item is a passive bid below
     live and/or a starter size (webweaver: filled at live, instabuy fell 160k in five minutes). On a
-    hyper-liquid item the caution is dropped: bid the size frontier (never above it; verify warns) and size fully.
+    hyper-liquid item the caution is dropped: bid the card or `bid X` line (never above it; verify warns) and size fully.
 - **WINDOW-CLEAR PRICING.** _(judgment: the pricing method; back-solve is `maxBuyForExit` in `js/quotecore.js`)_
   "Reaches N/M days" is the daily gate; printing inside your window is the fill. (1) Name the exit
   window: *4h-lap* (ask at or just under live instabuy) or *diurnal-spike* (the peak-window level).
