@@ -1,7 +1,7 @@
 {
   "plans": 5,
   "docs": {
-    "CLAUDE.md": 19668,
+    "CLAUDE.md": 20281,
     "README.md": 83391,
     "PLAN.md": 4022,
     "pipeline/MONITORING.md": 63928,
@@ -23,7 +23,7 @@
     ".claude/skills/scan/SKILL.md": 28659,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
-    "docs/BACKLOG.md": 16077
+    "docs/BACKLOG.md": 16664
   },
   "allowances": [
     {
@@ -584,6 +584,20 @@
       "from": 15947,
       "to": 16077,
       "reason": "bulk weekday measured null, do-not-rebuild line (owner-approved 2026-12-11)",
+      "date": "2026-12-11"
+    },
+    {
+      "file": "docs/BACKLOG.md",
+      "from": 16077,
+      "to": 16664,
+      "reason": "owner-approved 12-11: set-pack conversion and logger-stall bug from the 12-10 session",
+      "date": "2026-12-11"
+    },
+    {
+      "file": "CLAUDE.md",
+      "from": 19668,
+      "to": 20281,
+      "reason": "owner-approved 12-11: Reporting to Ben section (plain descriptions, open-items carry-forward)",
       "date": "2026-12-11"
     }
   ]

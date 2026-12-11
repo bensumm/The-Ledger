@@ -46,15 +46,18 @@ nearly gave a wrong one:
     pooled or own-week mean.
   - **Units:** every effect is printed in gp at the caller's size, beside its standard error, sample size and
     the typical single-instance swing.
-  - **Own fills out** of every units and volume figure; kept in touch/reach counts (the `validate-item` rule).
+  - **Own fills counted and marked** in every units and volume figure: each had a real counterparty (Ben, 12-11).
+    Net them out only where Ben's own offer set the level being judged (a floor read where sellers hit his bid) or
+    he crossed the spread himself; the size frontier's netting (`levelvol.mjs:143`) stays. Anchor: the 12-10 Vial
+    dump read 78k sell units with his fills netted, 108k with them counted.
   - **Era:** a `--since` start; the default lookback prints a warning when it spans a known era break
     (`docs/LORE.md`, the Fractured Archive release).
 
 ## Existing scaffolding (not greenfield)
 
 - **Measured nulls this plan must not contradict:** WK1 (no completion difference by entry weekday) and WK2
-  (zero FDR discoveries of weekly cycles across 2,516 items), `pipeline/experiments/README.md`. HX2 is a
-  per-item *descriptive* paired read, never a cycle claim, and its output says so.
+  (zero FDR discoveries of weekly cycles across 2,516 items), `pipeline/experiments/README.md`; the weekday-pair
+  read (former HX2) was dropped 12-11 on them.
 - **`join-crash-entry.mjs`:** "no rule beat never buying" (its `@read` line). HX5 is descriptive only and
   prints that standing result beside any dip table.
 - **`svx-runup-giveback.mjs`:** the run-up give-back line already in verify's context; HX5 reuses it rather
@@ -66,7 +69,7 @@ nearly gave a wrong one:
 ## Target architecture
 
 - **One new lib module, `pipeline/lib/market/daygrain.mjs`** (HX0): pure functions over 5m rows, local-day
-  bucketing per the display convention, own fills removed via the levelvol netting. Exports per-day extremes
+  bucketing per the display convention, own fills tagged (counted by default; the floor-read netting is opt-in). Exports per-day extremes
   (max, p90 high, min, p10 low), units at ≥ P per day or per window, sub-floor runs, and within-week pairs.
   Every reader below imports it; none re-buckets 5m rows itself.
 - **Recent edge from the caller's own fetch, never a refetch.** Every exit check already pulls the item's 24h of 5m
@@ -87,15 +90,16 @@ nearly gave a wrong one:
 
 | Chunk | What | Primary files | Verification |
 | --- | --- | --- | --- |
-| **HX0** | `daygrain.mjs`: 5m local-day extremes, units ≥ P (own fills out), sub-floor runs, within-week pairs | `pipeline/lib/market/daygrain.mjs`, its test | Fixtures: a planted Saturday lift is found; a planted own fill is excluded from units but kept in touches; a day crossing DST buckets locally |
-| **HX1** | Floor integrity: `read-window-range "<item>" --floor <gp>` prints each sub-floor run (time, depth, units, whether the buy side stayed), today's 5m low against the floor, and **how unusual today is**: dump units (5m buckets ≥2% under the prior-24h median low), deepest depth and total sell units, each as a percentile of the lookback, own fills out, plus the biggest past dump days and their 72h forward low/high | `read-window-range.mjs`, `windowread` render only if needed | Reproduces the 12-10 Vial run (18:15–18:25, 3,883 units under 7,300, buys still at ~7,663) from the archive |
-| **HX2** | Calendar pair: `--weekday-pair Thu:Sat [--size N]` prints mean, median, weeks up / total, SE, single-week SD, and the effect in gp at size, with the WK1/WK2 caveat line | `read-window-range.mjs` | Reproduces the set's Sat−Thu +0.38% mean, 12/23 up, from the archive as of 12-10; a fixture with no effect prints an SE wider than the mean |
+| **HX0** | `daygrain.mjs`: 5m local-day extremes, units ≥ P (own fills counted and tagged), sub-floor runs, within-week pairs | `pipeline/lib/market/daygrain.mjs`, its test | Fixtures: a planted Saturday lift is found; a planted own fill is counted in units and tagged, and netted only under the opt-in floor-read flag; a day crossing DST buckets locally |
+| **HX1** | Floor integrity: `read-window-range "<item>" --floor <gp>` prints each sub-floor run (time, depth, units, whether the buy side stayed), today's 5m low against the floor, and **how unusual today is**: dump units (5m buckets ≥2% under the prior-24h median low), deepest depth and total sell units, each as a percentile of the lookback, own fills counted and shown as a separate column, plus the biggest past dump days and their 72h forward low/high | `read-window-range.mjs`, `windowread` render only if needed | Reproduces the 12-10 Vial run (18:15–18:25, 3,883 units under 7,300, buys still at ~7,663) from the archive |
 | **HX3** | Week-scale capacity (session-report item I): `validate-item --horizon 48h\|72h` prints units at ≥ each ask rung summed over the window, per past window, bad weeks shown separately | `validate-item.mjs`, `levelvol.mjs` (new export only; `BLOCKS` unchanged) | The 24h output is byte-identical without `--horizon`; reproduces the 12-04/05 ≥7,789 volumes as an upper bound, labelled as one |
-| **HX4** | Lead/lag: `read-conversion "<recipe>" --relationship` prints the ±2-day lagged correlations of daily changes with the noise band, the set-vs-pieces gap, and which side closes it | `read-conversion.mjs`, `conversion.mjs` | Reproduces 0.98 same-day / 0.23 / 0.29 on the Inquisitor set over 120 days; a fixture with a planted 1-day lag shows asymmetry |
+| **HX4** | Set exit choice: for a held set or pieces, `read-conversion "<recipe>"` prints sell as held vs convert and sell at each leg's recent 5m buy prints, with tax both ways, slots needed, and the leg most likely to strand (12-10: set 326.49m net +1.13m vs unpack ≈ +2.5m across three thin legs). No lead/lag read: same-day correlation 0.98, symmetric ±1 day on the Inquisitor set (dropped 12-11) | `read-conversion.mjs`, `conversion.mjs` | Reproduces the 12-10 Inquisitor set-vs-unpack figures from the in-hand series; a fixture where one leg has no buyer marks it the strand |
 | **HX6** | Fine-grain tape on exit checks (`validate-item`, `verify-pick`, `watch-positions`): the last N 5m buckets (instasell avg/units, instabuy avg/units, own fills marked) and flags: a print at an own offer's price while logged out (session-report finding B), a sub-floor dump, a blown-open spread (instabuy holding while instasell collapses), an outsized buy | the three commands' render paths, `daygrain.mjs` | Zero added requests (request count asserted in a test with a stubbed fetch); reproduces the 12-10 19:05 10,200-unit buy and the 19:25 6,993 run from the in-hand series |
+| **HX7** | Level depth for thin items: on a big ticket (a 5m bucket holds 1–3 trades, so its average is close to a trade price) the reach read prints, per day, the units traded at or past each rung (bid: sold at or under; ask: bought at or over) and the day's extreme, beside the existing "reached N/14" count, plus a day × local-hour grid of those units (when it fills, not only whether). On a big ticket the units count replaces the hourly-average peak-window warning (12-11: the hourly peak put Masori body at 55.62m while 5m showed 43–178 buyers a day at ≥55.9m on 7 of 10 days). A churn item keeps the averages: its buckets blend thousands of trades and a threshold on an average blurs | `windowread`/`verify-pick` render, `daygrain.mjs` | Reproduces the 12-11 Elder maul read: "ask 79.59m reached 14/14" beside units bought ≥79.59m of 198 → 193 → 198 → 90 → 92 → 84 → 55 (12-04→12-10), max buy 82.19m → 79.99m |
+| **HX8** | Offer competition, both sides: reads each live offer (RuneLite slot file) against the exact 5m prices since it was placed. Ask: sales that went to a cheaper seller, the gap in gp, and whether that seller is stepping down. Bid: where competing bids sit (sells-into-bids by price band, latest time per band), whether the top bid is stepping up, the empty band above it, and the cheapest first-in-line price | `read-live-state.mjs` slot reader, `daygrain.mjs`, the HX6 tape render | Reproduces 12-10/11: set ask 326,489,000 with six sales at 326,483,324–326,483,325 then 326,477,477 going elsewhere; Masori bids stacked 53.25m → 53.50m with 53.6–53.8m empty since 12-09 |
 | **HX5** | Past dips (session-report item D): `read-window-range --dips <gp>` lists every past day whose 5m low went under the level, with 24h/72h/7d forward high and low, counter-examples included, and the `join-crash-entry` verdict line | `read-window-range.mjs` | Lists 11-12/14 (slide, then bounce) and 11-24 for Vials at 7,414; never prints a rate under its sample floor |
 
-Order: HX0 → HX1 (live pain: the 7,300 abort was being read off hourly averages) → HX6 → HX2 → HX3 → HX5 → HX4.
+Order: HX0 → HX1 (live pain: the 7,300 abort was being read off hourly averages) → HX6 → HX8 → HX7 → HX3 → HX5 → HX4.
 
 ## Encoding boundary
 

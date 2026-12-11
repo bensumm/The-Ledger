@@ -11,6 +11,7 @@
 17. verified — `dedupeSnapshots` drops an identical repeat manual entry (worked round by bumping the slot); exempting manual slots double-counts existing repeats until tombstoned. S
 20. reported — `logblind.mjs` header misses the false-EMPTY restart snapshot; `restartBlindSuspects` already flags the slots. Re-check after 16g's wall-clock walk, then delete. S
 24. verified — `verify-pick --scan` side-by-side prints the band pair's verdict beside the trail24 gp, so a deep-bid row reads as a verified trail pair (Masori body, Magus ring 12-04). Verify the trail pair, or label the tag "band verdict". S
+25. reported — the Exchange Logger stopped writing at 22:38 on 12-10 while the client stayed logged in; a set sale and 100 Vials sold surfaced only through the holdings mismatch and the `log may be blind` alert. The slot file showed the progress (100/5,000): decide whether a slot-file-vs-book gap proposes the manual line. Rewriting a manual line in place re-ids it and keeps the old event until a REMOVE tombstone. M
 23. reported — low ask reach is penalised twice: the Proposal-A rank discount and the `REACH_GRADE_CAP` letter ceiling (`js/rating.mjs:206`). Decide whether both should apply. S
 
 ## Decisions waiting on the owner
@@ -28,7 +29,7 @@
 
 - Owner-ruled, unbuilt (PIPELINE-SEPARATION): SEP16d watchlist roles.
 - SM2 surface `awaitingRebuy` on positions and schedule (the book has it); SM5 docs sweep.
-- Owner-ruled 12-07, unbuilt: `add-manual-fill --type convert --to "<item>"` for an off-GE conversion (Bastion → Divine bastion potion(4)). The source lot closes as a tagged `converted → <item>` row; the new lot carries the source basis and a `converted from` tag on its lot and closed row. Read FILLS-PIPELINE §5.1 first. Interim: withdraw the source, bank the product at market (instasell) basis, which drops the conversion's value from realised P/L.
+- Owner-ruled 12-07, unbuilt: `add-manual-fill --type convert --to "<item>"` for an off-GE conversion (Bastion → Divine bastion potion(4)). The source lot closes as a tagged `converted → <item>` row; the new lot carries the source basis and a `converted from` tag on its lot and closed row. Read FILLS-PIPELINE §5.1 first. Interim: withdraw the source, bank the product at market (instasell) basis, which drops the conversion's value from realised P/L. Also many-to-one: a set pack (12-10 Inquisitor: three pieces → one set, basis their sum) took withdraw ×3, a set buy at the summed cost and the sell, all by hand.
 - SC5 delete `--admission legacy` (unified is the default).
 - Capital-conditioned fetch reserves (fixed slot counts bypass the capital-aware rank).
 - Guards derive scope from a registry, refuse a zero-length read, and report their own count.

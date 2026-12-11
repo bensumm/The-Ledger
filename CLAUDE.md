@@ -120,6 +120,15 @@ Never commit account names, RSNs, real names, emails or other identifying info i
 comments, commit messages, `fills.json`, docs). The configured git author identity is expected metadata, not a
 leak.
 
+## Reporting to Ben
+Assume Ben has not read any plan, brief or session report, and does not hold their codes in memory.
+- **Never a bare identifier.** Every plan, chunk, finding, ruling or test code carries a plain description each
+  time it appears: `PLAN-HOLD-EXIT-READS` (hold/exit timing reads), `HX7` (level depth for thin items), finding
+  `B` (the logged-out fill flag).
+- **Open items carry forward.** End every report with the still-open list (decisions and asks awaiting Ben,
+  uncommitted or unpushed work, queued tasks), each described, and repeat it every report until it is done or
+  Ben drops it.
+
 ## Process rules
 1. The repo's `index.html`, `styles.css` and `js/*.js` are canonical. Confirm the current version before
    editing; never work from a stale copy.
