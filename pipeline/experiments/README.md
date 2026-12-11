@@ -494,3 +494,9 @@ RESULTS; inform-only, gates nothing.
   (every ledger month) to own offer episodes rebuilt from `fills.json` by GE slot and counts, per script and side,
   how often the live print equals the resting own offer's price, fill-backed or not (the shipped `ownOfferPrint`).
   Run `node pipeline/experiments/own-offer-print-join.mjs [--json]`; read-only, gates nothing.
+- `archive-series-parity.mjs` — chunk 4(b) of the archive-first fetch: does the series `fetchTs` builds from
+  the archive alone equal the per-item series a real scan read? Run the scan with `COFFER_ARCHIVE_FIRST=0`, then
+  `node pipeline/experiments/archive-series-parity.mjs [--live] [--steps 5m,1h,6h]`; `--live` re-fetches each
+  item and reads the production path back to back. Pass rules in the header; writes
+  `pipeline/.cache/archive-series-parity.json` (gitignored). First run: 5m and 1h PASS (every row equal), 6h
+  FAIL (1gp price differences inside the per-item window, volumes equal), so 6h stays per item.

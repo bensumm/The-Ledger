@@ -75,6 +75,7 @@ import { verifyRows, digestVerify, readLog } from './verify-pick.mjs';
 import { itemBlocks, cardSize, BLOCKS, FILL_K, CARD_MIN_ROI } from '../lib/market/levelvol.mjs';
 import { parseArgs, parseGp, mdTable, stdCells, writeLastReport, RANK_TABLE_HEADERS } from '../lib/render/cli.mjs';   // writeLastReport — AO1 agent-readable dump
 import { resolve, loadPipelineConfig, refusePublishIfNonNeutral, shadowModelsOf } from '../lib/market/compose.mjs';   // PC1 — the flag>config>default precedence resolver + the ONE publish-refusal guard; PC3 — shadowModelsOf pools the default-shadow sell models
+import { archiveFirstFor } from '../lib/market/marketfetch.mjs';
 import { open as openArchive } from '../lib/market/archive.mjs';   // AF5b — READONLY handle for --archive-regime's 6h read (open() runs schema DDL unless readonly; never take that path on the live DB)
 import { sixHourReader, archiveSeries, LIVE_TS6H_BUCKETS, REGIME_MIN_6H_BUCKETS } from '../lib/market/archive-series.mjs';   // archiveSeries = the ts→timestamp adapter the digest's dislocation read takes long 1h history through; AF5b — the ONE 6h seam, its 365-bucket pin (phase() depth stability) and the depth floor below which it serves live.
 import { renderReport, renderHtmlTable } from '../lib/render/render.mjs';   // VZ4a (PLAN-VIZ-LAYER) — the ONE render layer: a niche's table + footer notes build a screen-report printed via renderReport. renderHtmlTable = the Stage-2 HTML twin published into screen.json for the app's Scan tab.
@@ -2399,6 +2400,7 @@ async function main() {
     // everywhere (byte-identical to no boost at all).
     TRACK_INDEX = buildTrackIndex(pos && pos.closed);
   } catch { /* no positions.json → nothing held, no track record → no override, exactly today's behavior */ }
+  archiveFirstFor(100);   // a scan reads 100+ items' series, so a bulk gap fill of up to that many buckets is the cheaper side
   const map = await loadMapping();
   // F-B: read watchlist.json ids right after map load (the reader needs map.resolve). The reader owns
   // both degrades — absent/unreadable/non-array → empty set, malformed entry → dropped plus a stdout

@@ -936,7 +936,7 @@ response an agent needs). Current per-script behavior (facts, not doctrine):
 
 - **`quote-items.mjs`** — multiple items in one call; a combined table + a per-item regime line with
   the buy limit (`· buy limit N/4h`, LM1 in-window count), buy/sell pressure (a flow proxy off the
-  same 24h fetch — never a gate input), and a `⚠ feed inversion` footnote when the basis is unreliable.
+  same 24h read — never a gate input), and a `⚠ feed inversion` footnote when the basis is unreliable.
   A **`⚠ stale live print`** note fires when a displayed live instabuy/instasell is an OLD `/latest`
   print rather than a live tick — aged past `QUICK_FRESH_MIN` (~15m, the DISPLAY freshness bar)
   but still under the 90-min `STALE_QUOTE_MIN` reliability floor, so the quote stays reliable while

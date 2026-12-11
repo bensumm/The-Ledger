@@ -216,7 +216,7 @@ this table is the flow view, not a second inventory.
 | `suggestions.jsonl` | `lib/suggestlog.mjs` (every surface) | `join-outcomes` / `analyze-record` | E |
 | `outcomes.json` | `join-outcomes.mjs` | `analyze-record.mjs` | E |
 | `alerts.json` | **hand-edited (no writer)** | `trigger-alerts.mjs` — the trigger engine (N1) | — |
-| `.market-archive.sqlite` | passive Tier-1 archive append (loadSnapshot) | replay / retro | D/E |
+| `.market-archive.sqlite` | bulk /5m, /1h appends | per-item 5m/1h series, replay / retro | D/E |
 
 ---
 

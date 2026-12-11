@@ -9,7 +9,9 @@
                                 (node has no CORS wall, so we can always read the richest
                                  dump directly — same source market.js reaches for first).
    Caching: mapping + guide + the bulk 24h/latest screen inputs are cached under
-   pipeline/.cache/ (gitignored) with short TTLs so a session doesn't hammer the API. */
+   pipeline/.cache/ (gitignored) with short TTLs so a session doesn't hammer the API.
+   Per-item 5m and 1h series are read from the SQLite archive once it is current to the newest
+   published bucket (archive-first, below), so they carry the rows a per-item request would. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -153,16 +155,101 @@ export async function fetchTsLive(id, step) {
 }
 let tsArchive;
 let tsShort = 0;
-// @test-only: point the stitch at a fixture archive handle (null = live-only).
-export function setTsArchive(h) { tsArchive = h; }
+let tailWriter = null;
+// @test-only: point the stitch (and, archive-first, the tail fill) at a fixture archive handle (null = live-only).
+export function setTsArchive(h) { tsArchive = h; tailWriter = h || null; afCover.clear(); }
 export function tsDepthShortCount() { return tsShort; }
-export async function fetchTs(id, step) {
-  const { rows, liveFrom } = await fetchTsLive(id, step);
+function tsHandle() {
   if (tsArchive === undefined) { try { tsArchive = openArchive(undefined, { readonly: true }); } catch (e) { tsArchive = null; process.stderr.write(`series: no archive (${e.message}); per-item series are v2-depth only
 `); } }
-  const r = seriesV1(tsArchive, id, step, rows, { liveFrom });
+  return tsArchive;
+}
+export async function fetchTs(id, step) {
+  if (await archiveServes(step)) {
+    const r = seriesV1(tsHandle(), id, step, [], { liveFrom: Math.floor(Date.now() / 1000) });
+    afStats.archive++;
+    if (r.short) tsShort++;
+    return r.series;
+  }
+  if (archiveFirst) afStats.live++;
+  const { rows, liveFrom } = await fetchTsLive(id, step);
+  const r = seriesV1(tsHandle(), id, step, rows, { liveFrom });
   if (r.short) tsShort++;
   return r.series;
+}
+
+/* --- Archive-first series, on by default (COFFER_ARCHIVE_FIRST=0 turns it off). fetchTs builds the 5m and 1h
+   series from the archive alone when every bulk bucket in the window the per-item request would have served
+   (COVER) is stored; older rows come from the archive on either path, so the two can differ only inside that
+   window. Missing buckets are bulk-filled first (ensureTail) when tailPlan says the bulk side is cheaper and
+   the gap is under TAIL_GAP_CAP; otherwise that step goes per item. The check reruns when a bucket closes, and
+   every NEWEST_RETRY_MS while the newest closed bucket is not yet published.
+   6h stays per item: many archive-built 6h windows differ from the wiki's by 1gp on a price side (the hourly
+   averages are stored rounded), enough to move a regime label that sits on a threshold.
+   Side by side: pipeline/experiments/archive-series-parity.mjs. --- */
+let archiveFirst = process.env.COFFER_ARCHIVE_FIRST !== '0';
+let afItems = 1;
+const afCover = new Map();
+const afStats = { archive: 0, live: 0, tailFetched: 0, tailMissing: 0, capped: [] };
+// @test-only: archive-first switch for fixture tests and the side-by-side comparison.
+export function setArchiveFirst(on) { archiveFirst = !!on; afCover.clear(); }
+// How many items this process expects to read: the per-item side of tailPlan's comparison.
+export function archiveFirstFor(items) { afItems = Math.max(1, items | 0); }
+export function archiveFirstStats() { return { on: archiveFirst, ...afStats, capped: [...afStats.capped] }; }
+const ARCHIVE_FIRST_STEPS = new Set(['5m', '1h']);
+export const COVER = Object.freeze({ '5m': { grain: '5m', span: 24 * 3600 }, '1h': { grain: '1h', span: 7 * 86400 }, '6h': { grain: '1h', span: 30 * 86400 } });
+export const TAIL_GAP_CAP = Object.freeze({ '5m': 72, '1h': 48 });
+const NEWEST_RETRY_MS = 15_000;
+const lastBucket = (grain, nowMs) => Math.floor(nowMs / 1000 / BUCKET_STEP[grain]) * BUCKET_STEP[grain] - BUCKET_STEP[grain];
+const lastSettled = (grain, nowMs) => { let t = lastBucket(grain, nowMs); while (!settledAt(grain, t, nowMs)) t -= BUCKET_STEP[grain]; return t; };
+function missingBuckets(db, grain, from, to) {
+  const step = BUCKET_STEP[grain], out = [];
+  for (let t = Math.ceil(from / step) * step; t <= to; t += step) if (!db.hasBucket(grain, t)) out.push(t);
+  return out;
+}
+/* tailPlan → 'none' (covered), 'bulk' (fill the gap) or 'per-item'. Bulk wins a tie: one bulk bucket serves every item. */
+export function tailPlan({ missing, items, cap }) {
+  if (missing <= 0) return 'none';
+  if (missing > cap) return 'per-item';
+  return missing <= items ? 'bulk' : 'per-item';
+}
+/* ensureTail(grain, fromTs) → { missing, fetched }: bulk-fetch each bucket from fromTs to the last complete one
+   that the archive lacks, paced like every bulk loader, appended through archive.append. Shared with loadBands
+   and loadAll24hRolling. */
+export async function ensureTail(grain, fromTs, { db, now = Date.now() } = {}) {
+  const missing = missingBuckets(db, grain, fromTs, lastBucket(grain, now));
+  let fetched = 0;
+  for (const w of missing) {
+    let resp = null;
+    try { resp = await jget(API + '/' + grain + '?timestamp=' + w); } catch { resp = null; }
+    await sleep(70);
+    if (!resp || !storable(grain, w, resp.data)) continue;
+    try { db.append(grain, Number.isFinite(resp.timestamp) ? resp.timestamp : w, resp.data); fetched++; } catch {}
+  }
+  return { missing: missing.length, fetched };
+}
+async function archiveServes(step) {
+  return archiveFirst && ARCHIVE_FIRST_STEPS.has(step) && !!tsHandle() && await coverReady(step);
+}
+function coverReady(step, now = Date.now()) {
+  const { grain, span } = COVER[step], h = tsHandle();
+  const last = lastBucket(grain, now), from = last - span + BUCKET_STEP[grain];
+  const key = `${step}:${last}:${h.hasBucket(grain, last) ? '' : Math.floor(now / NEWEST_RETRY_MS)}`;
+  if (!afCover.has(key)) afCover.set(key, (async () => {
+    const gap = missingBuckets(h, grain, from, last).length, cap = TAIL_GAP_CAP[grain];
+    const plan = tailPlan({ missing: gap, items: afItems, cap });
+    if (plan === 'per-item' && gap > cap) afStats.capped.push(`${step} ${gap}`);
+    if (plan === 'bulk') {
+      let w = tailWriter, own = false;
+      try {
+        if (!w) { w = openArchive(); own = true; }
+        const r = await ensureTail(grain, from, { db: w, now });
+        afStats.tailFetched += r.fetched; afStats.tailMissing += r.missing;
+      } catch { return false; } finally { if (own && w) w.close(); }
+    }
+    return missingBuckets(h, grain, from, lastSettled(grain, now)).length === 0;
+  })());
+  return afCover.get(key);
 }
 /* --- fetchItemInputs(id): latest + 5m, 6h and 1h series, and vol24, for every per-item consumer, with
    polite 60ms spacing. Feeds straight into computeQuote({ ...inp, guide, limit, … }). vol24 is the trailing
@@ -182,10 +269,12 @@ export async function fetchItemInputs(id) {
    for reads where a few-minutes-stale BUCKETED series is fine. The live book (/latest, and the series
    behind a position verdict) stays on the uncached fetchTs. Prune with pruneCache('ts', …).
    fetchTsCachedAged returns { data, cachedAgeMs }: the served copy's age on a hit, null on a live
-   fetch, so a surface can SHOW the staleness (owner ruling: cached is fine if its age is surfaced). --- */
+   fetch, so a surface can SHOW the staleness (owner ruling: cached is fine if its age is surfaced).
+   A step the archive serves skips the disk copy: the cache is only for per-item fallbacks and 6h. --- */
 export const TS_TTL_1H = 15 * 60 * 1000;   // the one TTL for a cached 1h series
 let tsDirEnsured = false;   // PERF: the TS_DIR mkdir is idempotent — do it ONCE per process, not per call.
 export async function fetchTsCachedAged(id, step, ttlMs) {
+  if (await archiveServes(step)) return { data: await fetchTs(id, step), cachedAgeMs: null };
   if (!tsDirEnsured) { ensureCacheDir(); try { fs.mkdirSync(TS_DIR, { recursive: true }); } catch {} tsDirEnsured = true; }
   const p = path.join(TS_DIR, id + '-' + step + '.json');
   try { const o = JSON.parse(fs.readFileSync(p, 'utf8')); const age = o ? Date.now() - o.ts : NaN; if (age < ttlMs) return { data: o.data, cachedAgeMs: Math.max(0, age) }; } catch {}
@@ -345,16 +434,7 @@ export async function loadAll24hRolling({ db } = {}) {
   try {
     const anchor = lastCompleteHour();
     const windows = []; for (let i = 0; i < ROLL24_HOURS; i++) windows.push(anchor - i * 3600);
-    // backfill only the /1h buckets the archive lacks (bulk fetch each once, append RAW — idempotent PK)
-    for (const w of windows) {
-      if (archive.hasBucket('1h', w)) continue;
-      let resp = null;
-      try { resp = await jget(API + '/1h?timestamp=' + w); } catch { resp = null; }
-      await sleep(70);
-      if (!resp || !storable('1h', w, resp.data)) continue;
-      const bts = Number.isFinite(resp.timestamp) ? resp.timestamp : w;   // grid-aligned ⇒ bts === w
-      try { archive.append('1h', bts, resp.data); } catch {}
-    }
+    await ensureTail('1h', windows.at(-1), { db: archive });   // only the /1h buckets the archive lacks
     // aggregate per item across the 24 windows from the archive (raw obs)
     const acc = {};                                            // id -> {hpv,lpv, hi:[[p,v]], lo:[[p,v]]}
     for (const w of windows) {
@@ -488,15 +568,7 @@ export async function loadBands(hours = 2, { db } = {}) {
     const nWin = Math.max(1, Math.ceil(hours * 3600 / step));
     const windows = []; for (let i = 0; i < nWin; i++) windows.push(latest - i * step);
 
-    // backfill only the /5m buckets the archive lacks (bulk fetch each once, append RAW — idempotent PK)
-    for (const w of windows) {
-      if (archive.hasBucket('5m', w)) continue;
-      let data = null;
-      try { data = (await jget(API + '/5m?timestamp=' + w)).data || null; } catch { data = null; }
-      await sleep(70);
-      if (!storable('5m', w, data)) continue;
-      try { archive.append('5m', w, data); } catch {}
-    }
+    await ensureTail('5m', windows.at(-1), { db: archive });   // only the /5m buckets the archive lacks
 
     // aggregate per item across the requested windows (matches computeQuote min/max over ts.slice(-24))
     const bands = {};

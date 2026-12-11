@@ -9,6 +9,28 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
 
+## 2026-12-11 — Archive-first 5m and 1h series: a scan drops from about 560 requests to about 200 (pipeline-only, no APP_VERSION bump)
+
+Chunk 4(b) and 4(c) of the cleanup plan. Ben asked whether bulk data could fill the archive for just the window
+a read needs, so that only what is missing gets asked for.
+- `fetchTs` now builds the 5m and 1h series from the SQLite archive when every bulk bucket in the window the
+  per-item request would have served is stored (24h of 5m, 7 days of 1h); older rows came from the archive
+  already. `ensureTail` (the bucket-gap loop lifted out of `loadBands`, now shared with `loadAll24hRolling`)
+  bulk-fills missing buckets first when `tailPlan` finds that cheaper than the per-item requests it saves and
+  the gap is under `TAIL_GAP_CAP`; otherwise that step falls back to the per-item request. The scan tells it
+  to expect many items (`archiveFirstFor`); `COFFER_ARCHIVE_FIRST=0` turns it off. The `.cache/ts` copy is
+  skipped for a step the archive serves.
+- Side by side over one full scan (`pipeline/experiments/archive-series-parity.mjs`, pass rules fixed before
+  the run): every 5m and 1h series equal row for row, from the scan's cache and again re-fetched back to back
+  through the production path. 6h failed: inside the per-item 30-day window the archive-built windows differ
+  by exactly 1gp on a price side in many rows (volumes equal), because the archive stores the hourly averages
+  rounded; that moved three regime labels in the run, one of them falling to flat. 6h stays a per-item
+  request; `--archive-regime` is unchanged.
+- Measured with a fetch-counting preload, archive current: scan 566 → 201 requests (per-item 553 → 195, the
+  rest of them 6h); one-item quote 10 → 4; `quote --positions` with one held item 14 → 9; one watch tick
+  9 → 6. A scan, quotes and a watch tick printed the same output with it on and off apart from timings and
+  the disk-cache age label.
+
 ## 2026-12-11 — No per-item /24h request; verify reuses the scan's series; the per-URL fetch cache is gone (0.76.17)
 
 Chunk 4(a) of the cleanup plan (archive-first fetch), measured with a fetch-counting preload:

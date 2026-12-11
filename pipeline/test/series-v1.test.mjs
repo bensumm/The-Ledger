@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // series-v1 + the v2 fetch seam (PLAN-WIKI-V2 WV2): v1-shaped series from v2's live window and a fixture archive.
+// Archive-first request counts: with the fetcher stubbed, N items read against a fresh archive make zero per-item requests.
 import assert from 'node:assert/strict';
 import { open } from '../lib/market/archive.mjs';
 import { seriesV1, V1_POINTS, TS_STEP_S } from '../lib/market/series-v1.mjs';
-import { fetchTsLive, fetchTs, fetchItemInputs, setTsArchive } from '../lib/market/marketfetch.mjs';
+import { fetchTsLive, fetchTs, fetchItemInputs, setTsArchive, fetchTsCachedAged, setArchiveFirst, archiveFirstFor, archiveFirstStats, tailPlan, TAIL_GAP_CAP } from '../lib/market/marketfetch.mjs';
 
 let pass = 0;
 const ok = async (name, fn) => { await fn(); pass++; console.log('  ✓ ' + name); };
@@ -103,6 +104,93 @@ await ok('fetchTsLive maps the step to a lookback and throws, with a stderr line
     setTsArchive(null);
     assert.deepEqual(await fetchTs(ID, '1h'), [{ timestamp: 3600, avgHighPrice: 2, avgLowPrice: 1 }]);
   } finally { restore(); process.stderr.write = realErr; }
+});
+
+// --- archive-first
+const IDS = [560, 565, 4151];
+const STEP = { '5m': 300, '1h': 3600 };
+const last = grain => Math.floor(Date.now() / 1000 / STEP[grain]) * STEP[grain] - STEP[grain];
+const snap = t => Object.fromEntries(IDS.map(id => [id, { avgHighPrice: 1000 + id + (t / 300) % 7, avgLowPrice: 990 + id, highPriceVolume: 5, lowPriceVolume: 6 }]));
+
+// buckets for the 5m day and the 1h week the per-item request would have served, minus the newest `skip5m`
+function fixture({ skip5m = 0 } = {}) {
+  const h = open(':memory:');
+  for (let t = last('5m') - 86400 + 300; t <= last('5m') - skip5m * 300; t += 300) h.append('5m', t, snap(t));
+  for (let t = last('1h') - 7 * 86400 + 3600; t <= last('1h'); t += 3600) h.append('1h', t, snap(t));
+  return h;
+}
+function stub() {
+  const urls = [], real = globalThis.fetch;
+  globalThis.fetch = async u => {
+    urls.push(String(u));
+    const ts = /timestamp=(\d+)/.exec(u)?.[1], lb = /lookback=(\w+)/.exec(u)?.[1];
+    const body = ts ? { timestamp: +ts, data: snap(+ts) }
+      : lb ? { timestep: { '24h': 300, '7d': 3600, '30d': 21600 }[lb], startTimestamp: null, data: [] } : { data: {} };
+    return { ok: true, json: async () => structuredClone(body) };
+  };
+  return { urls, perItem: () => urls.filter(u => u.includes('/timeseries')).length, bulk: () => urls.filter(u => /\/(5m|1h)\?timestamp=/.test(u)).length, restore: () => { globalThis.fetch = real; } };
+}
+async function readAll(steps) { for (const id of IDS) for (const s of steps) await fetchTs(id, s); }
+
+await ok('tailPlan: covered, bulk when the gap is no bigger than the items it serves (ties to bulk), per item past the cap', () => {
+  assert.equal(tailPlan({ missing: 0, items: 1, cap: 72 }), 'none');
+  assert.equal(tailPlan({ missing: 1, items: 1, cap: 72 }), 'bulk');
+  assert.equal(tailPlan({ missing: 3, items: 1, cap: 72 }), 'per-item');
+  assert.equal(tailPlan({ missing: 60, items: 150, cap: 72 }), 'bulk');
+  assert.equal(tailPlan({ missing: 80, items: 150, cap: 72 }), 'per-item');
+});
+
+await ok('fresh archive: N items × 5m and 1h make zero requests, and the series is the archive stitch', async () => {
+  const s = stub(); setTsArchive(fixture()); setArchiveFirst(true); archiveFirstFor(IDS.length);
+  try {
+    await readAll(['5m', '1h']);
+    assert.equal(s.perItem(), 0, s.urls.join(' '));
+    const got = await fetchTs(IDS[0], '5m');
+    assert.equal(got.length, 288);
+    assert.deepEqual(got.at(-1), { timestamp: last('5m'), ...snap(last('5m'))[IDS[0]] });
+    const { cachedAgeMs } = await fetchTsCachedAged(IDS[0], '1h', 60e3);
+    assert.equal(cachedAgeMs, null);
+    assert.equal(s.perItem(), 0);
+  } finally { s.restore(); }
+});
+
+await ok('6h stays per item: one request per item', async () => {
+  const s = stub(); setTsArchive(fixture()); setArchiveFirst(true); archiveFirstFor(IDS.length);
+  try { await readAll(['6h']); assert.equal(s.perItem(), IDS.length); } finally { s.restore(); }
+});
+
+await ok('a two-bucket 5m gap with three items is filled in bulk, then zero per-item requests', async () => {
+  const s = stub(), h = fixture({ skip5m: 2 }); setTsArchive(h); setArchiveFirst(true); archiveFirstFor(IDS.length);
+  try {
+    await readAll(['5m', '1h']);
+    assert.ok(s.bulk() >= 2 && s.bulk() <= 3, s.urls.join(' '));   // 3 only if a bucket closes mid-test
+    assert.equal(s.perItem(), 0);
+    assert.ok(h.hasBucket('5m', last('5m')));
+  } finally { s.restore(); }
+});
+
+await ok('the same gap for one item is cheaper per item: no bulk fill', async () => {
+  const s = stub(); setTsArchive(fixture({ skip5m: 2 })); setArchiveFirst(true); archiveFirstFor(1);
+  try { await fetchTs(IDS[0], '5m'); assert.equal(s.bulk(), 0); assert.equal(s.perItem(), 1); } finally { s.restore(); }
+});
+
+await ok('a gap past the cap goes per item for that step only, and says so', async () => {
+  const s = stub(); setTsArchive(fixture({ skip5m: TAIL_GAP_CAP['5m'] + 2 })); setArchiveFirst(true); archiveFirstFor(1000);
+  try {
+    await readAll(['5m', '1h']);
+    assert.equal(s.bulk(), 0);
+    assert.equal(s.perItem(), IDS.length);
+    assert.ok(archiveFirstStats().capped.some(c => c.startsWith('5m ')));
+  } finally { s.restore(); }
+});
+
+await ok('off: every read is a per-item request, stitched as before', async () => {
+  const s = stub(), h = fixture(); setTsArchive(h); setArchiveFirst(false);
+  try {
+    const got = await fetchTs(IDS[0], '1h');
+    assert.equal(s.perItem(), 1);
+    assert.deepEqual(got, seriesV1(h, IDS[0], '1h', [], { liveFrom: Math.floor(Date.now() / 1000) }).series);
+  } finally { s.restore(); setArchiveFirst(true); setTsArchive(undefined); }
 });
 
 console.log(`series-v1: ${pass} passed`);
