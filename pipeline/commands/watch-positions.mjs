@@ -64,7 +64,7 @@ import { loadMapping, loadGuide, fetchItemInputs, loadSnapshot, vol24FromInputs 
 import { readOpenPositions } from '../lib/reconstruct/positions.mjs';
 import { readExchangeLog, activeOffers, restartBlindSuspects, restingAge, readOwnBook, LOG_DIR } from '../lib/reconstruct/offers.mjs';
 import { readLiveState } from '../lib/live/runelite-state.mjs';
-import { mergeSlotOffers, slotViewLines } from '../lib/live/slotmerge.mjs';
+import { mergeSlotOffers, slotViewLines, placedAcrossWipes } from '../lib/live/slotmerge.mjs';
 import { logSuggestions, suggestionEntry, asymShadow, windowExitShadow } from '../lib/render/suggestlog.mjs';
 import { windowStats, quantLow, quantHigh, touchedDays, reachedDays, recencySplit, RECENT_NIGHTS, hourProfile, deriveDiurnalRange, diurnalTimedLap, asymPair, askExitRead, askReachDecayNote, reachMarginTrigger } from '../../js/windowread.mjs';
 import { estimatePair, asymEstimate, estConfLean, dayHighFrom5m, SELL_TOP_MODELS } from '../lib/signal/estimators.mjs';   // RC-S1 (PLAN-REACHABILITY-CONSOLIDATION): the reachRelief-family estSell + asym pair, co-logged for the head-to-head; PC3 — SELL_TOP_MODELS validates --est-sell
@@ -89,6 +89,7 @@ import { freedCapital } from '../lib/capital/freed-capital.mjs';   // V6 compani
 import { bookUtilization, totalCapital } from '../lib/capital/capital-utilization.mjs';   // YV1 (#3) — working-vs-parked capital line
 import { loadHoldings, holdingsLines } from '../lib/live/holdings.mjs';
 import { printAtOffer, printAtOfferNote } from '../lib/live/printfill.mjs';
+import { competition, competitionLine } from '../lib/market/competition.mjs';
 import { buysByItem, limitWindow } from '../lib/capital/limits.mjs';
 import { loadDerivedCash } from '../lib/capital/derive-cash-tiers.mjs';    // total-capital: DERIVED idle-cash denominator (derive-cash.mjs anchor + log flow)
 import { loadThesis, pruneThesis, thesisLine } from '../lib/thesis/sessionthesis.mjs';   // YT1 (#4) — read-only session-thesis reminder
@@ -645,10 +646,11 @@ async function main() {
   // Degrades gracefully: no log dir (other machine) → note it and watch held lots only.
   let asks = [], bids = [], noise = [], offersInfo = null;
   let suspectAsks = [], suspectBids = [];   // LH2.4: restart-blindness wipes — never merged into asks/bids
-  let slotView = null;   // LS3: the RuneLite slot file where it is newer than the log
+  let slotView = null, logRows = [];   // LS3: the RuneLite slot file where it is newer than the log
   if (!TARGETS_ONLY) {
     try {
       const { rows, staleMin, lastLog } = readExchangeLog();
+      logRows = rows;
       offersInfo = { staleMin, lastLog };
       const ignoreCfgLocal = loadIgnored(path.join(HERE, '..', '..'));
       let profile = null;
@@ -1150,7 +1152,7 @@ async function main() {
       } catch { /* observability only — never block a watch pass */ }
     }
   }
-  const fillLines = [];   // finding B: shown in the summary, so --brief keeps them
+  const fillLines = [], compLines = [];   // finding B and HX8: in the summary, so --brief keeps them
   { const byId = new Map([...held, ...bidItems, ...targets].map(x => [x.id, x]));   // an offer on an item none of these hold is not read
     let bought = null;
     const limitLeft = (o) => {
@@ -1163,6 +1165,8 @@ async function main() {
       const x = byId.get(o.item), side = o.state === 'BUYING' ? 'buy' : 'sell';
       const pf = x && printAtOffer({ side, price: o.offer, sinceMs: o.ts }, x.ts5m, x.latest,
         { nowMs, logLastMs: (o.source || o.suspectRestartBlind) ? -Infinity : (offersInfo?.lastLog ?? Infinity), limitLeft: side === 'buy' ? limitLeft(o) : null });
+      const cl = x && competitionLine(competition({ side, price: o.offer, sinceMs: (o.source ? o.placedTs : placedAcrossWipes(logRows, o)) ?? o.placedTs ?? o.ts }, x.ts5m, { nowMs }), fmtP);
+      if (cl) compLines.push(`${x.name} ${side === 'sell' ? 'ask' : 'bid'} @ ${fmtP(o.offer)}: ${cl}`);
       if (pf) fillLines.push(`${x.name} ${printAtOfferNote(pf, { side, price: o.offer, filled: o.qty, max: o.max, blind: !!(o.source || o.suspectRestartBlind) }, fmtP)}`);
     } }
 
@@ -1250,7 +1254,7 @@ async function main() {
   } else if (exposure > 0 || committed > 0) {
     summaryLines.push(`  committed capital ${fmtP(tc.committedGp)} · idle cash not derived — set an anchor: node pipeline/commands/derive-cash.mjs <amount>`);
   }
-  for (const l of fillLines) summaryLines.push('  ' + l);
+  for (const l of [...fillLines, ...compLines]) summaryLines.push('  ' + l);
   if (!TARGETS_ONLY) for (const l of slotViewLines(slotView, id => map.byId[id]?.name, fmtP)) summaryLines.push('  ' + l);
   if (!TARGETS_ONLY) for (const l of holdingsLines(loadHoldings(undefined, { nameFor: id => map.byId[id]?.name }) || [])) summaryLines.push('  ' + l);
   if (!TARGETS_ONLY) {

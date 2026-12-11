@@ -2,7 +2,7 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 20281,
-    "README.md": 83677,
+    "README.md": 83783,
     "PLAN.md": 4022,
     "pipeline/MONITORING.md": 63928,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -612,6 +612,13 @@
       "from": 83562,
       "to": 83677,
       "reason": "owner-approved 12-11: slotmerge.mjs registry line (LS3)",
+      "date": "2026-12-11"
+    },
+    {
+      "file": "README.md",
+      "from": 83677,
+      "to": 83783,
+      "reason": "owner-approved 12-11: competition.mjs registry line (HX8)",
       "date": "2026-12-11"
     }
   ]

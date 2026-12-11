@@ -38,7 +38,7 @@ import { loadMapping, loadGuide, fetchItemInputs, vol24FromInputs } from '../lib
 import { computeQuote, breakEven, QUICK_FRESH_MIN } from '../../js/quotecore.js';
 import { liveAgeTag } from '../../js/windowread.mjs';   // 2026-08-09: the ONE live-print age suffix (always renders the age; ⚠ escalation past QUICK_FRESH_MIN)
 import { readOpenPositions } from '../lib/reconstruct/positions.mjs';
-import { readOffersSnapshot, loadSuspectBidEscrow, suspectBidNote } from '../lib/reconstruct/offers.mjs';
+import { readOffersSnapshot, readSlotsTaken, loadSuspectBidEscrow, suspectBidNote } from '../lib/reconstruct/offers.mjs';
 import { loadDerivedCash } from '../lib/capital/derive-cash-tiers.mjs';
 import { buysByItem, limitWindow } from '../lib/capital/limits.mjs';
 import { buildBook, buildReverseFlipPending, buildLotsView, CLEARABILITY_FRAC } from '../lib/capital/book-model.mjs';
@@ -177,7 +177,7 @@ async function main() {
     };
   }
 
-  const book = buildBook({ groups: openGroups, offers, cash, marks, sizer, now });
+  const book = buildBook({ groups: openGroups, offers, taken: readSlotsTaken(OFFERS), cash, marks, sizer, now });
 
   // RF4 — the "Reverse-flip pending" section. Loaded/built here (impure shell), rendered off the PURE
   // book-model builder. infoById reuses the SAME per-id quote row already fetched above (guide/volDay → the
@@ -216,9 +216,11 @@ function render(book, { cash, capitalSource, reverseFlip = [], suspectEsc = null
   out.push(`- ${book.slots.occupied}/${book.slots.total} occupied · ${book.slots.free} free`);
   for (const o of book.slots.occupants.sort((a, b) => a.slot - b.slot)) {
     const fillTxt = o.filled != null && o.qty != null ? ` (${o.filled}/${o.qty} filled)` : '';
-    out.push(`  · slot ${o.slot}: ${o.side.toUpperCase()} ${o.name} @ ${fmtP(o.price)}${fillTxt}`);
+    out.push(`  · slot ${o.slot}: ${o.side.toUpperCase()} ${o.name} @ ${fmtP(o.price)}${fillTxt}${o.collect ? ' · finished, collect' : ''}`);
   }
-  out.push(`  (${book.slots.caveat})`);
+  const unlisted = book.slots.occupied - book.slots.occupants.length;
+  if (unlisted > 0) out.push(`  · ${unlisted} more slot${unlisted > 1 ? 's' : ''} held by quarantined items (ignored-items.json)`);
+  if (book.slots.caveat) out.push(`  (${book.slots.caveat})`);
 
   // === CAPITAL ===
   const c = book.capital;

@@ -81,8 +81,16 @@ export function slotViewLines(view, nameFor, fmt) {
   if (!view || !view.merged) return [];
   const name = id => nameFor(id) || '#' + id, out = [];
   for (const o of view.offers) if (o.source) out.push(`slot ${o.slot}: ${name(o.item)} ${o.state === 'BUYING' ? 'bid' : 'ask'} ${o.slotFilled}/${o.max} @ ${fmt(o.offer)} read from RuneLite's slot file saved ${hm(view.savedMs)} (the log lost it)`);
-  for (const c of view.collect) if (!c.quarantined) out.push(`slot ${c.slot}: ${name(c.item)} ${c.state} ${c.filled}/${c.max} @ ${fmt(c.price)}: finished, collect it (the slot stays taken until you do)`);
+  for (const c of view.collect) out.push(`slot ${c.slot}: ${name(c.item)} ${c.state} ${c.filled}/${c.max} @ ${fmt(c.price)}: finished, collect it (the slot stays taken until you do)`);
   for (const d of view.dropped) out.push(`slot ${d.slot}: the log's ${name(d.item)} @ ${fmt(d.offer)} is ${d.why === 'empty in RuneLite' ? 'not in' : 'replaced in'} RuneLite's newer slot file: cancelled or collected while the log was blind?`);
   for (const m of view.missed) if (!m.quarantined) out.push(`slot ${m.slot}: ${name(m.item)}: RuneLite shows ${m.filled}/${m.max} filled, the log ${m.logged}; relog first (a relog re-emits the count); if it stays, a fill the log missed: add-manual-fill.mjs --item "${name(m.item)}" --type ${m.side} --qty ${m.qty} --price <gp; your price ${fmt(m.price)} or better> --time <${m.fromMs ? 'between ' + hm(m.fromMs) + ' and ' : 'by '}${hm(m.toMs)}>`);
   return out;
+}
+
+/* placedAcrossWipes(rows, offer) -> epoch ms the log first shows this placement, walking back over relog EMPTY sweeps
+ * (activeOffers' placedTs restarts at each wipe); null when the log has no row for it. offer: an activeOffers row. */
+export function placedAcrossWipes(rows, o) {
+  const hist = rows.filter(r => r.slot === o.slot).map((r, idx) => ({ r, e: ep(r), idx })).filter(h => Number.isFinite(h.e)).sort((x, y) => x.e - y.e || x.idx - y.idx);
+  const act = episode(hist, { itemId: o.item, price: o.offer, qty: o.max, side: o.state === 'BUYING' ? 'buy' : 'sell' }).filter(h => ACTIVE.has(h.r.state));
+  return act.length ? act[act.length - 1].e : null;
 }

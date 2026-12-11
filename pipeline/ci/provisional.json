@@ -315,5 +315,13 @@
     "files": [
       "pipeline/lib/live/slotmerge.mjs"
     ]
+  },
+  {
+    "id": "offer-competition",
+    "decideBy": "2027-01-31",
+    "passTest": "Ben acts on (reprices, cancels or holds on purpose because of) a watch 'sold under you' / 'sold into higher bids' line at least twice, with no line he finds wrong against the GE history; otherwise delete competition.mjs and its watch line",
+    "files": [
+      "pipeline/lib/market/competition.mjs"
+    ]
   }
 ]

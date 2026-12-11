@@ -91,8 +91,10 @@ export function offersSnapshot(rows, nameFor = () => undefined, ignoredCfg = nul
     placedTs: r.placedTs ?? null,
     ...(r.source ? { source: r.source } : {}),
   }));
-  const collect = m.collect.filter(c => !c.quarantined).map(c => ({ slot: c.slot, side: c.side, itemId: c.item, item: nameFor(c.item) || ('#' + c.item), price: c.price, qty: c.max, filled: c.filled, state: c.state }));
-  return { app: 'the-coffer-offers', version: 1, generatedAt: new Date().toISOString(), offers, ...(collect.length ? { collect } : {}) };
+  const all = mergeSlotOffers(activeOffers(rows), rows, profile);
+  const collect = all.collect.map(c => ({ slot: c.slot, side: c.side, itemId: c.item, item: nameFor(c.item) || ('#' + c.item), price: c.price, qty: c.max, filled: c.filled, state: c.state }));
+  const taken = { slots: [...new Set([...all.offers.map(o => o.slot), ...all.collect.map(c => c.slot)])].sort((a, b) => a - b), exact: all.merged };
+  return { app: 'the-coffer-offers', version: 1, generatedAt: new Date().toISOString(), offers, ...(collect.length ? { collect } : {}), taken };
 }
 
 /** Read the flat repo-root offers.json snapshot (the app-fetched LW1 file written by
@@ -102,6 +104,9 @@ export function offersSnapshot(rows, nameFor = () => undefined, ignoredCfg = nul
  *  loadState degrade-not-throw precedent). This is the OTHER-machine-safe book source: unlike
  *  readExchangeLog (which needs the local ~/.runelite log dir), quote-items.mjs reads offers.json so
  *  its position stage can see live asks/bids anywhere the file is present. */
+export function readSlotsTaken(offersPath) {
+  try { const j = JSON.parse(fs.readFileSync(offersPath, 'utf8')); return j.taken ? { ...j.taken, collect: j.collect || [] } : null; } catch { return null; }
+}
 export function readOffersSnapshot(offersPath) {
   try {
     const o = JSON.parse(fs.readFileSync(offersPath, 'utf8'));

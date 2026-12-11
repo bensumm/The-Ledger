@@ -8,6 +8,24 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-11 — Slot count includes quarantined items and finished slots (pipeline-only, no APP_VERSION bump)
+
+The book read "3/8 occupied · 5 free" while all 8 slots were taken: five sold bonds awaiting collection (bonds are
+quarantined, and the LS3 merge dropped quarantined finished slots). `offers.json` now records every taken slot
+(`taken`, exact when the slot file was read) and every finished slot (`collect`, all items); `read-book` counts
+them and prints the upper-bound caveat only without the slot file. The watch footer lists finished slots for every
+item. Found by the 12-11 output audit.
+
+## 2026-12-11 — HX8: who is ahead of each resting offer (pipeline-only, no APP_VERSION bump)
+
+The watch summary prints one line per resting offer: how many 5m windows since it was placed (capped at 24h)
+averaged past your price (asks: sold under you; bids: sold into a higher bid), and the latest and extreme price.
+Units print, as "up to N", only when every such window held at most 3 trades (bonds trade 25 a window, so a
+price test was wrong). On a busy item the average blends trades: the line says the level, not who. Facts only, no price to move to and no alert (Ben,
+12-11). Placement walks back over relog EMPTY sweeps. Reads the 5m series watch already fetches: no new requests.
+Provisional `offer-competition`. The deeper standalone read in the plan (bands, the empty band, days back via the
+archive) is not built.
+
 ## 2026-12-11 — LS3: open offers read from RuneLite's slot file where it is newer than the log (pipeline-only, no APP_VERSION bump)
 
 A relog makes the Exchange Logger write EMPTY for every slot while the offers still rest. The offers then vanished

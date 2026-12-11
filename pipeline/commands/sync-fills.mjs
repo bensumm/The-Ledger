@@ -327,9 +327,10 @@ export function regenerate({ write = true, logDir = LOG_DIR, repoDir = REPO_DIR,
   let profile = null;
   try { profile = readLiveState(dirname(logDir)).profile; } catch {}
   const offersSnap = offersSnapshot(offerRows, nameLookupFromCache(), ignoredCfg, profile);   // quarantine farm/loot offers from offers.json (app-fetched)
+  const k = o => JSON.stringify([o.offers, o.collect || null, o.taken || null]);
   let priorOffers = null;
-  if (existsSync(offersPath)) { try { priorOffers = JSON.stringify(JSON.parse(readFileSync(offersPath, 'utf8')).offers); } catch { /* rewrite */ } }
-  const offersChanged = JSON.stringify(offersSnap.offers) !== priorOffers; // ignore generatedAt (like positions)
+  if (existsSync(offersPath)) { try { priorOffers = k(JSON.parse(readFileSync(offersPath, 'utf8'))); } catch { /* rewrite */ } }
+  const offersChanged = k(offersSnap) !== priorOffers; // ignore generatedAt (like positions)
 
   const changed = eventsChanged || positionsChanged || offersChanged;
   const realisedTotal = pos.closed.reduce((s, t) => s + t.realised, 0);

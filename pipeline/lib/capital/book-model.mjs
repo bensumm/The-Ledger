@@ -10,7 +10,7 @@
  * INFORM-ONLY, never a gate/verdict/alert input — the same honesty class as quote-items.mjs /
  * watch-positions.mjs's read side. Two owner-decided honesty simplifications are carried as data,
  * not silently hidden:
- *   - a just-completed-but-uncollected GE slot reads as FREE (decision 4) — slots.caveat states this;
+ *   - without the slot file (`taken.exact` false) a just-completed, uncollected slot reads as FREE — slots.caveat says so;
  *   - a live mark is age-labelled from computeQuote's row.quickStale.sell / row.quoteAgeMin.sell
  *     (decision 3) — on the per-lot P&L BOARD, a stale number is never rendered unlabelled (the caller
  *     builds `marks`, and since 2026-08-09 labels them via the shared `liveAgeTag`).
@@ -127,7 +127,7 @@ export function sizeTranche({
  *             built from fetchLatest + computeQuote's row.quickStale.sell / row.quoteAgeMin.sell
  *             (decision 3). A missing / null-mark item yields null unrealPL/pctToBE (never a fabricated P&L).
  *   sizer   — optional sizeTranche() input (view 5 runs only with --size). */
-export function buildBook({ groups = [], offers = [], cash = {}, marks = new Map(), sizer = null, now = Date.now() } = {}) {
+export function buildBook({ groups = [], offers = [], taken = null, cash = {}, marks = new Map(), sizer = null, now = Date.now() } = {}) {
   const markFor = id => (marks instanceof Map ? marks.get(id) : (marks && marks[id])) || null;
 
   // --- (1) slots -------------------------------------------------------------------------------
@@ -140,13 +140,14 @@ export function buildBook({ groups = [], offers = [], cash = {}, marks = new Map
     slot: o.slot, side: o.side, itemId: o.itemId, name: o.item,
     price: o.price, qty: o.qty, filled: o.filled,
   }));
-  const occupied = Math.min(TOTAL_SLOTS, occupants.length);
+  for (const c of taken?.collect || []) occupants.push({ slot: c.slot, side: c.side, itemId: c.itemId, name: c.item, price: c.price, qty: c.qty, filled: c.filled, collect: true });
+  const occupied = Math.min(TOTAL_SLOTS, taken ? taken.slots.length : occupants.length);
   const slots = {
     total: TOTAL_SLOTS,
     occupied,
     free: Math.max(0, TOTAL_SLOTS - occupied),
     occupants,
-    caveat: 'free-slot count is a log-derived UPPER bound (occupancy is the lower bound) — a just-completed, not-yet-collected slot reads as free, so read it as "at most N free" (accepted simplification, not a bug)',
+    caveat: taken?.exact ? null : 'free-slot count is a log-derived UPPER bound (occupancy is the lower bound) — a just-completed, not-yet-collected slot reads as free, so read it as "at most N free" (accepted simplification, not a bug)',
   };
 
   // --- (1) capital -----------------------------------------------------------------------------
