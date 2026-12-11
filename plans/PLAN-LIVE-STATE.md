@@ -77,7 +77,8 @@ Decided (Ben, 2026-12-07):
 1. **Augment, not replace.** The log stays the only source of fills and times; the files supply present state.
 2. **Cash comes from the account, not from Ben.** "We can check cash for free and the number doesn't get
    stale." The containers re-anchor cash whenever the bank file is newer than the stored anchor, and the
-   figure prints its source and age. A stated `derive-cash.mjs <amount>` still overrides.
+   figure prints its source and age. A stated `derive-cash.mjs <amount>` stands against a larger drop for a day: the
+   exports name no account.
 3. **Item counts are checked against the account, and a mobile desync is filled in.** LS5 and LS6.
 
 Proposed defaults, each open to veto:

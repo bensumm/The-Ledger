@@ -83,6 +83,10 @@ ok('cardSize: buy-window volume caps the size; the ask comes from the day blocks
   assert.deepEqual([m.frontier.bid, m.live.bid.state, m.bid, m.ask], [1000, 'through', 980, 1100], 'the 4h trades under the frontier: the card bids the last print, frontier kept');
   const flat = rows.map(r => ({ ...r, avgHighPrice: 1012 }));   // clears BE, nets under 0.5%
   assert.equal(cardSize(rollingBlocks(flat, end, 8, 4 * 3600), rollingBlocks(flat, end, 8), 10000), null);
+  const pop = flat.map(r => (r.timestamp >= end - 4 * 3600 ? { ...r, avgHighPrice: 1150 } : r));
+  const P = cap => cardSize(rollingBlocks(pop, end, 8, 4 * 3600), rollingBlocks(pop, end, 8), cap);
+  assert.equal(P(10000), null, 'room for more than 1 unit: the ask keeps the frontier at every size, so no 1u card the market cannot size');
+  assert.deepEqual([P(1).size, P(1).ask], [1, 1150], 'a 1-unit cap: the measured 1-unit lift');
 });
 
 ok('liveRead: in range unchanged; a bid above / an ask below the 4h range takes the last print; 3+ nets the far side warns, urgent takes the last print', () => {

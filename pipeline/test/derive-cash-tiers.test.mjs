@@ -19,7 +19,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { deriveCash, restingBuyEscrow, classifyBid, DEEP_BID_PCT, liveAnchor, chooseAnchor, loadDerivedCash, LIVE_DROP_TOLERANCE_GP } from '../lib/capital/derive-cash-tiers.mjs';
+import { deriveCash, restingBuyEscrow, classifyBid, DEEP_BID_PCT, liveAnchor, chooseAnchor, loadDerivedCash, LIVE_DROP_TOLERANCE_GP, STATED_HOLD_HOURS } from '../lib/capital/derive-cash-tiers.mjs';
 import { readCash } from '../lib/capital/cash-anchor.mjs';
 import { EXPORT_DIR } from '../lib/live/runelite-state.mjs';
 import { GE_TAX } from '../lib/reconstruct/reconstruct.mjs';
@@ -284,6 +284,19 @@ ok('chooseAnchor: the first live anchor over a stated one waits for the bank exp
   assert.equal(chooseAnchor({ ...args, bankMs: LT * 1000, invMs: (LT - 300) * 1000 }).accepted, true);
   const newerStated = { ...stored, statedAt: new Date((LT + 5) * 1000).toISOString() };
   assert.equal(chooseAnchor({ ...args, stored: newerStated, bankMs: LT * 1000, invMs: LT * 1000 }).accepted, false);
+});
+
+ok('chooseAnchor: a young stated anchor stands against a drop; a rise, or a drop past the hold with a bank save, is taken', () => {
+  const stored = { cashGp: 78e6, statedAt: new Date((LT - 60) * 1000).toISOString() };
+  const cand = sec => ({ cashGp: 598_148, statedAt: new Date(sec * 1000).toISOString(), source: 'runelite' });
+  const args = { stored, candidate: cand(LT), storedLiquid: 78e6, bankMs: LT * 1000, invMs: LT * 1000 };
+  const under = chooseAnchor({ ...args, candidateLiquid: 598_148 });
+  assert.deepEqual([under.accepted, under.anchor], [false, stored]);
+  assert.match(under.held, /^RuneLite coins read 77\.40m under your stated anchor.*which account/);
+  assert.equal(chooseAnchor({ ...args, candidateLiquid: 90e6 }).accepted, true, 'a rise heals the stated gaps');
+  const late = LT + STATED_HOLD_HOURS * 3600;
+  assert.equal(chooseAnchor({ ...args, candidate: cand(late), bankMs: late * 1000, invMs: late * 1000, candidateLiquid: 598_148 }).accepted, true);
+  assert.match(chooseAnchor({ ...args, candidate: cand(late), bankMs: (LT - 120) * 1000, invMs: (LT - 120) * 1000, candidateLiquid: 598_148 }).held, /no bank save/);
 });
 
 ok('loader: fixture dirs only; accepts, persists, then holds a deposit-box drop', () => {

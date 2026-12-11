@@ -10,7 +10,7 @@
  *   node pipeline/commands/derive-cash.mjs 16m      RE-ANCHOR to 16,000,000 (accepts k/m/b + commas) — the manual reset:
  *                                   your first anchor, or the one DOWN correction when you're short / spent
  *                                   gp off-ledger (the only case the log can't see — PLAN-CASH-TRACKING)
- *   node pipeline/commands/derive-cash.mjs clear    forget the anchor (footer reverts to committed-absolute only)
+ *   node pipeline/commands/derive-cash.mjs clear    forget the anchor (the current RuneLite export, if any, becomes it on the next read)
  *
  * Cash is conserved (zero-sum): it only moves when a buy fills (out), a sell fills (in, after the 2% tax),
  * or you inject/withdraw. The fills log records the first two, so idle cash is DERIVED from a stored anchor
@@ -19,9 +19,16 @@
  * outflow / missed log, corrected by a re-anchor. NEVER a verdict/alert input. */
 import { parseGp, fmtP } from '../../js/money-format.js';
 import { writeCash, clearCash } from '../lib/capital/cash-anchor.mjs';
-import { loadDerivedCash } from '../lib/capital/derive-cash-tiers.mjs';
+import { loadDerivedCash, STATED_HOLD_HOURS } from '../lib/capital/derive-cash-tiers.mjs';
+import { readLiveState } from '../lib/live/runelite-state.mjs';
 
 const arg = process.argv[2];
+
+function accountNote() {
+  let n = 0;
+  try { n = readLiveState().profile.accounts || 0; } catch { /* no profile → no note */ }
+  return n > 1 ? ` · the exports name no account (profile holds ${n})` : '';
+}
 
 function ageStr(statedAt) {
   if (!statedAt) return '';
@@ -45,7 +52,7 @@ if (arg == null) {
   const flow = d.netFlow === 0 ? 'no fills since'
     : `${d.netFlow > 0 ? '+' : ''}${fmtP(d.netFlow)} since (${d.sellN} sell${d.sellN === 1 ? '' : 's'} / ${d.buyN} buy${d.buyN === 1 ? '' : 's'})`;
   const src = d.anchorSource === 'runelite'
-    ? `anchored from RuneLite bank+inventory ${ageStr(d.statedAt)} (${fmtP(d.coinsGp)} coins + ${fmtP(d.anchorEscrowGp)} in GE bids)`
+    ? `anchored from RuneLite bank+inventory ${ageStr(d.statedAt)} (${fmtP(d.coinsGp)} coins + ${fmtP(d.anchorEscrowGp)} in GE bids)` + accountNote()
     : `derived from anchor ${fmtP(d.cashGp0)} stated ${ageStr(d.statedAt)}`;
   console.log(`${head}\n  ${src} · ${flow}`);
   if (d.liveAnchorHeld) console.log(`  RuneLite anchor held: ${d.liveAnchorHeld}`);
@@ -66,4 +73,4 @@ if (!Number.isFinite(gp) || gp < 0) {
   process.exit(1);
 }
 const rec = writeCash(gp);
-console.log(`cash anchor set to ${fmtP(rec.cashGp)} · stated just now. Cash is now DERIVED forward from here (buys/sells/escrow); re-anchor only when you're short or spent gp off-ledger. The next RuneLite bank or inventory save replaces it.`);
+console.log(`cash anchor set to ${fmtP(rec.cashGp)} · stated just now. Cash is now DERIVED forward from here (buys/sells/escrow); re-anchor only when you're short or spent gp off-ledger. A newer RuneLite bank save replaces it on a rise, or on a drop after ${STATED_HOLD_HOURS}h; \`derive-cash.mjs clear\` takes the export now.`);

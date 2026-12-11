@@ -8,6 +8,18 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-10 — A stated cash anchor stands against a RuneLite drop for a day (pipeline-only, no APP_VERSION bump)
+
+On 12-10 the live anchor read 598k from a fresh inventory export while Ben held 78m; his stated `derive-cash.mjs 78m`
+would have been replaced at the next bank save. The exports carry no account and the RuneLite profile holds two. From 12:07 to 12:27 the log shows repeated all-EMPTY sweeps with the main's resting sell never
+re-emitted, consistent with the other account logged in, but a main relog sweeps the same way, so which account wrote
+the file is not provable from disk. `chooseAnchor` now keeps a stated anchor against a drop over
+`LIVE_DROP_TOLERANCE_GP` for `STATED_HOLD_HOURS`; a rise is taken (it heals the stated anchor's known gaps), and so is
+a later drop after a bank save. `derive-cash.mjs clear` takes the export. The live line prints that the exports name no
+account when the profile holds more than one. This guards a stated anchor only: once a live anchor is in place, a
+newer export from the other account still replaces it, unguarded. A live anchor still misses the escrow of a bid the log has gone
+restart-blind on (seen the same evening: a resting 10.9m Vial bid after a relog); that is LS3's slot view.
+
 ## 2026-12-10 — Size-frontier prices read against the last 4h (pipeline-only, no APP_VERSION bump)
 
 The size frontier is built from 8 days of volume, so on a moving item it lags. The Inquisitor's great helm's frontier
@@ -20,7 +32,9 @@ shown beside the last 24h's level beyond it (the optimistic rung) and the fronti
 far side, the frontier stays and warns; a conversion buy leg takes the last print. Under 3 prints, unchanged. It
 applies to the scan card, verify's trail and overpay warning, validate-item, read-conversion's legs and the held-lot
 frontier ask. On a 1-unit held lot the sell side reads `your ask X is under the confident ask: list @ C (+D/u)`; over
-1 unit the ask keeps the frontier and shows the line (the last instabuy covered a larger size far less often).
+1 unit the ask keeps the frontier and shows the line (the last instabuy covered a larger size far less often). The scan
+card lifts its ask only when it can hold 1 unit at most; otherwise its 1-unit point would win cards the market could
+not size (round-2 review: 231 of 1,263 replayed cards existed only through that point).
 
 Owner ruling, not provisional: no pace input (pace agreed with the state in 96–100% of reads) and no price-class split.
 Evidence and the re-check recipe: `../coffer-reports/2026-12-10-card-replay/HARDENED-PLAN.md`. The other past-days

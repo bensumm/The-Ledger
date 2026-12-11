@@ -57,9 +57,9 @@
  * corrects it). Flow after D is each offer's growth, so neither stated-anchor gap applies once the log reaches
  * D. Under-counts that heal at the next export write: an uncollected slot, part-sale proceeds of a sell open
  * at D, a deposit box. A mobile session is invisible. A manual re-anchor newer than D wins until the next write.
- * DROP HOLD (chooseAnchor): a candidate over LIVE_DROP_TOLERANCE_GP under the current derivation with no bank
- * save since is held until a bank opens (first read: a deposit box, inventory 157m → 0). The first live anchor
- * over a stated or unreadable one waits for the bank export to be the newer file.
+ * HOLDS (chooseAnchor): a drop over LIVE_DROP_TOLERANCE_GP with no bank save since waits for a bank (a deposit box).
+ * A stated anchor stands against a larger drop for STATED_HOLD_HOURS: the exports name no account. Rises are taken.
+ * The first live anchor over a stated or unreadable one waits for the bank export to be the newer file.
  *
  * PURE (deriveCash, liveAnchor) + a thin fs loader (loadDerivedCash). Never a verdict/alert input — output-only,
  * like the cashstate figure it derives from. Node-only consumer → no APP_VERSION concern. */
@@ -222,8 +222,9 @@ export function loadEvents(repoDir = REPO_DIR) {
   } catch { return []; }
 }
 
-/* Off-ledger spending under this re-anchors down without a bank save. PLACEHOLDER (n≈0). */
+/* Off-ledger spending under this re-anchors down without a bank save; a stated anchor holds for STATED_HOLD_HOURS. PLACEHOLDERS (n≤1). */
 export const LIVE_DROP_TOLERANCE_GP = 1_000_000;
+export const STATED_HOLD_HOURS = 24;
 
 /* chooseAnchor(...) -> { anchor, accepted, held: reason|null }. PURE; *Liquid = each anchor's liquidCapital now. */
 export function chooseAnchor({ stored, candidate, bankMs, invMs, storedLiquid, candidateLiquid }) {
@@ -235,8 +236,11 @@ export function chooseAnchor({ stored, candidate, bankMs, invMs, storedLiquid, c
   if (!fromLive && !(bankMs >= invMs)) {
     return { anchor: stored, accepted: false, held: 'first RuneLite anchor waits for a bank save (bank export older than inventory)' };
   }
-  const refBankMs = fromLive ? stored.bankMs : storedMs;
   const drop = storedLiquid - candidateLiquid;
+  if (!fromLive && !stored.corrupt && drop > LIVE_DROP_TOLERANCE_GP && Date.parse(candidate.statedAt) - storedMs < STATED_HOLD_HOURS * 3600e3) {
+    return { anchor: stored, accepted: false, held: `RuneLite coins read ${(drop / 1e6).toFixed(2)}m under your stated anchor; the exports do not say which account wrote them, so the stated amount stands for ${STATED_HOLD_HOURS}h (derive-cash.mjs clear takes the export)` };
+  }
+  const refBankMs = fromLive ? stored.bankMs : storedMs;
   if (drop > LIVE_DROP_TOLERANCE_GP && !(bankMs > refBankMs)) {
     return { anchor: stored, accepted: false, held: `RuneLite coins read ${(drop / 1e6).toFixed(2)}m under the derivation with no bank save since (deposit box?); open a bank to re-anchor` };
   }
