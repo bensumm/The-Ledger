@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { tax } from '../../js/money-math.js';
 import { RECIPES } from '../lib/market/conversion.mjs';
-import { findRecipe, tradeState, unconfirmedSale, restingSince, openLegs, renderState, ladderRows, rungRate, WINDOW_SEC } from '../commands/read-conversion.mjs';
+import { findRecipe, tradeState, unconfirmedSale, restingSince, openLegs, renderState, ladderRows, rungRate, WINDOW_SEC, legVolume, trendLine } from '../commands/read-conversion.mjs';
 
 let pass = 0;
 const signed = n => (n < 0 ? '−' : '+') + Math.abs(n).toLocaleString('en-US');
@@ -199,6 +199,23 @@ ok('ladder rows: your bid first, rung levels, zone and EPC1 rate from the card c
     ['Torva platelegs', 'buy', '~75% blocks', '93,381,115', 'beyond-band', '20% · era 2 11% (n 18)'],
   ]);
   assert.deepEqual(rungRate(card, 'buy', 1, null), { zone: null, rate: null });
+});
+
+ok('legVolume: both sides per block; today is block 0; the median needs 6 traded blocks', () => {
+  const blk = v => ({ rows: v.map(([l, h]) => ({ lowPriceVolume: l, highPriceVolume: h })) });
+  const six = [blk([[60, 71]]), blk([[80, 80]]), blk([]), blk([[90, 100]]), blk([[70, 70]]), blk([[85, 85]]), blk([[75, 75]])];
+  assert.deepEqual(legVolume(six), { today: 131, median: 160 });
+  assert.deepEqual(legVolume(six.slice(0, 4)), { today: 131, median: null }, 'no archive: a 3-day median is not an 8d one');
+  assert.deepEqual(legVolume([]), { today: null, median: null });
+});
+
+ok('trendLine: a falling leg prints its falling floor and a ↘ 45d base (the 12-10 helm read as cheap)', () => {
+  const now = Math.floor(Date.now() / 3600000) * 3600, rows = [];
+  for (let h = 46 * 24; h >= 1; h--) { const p = 85e6 + h * 75_000; rows.push({ timestamp: now - h * 3600, avgLowPrice: p - 1e6, avgHighPrice: p + 1e6, lowPriceVolume: 3, highPriceVolume: 3 }); }
+  const line = trendLine('helm', rows.slice(-14 * 24), { basis: { archiveFrom: rows[0].timestamp }, series: rows }, { low: 85e6, high: 86e6 });
+  assert.match(line, /^- helm: .*floor falling/);
+  assert.match(line, /base 4\d+d live p-?\d+ ↘/);
+  assert.equal(trendLine('set', null, null, null), '- set: no 1h history');
 });
 
 console.log(`read-conversion: ${pass} passed`);

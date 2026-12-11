@@ -192,7 +192,7 @@ export function baseRange(deep, live) {
   return dr && { n: st.days.length, pos: dr.pos, floor: dr.floor, ceiling: dr.ceiling, floorDay: dr.floorDay, ceilingDay: dr.ceilingDay };
 }
 // Older extreme first, so a faller (ceiling then floor) reads ↘ and is never mistaken for a base.
-const baseToken = b => {
+export const baseToken = b => {
   if (!b) return [];
   const md = k => k.slice(5), lo = [b.floor, b.floorDay], hi = [b.ceiling, b.ceilingDay];
   const [a, z] = b.floorDay <= b.ceilingDay ? [lo, hi] : [hi, lo];

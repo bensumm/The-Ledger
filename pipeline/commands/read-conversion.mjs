@@ -6,7 +6,9 @@
 import { pathToFileURL } from 'node:url';
 import { loadMapping, fetchLatest, fetchTs } from '../lib/market/marketfetch.mjs';
 import { open as openArchive } from '../lib/market/archive.mjs';
-import { archiveSeries } from '../lib/market/archive-series.mjs';
+import { archiveSeries, history1h } from '../lib/market/archive-series.mjs';
+import { windowStats, floorCeilingTrack, formatFloorCeiling } from '../../js/windowread.mjs';
+import { baseRange, baseToken, BASE_LOOKBACK_DAYS } from './verify-pick.mjs';
 import { BLOCKS, frontier, itemBlocks, liveRead, lastHours } from '../lib/market/levelvol.mjs';
 import { RECIPES, resolveRecipe, legNet, taxSaved, remainingCeiling } from '../lib/market/conversion.mjs';
 import { rungLevels } from './validate-item.mjs';
@@ -23,6 +25,19 @@ const fmt = n => fin(n) ? Math.round(n).toLocaleString('en-US') : '—';
 const signed = n => fin(n) ? (n < 0 ? '−' : '+') + fmt(Math.abs(n)) : '—';
 const pad = n => String(n).padStart(2, '0');
 const when = ts => { const d = new Date(ts * 1000); return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+// Market units per 24h block (both sides, own fills included): today's block and the median, when ≥6 blocks traded.
+export function legVolume(raw) {
+  const per = (raw || []).map(b => b.rows.reduce((t, r) => t + (r.lowPriceVolume || 0) + (r.highPriceVolume || 0), 0));
+  const s = per.filter(v => v > 0).sort((a, b) => a - b);
+  return { today: per[0] ?? null, median: s.length >= 6 ? s[s.length >> 1] : null };
+}
+// The single-item trend read per leg: floor/ceiling track (falling legs read as falling, not cheap) and the 45d base.
+export function trendLine(name, series1h, deep, latest) {
+  const st = series1h?.length ? windowStats(series1h, { wStart: 0, wEnd: 0 }) : null;
+  const track = st ? formatFloorCeiling(floorCeilingTrack(st.days, { forming: st.forming }), fmt) : null;
+  const parts = [track, ...baseToken(baseRange(deep, latest))].filter(Boolean);
+  return `- ${name}: ${parts.length ? parts.join(' · ') : 'no 1h history'}`;
+}
 const age = s => s < 3600 ? `${Math.round(s / 60)}m` : s < DAY ? `${(s / 3600).toFixed(1)}h` : `${(s / DAY).toFixed(1)}d`;
 
 // Recipe by key, set name or piece name (case-insensitive); a unique substring also matches.
@@ -181,18 +196,20 @@ async function main() {
   try { archive = openArchive(undefined, { readonly: true }); } catch {}
   const or = p => p.catch(() => null);
   const legs = await Promise.all(names.map(async n => {
-    const id = ids[n], [latest, live5m] = await Promise.all([or(fetchLatest(id)), or(fetchTs(id, '5m'))]);
+    const id = ids[n], [latest, live5m, series1h] = await Promise.all([or(fetchLatest(id)), or(fetchTs(id, '5m')), or(fetchTs(id, '1h'))]);
     const arch5m = archive ? archiveSeries(archive, id, '5m', { from: endSec - (BLOCKS + 1) * DAY, to: endSec }) : [];
     const b = itemBlocks({ arch5m, live5m: live5m || [], events, itemId: id, endSec }), fr = frontier(b.blocks, 1);
     const recent = lastHours(b.blocks[0].rows, endSec), blocks = b.blocks;
     const rd = { bid: liveRead({ side: 'bid', level: fr.bid, net: fr.net, recent, blocks, urgent: true }), ask: liveRead({ side: 'ask', level: fr.ask, net: fr.net, recent, blocks, label: 'frontier ask' }) };
-    return { n, id, fr, rd, limit: map.byId[id]?.limit ?? null, lv: rungLevels(b.raw), lb: { buy: liveBand(b.m5, 'buy', endSec), sell: liveBand(b.m5, 'sell', endSec) },
+    const deep = archive && series1h ? history1h(archive, id, series1h, { days: BASE_LOOKBACK_DAYS + 1 }) : null;
+    return { n, id, fr, rd, vol: legVolume(b.raw), trend: trendLine(n, series1h, deep, latest), limit: map.byId[id]?.limit ?? null, lv: rungLevels(b.raw), lb: { buy: liveBand(b.m5, 'buy', endSec), sell: liveBand(b.m5, 'sell', endSec) },
       price: { id, instabuy: latest?.high ?? null, instasell: latest?.low ?? null, frontierBid: rd.bid.price, frontierAsk: rd.ask.price } };
   }));
   const prices = Object.fromEntries(legs.map(l => [l.n, l.price]));
   const out = [`## ${recipe.set} ⇄ ${recipe.pieces.join(' + ')} · size 1 per leg`,
     'pack = buy the pieces, sell the set; unpack = the reverse. Pack/unpack at the GE clerk is assumed free and instant (a game fact the repo cannot confirm).', '',
-    mdTable(['Leg', 'Instabuy', 'Instasell', 'Frontier bid', 'Frontier ask', '4h read (bid; ask)', '4h limit'], legs.map(l => [l.n, fmt(l.price.instabuy), fmt(l.price.instasell), fmt(l.fr.bid), fmt(l.fr.ask), [l.rd.bid, l.rd.ask].map(r => r.token || (r.state === 'unknown' ? 'under 3 prints in 4h' : 'in range')).join('; '), fmt(l.limit)])), '',
+    mdTable(['Leg', 'Instabuy', 'Instasell', 'Frontier bid', 'Frontier ask', '4h read (bid; ask)', 'Market units 24h (8d median)', '4h limit'], legs.map(l => [l.n, fmt(l.price.instabuy), fmt(l.price.instasell), fmt(l.fr.bid), fmt(l.fr.ask), [l.rd.bid, l.rd.ask].map(r => r.token || (r.state === 'unknown' ? 'under 3 prints in 4h' : 'in range')).join('; '), `${fmt(l.vol.today)} (${fmt(l.vol.median)})`, fmt(l.limit)])), '',
+    '### Leg trends (on a falling floor or a ↘ base, a leg under its frontier is no discount)', ...legs.map(l => l.trend), '',
     mdTable(['Basis', 'Pack net', 'Unpack net'], [['instant (certain downside)', 'instant'], ['live edge', 'liveEdge'], [`frontier (k 6/${BLOCKS}), read against the last 4h: a moved or urgent leg at its confident rung`, 'frontier']]
       .map(([k, b]) => [k, ...['pack', 'unpack'].map(d => signed(legNet(recipe, prices, { direction: d, basis: b })?.net))]))];
   const ts = taxSaved(recipe, prices);
@@ -215,8 +232,8 @@ async function main() {
     const bid = open.find(x => x.name === l.n && x.bid != null);
     return ladderRows(l.n, side, l.lv, bid && side === 'buy' ? [['your bid', bid.bid]] : [], (s, p) => rungRate(card, s, p, l.lb[s]));
   });
-  out.push('', `### Leg ladders (${dir}; filled and sold legs omitted; rolling-block rungs, EPC1 first-offer completion ≤24h by class × side × zone)`,
-    mdTable(['Leg', 'Side', 'Rung', 'Price', 'Zone now', 'EPC1 ≤24h'], rows),
+  out.push('', `### Leg ladders (${dir}; filled and sold legs omitted; rolling-block rungs; the last column is OUR OWN first offers' completion ≤24h by class × side × zone, not the leg's market volume)`,
+    mdTable(['Leg', 'Side', 'Rung', 'Price', 'Zone now', 'Own offers filled ≤24h (EPC1)'], rows),
     card ? 'EPC1 rates pool every item of the class (set legs are large); legs are not independent of each other or of the market, so no P(all legs) is printed.' : 'no 5m archive: no EPC1 rates.');
   console.log(out.join('\n'));
 }

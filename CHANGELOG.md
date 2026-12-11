@@ -8,6 +8,15 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-10 — Conversion legs show their trend and market volume (pipeline-only, no APP_VERSION bump)
+
+`read-conversion.mjs` printed each leg's live price against its frontier bid and nothing else, so on 12-10 the great helm
+(instabuy 87.45m under a 89.2m frontier) read as cheap; it was a 45-day faller and printed a new low hours later. Each
+leg now gets the single-item trend line: the floor/ceiling track (`cooling`, `⚠ floor BROKE`) and verify-pick's
+45d base token (`↘` for a faller). The leg table adds market units per 24h with the 8-day median, and the ladder's
+last column is renamed "Own offers filled ≤24h (EPC1)": its `n 1, thin` was relayed as the set being thin when the set
+traded over a hundred times a day.
+
 ## 2026-12-10 — A stated cash anchor stands against a RuneLite drop for a day (pipeline-only, no APP_VERSION bump)
 
 On 12-10 the live anchor read 598k from a fresh inventory export while Ben held 78m; his stated `derive-cash.mjs 78m`
