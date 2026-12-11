@@ -62,8 +62,7 @@ table-v2 **decision** cells — the Grade, the rank, and the sort stay F1-gated 
 estimator. (The PB4 per-row `reachable` band and the app Scan tab's trial column it fed were RETIRED
 2026-08-30 with the pressure exit estimator — CHANGELOG 0.76.0.) Operating summary:
 
-- **`Est. buy` is strategy-aware** (`entryDoctrine(spec)`, routed off `spec.fillShape`): **scalp** →
-  near-live (bids the instasell to fill); **value** → the trough (band low, unfolded); **band** → the
+- **`Est. buy` is strategy-aware** (`entryDoctrine(spec)`, routed off `spec.fillShape`): **value** → the trough (band low, unfolded); **band** → the
   band low, NOT folded (doctrine `band-low`, PLAN-ESTIMATOR-POSTURE AC1: band is a "ladder the band low,
   sell the band top" play — non-immediate fill is the strategy, so the buy PRICES the band low and
   ANNOTATES its fill-probability instead of folding up), carrying a **reach token + placement percentile**
@@ -287,7 +286,7 @@ magnitude" bullets.
 
 ## 3. How a pick is found — the screen pipeline
 
-`screen-flip-niches.mjs` prints one table per **flip-niche** (band / churn / scalp / value(invest) /
+`screen-flip-niches.mjs` prints one table per **flip-niche** (band / churn / value(invest) /
 **reverse** — declarative specs in `js/flip-niches.mjs`; `--mode` selects which run, `all` =
 **band+churn**; value is explicit-only via `--mode value`/`--mode invest`, relabelled **Invest**; `reverse` is
 explicit-only too, an ownership-gated SEPARATE branch — see its lane below). A candidate
@@ -295,11 +294,11 @@ survives: **gate → validate → rank/grade → render** (reverse is the except
 
 **The cycle-period frame.** band and invest are one operation — buy the low of the N-period cycle, sell the
 high, capture the swing minus tax — at two cycle periods (2h / multi-week); churn (a buy-limit-throttled
-volume×spread lap) and scalp (a falling-regime directional bet) sit OFF that axis. The multi-day **amplitude**
+volume×spread lap) sits OFF that axis. The scalp lane was retired 2026-12-11 (one buy in four weeks, also listed by band). The multi-day **amplitude**
 lane between them was DELETED 2026-11-30: every forward measurement of it was negative (history: `docs/LORE.md`;
 EPL2's big-ticket cell re-tested it with a bail on 2026-12-02: it lost in both eras).
 
-PP-R extended the watchlist reserve to the BAND stack (band/churn/scalp), which had none — a
+PP-R extended the watchlist reserve to the BAND stack (band/churn), which had none — a
 watchlisted-but-unheld item ranking below the fetch cutoff never reached a flip-niche TABLE, and its
 candidates never even carried the `watched` flag the reserve selects on. Scope: the item was still
 quoted, graded and published by the always-on watchlist pass (§S3); what it lost is the lane — the
@@ -453,8 +452,7 @@ A latest-price anchor is under a prospective test (`join-anchor-projection.mjs`,
 ### Falling doctrine — a label, not a gate
 Measured 2026-12-06 (PLAN-REGIME-LABELS RL1): a `falling` label predicted no worse entry or hold than
 `flat` in any price class. Each flip-niche declares its own `falling` doctrine: **band/churn INFORM**
-(the row shows, labelled); **scalp ACCEPTS AND REQUIRES** fallers (a non-falling scalp is a band flip →
-dropped `notFalling`); **value KNIFE-GUARDS** (reject a decay/downtrend knife, accept a flat/basing
+(the row shows, labelled); **value KNIFE-GUARDS** (reject a decay/downtrend knife, accept a flat/basing
 value-low). The label alone cancels no bid, caps no sell and prints no SELL / CUT: `offerVerdict`
 cancels on a reliable 2h breakdown or a declared thesis's own tripwire. **Also:** items Ben holds / asks about / watchlists are ALWAYS shown
 (the S3 Watchlist section quotes each as a full row, floor/gate-exempt, with the reason a gate would
@@ -705,7 +703,7 @@ moves a displayed number is visible rather than silently swapped) lead; the **fo
 `n≈0` inform) is the actionable price; the **reach-fold** rides labeled secondary/phase-blind (the
 correct read for a confirmed knife — on a KNIFE the forecast degrades to a labeled trend-only level, no
 crash). All from the SHARED `estimatePair` (zero new fetch — byte-parity with the screen's fold).
-`--niche band|churn|scalp` (default band) picks the spec; churn inherits the AC5/AC6 exemption so its line
+`--niche band|churn` (default band) picks the spec; churn inherits the AC5/AC6 exemption so its line
 reads fold ≈ best-case (unconditionally HERE — this surface passes no `askPlacement`, so EF1(b)'s
 placement bound never fires on it; the bound lives on the screen, which does). Rides
 `--json`/`--out` as `result.fold`. Never gates — pair it with the reach/placement/depth reads.

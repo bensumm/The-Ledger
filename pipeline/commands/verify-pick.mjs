@@ -19,7 +19,7 @@ import { REPO_DIR } from '../lib/paths.mjs';
 import { logSuggestions, ownSides } from '../lib/render/suggestlog.mjs';
 import { askReachDecay, fadeEntryRead } from '../lib/market/hourly-lmh.mjs';
 import { regenerate } from './sync-fills.mjs';
-import { windowStats, hourProfile, reachMargin, reachMarginTrigger, recencySplit, RECENT_NIGHTS, floorCeilingTrack, formatFloorCeiling } from '../../js/windowread.mjs';
+import { windowStats, hourProfile, reachMargin, recencySplit, floorCeilingTrack, formatFloorCeiling } from '../../js/windowread.mjs';
 import { breakEven, QUICK_FRESH_MIN, isBigTicketUnit } from '../../js/quotecore.js';
 import { netMargin, isBond } from '../../js/money-math.js';
 import { MODE_KEYS } from '../../js/flip-niches.mjs';
@@ -34,7 +34,7 @@ import { zoneAt } from './build-price-card.mjs';
 const TRIO = path.join(path.dirname(fileURLToPath(import.meta.url)), 'read-window-range.mjs');
 const USAGE = `usage: node pipeline/commands/verify-pick.mjs "<item>@<bid>:<ask>[@<flip-niche>]" [...more] [--why]   niche: ${MODE_KEYS.join('|')} (default band)
        node pipeline/commands/verify-pick.mjs --scan [N] [--all] [--why]   the last scan's digest, churn and band rows (default all; N = top N)`;
-const TRIO_NICHES = ['band', 'churn', 'scalp'];
+const TRIO_NICHES = ['band', 'churn'];
 const fin = Number.isFinite;
 const fmt = n => fin(n) ? n.toLocaleString('en-US') : '—';
 const signed = n => fin(n) ? (n < 0 ? '−' : '+') + fmt(Math.abs(n)) : '—';
@@ -48,36 +48,16 @@ export function parsePick(text) {
 
 // A rule returns {} (clean), { fail } or { unknown }.
 const worst = parts => ['fail', 'unknown'].map(k => ({ [k]: parts.map(p => p[k]).filter(Boolean).join(', ') })).find(r => r.fail || r.unknown) || {};
-const WINDOWS = [['peak', 'in peak'], ['day', 'all-day']];
 
+// A missing instasell is unpriceable (gate); a missing or old instabuy, or an old instasell, is a note.
+export function noLivePrint(f) { return !fin(f.live?.low) || !fin(f.live?.lowAgeMin) ? { unknown: 'no live instasell print' } : {}; }
 export function staleLivePrint(f) {
   return worst([['instasell', 'low', 'lowAgeMin'], ['instabuy', 'high', 'highAgeMin']].map(([name, px, age]) =>
-    !fin(f.live?.[px]) || !fin(f.live[age]) ? { unknown: `no live ${name} print` }
+    !fin(f.live?.[px]) || !fin(f.live[age]) ? (px === 'high' ? { fail: `no live ${name} print` } : {})
       : f.live[age] > QUICK_FRESH_MIN ? { fail: `stale live print: ${name} ${Math.ceil(f.live[age])}m old` } : {}));
 }
 
-// No live price at all is unpriceable (gates); an OLD print is only a warning (staleLivePrint).
-export function noLivePrint(f) {
-  const miss = [['instasell', 'low', 'lowAgeMin'], ['instabuy', 'high', 'highAgeMin']]
-    .filter(([, px, age]) => !fin(f.live?.[px]) || !fin(f.live?.[age])).map(([name]) => `no live ${name} print`);
-  return miss.length ? { unknown: miss.join(', ') } : {};
-}
-
-// An old print blanks the pace, so the UNKNOWN names it (the stale print itself is only a WARN).
-const printAge = (f, side) => {
-  const [name, age] = side === 'ask' ? ['instabuy', f.live?.highAgeMin] : ['instasell', f.live?.lowAgeMin];
-  return fin(age) && age > QUICK_FRESH_MIN ? ` (${name} print ${Math.ceil(age)}m old)` : '';
-};
 const ownSkip = (f, side, x) => x.fail && f.own && f.own[side] ? { unknown: `${side}: ${f.own[side].text}` } : x;
-function trigger(f, side, label, windows = WINDOWS) {
-  return ownSkip(f, side, worst(windows.map(([k, where]) => {
-    const rm = f[k]?.[side]?.rm, t = reachMarginTrigger(rm);
-    if (t == null) return { unknown: `${side} ${where}: no live pace to test the ⚠⚠ trigger${printAge(f, side)}` };
-    return t ? { fail: `⚠⚠ ${label} ${where}: cushion now ${signed(rm.cushionNow)}${rm.trend === 'fading' ? ' FADING' : ''}, live ${fmt(rm.pace.liveNow)} vs hour median ${fmt(rm.pace.medianAtHour)}` } : {};
-  })));
-}
-export function sellEarlyTrigger(f) { return trigger(f, 'ask', 'sell-early on the ask (pitch a level recent days still reach, never the tail)'); }
-export function bidPullingAway(f) { return trigger(f, 'bid', 'market pulling away from the bid', [['day', 'all-day']]); }
 
 const FOLD_HINT = ' (name an ask recent days reach that clears BE)';
 export function foldUnderBreakEven(f) {
@@ -86,18 +66,7 @@ export function foldUnderBreakEven(f) {
   if (fold && fin(fold.estSellForward) && Math.round(fold.estSellForward) < f.be) return { fail: `fold list at ${fmt(Math.round(fold.estSellForward))} under BE ${fmt(f.be)}${FOLD_HINT}` };
   if (fold && fin(fold.estSell) && fold.estSell < f.be) return { fail: `reach-fold ${fmt(fold.estSell)} under BE ${fmt(f.be)}${FOLD_HINT}` };
   if (fold?.confidence?.beFloored) return { fail: `reach-fold floored at BE ${fmt(f.be)}${FOLD_HINT}` };
-  if (!fold || !fold.confidence || !fin(fold.estSell)) return { unknown: 'no fold read' };
-  return fin(fold.estSellForward) ? {} : { unknown: 'fold has no forward list-at' };
-}
-
-export function fadingBidAboveTodaysLow(f) { return ownSkip(f, 'bid', fadingBidRaw(f)); }
-function fadingBidRaw(f) {
-  const trends = WINDOWS.map(([k]) => f[k]?.bid?.rm?.trend ?? null);
-  if (trends.includes('fading')) {
-    if (!fin(f.day?.todayLow)) return { unknown: "bid cushion FADING and today's low unknown" };
-    return f.day.todayLow > f.bid ? { fail: `bid cushion FADING and today's low ${fmt(f.day.todayLow)} is above the bid ${fmt(f.bid)} (a patient bid: never claim the fill)` } : {};
-  }
-  return trends.includes(null) ? { unknown: 'bid cushion trend unknown' } : {};
+  return fold && fin(fold.estSell) ? {} : { unknown: 'no fold read' };
 }
 
 export function bidAboveFrontier(f) {
@@ -106,19 +75,15 @@ export function bidAboveFrontier(f) {
   const what = s.live?.state === 'through' ? `confident bid ${fmt(s.bid)} (the last print; the size frontier ${fmt(s.frontier)} sits above the 4h range)` : `size frontier bid ${fmt(s.bid)} (the size traded there today and on ≥${s.need}/${s.n} days)`;
   return !s.atBand && !f.atCard && fin(f.bid) && f.bid > s.bid ? { fail: `bid ${fmt(f.bid)} is ${fmt(f.bid - s.bid)}/u above the ${what}: bid ${fmt(s.bid)}` } : {};
 }
-export function askRarelyReached(f) {
-  const a = f.peak?.ask;
-  if (f.peak?.rarelyPrints === true) return { fail: `ask reached only ${reach(a)} peak-window days (${reach(f.day?.ask)} any hour)` };
-  return f.peak?.rarelyPrints === false ? {} : { unknown: 'exit reach not scored in-window' };
-}
 
-// The hard tier under the askRarelyReached warning: an ask that printed on at most ASK_BLOCK_MAX_DAYS days at ANY
-// hour is a mirage on any book (Piscatoris teleport 2026-11-30, 1/14). Placeholder; EPL2b decides the real exit test.
+// An ask on at most ASK_BLOCK_MAX_DAYS finished days (hourly highs) that no 5m print reached in the last 24h. The
+// finished-day count leaves out today, so the 5m check keeps an ask priced off today's market from reading as a mirage.
 export const ASK_BLOCK_MAX_DAYS = 1, ASK_BLOCK_MIN_N = 10;
 export function askNeverReached(f) {
   const a = f.day?.ask;
   if (!a || !fin(a.hit) || !(a.n >= ASK_BLOCK_MIN_N)) return { unknown: 'all-day ask reach not scored' };
-  return a.hit <= ASK_BLOCK_MAX_DAYS ? { fail: `ask reached on only ${a.hit}/${a.n} days at any hour` } : {};
+  if (a.hit > ASK_BLOCK_MAX_DAYS || f.askPrinted24h === true) return {};
+  return { fail: `ask reached on only ${a.hit}/${a.n} finished days${f.askPrinted24h === false ? ' and no 5m print at it in 24h' : ''}` };
 }
 
 export function askReachFading(f) {
@@ -135,28 +100,13 @@ export function spikeGivingBack(f) {
   return g.flag ? { fail: `giving back a spike: the low peaked ${fmt(Math.round(g.peak))} over a base of ${fmt(Math.round(g.base))}, now ${fmt(Math.round(g.now))} with lows still falling (expect a deeper drawdown and a longer hold; in churn more trades lose; not a lower average)` } : {};
 }
 
+// No profit: the ask under break-even after tax, or the bid above the most the ask can pay for.
 export function noMarginAfterTax(f) {
   if (!fin(f.net) || !fin(f.be)) return { unknown: 'break-even or net missing' };
-  return f.net <= 0 || f.ask < f.be ? { fail: `no margin after tax: ask ${fmt(f.ask)} vs BE ${fmt(f.be)} (net ${signed(f.net)})` } : {};
-}
-
-export function bidAboveMaxBuy(f) {
+  if (f.net <= 0 || f.ask < f.be) return { fail: `no margin after tax: ask ${fmt(f.ask)} vs BE ${fmt(f.be)} (net ${signed(f.net)})` };
   if (f.maxBuy === undefined) return { unknown: 'no --exit back-solve' };
   if (f.maxBuy === null) return { fail: `ask ${fmt(f.ask)} carries no profitable buy` };
-  return f.bid > f.maxBuy ? { fail: `bid ${fmt(f.bid)} above max profitable buy ${fmt(f.maxBuy)}` } : {};
-}
-
-export function askAbovePeakLevel(f) {
-  if (!fin(f.peak?.gap)) return { unknown: 'no peak-window level' };
-  return f.peak.gap > 0 ? { fail: `ask ${fmt(f.peak.gap)} above the peak window's level ${fmt(f.peak.level)}` } : {};
-}
-
-export function staleReach(f) {
-  return worst([['bid', 'day', 'all-day'], ['ask', 'day', 'all-day'], ['ask', 'peak', 'in peak']].map(([side, k, where]) => {
-    const r = f[k]?.[side]?.recency;
-    if (!r || !(r.fullN >= RECENT_NIGHTS + 2)) return { unknown: `${side} reach ${where} too thin to score` };
-    return r.staleOptimistic ? { fail: `${side} reach ⚠ stale ${where} (recent ${r.recentHit}/${r.recentDays}, full ${r.fullHit}/${r.fullN})` } : {};
-  }));
+  return fin(f.maxBuy) && f.bid > f.maxBuy ? { fail: `bid ${fmt(f.bid)} above max profitable buy ${fmt(f.maxBuy)}` } : {};
 }
 
 export function bidNotTouched(f) { return ownSkip(f, 'bid', bidNotTouchedRaw(f)); }
@@ -174,29 +124,26 @@ export function buyLimitSpent(f) {
   return f.limit.remaining <= 0 ? { fail: `buy limit exhausted (${fmt(f.limit.boughtInWindow)}/${fmt(f.limit.limit)} this 4h window)` } : {};
 }
 
+export function reachUnscored(f) { return f.day?.ask?.n >= ASK_BLOCK_MIN_N ? {} : { fail: `reach not scored (${f.day?.ask?.n ?? 0} days of hourly history)` }; }
+
 export function noListedLimit(f) { return f.limit && f.limit.limit == null ? { fail: 'no buy limit listed (not unlimited)' } : {}; }
 
-export function peakWindowMissing(f) { return f.peak?.resolved ? {} : { unknown: 'no peak window could be derived' }; }
 
-export function nicheUnfolded(f) { return f.niche && !TRIO_NICHES.includes(f.niche) ? { fail: `niche ${f.niche}: read-window-range has no ${f.niche} fold, so the band fold judged this` } : {}; }
-
-export function bondFee(f) { return f.bond ? { unknown: 'bond retrade fee not modelled here' } : {}; }
-
-// THE OWNER'S FAIL LIST (SCP0): a pick is blocked only by noMarginAfterTax, bidAboveMaxBuy, buyLimitSpent,
-// askNeverReached (FAIL) or noLivePrint (UNKNOWN); peakWindowMissing and bondFee only mark UNKNOWN. Every other rule
-// is a WARN: the reading agent's soft fail; its own unknowns never block.
-export const WARN_RULES = new Set([sellEarlyTrigger, bidPullingAway, fadingBidAboveTodaysLow, foldUnderBreakEven, askAbovePeakLevel, staleReach, bidNotTouched, noListedLimit, nicheUnfolded, staleLivePrint, askRarelyReached, askReachFading, spikeGivingBack, bidAboveFrontier]);
-export const RULES = [noLivePrint, staleLivePrint, sellEarlyTrigger, bidPullingAway, foldUnderBreakEven, fadingBidAboveTodaysLow, askNeverReached, askRarelyReached, askReachFading, spikeGivingBack,
-  noMarginAfterTax, bidAboveMaxBuy, bidAboveFrontier, askAbovePeakLevel, staleReach, bidNotTouched, buyLimitSpent, noListedLimit, peakWindowMissing, bondFee, nicheUnfolded];
-
-export const WARN_SIDE = { sellEarlyTrigger: 'exit', bidPullingAway: 'entry', fadingBidAboveTodaysLow: 'entry', foldUnderBreakEven: 'margin', askAbovePeakLevel: 'exit',
-  staleReach: t => t.startsWith('ask') ? 'exit' : t.includes('ask reach') ? 'entry+exit' : 'entry', bidNotTouched: 'entry', noListedLimit: 'entry', nicheUnfolded: 'data', staleLivePrint: 'data',
-  askRarelyReached: 'exit', askReachFading: 'exit', spikeGivingBack: 'entry', bidAboveFrontier: 'entry' };
-export const warnSide = (r, text) => { const s = WARN_SIDE[r.name]; return typeof s === 'function' ? s(text) : s; };
+// Each rule's side (entry: the bid and size; exit: the sell; margin: the profit; data: a read's quality) and whether it
+// gates. Only a gate sets the status, and no exit rule gates: a sell-side read prices the sell, never blocks the buy.
+export const RULE_META = {
+  noLivePrint: { side: 'data', gate: true }, noMarginAfterTax: { side: 'margin', gate: true }, buyLimitSpent: { side: 'entry', gate: true },
+  staleLivePrint: { side: 'data' }, foldUnderBreakEven: { side: 'margin' }, askNeverReached: { side: 'exit' }, askReachFading: { side: 'exit' },
+  spikeGivingBack: { side: 'entry' }, bidAboveFrontier: { side: 'entry' }, bidNotTouched: { side: 'entry' }, noListedLimit: { side: 'data' }, reachUnscored: { side: 'data' },
+};
+export const RULES = [noLivePrint, staleLivePrint, foldUnderBreakEven, askNeverReached, askReachFading, spikeGivingBack,
+  noMarginAfterTax, bidAboveFrontier, bidNotTouched, buyLimitSpent, noListedLimit, reachUnscored];
+export const isGate = r => RULE_META[r.name]?.gate === true;
+export const sideOf = r => RULE_META[r.name]?.side;
 export function judge(f) {
-  const gate = RULES.filter(r => !WARN_RULES.has(r)).map(r => r(f));
+  const gate = RULES.filter(isGate).map(r => r(f));
   const fails = gate.map(r => r.fail).filter(Boolean), unknowns = gate.map(r => r.unknown).filter(Boolean);
-  const warns = RULES.filter(r => WARN_RULES.has(r)).map(r => [r, r(f).fail]).filter(([, t]) => t).map(([r, t]) => `${warnSide(r, t)}: ${t}`);
+  const warns = RULES.filter(r => !isGate(r)).map(r => [r, r(f).fail]).filter(([, t]) => t).map(([r, t]) => `${sideOf(r)}: ${t}`);
   return { status: fails.length ? 'FAIL' : unknowns.length ? 'UNKNOWN' : 'PASS', fails, unknowns, warns };
 }
 
@@ -264,7 +211,7 @@ export function formatWhy(f) {
 }
 
 // SCP1 (PLAN-SCAN-PRECISION): one ledger row per verdict, inputs only; schema in suggestlog.mjs "VERIFY ROWS".
-// A rule reads 'warn' when a WARN_RULES rule fails, so the row keeps the gate/warn split it was judged under.
+// A rule reads 'warn' when a non-gate rule fails, so the row keeps the gate/warn split it was judged under.
 const r1 = n => fin(n) ? Math.round(n * 10) / 10 : null;
 const legRow = l => l ? { hit: l.hit ?? null, n: l.n ?? null, recentHit: l.recency?.recentHit ?? null, recentDays: l.recency?.recentDays ?? null,
   stale: l.recency?.staleOptimistic ?? null, trend: l.rm?.trend ?? null, cushionNow: l.rm?.cushionNow ?? null,
@@ -272,8 +219,10 @@ const legRow = l => l ? { hit: l.hit ?? null, n: l.n ?? null, recentHit: l.recen
 const ctxRow = c => ({ pace: c.pace?.gap != null ? Math.round(c.pace.gap * 1e4) / 1e4 : null, mark: c.mark, zone: c.zone?.zone ?? null, reach: c.reach ? c.reach.hit : null, state: c.reach?.state ?? null,
   run: c.run ? Math.round(c.run.change * 1e4) / 1e4 : null, everyUnder: !!c.everyUnder, weekday: c.weekday ? c.weekday.dir : null });
 export const contextLine = f => { const t = f.ctx ? formatContextBlock(f.ctx, { fmt }) : null; return t ? [`  ◎ ${t}`] : []; };
+// A PASS also prints its floor/ceiling track: the skill reads it before pitching.
+export const pickLines = (f, j) => [formatLine(f, j), ...contextLine(f), ...(j.status === 'PASS' && f.track ? [`  ⇅ ${f.track}`] : [])];
 export function verifyEntry(f, j, { ownOffers = null } = {}) {
-  const rules = Object.fromEntries(RULES.map(r => { const x = r(f); return [r.name, x.fail ? (WARN_RULES.has(r) ? 'warn' : 'fail') : x.unknown ? 'unknown' : 'ok']; }));
+  const rules = Object.fromEntries(RULES.map(r => { const x = r(f); return [r.name, x.fail ? (isGate(r) ? 'fail' : 'warn') : x.unknown ? 'unknown' : 'ok']; }));
   const pk = f.peak;
   return {
     itemId: f.itemId, mode: f.niche ?? null, bid: f.bid, ask: f.ask, be: f.be ?? null, net: f.net ?? null, maxBuy: f.maxBuy ?? null,
@@ -302,7 +251,7 @@ function readLiveBook() {
 export const ownOffersOn = (book, itemId) => book && book.filter(o => o.itemId === itemId).map(o => ({ side: o.side, price: o.price, qty: o.qty, filled: o.filled, placedTs: o.placedTs }));
 function logVerdicts(rows, params) {
   const book = readLiveBook();
-  logSuggestions('verify', { params: { ...params, warnRules: RULES.filter(r => WARN_RULES.has(r)).map(r => r.name) } }, rows.filter(x => x.f.itemId != null).map(({ row, f, j }) => ({ ...verifyEntry(f, j, { ownOffers: ownOffersOn(book, f.itemId) }), ...(row?.cardFrontier ? { cardFrontier: row.cardFrontier, cardLive: row.cardLive ?? null } : {}) })));
+  logSuggestions('verify', { params: { ...params, warnRules: RULES.filter(r => !isGate(r)).map(r => r.name) } }, rows.filter(x => x.f.itemId != null).map(({ row, f, j }) => ({ ...verifyEntry(f, j, { ownOffers: ownOffersOn(book, f.itemId) }), ...(row?.cardFrontier ? { cardFrontier: row.cardFrontier, cardLive: row.cardLive ?? null } : {}) })));
 }
 
 export function readPrintBook() { const b = readOwnBook(REPO_DIR), live = readLiveBook(); return live ? { ...b, offers: live } : b; }
@@ -329,6 +278,7 @@ export function fieldsFrom({ itemId = null, name, bid, ask, niche = null, trio, 
     atCard,
     giveback: series?.length ? spikeGiveback(series, Math.floor(+now / 3600000) * 3600) : null,
     depth: m5?.length ? levelDepth(m5, { side: 'ask', level: ask, endSec: Math.floor(+now / 300000) * 300 }) : null,
+    askPrinted24h: m5?.length ? m5.some(p => p.timestamp >= +now / 1000 - 86400 && p.avgHighPrice >= ask) : null,
     track: st ? formatFloorCeiling(floorCeilingTrack(st.days, { forming: st.forming }), fmt) : null,
     day: st && { bid: dayLeg('bid', bid), ask: dayLeg('ask', ask), todayLow: st.forming?.low ?? null },
     peak: trio ? { resolved: trio.window?.resolvedFrom === 'peak', window: trio.window, level: pk?.level, gap: pk?.user?.gap ?? null, rarelyPrints: trio.exit?.rarelyPrints,
@@ -401,7 +351,7 @@ export async function mapLimit(items, limit, fn) {
 }
 
 const ruleWords = r => r.name.replace(/([A-Z])/g, ' $1').toLowerCase();
-const leadingReason = f => ruleWords(RULES.find(r => !WARN_RULES.has(r) && r(f).fail));
+const leadingReason = f => ruleWords(RULES.find(r => isGate(r) && r(f).fail));
 
 // results: [{ row, f, j }]
 export function bidOrders(results, k = 8) {
@@ -417,7 +367,7 @@ export function bidOrders(results, k = 8) {
 export function scanReport(results, { all = false, why = false } = {}) {
   const of = s => results.filter(x => x.j.status === s);
   const passes = of('PASS'), fails = of('FAIL'), unknowns = of('UNKNOWN');
-  const line = ({ row, f, j }) => [formatLine(f, j) + ` · ${row.mode} ${row.grade ?? '—'}`, ...contextLine(f), ...(why ? [formatWhy(f)] : [])];
+  const line = ({ row, f, j }) => { const [head, ...rest] = pickLines(f, j); return [head + ` · ${row.mode} ${row.grade ?? '—'}`, ...rest, ...(why ? [formatWhy(f)] : [])]; };
   const counts = new Map();
   for (const { f } of fails) counts.set(leadingReason(f), (counts.get(leadingReason(f)) || 0) + 1);
   const tally = [...counts].sort((a, b) => b[1] - a[1]).map(([r, k]) => `${r} ${k}`).join(', ');
@@ -449,7 +399,7 @@ export async function verifyBlock(pairs, params, opts) {
   const t0 = Date.now();
   let res = null;
   try { res = await Promise.race([verifyRows(pairs, params, opts), new Promise(r => { const t = setTimeout(r, BLOCK_DEADLINE_MS, null); t.unref?.(); })]); } catch { res = null; }
-  const by = new Map((res || []).map(x => [x.row, x])), shown = x => { try { return [formatLine(x.f, x.j), ...contextLine(x.f)]; } catch { return null; } };
+  const by = new Map((res || []).map(x => [x.row, x])), shown = x => { try { return pickLines(x.f, x.j); } catch { return null; } };
   return [`verify: each pair as printed (${((Date.now() - t0) / 1000).toFixed(1)}s; a different price needs its own check)`,
     ...pairs.flatMap(p => { const x = by.get(p); return (x && shown(x)) || [`${SHOWN.UNKNOWN} ${p.name}: not checked`]; })];
 }
@@ -463,7 +413,7 @@ export function digestVerify(rows, results) {
     const why = !x && CARD_WHY[r.card] || 'not checked';
     marks.set(r.itemId + ':' + r.mode, { status, shown: SHOWN[status], note: x ? [...x.j.fails, ...x.j.unknowns, ...x.j.warns.map(w => 'warn: ' + w)].join('; ') || null : why });
     if (status === 'UNKNOWN') unverified.push(x ? `${r.name} (${x.j.unknowns.join('; ') || 'no read'})` : `${r.name} (${why})`);
-    else lines.push(formatLine(x.f, x.j), ...contextLine(x.f));
+    else lines.push(...pickLines(x.f, x.j));
   }
   const head = 'verify: each digest pick at its price-card pair (a re-priced pair needs its own check; rows outside the digest: verify-pick.mjs --scan)';
   return { marks, unverified, lines: [head, ...lines, ...(unverified.length ? [`unverified, removed from the digest (${unverified.length}): ${unverified.join(', ')}`] : [])] };
@@ -499,7 +449,7 @@ async function main() {
   const results = [];
   for (const p of picks) {
     const f = await checkPick(p, { map, buys, ownEvents, archive, book, card, index }), j = judge(f);
-    console.log([formatLine(f, j), ...contextLine(f)].join('\n'));
+    console.log(pickLines(f, j).join('\n'));
     if (why) console.log(formatWhy(f));
     results.push({ f, j });
   }

@@ -5,7 +5,7 @@
  * Feeds a committed synthetic market SNAPSHOT (pipeline/test/fixtures/replay/snapshot.json, a documented
  * superset of D0's coffer-archive-fixture — see lib/replay.mjs header) through the FULL per-niche P1
  * funnel — gateCandidates → rankAndSlice → computeQuote/phase → surviveMode — for band + churn (active),
- * band (overnight posture), and scalp, and compares the stage-by-stage result to the committed
+ * band (overnight posture), and compares the stage-by-stage result to the committed
  * golden (pipeline/test/fixtures/replay/golden.json). Pure + offline: NO live API, NO real SQLite (the
  * :memory: precedent from archive.test.mjs) — the funnel runs entirely off the fixture.
  *
@@ -39,11 +39,6 @@ const GOLD_PATH = path.join(FX_DIR, 'golden.json');
 const SCENARIOS = {
   'active': { posture: 'active' },
   'overnight-band': { modes: ['band'], posture: 'overnight' },
-  // P5 + Step 5 — the falling-doctrine amendment made concrete: the `scalp` niche keeps the decay-knife (2004) / falling-wide-band (2005) fallers,
-  // AND scalp's mode-confirm (Step 5, Ben 2026-07-09) now REQUIRES falling
-  // — so the flat/rising rows (2001/2002/2003) are dropped 'notFalling' and ONLY the two fallers survive.
-  // This scenario is the golden-visible doctrine change (the existing four-niche scenarios stay identical).
-  'scalp': { modes: ['scalp'], posture: 'active' },
 };
 
 function computeGolden(snap) {
@@ -51,7 +46,7 @@ function computeGolden(snap) {
   for (const [name, opts] of Object.entries(SCENARIOS)) scenarios[name] = { opts, niches: runReplay(snap, opts) };
   return {
     schema: 'coffer-replay-golden/1',
-    note: 'Golden per-niche funnel outputs for the P1 snapshot-replay harness. Regenerate + hand-review with `node pipeline/test/replay.test.mjs --update`. Steps 3+4: the spread + rising specs are DELETED (default niches band + churn). Falling-exclusion is PER-SPEC — band/churn keep it (exclude); the scalp scenario ACCEPTS fallers (spec.falling=accept) AND REQUIRES falling (scalp mode-confirm), so ONLY the fallers 2004/2005 survive scalp (the flat/rising 2001/2002/2003 drop notFalling).',
+    note: 'Golden per-niche funnel outputs for the P1 snapshot-replay harness. Regenerate + hand-review with `node pipeline/test/replay.test.mjs --update`. Steps 3+4: the spread + rising specs are DELETED (default niches band + churn).',
     scenarios,
   };
 }
@@ -95,19 +90,16 @@ ok('GOLDEN GUARD — runReplay() matches golden.json for every scenario', () => 
 });
 
 /* --- readable per-archetype assertions (documentation value; each names the path it exercises).
-   Steps 3+4: the niche set is band + churn (spread/rising deleted); scalp is its own scenario. --------- */
+   Steps 3+4: the niche set is band + churn (spread/rising/scalp deleted). --------- */
 const active = committedGold.scenarios['active'].niches;
 const overnight = committedGold.scenarios['overnight-band'].niches;
-const scalp = committedGold.scenarios['scalp'].niches;
 
-ok('stable band (2001): surfaced in band + churn; dropped notFalling in scalp (not falling)', () => {
+ok('stable band (2001): surfaced in band + churn', () => {
   assert.ok(active.band.kept.includes(2001) && active.churn.kept.includes(2001));
-  assert.equal(scalp.scalp.dropped['2001'], 'notFalling');
 });
 
-ok('genuine dip (2002): a confirmed riser survives band + churn; dropped notFalling in scalp', () => {
+ok('genuine dip (2002): a confirmed riser survives band + churn', () => {
   for (const m of ['band', 'churn']) assert.ok(active[m].kept.includes(2002), `2002 kept in ${m}`);
-  assert.equal(scalp.scalp.dropped['2002'], 'notFalling');
 });
 
 ok('thin big ticket (2003): gp-flow-admitted (thin), kept in band, dropped POSTURE overnight, absent from churn', () => {
@@ -117,23 +109,17 @@ ok('thin big ticket (2003): gp-flow-admitted (thin), kept in band, dropped POSTU
   assert.ok(!active.churn.gated.some(g => g.id === 2003), '2003 never reaches the churn gate (limitVol<CHURN_MIN_VOL)');
 });
 
-ok('decay-knife (2004): KEPT in band/churn (the label informs) and in scalp (falling is the thesis)', () => {
+ok('decay-knife (2004): KEPT in band/churn (the label informs)', () => {
   for (const m of ['band', 'churn']) {
     assert.ok(active[m].gated.some(g => g.id === 2004), `2004 gated in ${m} (it clears liquidity+edge)`);
     assert.ok(active[m].kept.includes(2004) && !('2004' in active[m].dropped), `2004 kept in ${m}`);
   }
-  assert.ok(scalp.scalp.kept.includes(2004), '2004 kept in scalp (spec.falling=accept + it IS falling)');
 });
 
-ok('falling wide-band (2005): KEPT in band/churn and in scalp', () => {
+ok('falling wide-band (2005): KEPT in band/churn', () => {
   for (const m of ['band', 'churn']) assert.ok(active[m].kept.includes(2005), `2005 kept in ${m}`);
-  assert.ok(scalp.scalp.kept.includes(2005), '2005 kept in scalp');
 });
 
-ok('scalp (Step 5): STRICT falling-only — exactly the two fallers survive, the flat/rising rows drop notFalling', () => {
-  assert.deepEqual(scalp.scalp.kept, [2004, 2005]);
-  for (const id of [2001, 2002, 2003]) assert.equal(scalp.scalp.dropped[id], 'notFalling', `${id} dropped notFalling`);
-});
 
 ok('overnight posture keeps the readable-regime non-thin rows, fallers included; the thin row (2003) drops', () => {
   assert.deepEqual(overnight.band.kept, [2001, 2002, 2004, 2005]);

@@ -52,10 +52,10 @@ import { clamp } from './money-math.js';   // shared clamp — was reimplemented
 //    'rising', and no shipped spec uses estimator:'rising'. Toggling it is byte-identical.
 //  · 4 factors combine as a GEOMETRIC MEAN, so f lands as f^0.25 (≤15.9% cut) against 2×-wide cutoffs.
 //    The S+ faller that motivated this needs f < 0.16. The lever can't reach it.
-//  · Falling is a label for band/churn, the thesis for scalp and a knife guard for value. A global penalty
+//  · Falling is a label for band/churn and a knife guard for value. A global penalty
 //    stacks on all of them — the O6 mistake again.
 //  · flip-niches.mjs's 71d study measured knife +4.08% / rising −7.28% — a mirrored penalty has the
-//    wrong sign. If ever changed anyway: MUST exempt spec.falling==='accept' (scalp is 100% fallers).
+//    wrong sign. If ever changed anyway: MUST exempt spec.falling==='accept'.
 // Full evidence: CHANGELOG 2026-08-11.
 export function regimeFactor(row) {
   if (!row.regime || !row.regime.ok) return 0.85;                 // unconfirmed / too little history

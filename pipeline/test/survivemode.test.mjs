@@ -39,34 +39,11 @@ ok('a clean (non-falling) band row survives with no discard reason', () => {
 
 ok('no niche drops a row for the falling label alone (the value knife guard lives in valueGate)', () => {
   // MUTANT: re-add a falling drop for any doctrine — red.
-  for (const mode of ['band', 'churn', 'scalp', 'value', 'reverse', 'nope'])
+  for (const mode of ['band', 'churn', 'value', 'reverse', 'nope'])
     assert.deepEqual(surviveMode(mode, row({ falling: true, regimeLabel: 'falling' }), { phase: 'decay' }, {}), { keep: true, discardReason: null }, mode);
 });
 
 /* --- P5: the falling doctrine is PER-SPEC (Ben's 2026-07-08 amendment) --------------------- */
-ok('scalp (spec.falling="accept") KEEPS a falling row — falling is the scalp thesis, not a veto', () => {
-  const sv = surviveMode('scalp', row({ falling: true }), { phase: 'decay' }, {});
-  assert.deepEqual(sv, { keep: true, discardReason: null });
-});
-ok('band and churn (spec.falling="inform") KEEP a falling row with no override flag, active and overnight', () => {
-  // MUTANT: restore the drop for a non-accept doctrine, or the overnight flat/rising-only line — red.
-  for (const mode of ['band', 'churn']) for (const posture of ['active', 'overnight']) {
-    const sv = surviveMode(mode, row({ falling: true, regimeLabel: 'falling' }), { phase: 'decay' }, { posture });
-    assert.deepEqual(sv, { keep: true, discardReason: null }, `${mode} ${posture}`);
-  }
-});
-// Step 5 (Ben 2026-07-09): scalp is STRICT falling-only — a non-falling scalp is a band flip band owns.
-ok('scalp DROPS a non-falling row ("notFalling") — scalp requires falling, not just accepts it', () => {
-  const sv = surviveMode('scalp', row({ falling: false }), { phase: 'base' }, {});
-  assert.deepEqual(sv, { keep: false, discardReason: 'notFalling' });
-});
-ok('scalp (confirm:"falling") is EMPTY under the overnight posture — a clean falling row drops "posture"', () => {
-  // MUTANT: delete the fallers-only overnight drop — this reliable, non-thin, non-stale faller is kept — red.
-  const sv = surviveMode('scalp', row({ falling: true, regimeLabel: 'falling' }), { phase: 'decay' }, { posture: 'overnight', thin: false, series5m: null });
-  assert.deepEqual(sv, { keep: false, discardReason: 'posture' });
-  assert.equal(surviveMode('scalp', row({ falling: true, regimeLabel: 'falling' }), null, { posture: 'active' }).keep, true, 'active scalp unaffected');
-});
-
 /* --- N2 (2026-07-14): confirm is SPEC-DRIVEN; the "rising" niche + its hardcoded confirm are DELETED --- */
 ok('an unknown/deleted mode (e.g. "rising") has no spec → no confirm; a clean row survives', () => {
   // The old `mode === 'rising'` branch was dead code kept alive ONLY by this test (the rising spec was

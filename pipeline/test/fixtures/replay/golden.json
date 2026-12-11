@@ -1,6 +1,6 @@
 {
   "schema": "coffer-replay-golden/1",
-  "note": "Golden per-niche funnel outputs for the P1 snapshot-replay harness. Regenerate + hand-review with `node pipeline/test/replay.test.mjs --update`. Steps 3+4: the spread + rising specs are DELETED (default niches band + churn). Falling-exclusion is PER-SPEC — band/churn keep it (exclude); the scalp scenario ACCEPTS fallers (spec.falling=accept) AND REQUIRES falling (scalp mode-confirm), so ONLY the fallers 2004/2005 survive scalp (the flat/rising 2001/2002/2003 drop notFalling).",
+  "note": "Golden per-niche funnel outputs for the P1 snapshot-replay harness. Regenerate + hand-review with `node pipeline/test/replay.test.mjs --update`. Steps 3+4: the spread + rising specs are DELETED (default niches band + churn).",
   "scenarios": {
     "active": {
       "opts": {
@@ -203,83 +203,6 @@
           ],
           "dropped": {
             "2003": "posture"
-          }
-        }
-      }
-    },
-    "scalp": {
-      "opts": {
-        "modes": [
-          "scalp"
-        ],
-        "posture": "active"
-      },
-      "niches": {
-        "scalp": {
-          "gated": [
-            {
-              "id": 2001,
-              "thin": false
-            },
-            {
-              "id": 2002,
-              "thin": false
-            },
-            {
-              "id": 2003,
-              "thin": true
-            },
-            {
-              "id": 2004,
-              "thin": false
-            },
-            {
-              "id": 2005,
-              "thin": false
-            }
-          ],
-          "ranked": [
-            2003,
-            2002,
-            2001,
-            2005,
-            2004
-          ],
-          "survivors": [
-            {
-              "id": 2003,
-              "keep": false,
-              "discardReason": "notFalling"
-            },
-            {
-              "id": 2002,
-              "keep": false,
-              "discardReason": "notFalling"
-            },
-            {
-              "id": 2001,
-              "keep": false,
-              "discardReason": "notFalling"
-            },
-            {
-              "id": 2005,
-              "keep": true,
-              "discardReason": null
-            },
-            {
-              "id": 2004,
-              "keep": true,
-              "discardReason": null
-            }
-          ],
-          "kept": [
-            2004,
-            2005
-          ],
-          "dropped": {
-            "2001": "notFalling",
-            "2002": "notFalling",
-            "2003": "notFalling"
           }
         }
       }

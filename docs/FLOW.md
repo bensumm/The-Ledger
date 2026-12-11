@@ -71,8 +71,8 @@ wiki API                    marketfetch                 quotecore               
 fetch liquid universe (/latest + /1h + rolling-24h)
       │
       ▼
-gateCandidates ──► per flip-niche SPEC (js/flip-niches.mjs: gate·edge·rank·confirm·falling·validators)
-      │            band / churn / scalp / value  — declarative, driven by mode lookup (P4c)
+gateCandidates ──► per flip-niche SPEC (js/flip-niches.mjs: gate·edge·rank·falling·validators)
+      │            band / churn / value  — declarative, driven by mode lookup (P4c)
       ▼
 two-sided liquidity + --min-gpd attention floor + per-spec falling doctrine   (S1)
       │
@@ -233,5 +233,5 @@ this table is the flow view, not a second inventory.
 - **CI** (`.github/workflows/checks.yml`) runs the `pipeline/ci/` guards on every push/PR: the
   cheap `checks` job (syntax, `run-tests`, `check-imports`, `check-dead-exports`, `check-daemon-safety`,
   `check-forecast-guards`, `check-verdict-guards`, `lint-arch`, `lint-docs`, `lint-skills`, `lint-comments`,
-  `lint-plan-refs`, `lint-budget`, `build-registry`, `lint-guard-lists`, fills/positions parse) + the `smoke` job (headless-chromium app load).
+  `lint-plan-refs`, `lint-budget`, `build-registry`, `lint-guard-lists`, `check-warn-cap`, fills/positions parse) + the `smoke` job (headless-chromium app load).
   `lint-guard-lists.mjs` fails if this list drifts from `checks.yml`.

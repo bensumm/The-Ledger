@@ -158,6 +158,10 @@ export function scopeDrift(root = ROOT, declared = SKILL_FILES) {
   };
 }
 
+export function quietQuotes(text) {
+  return [...text.matchAll(/`((?:node pipeline\/commands\/)?quote-items\.mjs (?:"|--)[^`]*)`/g)].map(m => m[1]).filter(c => !c.includes('--verbose'));
+}
+
 function main() {
   // `--root <dir>` retargets the whole run at a fixture tree. It exists so the TEST can drive main()
   // itself: without it the only reachable assertion is that the exported helper computes the right
@@ -188,6 +192,13 @@ function main() {
     const flag = untagged.length ? `✗ ${untagged.length} UNTAGGED` : '✓';
     console.log(`${flag}  ${rel} — ${blocks.length} rule-block(s)`);
     for (const u of untagged) offenders.push(`  ${rel}:${u.line} — **${u.lead}**`);
+  }
+
+  const quiet = SKILL_FILES.flatMap(rel => quietQuotes(readFileSync(join(root, rel), 'utf8')).map(c => `  ${rel}: \`${c}\``));
+  if (quiet.length) {
+    console.error('\n✗ skill-lint FAILED — a quote-items run without --verbose prints only a pointer line:');
+    for (const q of quiet) console.error(q);
+    process.exit(1);
   }
 
   console.log(`\nTotal: ${total} rule-block(s) across ${SKILL_FILES.length} skills; ${totalUntagged} untagged.`);

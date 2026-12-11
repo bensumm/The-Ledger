@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * oscillation-thesis.test.mjs — acceptance fixtures for PLAN-OSCILLATION-CYCLE Chunk 6: the per-thesis
- * drift-adjusted-exit INFORM note (band/churn/scalp/value). The drift number is wired into each thesis's
+ * drift-adjusted-exit INFORM note (band/churn/value). The drift number is wired into each thesis's
  * per-spec `driftInform` framing + the shared `driftInformNote` formatter — INFORM EVERYWHERE, NO gate.
  * These pins guard the DIRECTION-AGNOSTIC arithmetic + the inform-only contract, NOT any gate (Chunk 6
  * gates on nothing).
@@ -10,7 +10,7 @@
  *   node pipeline/test/oscillation-thesis.test.mjs   (exits non-zero on any failure)
  *
  * BUSINESS REQUIREMENTS pinned here (diff a change against these):
- *   - band/churn/scalp/value each declare a `driftInform` label and surface a drift-adjusted-exit note via
+ *   - band/churn/value each declare a `driftInform` label and surface a drift-adjusted-exit note via
  *     the ONE `driftInformNote` helper; a spec WITHOUT driftInform (reverse — its own branch) → null.
  *   - the note is INFORM-ONLY: it exposes NO gate/reject/status field — it CANNOT change admission (it is a
  *     pure descriptor a render path pushes to a note array), and it carries an n≈0 inform label (rule 4).
@@ -28,7 +28,7 @@ import { FLIP_NICHES, driftInformNote, DRIFT_NEAR_HIGH_FRAC, DRIFT_INTRADAY_HOLD
 let pass = 0;
 const ok = (name, fn) => { fn(); pass++; console.log('  ✓ ' + name); };
 const afterTax = p => p - tax(p);
-const THESES = ['band', 'churn', 'scalp', 'value'];
+const THESES = ['band', 'churn', 'value'];
 
 console.log('PLAN-OSCILLATION-CYCLE Chunk 6 acceptance:');
 
@@ -52,7 +52,7 @@ const flatProf = () => hourProfile(diurnal(10, { baseFn: () => 1000 }), { nights
 const cleanFc = () => diurnalForecast(flatProf(), { liveLo: 1000, liveHi: 1010, now: new Date(2026, 0, 10, 12), phase: 'base', reliable: true });
 
 // ── 1. every thesis declares a driftInform label + surfaces a note; a non-opted spec → null ────────
-ok('each of band/churn/scalp/value declares a driftInform label and surfaces a drift-exit note', () => {
+ok('each of band/churn/value declares a driftInform label and surfaces a drift-exit note', () => {
   const dae = driftAdjustedExit(cleanFc(), { ceilingSlope: -40, floorSlope: -40 });
   for (const k of THESES) {
     assert.ok(FLIP_NICHES[k].driftInform && typeof FLIP_NICHES[k].driftInform.label === 'string' && FLIP_NICHES[k].driftInform.label,

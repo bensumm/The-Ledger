@@ -32,7 +32,7 @@
  *   --margin <gp>  minimum after-tax net/u the back-solve must leave (default 0 = break-even-clearing)
  *   --hourly       the RAW per-LOCAL-hour LOW/MID/HIGH grid — 7d median block + the last N dates
  *                  (--days, default 3). Same 1h series, no second fetch. Inform-only, n≈0, never gates.
- *   --niche <n>    strategy spec the reach-FOLD is scored against — band (default) | churn | scalp.
+ *   --niche <n>    strategy spec the reach-FOLD is scored against — band (default) | churn.
  *                  Prints `fold: best-case X → reach-folded Y`. No fetch; inform-only.
  *   --profile      the per-LOCAL-hour DIURNAL PROFILE (dip/peak windows; the one home other docs cite)
  *   --trajectory   per-day low/high + floor/ceiling slope    --days <n>  dates --hourly breaks out (3)
@@ -75,7 +75,7 @@ for (let i = 0; i < argv.length; i++) {
   if (a.startsWith('--')) { const v = argv[i + 1]; if (v !== undefined && !v.startsWith('--')) i++; continue; }
   positionals.push(a);
 }
-if (!positionals.length) { console.error('usage: node pipeline/commands/read-window-range.mjs "<item or id>" [...more] [--nights 14] [--window 0-8|peak|dip] [--bid <gp>] [--ask <gp>] [--exit <ask> [--margin <gp>]] [--profile] [--trajectory [--lookback N]] [--hourly [--days 3]] [--niche band|churn|scalp] [--json] [--out <path>]'); process.exit(1); }
+if (!positionals.length) { console.error('usage: node pipeline/commands/read-window-range.mjs "<item or id>" [...more] [--nights 14] [--window 0-8|peak|dip] [--bid <gp>] [--ask <gp>] [--exit <ask> [--margin <gp>]] [--profile] [--trajectory [--lookback N]] [--hourly [--days 3]] [--niche band|churn] [--json] [--out <path>]'); process.exit(1); }
 
 // DELIBERATELY ITS OWN LITERAL, *not* WINDOW_RELIABLE_NIGHTS. NIGHTS feeds ~15 call sites here —
 // windowStats ×4, hourProfile ×2, and the quantile/reach/placement/trajectory
@@ -128,11 +128,11 @@ const GUIDE_ERA_START = '2026-09-30';   // GE guides went 3-hourly with a ±20% 
 // same result also gets the window read). Reuses the SAME 1h series — NO second fetch. INFORM-ONLY, n≈0.
 const HOURLY = A.hourly !== undefined && A.hourly !== false;
 const HOURLY_DAYS = Math.max(1, parseInt(A.days, 10) || 3);
-// AC8 — --niche <band|churn|scalp>: which strategy spec the fold-datapoint is computed against (default
+// AC8 — --niche <band|churn>: which strategy spec the fold-datapoint is computed against (default
 // band). churn inherits AC5/AC6's fold exemption, so its fold line reads fold ≈ best-case (itself
 // informative). value is term-basis (no opt band pair) → excluded here.
 const NICHE = (A.niche !== undefined ? String(A.niche) : 'band').toLowerCase();
-if (!['band', 'churn', 'scalp'].includes(NICHE)) { console.error('error: --niche expects band, churn, or scalp'); process.exit(1); }
+if (!['band', 'churn'].includes(NICHE)) { console.error('error: --niche expects band or churn'); process.exit(1); }
 // AO2 — --json: emit the assembled result object(s) as JSON instead of markdown; default stdout stays
 // byte-identical when absent (the analyze-record/analyze-fill-placement `--json`→stdout convention, NOT
 // writeLastReport — this command builds no render.mjs section objects). A bare flag.
@@ -737,7 +737,7 @@ for (const want of positionals) {
       const rc = recencySplit(scored, 'ask', askScoreLevel, RECENT_NIGHTS);
       extra.askReach = { reachedDays: reachedDays(his, askScoreLevel), nDays: his.length, recentHit: rc.recentHit, recentDays: rc.recentDays };
     }
-    // bid touch → bidReach (only the buy leg of a faller-accepting 'scalp' niche folds it; band/churn price the band low).
+    // bid touch → bidReach (band/churn price the band low unfolded).
     if (BID != null && lows.length) {
       const rc = recencySplit(scored, 'bid', BID, RECENT_NIGHTS);
       extra.bidReach = { reachedDays: touchedDays(lows, BID), nDays: lows.length, recentHit: rc.recentHit, recentDays: rc.recentDays };
@@ -746,7 +746,7 @@ for (const want of positionals) {
     // + daily windowStats series (scored) the trajectory note already used this pass (ZERO new fetch). The
     // shell computes driftExitFrom off these; absent them it degrades (forward fields null). On a KNIFE
     // driftExitFrom returns a labeled trend-only level (never a crash) — no new detector call site here.
-    // PLAN-ESTIMATOR-HONEST-SELL: pass THIS niche's own driftInform.holdDays (band/churn/scalp →
+    // PLAN-ESTIMATOR-HONEST-SELL: pass THIS niche's own driftInform.holdDays (band/churn →
     // DRIFT_INTRADAY_HOLD_DAYS ~2h) rather than inheriting the shell's bare OSC_HOLD_HORIZON_DAYS=1.5d
     // oscillation-forecast default. Mirrors the screen's
     // F-C wiring so the forward "list at X (~Nd hold)" scales to the niche the fold is scored against.
@@ -785,8 +785,7 @@ for (const want of positionals) {
         const foldNote = est.confidence.beFloored ? ` [reach-fold floored to BE ${fmt(est.be)} — nothing to price above break-even]` : '';
         log(`  fold${nicheTag}: best-case ask ${fmt(askScoreLevel)} · honest net ${sign}${fmt(rawNet)}${pf}${fwd} · reach-fold ${fmt(est.estSell)} (secondary — phase-blind)${recFull(extra.askReach)}${foldNote}`);
       }
-      // a BUY fold line ONLY when the entry doctrine actually folds it (scalp bids-to-fill toward live) —
-      // band/churn price the band low unfolded (AC1/AC6), so there is nothing to show there.
+      // a BUY fold line ONLY when the entry doctrine actually folds it; band/churn price the band low unfolded (AC1/AC6).
       if (BID != null && est.estBuy !== synthRow.optBuy)
         log(`  fold${nicheTag}: best-case bid ${fmt(BID)} → reach-folded ${fmt(est.estBuy)}${recFull(extra.bidReach)}`);
       result.fold = { niche: NICHE, estBuy: est.estBuy, estSell: est.estSell, estNet: est.estNet, be: est.be,

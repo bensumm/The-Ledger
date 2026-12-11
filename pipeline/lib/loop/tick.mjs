@@ -28,10 +28,10 @@ const stillMuted = (state, keys) => state.muted === true
  * has. `bids` are confirmed resting bids; `others` (asks, restart-blind suspects) carry no verdict
  * and so read committed. Offers are exchange-log rows { state, item, qty: filled, max, offer }.
  */
-export function watchPaceBlock({ items = [], lots = 0, alerts = 0, cadence = null, bids = [], others = [] }) {
+export function watchPaceBlock({ items = [], lots = 0, alerts = 0, alertKeys = [], cadence = null, bids = [], others = [] }) {
   const side = o => (o.state === 'BUYING' ? 'buy' : 'sell');
   return {
-    lots, alerts, classCadenceMin: num(cadence),
+    lots, alerts, alertKeys, classCadenceMin: num(cadence),
     offers: [
       ...others.map(o => ({ side: side(o), qty: o.max, filled: o.qty, verdict: null, placement: null })),
       ...bids.map(o => {
@@ -58,6 +58,7 @@ export function watchPaceBlock({ items = [], lots = 0, alerts = 0, cadence = nul
  *    what this tick found, for scoring the placeholder cadences later.
  */
 export const HOLD_MAX = 2;
+export const ALERT_MEMORY_MS = 6 * 3600_000;
 export function paceTick({ state = {}, book, watch = null, watchMissed = false, now, dueMin = null, capMin = null, scanMin = null, restart = '' }) {
   const prior = state.recommend && typeof state.recommend === 'object' ? state.recommend : null;
   const dead = loopPresumedDead(prior, now);
@@ -68,13 +69,18 @@ export function paceTick({ state = {}, book, watch = null, watchMissed = false, 
   const fresh = prev ? Object.keys(keys).filter(k => !(k in prev)).length : 0;
   const partial = prev ? Object.keys(keys).filter(k => k in prev && keys[k] > prev[k]).length : 0;
 
+  const alertKeys = watch && Array.isArray(watch.alertKeys) ? watch.alertKeys : null;
+  const alertsFresh = prior && !prior.stop && Number.isFinite(Number(prior.at)) && now - prior.at <= ALERT_MEMORY_MS;
+  const lastAlerts = alertsFresh && Array.isArray(state.lastAlertKeys) ? state.lastAlertKeys : [];
+  const newAlerts = alertKeys ? alertKeys.filter(k => !lastAlerts.includes(k)).length : (watch ? watch.alerts : 0);
   const hold = !watch && watchMissed && !dead && prior.tier === 'ACTIVE' && (num(state.heldTicks) ?? 0) < HOLD_MAX;
   const fills = delta(book.closed, state.lastClosedCount) + partial;
   const added = fresh + delta(book.open, state.lastOpenCount);
   const p = pace({
     lots: watch ? watch.lots : book.open,
     offers: watch ? watch.offers : (book.offers || []).filter(live).map(o => ({ side: o.side, qty: o.qty, filled: o.filled })),
-    alerts: watch ? watch.alerts : (hold ? 1 : 0),
+    alerts: watch ? newAlerts : (hold ? 1 : 0),
+    alertsKeyed: !!alertKeys,
     classCadenceMin: watch ? watch.classCadenceMin : null,
     fillsSince: fills,
     newExposure: added,
@@ -89,7 +95,7 @@ export function paceTick({ state = {}, book, watch = null, watchMissed = false, 
   const muted = stillMuted(state, keys);
   const rec = { tier: p.tier, nextWakeMin: wake, stop: p.stop, startable: p.startable, reasons: p.reasons, at: now };
   const next = { ...state, recommend: rec, idleTicks: p.idleTicks, lastClosedCount: book.closed,
-    lastOpenCount: book.open, lastOfferKeys: keys, muted, heldTicks: hold ? (num(state.heldTicks) ?? 0) + 1 : 0 };
+    lastOpenCount: book.open, lastOfferKeys: keys, lastAlertKeys: alertKeys ?? (watch ? [] : lastAlerts), muted, heldTicks: hold ? (num(state.heldTicks) ?? 0) + 1 : 0 };
   if (!muted) delete next.mutedKeys;
 
   const why = (hold ? ['no fresh watch read, holding ACTIVE'] : p.reasons).join('; ');
@@ -98,7 +104,7 @@ export function paceTick({ state = {}, book, watch = null, watchMissed = false, 
     ? `# pace: IDLE → STOP the loop (${why}). Restart: /loop node pipeline/commands/run-loop.mjs${restart ? ' ' + restart : ''}${flag}`
     : `# pace: ${p.tier} → next wake ~${wake}m (${why}${wake > p.nextWakeMin ? `; tier ${p.nextWakeMin}m, next work due in ${wake}m` : ''}) · tighten on: fill / new offer / alert${flag}`;
   const log = { at: now, tier: p.tier, wakeMin: wake, sinceMin: prior && num(Number(prior.at)) != null ? Math.round((now - prior.at) / 60000) : null,
-    fills, fresh: added, alerts: watch ? watch.alerts : null, held: hold };
+    fills, fresh: added, alerts: watch ? watch.alerts : null, newAlerts: watch ? newAlerts : null, alertKeys, held: hold };
   return { state: next, rec, line, slower, log };
 }
 

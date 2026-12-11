@@ -59,7 +59,7 @@ export function pathDeclGate({ tripwire = null, horizon = null, noTripwire = fal
   return {
     ok: false,
     reason: 'a --path declaration with no numeric tripwire and no --until date would be DECLARED BUT NON-GATING: '
-      + 'the convictionGate thesis branch no-ops without a numeric tripwire, so the CUT/UNDERWATER headline keeps firing '
+      + 'the convictionGate thesis branch no-ops without a numeric tripwire, so the UNDERWATER headline keeps firing '
       + 'and nothing tells you the plan is inert. Pass --tripwire "<level>" to arm it, --until <YYYY-MM-DD> to date the '
       + 'failure condition, or --no-tripwire to declare display-frame-only intent deliberately.',
   };
@@ -190,7 +190,7 @@ async function main() {
         + `${trip != null ? ` tripwire=${trip}` : ''}${exit != null ? ` exit=${exit}` : ''}${win != null ? ` window=${win}` : ''}`
         + `${untilDate != null ? ` until=${horizon} (frame lapses LOUDLY past it, and the Gate-2 CUT cover ends)` : ''} (hold-thesis.json)`);
       if (trip == null)
-        console.log(`⚠ frame-only declaration: NO numeric tripwire — the convictionGate stays un-armed, so the CUT/UNDERWATER headline stays LIVE for this lot.`);
+        console.log(`⚠ frame-only declaration: NO numeric tripwire — the convictionGate stays un-armed, so the UNDERWATER headline stays LIVE for this lot.`);
       if (untilDate != null && untilDate.getTime() > ttlEnd.getTime())
         console.log(`⚠ --until ${horizon} is beyond the ${HOLD_THESIS_TTL_DAYS}d hold-thesis TTL: this entry expires SILENTLY ~${ttlEnd.toLocaleDateString()} — before its own date can lapse loudly. Re-declare mid-hold to extend (a re-declare restamps the TTL clock).`);
     }

@@ -1,6 +1,6 @@
-/* validate-item.test.mjs — rolling 24h slicing, levelvol time-to-fill replay, size frontier, peak re-verify, probes. */
+/* validate-item.test.mjs — rolling 24h slicing, levelvol time-to-fill replay, size frontier, probes. */
 import assert from 'node:assert/strict';
-import { rungLevels, honestStatus, probePairs } from '../commands/validate-item.mjs';
+import { rungLevels, probePairs } from '../commands/validate-item.mjs';
 import { rollingBlocks, kOfN, unitsAt, timeToFill, sizeLevel, frontier, BLOCKS } from '../lib/market/levelvol.mjs';
 import { netMargin } from '../../js/money-math.js';
 
@@ -66,14 +66,6 @@ ok('size frontier: per-block size level, the 6th best of 8 on each leg', () => {
   const today = [{ rows: [{ timestamp: 0, avgLowPrice: 120, lowPriceVolume: 10, avgHighPrice: 130, highPriceVolume: 10 }] }, ...Array.from({ length: 7 }, () => ({ rows: [{ timestamp: 0, avgLowPrice: 90, lowPriceVolume: 10, avgHighPrice: 200, highPriceVolume: 10 }] }))];
   assert.deepEqual([frontier(today, 10).bid, frontier(today, 10).ask], [120, 130], 'today must cover too: cheaper (and richer) old days never vouch alone');
   assert.equal(frontier([{ rows: [] }, ...today.slice(1)], 10).bid, null, 'nothing traded today → no frontier');
-});
-
-ok('a warned PASS (ask above the peak level) shows the status re-verified at the peak', () => {
-  const warned = { f: { peak: { gap: 50, level: 1000 } }, j: { status: 'PASS' } };
-  assert.deepEqual(honestStatus(warned, { f: { ask: 1000 }, j: { status: 'FAIL' } }), { status: 'FAIL', reverified: true, peakAsk: 1000 });
-  const clean = { f: { peak: { gap: -5, level: 1000 } }, j: { status: 'PASS' } };
-  assert.deepEqual(honestStatus(clean, { f: { ask: 1000 }, j: { status: 'FAIL' } }), { status: 'PASS', reverified: false });
-  assert.equal(honestStatus({ ...warned, j: { status: 'FAIL' } }, { f: {}, j: { status: 'PASS' } }).status, 'FAIL');
 });
 
 ok('probe pairs: 1-unit buy then sell within 15 min, sell shown gross (worth + tax)', () => {

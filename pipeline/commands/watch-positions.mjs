@@ -418,29 +418,9 @@ async function buildItem({ id, name, qty, avgCost, buyTs, fillTs = null, episode
 // Pure read; every held momVerdict call routes through this so the app/console share one lotCtx.
 const lotCtxOf = it => ({ buyTs: it.fillTs ?? it.buyTs, askFilling: it.askFilling });   // momVerdict's FRESH_HOURS reads the fill time
 
-// A held item is an ALERT if the shared momVerdict says CUT/CLEAR, or it's underwater
-// (instabuy < break-even), or its multi-day regime is falling. Reuses momVerdict — no
-// separate escalation logic. V4: the Gate-D clean-momentum CUT-CANDIDATE is ARM-THEN-CONFIRM (they become a headline alert only once convictionGate — computed in main
-// and stored on `it.gate` — says escalate; until then they are visible armed NOTES, not headlines).
-// The Gate-2 breakdown CUT is immediate on pass 1 unless a declared thesis covers it (PLAN-BIG-TICKET
-// ruling 7). BT1: every alert ends `· cause: <gate>`, its one firing gate; the support level is the
+// A held item is an ALERT on a confirmed CLEAR, a NO-READ / DIURNAL / SHOCK verdict, or underwater
+// (instabuy < break-even); CUT is a line verdict, never an alert. Reuses momVerdict. BT1: every alert ends `· cause: <gate>`, its one firing gate; the support level is the
 // held note's own context line, never an alert suffix.
-// HF3 (PLAN-HOLD-FADE-ALERT): the CUT magnitude clause — a −3 gp flicker and a −76 gp break must not
-// print the same word. Signed quick-sell gap vs cost/BE; |gap to BE| ≤ FLICKER_GP tags [flicker]
-// (a DESCRIPTION of the band actually overridden, not a measurement — the /positions override rule
-// keys on the tag).
-export const FLICKER_GP = 6;
-export function cutGapClause(it) {
-  const qs = it.row && it.row.quickSell;
-  if (qs == null) return '';
-  const sg = v => (v >= 0 ? '+' : '−') + fmt(Math.abs(Math.round(v)));
-  const parts = [];
-  if (it.avgCost != null) parts.push(`${sg(qs - it.avgCost)} vs cost`);
-  if (it.be != null) parts.push(`${sg(qs - it.be)} vs BE`);
-  if (!parts.length) return '';
-  const flick = (it.be != null && Math.abs(qs - it.be) <= FLICKER_GP) ? ' [flicker]' : '';
-  return ` · quick-sell ${fmtP(qs)} is ${parts.join(' / ')}${flick}`;
-}
 
 // BT3: the once-per-episode suffix on an undeclared big-ticket lot. The abort level is the agent's proposal, Ben's call.
 export const undeclaredStem = name => ` · undeclared — node pipeline/commands/declare-thesis.mjs set "${name}" "<plan>" --path <key> --tripwire <abort gp> --exit <gp> --until <YYYY-MM-DD>`;
@@ -468,18 +448,9 @@ function heldAlertCore(it) {
   const mv = momVerdict(row, be, lotValue, ts5m, undefined, lotCtxOf(it));
   const cause = heldCause(mv);
   if (mv) {
-    if (mv.action === 'CUT') {
-      if (mv.gate === 2 && !(gate && gate.reason === 'thesis-armed'))
-        return { level: mv.verdict, cause, msg: `${mv.verdict} ${name} @ ${fmtP(mv.listAt)} — 2h breakdown & underwater${cutGapClause(it)}; free the capital.` };
-      // Gate-D CUT-CANDIDATE — headline only once conviction confirms (ALERT_PERSIST_MS of
-      // underwater time, not a pass count). Until then it is armed: fall through so no headline fires
-      // (the armed note is emitted in the table loop).
-      if (gate && gate.escalate && gate.reason === 'cut-candidate' && !(it.own && it.own.ask)) {
-        const um = Math.max(0, Math.round(((it._deltas && it._deltas.underwaterMs) || 0) / 60000));
-        return { level: mv.verdict, cause, msg: `${mv.verdict} ${name} @ ${fmtP(mv.listAt)} — underwater through a liquid window, sustained ~${um}m${cutGapClause(it)}; free the capital.` };
-      }
-      // armed Gate-D — no headline here.
-    } else {
+    // CUT is a verdict on the lot's line, never a headline: holding and cutting measured about the same.
+    if (mv.action === 'CUT') return null;
+    {
       // LIST-TO-CLEAR — V7 arm-then-confirm on TIME: headline only once the 2h breakdown has PERSISTED
       // (gate.reason==='clear'). A single-pass momentum flicker only arms (no headline) — fall through
       // (the armed note is emitted in the table loop).
@@ -498,11 +469,8 @@ function heldAlertCore(it) {
         return { level: 'SHOCK', cause, msg: `SHOCK-WATCH ${name} @ ${fmtP(mv.listAt)} — one-off shock, not a bleed; hold one more cycle.` };
     }
   }
-  // An ARMED Gate-D candidate must NOT fall through to the immediate UNDERWATER alert — that would
-  // defeat arm-then-confirm (an armed CUT-CANDIDATE is by definition underwater).
-  // TG1: a thesis-armed lot is expected-underwater above its declared tripwire — same suppression as
-  // the Gate-D armed case (else it would fall straight to the plain UNDERWATER headline TG1 silences).
-  if (gate && gate.armed && (gate.reason === 'cut-candidate-armed' || gate.reason === 'thesis-armed')) return null;
+  // TG1: a thesis-armed lot is expected-underwater above its declared tripwire: no UNDERWATER headline.
+  if (gate && gate.armed && gate.reason === 'thesis-armed') return null;
   // VN-3 (F2): inside the break-even dead-band the HOLD↔UNDERWATER flip is noise — the display
   // reads PARKED and the ungated UNDERWATER headline is suppressed.
   if (it._display && it._display.parked) return null;
@@ -673,8 +641,8 @@ async function main() {
     } catch (e) { offersInfo = { err: (e && e.message) || String(e) }; }
   }
 
-  const paceBlock = (items, lots, alerts, cadence) => (TARGETS_ONLY ? {}
-    : { pace: watchPaceBlock({ items, lots, alerts, cadence, bids, others: [...asks, ...suspectAsks, ...suspectBids] }) });
+  const paceBlock = (items, lots, alerts, cadence, alertKeys = []) => (TARGETS_ONLY ? {}
+    : { pace: watchPaceBlock({ items, lots, alerts, alertKeys, cadence, bids, others: [...asks, ...suspectAsks, ...suspectBids] }) });
 
   // target items from CLI (buy-side watch)
   const targetSpecs = [];
@@ -935,7 +903,8 @@ async function main() {
 
   // ---- HEADLINE: the whole state in one line; alert details right under it ----
   // HF2: FADE rides BESIDE the held verdict alerts, never instead of them (additive — see fadeAlert).
-  const alerts = [...held.map(heldAlert), ...held.map(fadeAlert), ...bidItems.map(bidAlert)].filter(Boolean);
+  const keyed = (f, it) => { const a = f(it); return a && { ...a, key: `${a.level}|${it.id ?? it.name}` }; };
+  const alerts = [...held.map(it => keyed(heldAlert, it)), ...held.map(it => keyed(fadeAlert, it)), ...bidItems.map(it => keyed(bidAlert, it))].filter(Boolean);
   const bidCount = bidItems.reduce((n, it) => n + it.bids.length, 0);
   const orphanAsks = asks.filter(a => !held.some(h => h.id === a.item));
   const counts = [];
@@ -1044,10 +1013,10 @@ async function main() {
         const exitBit = th.exitPrice != null ? `, exit ${fmtP(th.exitPrice)}` : '';
         const horizonBit = th.horizon ? ` (${th.horizon})` : '';
         const what = (mvHeld && mvHeld.action === 'CUT' && mvHeld.gate === 2) ? 'CUT (2h-break) covered' : 'expected-underwater';
-        conviction = `per thesis${horizonBit}: ${what} — silent above tripwire ${fmtP(th.tripwire)}${exitBit}; headline only on a break below.`;
+        conviction = `per thesis${horizonBit}: ${what} — silent above tripwire ${fmtP(th.tripwire)}${exitBit}; a break below shows on the line.`;
       }
       else if (it.gate && it.gate.armed && it.gate.reason === 'cut-candidate-armed')
-        conviction = `CUT-CANDIDATE armed — underwater ~${heldMin(it._deltas && it._deltas.underwaterMs)}m through a liquid window; headline only once it persists ~${persistMin}m (time-based, not per-pass).`;
+        conviction = `CUT-CANDIDATE armed — underwater ~${heldMin(it._deltas && it._deltas.underwaterMs)}m through a liquid window; the CUT shows on the line, never as a headline.`;
       else if (it.gate && it.gate.armed && it.gate.reason === 'clear-armed')
         conviction = `LIST-TO-CLEAR armed — 2h breakdown ~${heldMin(it._deltas && it._deltas.breakdownMs)}m so far (a flicker at this cadence); headline only if the breakdown HOLDS ~${persistMin}m.`;
     } catch { /* state/levels are observability only — never block a watch pass */ }
@@ -1286,7 +1255,7 @@ async function main() {
   });
   try { arch5m?.close(); } catch { /* best-effort */ }
   console.log(renderReport(report));   // no-op unless --verbose
-  const rel = writeLastReport('watch', report, paceBlock(all, held.length, alerts.length, loopMin));   // AO1: always dump the report object for an agent read
+  const rel = writeLastReport('watch', report, paceBlock(all, held.length, alerts.length, loopMin, alerts.map(a => a.key)));   // AO1: always dump the report object for an agent read
   if (!VERBOSE) realLog(quietLine(headlineText, rel, alerts, [freedLine, blindLine]));
 }
 

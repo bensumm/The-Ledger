@@ -1,6 +1,6 @@
 ---
 name: positions
-version: 2.12
+version: 2.13
 description: Review Ben's held GE positions against the live market and produce a prioritized cut/list/hold action plan. Triggers — "how are my positions", "check the market against what I hold", "am I underwater", "should I cut/hold anything", "review my holds", "positions".
 ---
 
@@ -23,7 +23,7 @@ Run each command alone: no pipe, no redirect, no `;`, and never `node -e` over
   note block per lot, the `Conviction` block, any `Reverse-flip
   pending` block, and LAST the plan lines (one per lot, action-ordered).
 - **Call 2 whenever call 1 shows a held lot or the `sync ·` line an open offer.** _(judgment:
-  procedure)_ It adds what call 1 cannot print: the alerts (`FADE`, the `[flicker]` tag, `cause:`,
+  procedure)_ It adds what call 1 cannot print: the alerts (`FADE`, `cause:`,
   `CANCEL-BID`), `listed n/m` or `NOT LISTED` per lot, `support`,
   `recovery-read`, a row per resting offer, and the capital `SUMMARY`.
 - **Details on demand, one command each.** A row of the last saved report: `read-rows.mjs` with
@@ -73,8 +73,8 @@ one line, `overriding: <script's> → <yours> — <rule>`, then how the plan pla
 - **Override discipline.** _(judgment: the override rule)_ This binds undeclared lots. A declared
   lot above its tripwire follows its plan line; a covered CUT shows only in its `machinery:` parens.
   An alert's `cause:` is its one firing gate and outranks the `⇅ floor/ceiling` read; the
-  support note is context. Override a CUT or CUT-CANDIDATE only on `[flicker]`; on a lot ≥10m the
-  big-ticket override is a declared thesis with an abort level. Name a concrete level in the
+  support note is context. CUT is a line verdict, not an alert (hold and cut measured even); on a lot
+  ≥10m the override is a declared thesis with an abort level. Name a concrete level in the
   override line; it breaks on a print ~0.5% through it or one that persists, not a graze.
   While overriding, watch the clear price: if it decays, step the ask down, not all-or-nothing.
 - **Fresh entry.** `WATCH — fresh entry` prints while a lot is under `FRESH_HOURS` old
@@ -174,7 +174,7 @@ one line, `overriding: <script's> → <yours> — <rule>`, then how the plan pla
   `js/windowread.mjs`) names the typical level and leaves the flagged one unchanged. Relaying the
   price without the clause turns a flagged extreme into a plain list-at.
 - **Two peak windows are both real.** _(judgment: Ben-ruled)_ The clause does not print on this
-  surface. When exit timing matters, `quote-items.mjs "<item>"` prints `↳ BID … · ASK …`; if it
+  surface. When exit timing matters, `quote-items.mjs "<item>" --verbose` prints `↳ BID … · ASK …`; if it
   appends `also ASK …`, name both windows. Listing into the first and relisting for the second, or
   splitting the lot, is Ben's call.
 - **Rungs are levels, not fill rates.** _(judgment: honesty)_ Touched or reached is not filled. The
@@ -250,7 +250,7 @@ capital pause.
 
 ## Reverse-flip pending (RF4)
 
-`quote-items.mjs --positions` appends a `Reverse-flip pending` block when
+`quote-items.mjs --positions --verbose` appends a `Reverse-flip pending` block when
 `reverse-flip-state.json` holds an open cycle. A sold-first cycle owns no lot, so this block is its
 only home here. Relay the facts and stop: no verdict, no rebuy nudge, no timing prompt. Ben
 surfaces the rebuy himself. Relay a sync `⚖ short SETTLED` line once.

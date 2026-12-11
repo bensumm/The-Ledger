@@ -18,7 +18,7 @@
  *   - price window (MIN_PRICE ≤ mid ≤ MAX_PRICE).
  *   - liquidity: unit floor (limitVol ≥ FLOOR) OR gp-flow (limitVol×mid ≥ GP_FLOOR); the gp-flow-only
  *     admission sets `thin`.
- *   - the per-mode step-3 edge (band/scalp = traded band, %-ROI ≥ MIN_ROI OR thin&abs-gp; churn swaps in
+ *   - the per-mode step-3 edge (band = traded band, %-ROI ≥ MIN_ROI OR thin&abs-gp; churn swaps in
  *     a volume+limit gate).
  *   - the attention floor (expGpDay ≥ MIN_GPD; 250k since 2026-08-08, was 500k), from which THIN gp-flow qualifiers AND a HELD
  *     item (heldIds param, 2026-07-16) are both EXEMPT — the held exemption was prose-only before this
@@ -390,12 +390,6 @@ ok('rankAndSlice value: valueReserve ranks the remainder by amplitude, NOT value
   assert.equal(out[0].id, 3, 'the reserve slot goes to the biggest cycle amplitude, not the bigger valueScore');
 });
 
-ok('surviveMode: the scalp notFalling confirm holds whatever opts carry', () => {
-  const sv = surviveMode('scalp', { falling: false }, null, { held: true });
-  assert.equal(sv.keep, false, 'scalp REQUIRES falling');
-  assert.equal(sv.discardReason, 'notFalling');
-  assert.equal(surviveMode('scalp', { falling: true }, null, {}).keep, true);
-});
 
 /* === PLAN-FETCH-POOL-SCALING chunks 2-3: the capital-scaling curve (scaleSlots) ================== */
 console.log('\ngatecandidates.mjs scaleSlots() capital-scaling:');

@@ -71,11 +71,10 @@ structurally prevented.
 | E16 | Every gating guard is NAMED in each doc that enumerates the `checks` job | `pipeline/ci/lint-guard-lists.mjs` | a guard in `checks.yml` absent from a governed doc |
 | E17 | Docs and `plans/` only shrink; provisional features expire | `pipeline/ci/lint-budget.mjs` | a doc over its ceiling, an unregistered or expired provisional feature |
 | E18 | Command tags valid, ask table current | `pipeline/ci/build-registry.mjs` | an untagged command, a stale table |
+| E19 | A verify warning on over a quarter of passing picks is scored or deleted | `pipeline/ci/check-warn-cap.mjs` (local log only) | a warning over the cap with no `warnRules` provisional entry |
 
 E9 is *proposed*: its rule is real but the guard isn't built yet. Until then it's ⚖️ judgment.
-E10–E16 were absent for the whole life of this table, so seven CI-ENFORCED rules read here as ⚖️
-judgment — backwards for exactly the rules most likely to be quietly loosened. This table is now
-governed by `lint-guard-lists.mjs`, so a guard added to `checks.yml` and not added here fails CI.
+`lint-guard-lists.mjs` governs this table: a guard added to `checks.yml` and not here fails CI.
 
 ---
 

@@ -17,7 +17,7 @@ import { FLIP_NICHES, belowAdmitNet } from '../../js/flip-niches.mjs';
 
 test('a negative displayed net is dropped on every lane that REACHES the gate', () => {
   // MUTANT: `return false` — red.
-  for (const key of ['band', 'churn', 'scalp']) {
+  for (const key of ['band', 'churn']) {
     assert.equal(belowAdmitNet(FLIP_NICHES[key], -6), true, `${key} must drop a -6/u shown net`);
   }
 });

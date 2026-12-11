@@ -1,6 +1,6 @@
 ---
 name: cleanup
-version: 1.9
+version: 1.10
 description: A repeatable post-wave hygiene + architectural-integrity pass — run the CI guards, then a SESSION/WAVE-scoped judgment sweep for drift, duplication, dead code, doc-honesty, and worktree/branch staleness, and produce a proposed-fix list. Triggers — "clean up after this session/wave", "check the architecture", "did we leave a mess", "run a cleanup", "post-wave cleanup", "cleanup".
 ---
 
@@ -41,10 +41,10 @@ node pipeline/ci/lint-plan-refs.mjs
 node pipeline/ci/lint-budget.mjs
 node pipeline/ci/build-registry.mjs
 node pipeline/ci/lint-guard-lists.mjs
+node pipeline/ci/check-warn-cap.mjs
 ```
   ⚠ This list must stay BYTE-FOR-BYTE the gating set in `checks.yml`'s `checks` job — and
-  `lint-guard-lists.mjs` (last line above) now FAILS CI if it drifts, so this is enforced rather than
-  merely asked for. It drifted twice before that guard existed: `check-verdict-guards`, `lint-comments`
+  `lint-guard-lists.mjs` FAILS CI if it drifts. It drifted twice before that guard existed: `check-verdict-guards`, `lint-comments`
   and `lint-plan-refs` were gating in CI while missing here (and the same three were missing from
   `docs/FLOW.md`), so a `/cleanup` could report green and the very next push go red, which is the one
   outcome this step exists to prevent. When you add a guard to `checks.yml`, add it here in the same

@@ -17,14 +17,12 @@ These are different things at different levels — kept as two words on purpose.
 
 - **flip-niche** — a *screen-level* style for finding & flipping items. band and invest are one operation —
   *buy the low of the N-period cycle, sell the high, capture the swing minus tax* — at two cycle periods
-  (2h / multi-week); churn + scalp sit off that axis (a volume-throttled lap and a directional regime bet).
+  (2h / multi-week); churn sits off that axis (a volume-throttled lap).
   The niches:
   - **band** — flip the ~2h intraday price band: bid the band low, ask the band top on a liquid item
     with a stable regime. The default niche. (cycle period ~2h.)
   - **churn** — high-volume commodity flipping (runes, etc.): thin per-unit edge × huge volume ×
     fast turns; ranked by the whole *lap* (a full buy-limit's worth), not per unit. (off the cycle axis.)
-  - **scalp** — a deliberate intraday flip on a *falling* market; flip-only, hard stop, no hold.
-    Provisional, off by default. (off the cycle axis — a regime bet.)
   - **invest** (spec KEY `value`) — buy-and-hold near a multi-week low, sell one big move up the cycle.
     Provisional; runnable via `--mode invest` / `--mode value`. Relabelled **Invest** (it IS a multi-week
     capital-commitment bet); the ledger key stays `value` so the retro history/goldens don't fork. Not in
@@ -34,7 +32,7 @@ These are different things at different levels — kept as two words on purpose.
   path engine (`held-item-strategy.mjs`, "compare strategies"). The options: **hold-recovery** (wait for the
   thesis to play out), **cut** (take the loss, redeploy), **be-escape** (get out at cost),
   **list-to-clear** (step the ask down to the printing price), **value-hold** (ride the multi-week
-  cycle).
+  cycle), **scalp** (band and churn lots' default: sell at the band top, no hold).
 
 ### Prices & the market table
 - **Guide** — the real GE guide price (never the wiki `value`/alch field).

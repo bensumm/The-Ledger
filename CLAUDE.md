@@ -94,7 +94,7 @@ import `js/quotecore.js`, so their numbers match the app's.
 | "which trend projection is right?", "run the trend backtest", "run TP1" | `join-trend-projection.mjs [--json path]` — read the verdict line; flat winning deletes the forward extrapolation (TP2) |
 | "do verify-pick's warnings mean anything?", "score the verify rows", "run the SCP2 test" | `join-verify-outcomes.mjs [--json path]` |
 | "how often do my bids fill by zone?", "the price card" | `join-zone-fills.mjs [--json path]` — pulls fail; read both eras |
-| "how's X?", "quote X", "what's X doing?", "check X and Y" | `quote-items.mjs "<item>" [...]` |
+| "how's X?", "quote X", "what's X doing?", "check X and Y" | `quote-items.mjs "<item>" [...] --verbose` |
 | "show my open lots", "last closed flips", "what did I do with X?", "lots of X" | `read-book.mjs --lots [N] [--item "<item or id>"]` — offline after the local sync: lots only, no live fetch; times are local |
 | "can I buy more X?", "how much limit left?", "when does it reset?" | `read-buy-limits.mjs ["<item>" ...]` |
 | "price the conversion for X", "rebid the pieces", "how's my set trade?" | `read-conversion.mjs "<recipe or item>"` |
@@ -199,7 +199,7 @@ Assume Ben has not read any plan, brief or session report, and does not hold the
 `.github/workflows/checks.yml` runs a fast offline `checks` job (JS syntax, `run-tests.mjs`,
 `check-imports.mjs`, `check-dead-exports.mjs`, `check-daemon-safety.mjs`, `check-forecast-guards.mjs`,
 `check-verdict-guards.mjs`, `lint-arch.mjs`, `lint-skills.mjs`, `lint-docs.mjs`, `lint-comments.mjs`,
-`lint-budget.mjs`, `build-registry.mjs`, `lint-plan-refs.mjs`, `lint-guard-lists.mjs`, fills/positions parse)
+`lint-budget.mjs`, `build-registry.mjs`, `lint-plan-refs.mjs`, `lint-guard-lists.mjs`, `check-warn-cap.mjs`, fills/positions parse)
 and a `smoke` job (headless app load, `smoke-test.mjs`). Guards are structural, never semantic/LLM. Each
 guard's header owns its design and limits; read it before changing the guard. **Run
 `lint-plan-refs.mjs --refs <NAME>` BEFORE deleting any plan.** Workflow constraints: `/ship` §4.

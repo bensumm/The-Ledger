@@ -66,9 +66,9 @@
     ]
   },
   {
-    "id": "ask-never-reached",
+    "id": "ask-never-reached", "warnRules": ["askNeverReached"],
     "decideBy": "2027-01-31",
-    "passTest": "EPL2b (join-exit-placement.mjs) is run from a worktree at its FROZEN-AT once the archive reaches its POWERED_FROM; its verdict acts (B win → EPL3b; gate validity keeps or deletes the FAIL; still underpowered → gate validity alone); if it has not run, Ben decides the FAIL's fate",
+    "passTest": "Demoted to an exit note 2026-12-11 (Ben; it fails no pick and is silent when a 5m print reached the ask in 24h). EPL2b (join-exit-placement.mjs) is run from a worktree at its FROZEN-AT once the archive reaches its POWERED_FROM; gate validity keeps the note if the refused pairs lose money in both eras, else deletes it; if it has not run, Ben decides",
     "files": [
       "pipeline/commands/verify-pick.mjs"
     ]
@@ -141,9 +141,9 @@
     ]
   },
   {
-    "id": "join-verify-outcomes",
+    "id": "join-verify-outcomes", "warnRules": ["staleLivePrint","bidNotTouched","foldUnderBreakEven"],
     "decideBy": "2027-02-28",
-    "passTest": "SCP2 (join-verify-outcomes.mjs) is run from a worktree at its FROZEN-AT (with --db, --model, --ledger and --archive-dir from the main checkout) once rows have their 72h tail (last scorable row about 2027-02-25); it reads a --ledger copy of suggestions.jsonl cut at e6a55e2 (the sell-early demotion; later rows are post-hoc); its verdict lines drive SCP3 (per rule: warning to gate, gate to warning, or DELETE; a reliability check where the UNRELIABLE cell shows harm; sellEarlyTrigger gates only under the room cut if the room cell separates; each change with a fixture flipping its status; a deleted warning takes its scan SKILL.md line and bumps the skill version) and decide the verify-pick and ask-reach-decay entries; if it has not run, Ben decides",
+    "passTest": "SCP2 (join-verify-outcomes.mjs) is run from a worktree at its FROZEN-AT (with --db, --model, --ledger and --archive-dir from the main checkout) once rows have their 72h tail (last scorable row about 2027-02-25); it reads a --ledger copy of suggestions.jsonl cut at e6a55e2 (the sell-early demotion; later rows are post-hoc); its verdict lines drive SCP3 (per rule: warning to gate, gate to warning, or DELETE; a reliability check where the UNRELIABLE cell shows harm; each change with a fixture flipping its status; a deleted warning takes its scan SKILL.md line and bumps the skill version) and decide the verify-pick and ask-reach-decay entries; if it has not run, Ben decides. Deleted 2026-12-11 on an 8-day null (Ben): sellEarlyTrigger, bidPullingAway, fadingBidAboveTodaysLow, askAbovePeakLevel, staleReach, askRarelyReached, peakWindowMissing, bondFee; their cells read only rows logged before then",
     "files": [
       "pipeline/commands/join-verify-outcomes.mjs"
     ]
@@ -173,7 +173,7 @@
     ]
   },
   {
-    "id": "frontier-cushion",
+    "id": "frontier-cushion", "warnRules": ["bidAboveFrontier"],
     "decideBy": "2027-02-28",
     "passTest": "the no-cushion default (frontier at 1x the size): re-score SZF5's SHARE on offers placed after 2026-12-05 with coverage at 1x and 3x qty (post-hoc, buildRows on qty x m); offers covered at 1x but not at 3x must complete within 2h at least 15 points above uncovered offers, on >= 30 such offers; under that, frontier needs m = 3 (validate-item and the trail); too few offers, Ben decides",
     "files": [
@@ -211,7 +211,7 @@
   {
     "id": "pace-fresh-60",
     "decideBy": "2027-02-28",
-    "passTest": "Pace reads on /latest prints aged 15-60 min (PACE_FRESH_MIN) call the outcome no worse than reads under 15 min, on PX5's rows (PX1's if PX5 is unbuilt); otherwise back to 15. It also moves verify-pick's sellEarlyTrigger warning (untestable -> fired or not on those prints) and the held-lot fade trigger; the fade-entry read and the stale-print tag keep QUICK_FRESH_MIN on purpose. SCP2 rows split at 2026-12-04 (bar not logged per row). BT20's scaled bar (fresh-gap-scaled) supersedes it",
+    "passTest": "Pace reads on /latest prints aged 15-60 min (PACE_FRESH_MIN) call the outcome no worse than reads under 15 min, on PX5's rows (PX1's if PX5 is unbuilt); otherwise back to 15. It also moves the held-lot fade trigger; the fade-entry read and the stale-print tag keep QUICK_FRESH_MIN on purpose. SCP2 rows split at 2026-12-04 (bar not logged per row). BT20's scaled bar (fresh-gap-scaled) supersedes it",
     "files": [
       "js/windowread.mjs"
     ]
@@ -325,7 +325,7 @@
     ]
   },
   {
-    "id": "ask-reach-fading",
+    "id": "ask-reach-fading", "warnRules": ["askReachFading"],
     "decideBy": "2027-01-31",
     "passTest": "Re-run the 5m-grain E1 test (coffer-reports 2026-12-11) on days after 12-11: among asks reached on all days but one, a units fade must still cut 72h reach by at least 10pp with a CI excluding zero, in each class it runs for (the study tested the 13-of-14 ceiling level; the rule fires on any ask reached on all days but one); otherwise delete askReachFading, levelDepth and the context-line clause",
     "files": [
@@ -335,7 +335,7 @@
     ]
   },
   {
-    "id": "spike-giveback",
+    "id": "spike-giveback", "warnRules": ["spikeGivingBack"],
     "decideBy": "2027-01-31",
     "passTest": "Re-run the 5m-grain section-10 test (coffer-reports 2026-12-11) on picks after 12-11: flagged churn picks must still show a 72h drawdown at least 1pp deeper and a hold at least 6h longer, each CI excluding zero; otherwise delete spikeGiveback and the spikeGivingBack warning",
     "files": [

@@ -18,8 +18,8 @@
  *      thin gp-flow qualifiers get a bounded reserve, then TOP-N slice, and `watchReserved` (shared with
  *      admission.mjs's default path) prepends a BOUNDED slice of watchlist.json items the slice cut.
  *   3. surviveMode(mode, row, phase, opts) — the POST-FETCH doctrine renderMode applies to each
- *      fetched row: the scalp falling-confirm and the overnight-posture filters. Returns
- *      {keep, discardReason}; discardReason maps 1:1 to renderMode's `disc` counters (notFalling / posture).
+ *      fetched row: the overnight-posture filter. Returns
+ *      {keep, discardReason}; discardReason maps 1:1 to renderMode's `disc` counter (posture).
  *   4. expUnits — the shared throughput predicate the above and the watchlist path reuse.
  *
  * FALLING DOCTRINE: PER-SPEC, never a global exclusion. surviveMode reads
@@ -44,8 +44,8 @@ import { valueRanges, valueScore, valueGate, valueTier, VALUE_MIN_PRICE } from '
 import { reverseFlipGate } from '../../../js/reverseflip.mjs';
 // P4c: the per-mode step-3 EDGE + the pool/rank rules are now DECLARATIVE strategy specs in
 // js/flip-niches.mjs. gateCandidates/rankAndSlice look up FLIP_NICHES[mode] and call spec.edge / read
-// spec.rank / spec.confirm instead of branching on the niche name — byte-identical behavior
-// (the P1 replay goldens pin it), but a new niche (P5 scalp/value) registers a spec instead of editing
+// spec.rank instead of branching on the niche name — byte-identical behavior
+// (the P1 replay goldens pin it), but a new niche (P5 value) registers a spec instead of editing
 // this file. `tax` moved with the edge functions into flip-niches.mjs.
 import { FLIP_NICHES } from '../../../js/flip-niches.mjs';
 import { isBond } from '../../../js/money-math.js';
@@ -522,18 +522,13 @@ export function watchReserved(cand, admitted, limit = WATCH_RESERVE_DEFAULT) {
 }
 
 // --- post-fetch doctrine: does this fetched+quoted row SURVIVE its niche/posture? ------------------
-// Returns {keep, discardReason}; keep=false ⇒ discardReason ∈ {'notFalling','posture'}, renderMode's `disc` keys.
+// Returns {keep, discardReason}; keep=false ⇒ discardReason 'posture', renderMode's `disc` key.
 // opts: { posture, thin, series5m } — series5m is THIS item's raw 5m series (the overnight staleness read).
 // The falling label never drops a row here (PLAN-REGIME-LABELS RL1); value's knife guard is valueGate's.
 export function surviveMode(mode, row, phase, opts = {}) {
   const { posture = 'active', thin = false, series5m = null } = opts;
-  const spec = FLIP_NICHES[mode];
   const drop = discardReason => ({ keep: false, discardReason });
-  // SPEC-DRIVEN confirm: `confirm: 'falling'` (scalp) REQUIRES a falling regime — a non-falling scalp is a band flip.
-  const fallersOnly = !!spec && spec.confirm === 'falling';
-  if (fallersOnly && !row.falling) return drop('notFalling');
   if (posture === 'overnight') {
-    if (fallersOnly) return drop('posture');                                  // a fallers-only niche rests no overnight bid
     if (thin) return drop('posture');                                         // no thin fast-lane
     if (!(row.regimeLabel === 'flat' || row.rising || row.falling)) return drop('posture');   // needs a readable regime
     if (!row.reliable) return drop('posture');                                // needs a trustworthy band

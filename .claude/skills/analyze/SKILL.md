@@ -63,7 +63,7 @@ Before interpreting, know what WE did this session so the retro is grounded, not
 
 - **Each proposal is: what + why + honesty label + which chunk OWNS the change** — `judgment:` state
   the tweak, the evidence (with n), the confidence given the sample, and route it — calibration of any
-  constant (`rating.mjs` cutoffs, `SCALP_MIN_ROI`, the retrojoin horizons) is **F1's** job, gated on
+  constant (`rating.mjs` cutoffs, the retrojoin horizons) is **F1's** job, gated on
   O1's sample thresholds, never a same-session edit off a thin signal.
 - **A forward-DATA gap is often the highest-value proposal** — `judgment:` when the engine reports "can't
   answer Y because field Z was never logged" (e.g. grade letter, book depth), the fix is a lean field on

@@ -141,7 +141,7 @@ export const DENYLIST = [
   },
   {
     id: 'falling-excluded-unqualified',
-    // The global-exclusion framing: band/churn show fallers labelled, scalp requires them, value knife-guards.
+    // The global-exclusion framing: band/churn show fallers labelled, value knife-guards.
     pattern: /Falling items are excluded/i,
     files: ['CLAUDE.md', 'README.md', 'index.html',
             '.claude/skills/scan/SKILL.md', '.claude/skills/positions/SKILL.md',
@@ -156,13 +156,19 @@ export const DENYLIST = [
     id: 'mode-spread-cmd',
     pattern: /--mode\s+spread\b/,
     files: ['CLAUDE.md', 'README.md', 'index.html'],
-    reason: '`--mode spread` is a DELETED command (Steps 3+4) — the live modes are band|churn|scalp|value|all',
+    reason: '`--mode spread` is a DELETED command (Steps 3+4) — the live modes are band|churn|value|reverse|all',
+  },
+  {
+    id: 'mode-scalp-cmd',
+    pattern: /--mode\s+scalp\b/,
+    files: ['CLAUDE.md', 'README.md', 'index.html', '.claude/skills/scan/SKILL.md', 'docs/MARKET-ANALYSIS.md'],
+    reason: '`--mode scalp` was retired 2026-12-11 — the live modes are band|churn|value|reverse|all',
   },
   {
     id: 'mode-rising-cmd',
     pattern: /--mode\s+rising\b/,
     files: ['CLAUDE.md', 'README.md', 'index.html'],
-    reason: '`--mode rising` is a DELETED command (Steps 3+4) — the live modes are band|churn|scalp|value|all',
+    reason: '`--mode rising` is a DELETED command (Steps 3+4) — the live modes are band|churn|value|reverse|all',
   },
   {
     id: 'pressure-exit-flag-live',

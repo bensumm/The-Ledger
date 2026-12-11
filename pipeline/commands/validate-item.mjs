@@ -8,8 +8,7 @@ import { parseArgs, parseGp, median, mdTable } from '../lib/render/cli.mjs';
 import { limitWindow } from '../lib/capital/limits.mjs';
 import { open as openArchive } from '../lib/market/archive.mjs';
 import { archiveSeries, history1h } from '../lib/market/archive-series.mjs';
-import { fieldsFrom, judge, RULES, WARN_RULES, SHOWN, runTrio, readLog, readPrintBook, askAbovePeakLevel, askNeverReached, askReachFading, noMarginAfterTax, warnSide, BASE_LOOKBACK_DAYS } from './verify-pick.mjs';
-import { reachMarginTrigger } from '../../js/windowread.mjs';
+import { fieldsFrom, judge, RULES, SHOWN, runTrio, readLog, readPrintBook, askNeverReached, askReachFading, noMarginAfterTax, isGate, sideOf, BASE_LOOKBACK_DAYS } from './verify-pick.mjs';
 import { dayShareText } from '../lib/render/digest-extras.mjs';
 import { breakEven, isBigTicketUnit, grossFromNet } from '../../js/quotecore.js';
 import { netMargin, isBond } from '../../js/money-math.js';
@@ -35,20 +34,14 @@ export function rungLevels(blocks) {
 }
 
 
-// A warned PASS whose ask sits above the peak window's level shows the status re-verified at that level.
-export function honestStatus(main, atPeak) {
-  const warned = main.j.status === 'PASS' && askAbovePeakLevel(main.f).fail;
-  return warned && atPeak ? { status: atPeak.j.status, reverified: true, peakAsk: atPeak.f.ask } : { status: main.j.status, reverified: false };
-}
-
 const tagOf = s => SHOWN[s] ?? s;
 const ruleWords = r => r.name.replace(/([A-Z])/g, ' $1').toLowerCase();
 const said = (r, text) => text.toLowerCase().startsWith(ruleWords(r)) ? text : `${ruleWords(r)}: ${text}`;
 export function verdictWords(v) {
-  const gating = RULES.filter(r => !WARN_RULES.has(r)).map(r => [r, r(v.f)]);
+  const gating = RULES.filter(isGate).map(r => [r, r(v.f)]);
   const lines = gating.filter(([, x]) => x.fail).map(([r, x]) => said(r, x.fail));
   const unk = gating.filter(([, x]) => !x.fail && x.unknown).map(([r, x]) => said(r, x.unknown));
-  const warns = RULES.filter(r => WARN_RULES.has(r)).map(r => [r, r(v.f)]).filter(([, x]) => x.fail).map(([r, x]) => `${warnSide(r, x.fail)}: ${said(r, x.fail)}`);
+  const warns = RULES.filter(r => !isGate(r)).map(r => [r, r(v.f)]).filter(([, x]) => x.fail).map(([r, x]) => `${sideOf(r)}: ${said(r, x.fail)}`);
   return { lines, unk, warns };
 }
 
@@ -122,7 +115,6 @@ async function main() {
   const main = await verify(ask, trioEarly);
   const peakLevel = main.trio?.windowScored?.peak?.level ?? null;
   const atPeak = fin(peakLevel) && peakLevel !== ask ? await verify(peakLevel) : null;
-  const honest = honestStatus(main, atPeak);
 
   const out = [`## ${r.name} — validate ${fmt(bid)} → ${fmt(ask)} · size ${fmt(S)} · BE ${fmt(breakEven(bid))} · limit ${fmt(limitN)}${fin(limit?.remaining) ? ` (${fmt(limit.remaining)} left)` : ''}`,
     `live ${fmt(latest?.low)} / ${fmt(latest?.high)} · ${BLOCKS} rolling 24h blocks ending ${now.toTimeString().slice(0, 5)} local (5m archive + live 5m)`, ...notes.map(n => `chose: ${n}`)];
@@ -142,8 +134,8 @@ async function main() {
 
   const pace = rm => { const p = rm?.pace; return !p ? '—' : p.stale ? `stale ${Math.ceil(p.ageMin ?? 0)}m` : `${p.onPace ? 'on' : 'OFF'} (${fmt(p.liveNow)} vs ${fmt(p.medianAtHour)})`; };
   const dayRules = f => {
-    const fails = [noMarginAfterTax(f).fail, askNeverReached(f).fail].filter(Boolean);
-    const warn = (reachMarginTrigger(f.day?.ask?.rm) ? ' (warn: sell-early, all-day)' : '') + (askReachFading(f).fail ? ' (warn: reach fading)' : '');
+    const fails = [noMarginAfterTax(f).fail].filter(Boolean);
+    const warn = (askNeverReached(f).fail ? ' (warn: never reached)' : '') + (askReachFading(f).fail ? ' (warn: reach fading)' : '');
     return 'day rules: ' + (fails.length ? fails.join('; ') : 'ok') + warn;
   };
   const askRows = dedupe([['your ask', ask], ['peak-window level', peakLevel], ['every block', lv.ask.everyDay], ['~75% blocks', lv.ask.q75], ['~50% blocks', lv.ask.q50], [`recent ${RECENT} ~50%`, lv.ask.recent50]]);
@@ -151,7 +143,7 @@ async function main() {
   out.push(mdTable(['Rung', 'Ask', `Reached /${BLOCKS}`, `Recent /${RECENT}`, 'Units ≥ ask per 24h', 'Net/u', 'Pace*', 'Cushion*', 'Verify*'],
     askRows.map(([k, A]) => {
       const x = block('ask', A), v = A === ask ? main : atPeak && A === peakLevel ? atPeak : null, f = v?.f ?? fieldsAt(A);
-      const status = v ? `full: ${tagOf(v.j.status)}${v.j.warns.length ? ' (warn)' : ''}${v === main && honest.reverified ? ` → at peak ${fmt(honest.peakAsk)}: ${tagOf(honest.status)}` : ''}` : dayRules(f);
+      const status = v ? `full: ${tagOf(v.j.status)}${v.j.warns.length ? ' (warn)' : ''}` : dayRules(f);
       return [k, fmt(A), x.hit, x.recent, x.units, signed(netMargin(bid, A)), pace(f.day?.ask?.rm), `${f.day?.ask?.rm?.trend ?? '—'} ${signed(f.day?.ask?.rm?.cushionNow)}`, status];
     })));
   out.push(`full verify (read-window-range trio): your pair${atPeak ? ` and the peak-level pair ${fmt(bid)}→${fmt(peakLevel)}` : ''}; other rows: day-level reads only. * = verify-pick's local-day reads (14 calendar days), not the rolling blocks.`);
@@ -179,10 +171,6 @@ async function main() {
   for (const l of w.lines) out.push(`- fails: ${l}`);
   for (const l of w.unk) out.push(`- unknown: ${l}`);
   for (const l of w.warns) out.push(`- warns: ${l}`);
-  if (honest.reverified) {
-    const pw = verdictWords(atPeak);
-    out.push(`- re-verified at the peak level ${fmt(peakLevel)} (${signed(netMargin(bid, peakLevel))}/u): ${tagOf(atPeak.j.status)}${pw.lines.length ? ' — ' + pw.lines.join('; ') : ''}`);
-  }
 
   const pad = n => String(n).padStart(2, '0');
 

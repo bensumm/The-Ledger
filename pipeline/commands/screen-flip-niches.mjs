@@ -5,7 +5,7 @@
 /**
  * screen-flip-niches.mjs — opportunity screen. ONE command → a finished, RATED table per niche.
  *
- *   node pipeline/commands/screen-flip-niches.mjs [--mode band|churn|scalp|value|reverse|all]
+ *   node pipeline/commands/screen-flip-niches.mjs [--mode band|churn|value|reverse|all]
  *     [--floor 3500] [--min-roi 1.5] [--min-price 0] [--max-price <capital-derived>] [--top 90]
  *     [--band-hours 2] [--min-traded 6] [--stats] [--publish] [--verbose] [--full] [--archive-regime]
  *     [--thin-reserve 12] [--gear-reserve 4] [--mid-tier-reserve 2] [--mid-tier-offset 0]
@@ -13,7 +13,7 @@
  * OUTPUT (AO1). DEFAULT is quiet: ONE summary line + the last-report path; the per-niche report objects are ALWAYS
  * written to pipeline/.cache/last-report/screen.json (gitignored, per run) — read THAT, never the summary line.
  * --verbose prints the markdown table as FD1's WINNERS view; --full restores every row + all prose (see DIET). --publish ALSO writes repo-root screen.json { app, generatedAt, mode,
- * params, headers, niches:{modes with spec gate==='band' — band+churn, +scalp when run; a PREDICATE, not a fixed pair} } for the app's Scan tab, rows { id (Item→Trends deep link), cells }
+ * params, headers, niches:{modes with spec gate==='band' — band+churn; a PREDICATE, not a fixed pair} } for the app's Scan tab, rows { id (Item→Trends deep link), cells }
  * byte-identical to the printed table (sync-fills.mjs commits it beside fills/positions). ONE table PER niche,
  * sorted by a letter GRADE = per-thesis RANK × a risk-quality multiplier (regime, momentum, liquidity, capital,
  * band confidence) — PLACEHOLDER cutoffs/weights, see rating.mjs, plus a per-table grade-distribution footer.
@@ -21,7 +21,7 @@
  * GATES. ONE shared stack for every mode; --mode only swaps the step-3 EDGE DEFINITION + ranking. Shared:
  * two-sided liquidity (highPriceVolume>0 && lowPriceVolume>0, limiting side ≥ --floor — the ghost-spread
  * lesson), --min-price/--max-price on mid, top-N per-item regime confirm via computeQuote, and the per-spec
- * falling doctrine (band/churn SHOW fallers labelled, scalp ACCEPTS + REQUIRES, value KNIFE-GUARDS — the
+ * falling doctrine (band/churn SHOW fallers labelled, value KNIFE-GUARDS — the
  * registry's `spec.falling` in js/flip-niches.mjs, NOT a global rule).
  *
  * FETCH POOL. The per-item timeseries fetch is the expensive step, so pool ORDER matters: loadDaily()'s bulk mid
@@ -36,7 +36,6 @@
  *                    bandLo→bandHi (loadBands, --band-hours default 2); gate bandRoi ≥ --min-roi AND a TRADED
  *                    band — Bar D: ≥ --min-traded windows with ANY trade AND both sides printed ≥1× across it.
  *   churn          — buy-limit-cycle commodities (volDay ≥ 2000 && limit > 0), tiny ROI accepted (no --min-roi).
- *   scalp          — provisional, explicit --mode only: a deliberate flip on a FALLING wide band.
  *   value          — term-structure buy-hold, own table; provisional n≈0, console-only, --mode value|invest.
  *   reverse        — RF2 (PLAN-REVERSE-FLIP), explicit --mode only: HARVEST an OWNED keep — sell into the
  *                    diurnal/multi-day PEAK, rebuy at the DIP (capital-free). Its OWNERSHIP-gated pool makes it a
@@ -99,7 +98,7 @@ import { dislocationRead, formatDislocation } from '../lib/signal/dislocation.mj
 // P4c: the niches are DECLARATIVE strategy specs. screen-flip-niches.mjs derives its mode-name lists from
 // the registry (the names live in ONE place — flip-niches.mjs) and reads each spec's inferred default
 // entry path for the suggestions ledger + the per-row path annotation.
-import { FLIP_NICHES, MODE_KEYS, ALL_MODE_KEYS, belowAdmitNet, nicheRow } from '../../js/flip-niches.mjs';   // PLAN-OSCILLATION-CYCLE Chunk 6 — driftInformNote = the per-thesis drift-adjusted-exit INFORM note (registry-driven, NO if(mode===) branch; off the shared driftExitFrom, NO fetch)
+import { FLIP_NICHES, MODE_KEYS, ALL_MODE_KEYS, belowAdmitNet } from '../../js/flip-niches.mjs';   // PLAN-OSCILLATION-CYCLE Chunk 6 — driftInformNote = the per-thesis drift-adjusted-exit INFORM note (registry-driven, NO if(mode===) branch; off the shared driftExitFrom, NO fetch)
 import { enumeratePaths, weighPaths } from '../../js/held-item-strategy.mjs';   // P4c: weighed entry-path menu per surfaced row (display-only)
 import { rateItem, GRADE_CUTOFFS, CONF_THIN_N_FLOOR } from '../lib/signal/rating.mjs';   // G1: the four grade caps live INSIDE rateItem (applyGradeCaps) — the render site passes cap values/flags and never calls capGrade itself. CONF_THIN_N_FLOOR (G6) = the (thin) confidence-marker tooltip.
 import { logSuggestions, suggestionEntry, liqClass, asymShadow, timedLapShadow, excludedShadow } from '../lib/render/suggestlog.mjs';   // shared asym reshaper; PLAN-DIURNAL-TIMING DT4: timedLap shadow reshaper
@@ -132,8 +131,8 @@ const A = parseArgs(process.argv.slice(2));
 // pre-PC1 inline ternaries). Every flag routed through resolve('<cat>', { flag, config, fallback })
 // so a future config file can set the same default without editing each script.
 const CONFIG = loadPipelineConfig();
-const MODES = MODE_KEYS;         // P4c: valid explicit --mode values, from the strategy registry (band/churn/scalp/value — spread+rising deleted, Steps 3+4)
-// --mode all runs the inAll specs — band/churn; value/invest, scalp and reverse are explicit-only.
+const MODES = MODE_KEYS;         // P4c: valid explicit --mode values, from the strategy registry (band/churn/value/reverse)
+// --mode all runs the inAll specs — band/churn; value/invest and reverse are explicit-only.
 // PC3 pickup: the niche SET for `--mode all` is config-overridable via pipeline-config.json "modes":[…]
 // — an ARRAY, distinct from the scalar `mode` selection above. Resolved through the SAME precedence
 // resolver (no CLI flag — `--mode all` is the trigger — so config-or-default only); unknown entries are
@@ -426,7 +425,7 @@ const ASYM_NIGHTS = 14;
 // AF6 promotes the source.
 const SCREEN_PARAMS = { floor: FLOOR, gpFloor: GP_FLOOR, minRoi: MIN_ROI, minNetGp: MIN_NET_GP, minGpd: MIN_GPD, minPrice: MIN_PRICE, maxPrice: MAX_PRICE, top: TOP, bandHours: BAND_HOURS, minActive: MIN_TRADED, posture: POSTURE, volSource: VOL_SOURCE, ...(ARCHIVE_REGIME ? { archiveRegime: true } : {}) };
 
-const RUN_MODES = MODE === 'all' ? ALL_MODES : [MODE];   // `all` = band/churn; value/invest, scalp, reverse explicit-only
+const RUN_MODES = MODE === 'all' ? ALL_MODES : [MODE];   // `all` = band/churn; value/invest, reverse explicit-only
 const NEED_BANDS = true;   // every remaining niche prices its edge off the 2h band (spread, the one 24h-avg niche, is deleted)
 const IS_VALUE = RUN_MODES.includes('value');                    // P5 — the value niche needs the 28d term structure
 const N_WIN = Math.max(1, Math.ceil(BAND_HOURS * 3600 / 300));   // 5m windows in the band (confidence denom)
@@ -510,7 +509,6 @@ const DIURNAL_NIGHTS = 7;                                        // recent local
 const PLAYBOOK = {
   band:   'Playbook: ladder BUYS at the band low, SELL at the band top; never list below break-even (tax-capped; shared breakEven).',
   churn:  'Playbook: high-frequency buy-limit-cycle commodities. Thin per-unit, volume does the work — buy every limit, flip fast.',
-  scalp:  'Playbook (PROVISIONAL, n≈0): a DELIBERATE intraday flip on a falling market — buy a wide FRESH band edge, sell at today\'s high, HARD intraday stop. Flip-only/no-hold: an unsold lap is a CUT, not a hold. Falling is the thesis, not a veto.',
 };
 // P6b: the last column is the per-thesis RANK (net × P(fill) ÷ TTF), NOT the demoted `Score gp/d`.
 // The app renders screen.json headers generically (only 'Grade' is special-cased in js/ui.js), and
@@ -652,7 +650,7 @@ export function capEfficiency(spec, er, { lapsCap = null } = {}) {
 }
 // weakDeploy(spec, row, er): a BIG-TICKET single-turn (non-churn) pick whose per-TURN margin barely clears the
 // risk of parking that much capital in ONE item — flags at roiPct < WEAK_DEPLOY_ROI_PCT. Fires for ALL
-// non-churn families ALIKE (band/scalp/value) — churn is the ONLY exempt lane (its recycling is
+// non-churn families ALIKE (band/value) — churn is the ONLY exempt lane (its recycling is
 // rewarded in capEff's RANKING via holdDays, not by exempting the per-turn FLAG). Keyed on roiPct (per-turn),
 // deliberately NOT capEff (per-day). INFORM-only: a lean suggestions field + a digest token, never a gate.
 export function weakDeploy(spec, row, er) {
@@ -789,7 +787,7 @@ function collectDigestRow({ id, name, shown = null, expGpDay = null, spec, row, 
   const capEff = capEfficiency(spec, er, { lapsCap });
   DIGEST_ROWS.push({
     id,                                    // HT3 (PLAN-HOURLY-3DAY-TREND) — the top-X hourly-drift enrichment keys off this
-    nicheKey: spec ? spec.key : null,      // HT3 — which strategy this pick belongs to (band/churn/scalp/value); drives the strategy-aware relabel
+    nicheKey: spec ? spec.key : null,      // HT3 — which strategy this pick belongs to (band/churn/value); drives the strategy-aware relabel
     askLevel: row ? (row.optSell ?? null) : null,   // HT3 — the ask-reachability-decay reference level (zero extra fetch)
     name,
     bid: pair.bid ?? null, ask: pair.ask ?? null, netEach: pair.net ?? null,
@@ -1082,7 +1080,7 @@ export function dropAccounting({ reject = 0, rejReasons = {}, rejected = [], ski
 function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, displaced = [], thinReserve = null }, qcache, map, series5m, series6h, series1h, v24, daily, { partitionIds = null, dailyRanges = {} } = {}) {
   const rows = [];
   const dist = {};
-  const disc = { posture: 0, reject: 0, caution: 0, negNet: 0, subBeNet: 0, notFalling: 0, partition: 0, partitionKept: 0 };  // post-fetch discard reasons (--stats)
+  const disc = { posture: 0, reject: 0, caution: 0, negNet: 0, subBeNet: 0, partition: 0, partitionKept: 0 };  // post-fetch discard reasons (--stats)
   const skippedNames = [];
   const skippedRows = [];   // the same drops, kept for the ledger — see the admitSkip marker at logSuggestions  // rows dropped by spec.admitMinNet — NAMED in the --full footer + `drops` summary (FD7), never a silent drop
   const rejected = [];   // reject names for the dump only (drops.rejected, capped at 100 in dropAccounting)
@@ -1090,12 +1088,12 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
   const cautionNotes = []; // P2: one flagged-caution note per item (the row still shows)
   const informNotes = [];  // inform-mode validator findings (trajectory/reach analysis) — decision support, never a drop
   const headroomNotes = []; // Bar E ask-headroom (PLAN Bar-E-signal): the robust p90 shaved a TRADED in-band top off the quoted ask — sibling inform note, never a gate/drop/grade/screen.json input
-  const windowClearNotes = []; // PLAN-WINDOW-CLEAR B2 (churn/scalp): the ask reaches on days but rarely IN its peak window / size ≫ window pool — sibling inform note, never a gate/drop/grade/screen.json input
+  const windowClearNotes = []; // PLAN-WINDOW-CLEAR B2 (churn): the ask reaches on days but rarely IN its peak window / size ≫ window pool — sibling inform note, never a gate/drop/grade/screen.json input
   const asymNotes = [];     // PART II asym-fill (PLAN-GRADE-REACH): deep-bid → high-reach-ask realizable pair — sibling inform note, never a gate/drop/grade/screen.json input
   const repriceNotes = []; // EF1(a) (PLAN-ESTIMATOR-FIDELITY): the dead-bid ↻ repriced-entry alternative — a labeled sibling line, the headline rank/sort untouched (R-1)
   const exemptNotes = [];  // EF1(b): the placement-bounded churn-exemption R-1 visible swap — pre/post rank+P printed on every row the bound de-exempted
   for (const s of survivors) {
-    const row = nicheRow(FLIP_NICHES[mode], qcache.get(s.id));
+    const row = qcache.get(s.id);
     if (!row) continue;
     // Part A: phase() over the SAME ts6h this row was already quoted from (zero new fetch) —
     // observational trajectory shape, folded into the Regime cell below when informative.
@@ -1106,7 +1104,7 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
     const trans = stateTransition(ph);
     if (trans && trans.watch && !watchClosely.has(s.id))
       watchClosely.set(s.id, { name: map.byId[s.id]?.name || ('#' + s.id), state: trans.state, note: trans.note });
-    // the post-fetch survival doctrine (scalp's falling confirm, overnight posture) is surviveMode() in gatecandidates.mjs.
+    // the post-fetch survival doctrine (overnight posture) is surviveMode() in gatecandidates.mjs.
     const sv = surviveMode(mode, row, ph, { posture: POSTURE, thin: s.thin, series5m: series5m && series5m.get(s.id) });
     if (!sv.keep) {
       disc[sv.discardReason]++; dropWhy(mode, s.id, sv.discardReason);
@@ -1210,7 +1208,7 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
     const askReachExtra = (askEv && askEv.days >= 1) ? { reachedDays: askEv.hit, nDays: askEv.days, recentHit: askEv.recentHit, recentDays: askEv.recentDays } : null;
     // PART II (PLAN-GRADE-REACH §II.1-II.3): the ASYMMETRIC realizable pair — deep flush bid → high-reach
     // ask off the day-level quantiles (js/windowread.mjs asymPair, full-day window, ~14 nights) of the 1h
-    // series ALREADY in hand (zero new fetch). 'asym'-fillShape niches only (band/scalp — churn fills
+    // series ALREADY in hand (zero new fetch). 'asym'-fillShape niches only (band — churn fills
     // every lap, value prices its own term pair). By DEFAULT this is inform+shadow ONLY: an `◆ asym fill`
     // note (same pattern as askHeadroom/diurnal — never a gate/drop/grade/screen.json input) + the lean
     // `asym` field on suggestions.jsonl beside the symmetric rank (forward-scored by
@@ -1293,7 +1291,7 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
     // → ZERO new fetch). A low pXX = "below most daily lows" = a deep/patient entry (the
     // js/windowread.mjs placement doctrine). BAND + CHURN (AC6 routed churn's entry to 'band-low' too, so it
     // now qualifies — placement is a distribution position, not the invalidated reach signal; churn's reach
-    // token is suppressed by foldExempt but the percentile stays). scalp/value never reach it. Attached to
+    // token is suppressed by foldExempt but the percentile stays). value never reaches it. Attached to
     // the est confidence so estPairCells renders `(4/14 · p36)` and estConfLean shadows it for the F1 join.
     // A non-neutral estShown (--est-sell) renders its own cell regardless, so its placement is a
     // harmless shadow. EC3 below: dipReality rides the est → estPairCells' buy-vs-dip line (display-only).
@@ -1308,13 +1306,13 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
       if (est) est.dipRef = dipRef;
       if (estShown && estShown !== est) estShown.dipRef = dipRef;
     }
-    // PLAN-WINDOW-CLEAR B2 (churn/scalp only): does the quoted ask PRINT inside its diurnal peak window
+    // PLAN-WINDOW-CLEAR B2 (churn only): does the quoted ask PRINT inside its diurnal peak window
     // (not just on N/M DAYS), and does that window absorb a buy-limit tranche? Inform-only (the askHeadroom/
     // asym pattern — never a gate/drop/grade/screen.json input); a divergence is the days-reach ≠ lap-clear
     // trap. Zero new fetch (reuses dr + the in-hand 1h series + the all-day askReach). A lean `winClear`
     // rides suggestions.jsonl for the F1 join. Placeholders (n≈0).
     let winClear = null;
-    if ((mode === 'churn' || mode === 'scalp') && dr && dr.peakWindow && row.optSell != null && series1h && series1h.get(s.id)) {
+    if (mode === 'churn' && dr && dr.peakWindow && row.optSell != null && series1h && series1h.get(s.id)) {
       const wc = windowClear(series1h.get(s.id), { ask: row.optSell, units: s.limit ?? null, wStart: dr.peakWindow.startH, wEnd: dr.peakWindow.endH, nights: 14 });
       const dayFrac = askReachExtra && askReachExtra.nDays ? askReachExtra.reachedDays / askReachExtra.nDays : null;
       const div = windowClearDiverges(wc, dayFrac);
@@ -1605,7 +1603,7 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
       // capEff = after-tax ROI%/day of capital tied up; weakDeploy = the big-ticket thin-per-turn flag. INFORM-
       // ONLY (PLACEHOLDER n≈0) — never a gate/screen.json field; here so the retro-join can later calibrate them.
       capEff: (er => er != null ? round2(er) : undefined)(capEfficiency(FLIP_NICHES[mode], r.er)), weakDeploy: weakDeploy(FLIP_NICHES[mode], r.row, r.er) || undefined,
-      // PLAN-WINDOW-CLEAR B2 shadow: the within-window clear read (churn/scalp; null elsewhere)
+      // PLAN-WINDOW-CLEAR B2 shadow: the within-window clear read (churn; null elsewhere)
       winClear: r.winClear,
       // PLAN-DIURNAL-TIMING DT4 shadow: r.timedLap is ALREADY computed for every survivor (DT2, off the
       // same in-hand 1h series) — threaded through as-is, never recomputed, so every row this path logs
@@ -1714,7 +1712,7 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
       const base = [c[0], c[2], ...estPairCells(r.estShown), c[5], c[6], c[7], c[1], consoleRankCell(r)];   // estShown = the active --est-sell model's legs (the neutral est by default)
       return [...base, pathABCell(r, MIN_GPD), ...(anyFloor ? [{ t: r.floorTag || '', c: 'mini' }] : [])];
     });
-    if (useRows.length) estExplainer = `(Est. buy/sell are ESTIMATES — strategy-aware entry (scalp near-live · value trough · band prices the band low + reach/percentile annotation · churn reach-folded to fill-now), reach-folded exit, PLACEHOLDER model n≈3–14. Confidence rides in the cell: the buy carries its RECENT-3 touch-reach and, on band rows, the placement percentile of the band-low bid within the 14-day daily-LOW distribution (e.g. 4/14 · p36 = a deep/patient entry), plus — EC3 — the buy-vs-dip check when the buy sits above a HIGH-REACH dip level ("dip ~L prints r/nd — buy +P above", ⚠ when the premium ≥ the whole net: paying that premium costs more than the flip earns); the sell token shows RECENT-3 · FULL when they diverge (0/3 · 12/14 = stale) — the fold PRICE and its P are on the FULL-WINDOW basis (2026-08-09), the recent count is shown, not applied; '–' = no read. This is a DISCOVERY screen — no held-lot declared-exit anchoring here. Est. sell is the HONEST reach-fold price with its ASK-LEG P beside the net (labeled P(ask)~ — the Rank cell's P~ is the TWO-LEG entry×ask product, and a collapsed leg is named, e.g. "P~0.00 (bid leg)" — EF1(c)); a sub-break-even fold is ANNOTATED ("reach-fold floored to BE X") with its real (possibly-negative) net shown, never substituted with a "+1". --raw restores the model-free Quick/Optimistic columns.)`;
+    if (useRows.length) estExplainer = `(Est. buy/sell are ESTIMATES — strategy-aware entry (value trough · band prices the band low + reach/percentile annotation · churn reach-folded to fill-now), reach-folded exit, PLACEHOLDER model n≈3–14. Confidence rides in the cell: the buy carries its RECENT-3 touch-reach and, on band rows, the placement percentile of the band-low bid within the 14-day daily-LOW distribution (e.g. 4/14 · p36 = a deep/patient entry), plus — EC3 — the buy-vs-dip check when the buy sits above a HIGH-REACH dip level ("dip ~L prints r/nd — buy +P above", ⚠ when the premium ≥ the whole net: paying that premium costs more than the flip earns); the sell token shows RECENT-3 · FULL when they diverge (0/3 · 12/14 = stale) — the fold PRICE and its P are on the FULL-WINDOW basis (2026-08-09), the recent count is shown, not applied; '–' = no read. This is a DISCOVERY screen — no held-lot declared-exit anchoring here. Est. sell is the HONEST reach-fold price with its ASK-LEG P beside the net (labeled P(ask)~ — the Rank cell's P~ is the TWO-LEG entry×ask product, and a collapsed leg is named, e.g. "P~0.00 (bid leg)" — EF1(c)); a sub-break-even fold is ANNOTATED ("reach-fold floored to BE X") with its real (possibly-negative) net shown, never substituted with a "+1". --raw restores the model-free Quick/Optimistic columns.)`;
   }
   const table = useRows.length ? { headers: printHeaders, rows: printCells } : null;   // null → the report renders '_none_'
   const footerLines = [`Grades: ${gradeDist(dist)}`];
@@ -1921,7 +1919,7 @@ function renderMode(mode, { cand, survivors, excluded = [], subFloor = null, dis
   if (displaced.length) extraSections.push({ type: 'lines', blank: false, lines: [`thin reserve ${thinReserve} displaced ${displaced.length} vs ${THIN_RESERVE_BASELINE}: ${displaced.map(c => map.byId[c.id]?.name || '#' + c.id).join(', ')}`] });
   if (STATS) {
     const fetched = survivors.length, kept = rows.length;
-    const reasons = (mode === 'scalp' ? `not-falling ${disc.notFalling}, ` : '') + `validator-reject ${disc.reject}` + (partitionIds ? `, band-lane partition ${disc.partition} (kept ${disc.partitionKept} not shown in band)` : '') + (POSTURE === 'overnight' ? `, posture ${disc.posture}` : '') + `, validator-caution ${disc.caution}, neg-net ${disc.negNet}, below-shown-net ${disc.subBeNet}`;
+    const reasons = `validator-reject ${disc.reject}` + (partitionIds ? `, band-lane partition ${disc.partition} (kept ${disc.partitionKept} not shown in band)` : '') + (POSTURE === 'overnight' ? `, posture ${disc.posture}` : '') + `, validator-caution ${disc.caution}, neg-net ${disc.negNet}, below-shown-net ${disc.subBeNet}`;
     extraSections.push({ type: 'lines', blank: false, lines: [`stats: gated ${cand.length} | fetched ${fetched} | survivors ${kept} | yield ${fetched ? Math.round(kept / fetched * 100) : 0}% | discarded: ${reasons}${tsDepthShortCount() ? ` | series short of v1's 365 points so far: ${tsDepthShortCount()} (no archive depth)` : ''}`] });
   }
   // The trailing blank line that separated niches (the pre-VZ4 `console.log('')`) rides as a final

@@ -100,7 +100,7 @@ change, mapped in README "Map of the repo". Reconstruction detail: `FILLS-PIPELI
   reserve. `amplitude` (median daily low → median daily high, ~4d hold, no bail; in `--mode all` from
   2026-07-19) never made money: DT1 measured 4.8% completion within 24h of entry and −813k EV
   per entered cycle; PLAN-WEEKLY-CYCLE §3 found its p50/p50 pair the worst cell (−1.8%); no closed lot ran the
-  cycle. The question moved to PLAN-ENTRY-PLACEMENT EPL2. Live roster: band/churn/scalp/value/reverse; git history is the spec reference.
+  cycle. The question moved to PLAN-ENTRY-PLACEMENT EPL2. Live roster: band/churn/value/reverse (scalp retired 2026-12-11); git history is the spec reference.
 - **Value-niche rank: %-amplitude → abs-gp → deployable-capital (all same day, Ben 2026-07-09).**
   `valueScore`'s amplitude term is a scale-free PERCENTAGE, so cheap high-volatility teleport tabs
   (cycling 30–100%) swept the hard top-N fetch cut while the genuinely viable mid-amp DEPLOYABLE sub-1m

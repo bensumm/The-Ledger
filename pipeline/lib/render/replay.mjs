@@ -26,7 +26,7 @@
  *
  * NICHE SET (Steps 3+4, Ben 2026-07-09): runReplay's default modes are now band + churn — the `spread`
  * and `rising` specs are DELETED (js/flip-niches.mjs). The falling doctrine is PER-SPEC (P5): band/churn
- * show fallers labelled; the scalp scenario accepts AND requires them (spec.falling=accept + the scalp confirm);
+ * show fallers labelled;
  * value has its own term-structure gate. Each doctrine diff IS recorded by regenerating the golden.
  * No live data (CLAUDE.md rule 4).
  */
@@ -84,7 +84,7 @@ export const ARCHETYPES = [
     // PLAN-VOL24: volumes scaled to the corrected rolling-24h world (rolling is now the default source);
     // limitVol 126k clears both the recalibrated FLOOR (3500 → non-thin band) and CHURN_MIN_VOL (65000 → churn candidate).
     v24: [98_000, 102_000, 140_000, 126_000], limit: 1_500, guide: 100_000,
-    expect: 'kept in band + churn (flat, wide traded band, deeply liquid); dropped notFalling in scalp (not falling)',
+    expect: 'kept in band + churn (flat, wide traded band, deeply liquid)',
   },
   {
     id: 2002, name: 'Genuine dip riser', behavior: 'genuine dip',
@@ -92,7 +92,7 @@ export const ARCHETYPES = [
     recentMid: 107_000, priorMid: 100_000, band: [104_000, 109_000], active5m: 20, tradedWin: 24, sawLow: true, sawHigh: true,
     // PLAN-VOL24: scaled to corrected volume — limitVol 95k clears FLOOR (3500) and CHURN_MIN_VOL (65000).
     v24: [104_000, 109_000, 110_000, 95_000], limit: 800, guide: 106_000,
-    expect: 'kept in band + churn (a confirmed riser clears the band gates); dropped notFalling in scalp',
+    expect: 'kept in band + churn (a confirmed riser clears the band gates)',
   },
   {
     id: 2003, name: 'Thin big ticket', behavior: 'thin big ticket',
@@ -105,15 +105,15 @@ export const ARCHETYPES = [
     // it on tradedWin 8 (8 windows saw a trade) + sawLow/sawHigh (both sides printed across the 2h). Kept, as before.
     recentMid: 15_050_000, priorMid: 15_050_000, band: [14_700_000, 15_400_000], active5m: 0, tradedWin: 8, sawLow: true, sawHigh: true,
     v24: [14_700_000, 15_400_000, 340, 320], limit: 8, guide: 15_000_000,
-    expect: 'kept thin in band via Bar D (tradedWin 8 + two-sided; active5m 0 would have failed the old gate); dropped POSTURE overnight (no thin fast-lane); never in churn (limitVol<CHURN_MIN_VOL); dropped notFalling in scalp',
+    expect: 'kept thin in band via Bar D (tradedWin 8 + two-sided; active5m 0 would have failed the old gate); dropped POSTURE overnight (no thin fast-lane); never in churn (limitVol<CHURN_MIN_VOL)',
   },
   {
     id: 2004, name: 'Decay knife', behavior: 'decay-knife',
-    // liquid with a real band edge and a falling regime: shown in band/churn, required by scalp.
+    // liquid with a real band edge and a falling regime: shown in band/churn.
     recentMid: 40_000, priorMid: 45_000, band: [39_000, 41_000], active5m: 15, tradedWin: 20, sawLow: true, sawHigh: true,
     // PLAN-VOL24: scaled to corrected volume — limitVol 95k clears FLOOR + CHURN_MIN_VOL (so it's gated in both).
     v24: [39_000, 41_000, 110_000, 95_000], limit: 1_000, guide: 41_000,
-    expect: 'gated and KEPT in band/churn (the falling label informs, never drops); KEPT in scalp (falling is the thesis)',
+    expect: 'gated and KEPT in band/churn (the falling label informs, never drops)',
   },
   {
     id: 2005, name: 'Falling wide band', behavior: 'falling wide-band',
@@ -121,7 +121,7 @@ export const ARCHETYPES = [
     recentMid: 200_000, priorMid: 235_000, band: [188_000, 214_000], active5m: 12, tradedWin: 18, sawLow: true, sawHigh: true,
     // PLAN-VOL24: scaled to corrected volume — limitVol 78k clears FLOOR + CHURN_MIN_VOL (gated in both).
     v24: [190_000, 210_000, 90_000, 78_000], limit: 400, guide: 205_000,
-    expect: 'gated with a fat edge and KEPT in band/churn; KEPT in scalp',
+    expect: 'gated with a fat edge and KEPT in band/churn',
   },
 ];
 

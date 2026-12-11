@@ -1,6 +1,6 @@
 ---
 name: scan
-version: 4.24
+version: 4.25
 description: Screen the GE market for flip opportunities and apply Ben's judgment layer over the rated output. Triggers — "find me flips", "any opportunities", "what should I buy", "screen the market", "anything in <flip-niche>", "scan".
 ---
 
@@ -13,7 +13,7 @@ description: Screen the GE market for flip opportunities and apply Ben's judgmen
 2. **Price** each `✅` row at its size line's card pair and size; `quote-items.mjs` (§2 A) only for an away or
    overnight horizon. No `✅`: run `verify-pick.mjs --scan` (§2 B); rows outside the digest can pass.
 3. **Re-verify** any pair you quote other than the card pair, same turn (§2 B). Only a PASS is pitched.
-4. **Book** (§5): `quote-items.mjs --positions` every pass; `watch-positions.mjs` only when a pick passed.
+4. **Book** (§5): `quote-items.mjs --positions --verbose` every pass; `watch-positions.mjs` only when a pick passed.
 5. **Reply** (§4): digest, picks, one rec line, one line per flip-niche.
 6. **Loop**: `run-loop.mjs --status`, then `pipeline/MONITORING.md` §Cadence.
    Picks unplaced: offer the loop in one line, start on "placed". Never under `/overnight`.
@@ -33,7 +33,7 @@ node pipeline/commands/screen-flip-niches.mjs --digest --mode all [--capital <gp
 - Run it bare from the repo root with a long timeout. **No `| head`, no `| tail`, no `cd … &&`**:
   the output is short and the size, lane and coverage lines print last.
 - A general ask runs `--mode all` (band + churn). A named lane runs `--mode
-  band|churn|scalp|value` (`invest` = value). Scalp and value run only when named.
+  band|churn|value` (`invest` = value). Value runs only when named.
 - "Anything in herbs?" has no flag: scan, then `read-rows.mjs screen --item "<word>"`.
 - `--capital` is a session budget Ben states; else the derived deployable pool.
   `--max-price` overrides the derived cap; big tickets need no flag. `--posture overnight` comes from `/overnight`.
@@ -94,8 +94,6 @@ node pipeline/commands/read-rows.mjs screen --list                          # la
 
 **Lanes that need a caveat every time** (their own header and footer lines carry the measurements)
 
-- **Scalp is desk-only.** _(judgment: desk-presence call)_ A deliberate intraday flip on a faller with
-  a hard intraday stop; an unsold lap is a cut. Never leave a scalp bid unattended.
 - **Value is provisional.** _(judgment: do not trade off it blind)_ State the multi-week hold at entry.
   A knife is demoted to WATCH, not dropped: relay the `demoted … trajectory-knife` line. Your own
   knowledge of a game update overrides the pooled read.
@@ -175,32 +173,32 @@ changes the status. The second form runs
 the fresh trio at your prices; `@churn` judges a churn lap with the churn fold. `--why` adds the inputs
 (prints and ages, max buy, peak window, fold, floor/ceiling track) and each rule's result.
 
-- **An `exit:` warning never vetoes a buy.** _(`WARN_SIDE` in `pipeline/commands/verify-pick.mjs`; Ben 2026-12-11)_
-  It prices the sell; `entry:` bears on bid and size, `data:` is a stale read. `margin:` (sell under BE) is the
-  profit: re-price to a reached ask above BE, or skip. A fading item at its floor can still be the buy.
+- **No sell-side read blocks a buy.** _(`RULE_META` in `pipeline/commands/verify-pick.mjs`; Ben 2026-12-11)_
+  Only the gates set the status: no instasell print, no margin, buy limit spent. A warning opens with its side:
+  `exit:` prices the sell; `entry:` bears on bid and size; `data:` is a stale or missing read; `margin:` (sell
+  under BE) is the profit: re-price to a reached ask above BE, or skip. A fading item at its floor can still be the buy.
 - **Only a PASS at the quoted pair is pitched.** _(judgment: Ben 2026-09-21; the rules are `RULES` in `pipeline/commands/verify-pick.mjs`)_
   A PASS is not a fill guarantee. Paste its line as printed. Re-recommending later or before he places
   means re-running it; a dump row or an earlier run is not validation (495 chinchompas bought off a stale row).
 - **"Nothing clears today" only after `--scan`.** _(judgment: Ben 2026-09-21)_ Never from the digest
   rows alone, and never lower the bar to produce a pick.
-- **Read the floor/ceiling track before pitching a PASS.** _(judgment: read call; the line is `formatFloorCeiling` in `js/windowread.mjs`)_
+- **Read the `⇅` floor/ceiling line under a PASS before pitching it.** _(judgment: read call; the line is `formatFloorCeiling` in `js/windowread.mjs`)_
   Price falling into the bid, or live pinned at the ceiling, outranks a clean reach count. The label
   is a prompt; the per-day lows and highs are the signal.
 - **`❌ FAIL`.** _(judgment: what to do next)_ Drop the row silently. You may re-price ONCE from the
   failure's own numbers (bid above max profitable buy → bid at or under it) and re-verify at the new
   exact prices. Never soften it into a caveat; it means the pair, not the item.
-- **UNKNOWN is never pitched.** _(judgment: what to do next)_ `--why` names the missing read (an old print
-  included, or `own offer at live`: his own print until the offer moves); say "unverified" on its lane line.
-- **Warnings do not change the status; each changes the pitch.** _(judgment: one line each; they are `WARN_RULES` in `pipeline/commands/verify-pick.mjs`)_
-  - `ask … above the peak window's level`: re-verify with the ask at that level. If that is under
-    break-even, or the ask's recent split is 0/3, it is not a pick.
-  - `reach ⚠ stale`: the full count is rosier than the recent days. Trust the recent split. On a bid
-    it means "do not assert the fill" (Hydra leather).
+- **UNKNOWN is never pitched.** _(judgment: what to do next)_ `--why` names the missing read (no instasell
+  print, no max-buy back-solve, or buy limit left unknown); say "unverified" on its lane line.
+- **Warnings do not change the status; each changes the pitch.** _(judgment: one line each; the non-gate `RULES` in `pipeline/commands/verify-pick.mjs`)_
+  - `ask reached on only k/N finished days` (no 5m print at it in 24h either): price the sell to a level recent
+    days reach, checked against `read-trajectory.mjs "<item>" --lookback 45` highs (Masori, 11-30).
   - `bid touched on 0/N recent days and live … above it`: a deep resting bid: optionality, never
     the plan; plan the exit before the fill.
   - `no buy limit listed (not unlimited)`: size conservatively off volume and say the limit is unknown.
-  - `stale live print`, `ask reached only k/N`: placeholders. State the age; never pitch before checking
-    the ask vs `read-trajectory.mjs "<item>" --lookback 45` highs (Masori, 11-30).
+  - `stale live print`: bids touch and asks print less often after one. State the age and re-quote before pitching.
+  - `ask reached k/N days but fading`: buyers at the ask are thinning; price the sell where units still trade.
+  - `giving back a spike`: expect a deeper drawdown and a longer hold (in churn, more losers); size for that.
 - **A ≥10m bid carries `base <N>d live p<pos> ↗|↘ <older> → <newer>`.** _(judgment: adverse selection)_ ↘ is a faller, not
   a base: a deep bid there fills just as it breaks down. A low `p` is not a credit.
 - **Depth softens a low BID count, nothing else.** _(judgment: read call; the deep-book clause is `avgBoundRead` in `js/windowread.mjs`)_
@@ -304,10 +302,10 @@ the fresh trio at your prices; `@churn` judges a churn lap with the churn fold. 
 ## 3. Hard rules
 
 - **Falling handling by lane.** _(code-pointer: `spec.falling` in `js/flip-niches.mjs`)_ Band and churn
-  show fallers labelled: never drop or downgrade one for the label alone. Scalp requires a faller.
+  show fallers labelled: never drop or downgrade one for the label alone.
   A faller on the value board passed the knife guard.
-- **Watchlist section: always report, honestly.** _(judgment: relay discipline; list is `watchlist.json`)_
-  Each row's Note says what a gate would have hidden. Never drop a row, never hype one past its read.
+- **Watchlist rows: on ask, honestly.** _(judgment: relay discipline; list is `watchlist.json`)_
+  `read-watchlist.mjs --verbose` or `read-rows.mjs screen --item`; never hype one past its read.
 - **Tables as printed.** _(judgment: app-code canon)_ When a lane table is pasted because Ben asked,
   paste it unfenced with columns and numbers unaltered.
 
@@ -340,7 +338,7 @@ Order by what Ben can act on now, not by the script's order.
 Skip inside `/overnight` and while a `run-loop.mjs` watch is running.
 
 - **Every pass.** _(judgment: session-local relay; plan lines from `pipeline/lib/render/plan.mjs`)_
-  `node pipeline/commands/quote-items.mjs --positions` prints one plan line per held lot. Relay a
+  `node pipeline/commands/quote-items.mjs --positions --verbose` prints one plan line per held lot. Relay a
   line only when its verdict changed since your last look this session, or a pick contradicts it.
 - **Only when a pick passed.** _(judgment: redeploy call)_ `node
   pipeline/commands/watch-positions.mjs` (offer verdicts; `read-rows.mjs watch` for rows) and

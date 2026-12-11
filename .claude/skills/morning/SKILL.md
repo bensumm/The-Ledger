@@ -1,6 +1,6 @@
 ---
 name: morning
-version: 1.25
+version: 1.26
 description: Morning-after review — reconstruct what filled overnight, re-verdict stale bids, book realized P/L. Triggers — "what happened overnight", "morning review", "what filled", "catch me up", "morning".
 ---
 
@@ -14,7 +14,7 @@ exchange log. Skills never bump `APP_VERSION`.
 resting-offers / fills view): paste the raw markdown table verbatim, unfenced (Ben, 2026-07-16) — relay
 the script's own markdown table as PLAIN markdown, NOT wrapped in a fenced code block (a code fence forces
 the client to show literal `|`/`-` characters instead of a real table — confirmed live, 2026-07-16). For
-**`quote-items.mjs --positions`** (the re-verdict of held lots / new positions): follow `/positions`
+**`quote-items.mjs --positions --verbose`** (re-verdict of held and new lots): follow `/positions`
 §1 and its output format instead (`--verbose`, read whole). The overnight-fill narrative supplements the table, it doesn't replace it.
 
 **READ everything, RELAY what's actionable (winners-only, Ben 2026-09-02 — supersedes R10's
@@ -87,8 +87,8 @@ list (`declare-thesis.mjs list`). A bid declared deep/long (`declare-thesis.mjs 
 capital, it never urges: patience-on-cancel stands and CANCEL is Ben's call; never pitch repricing
 a bid up to chase a fill — name the window instead.
 
-For each still-open offer: `node pipeline/commands/quote-items.mjs "<item>"` (or it's covered by
-`--positions` if held) → fresh gate-tree verdict → recommend **keep / reprice / cancel**.
+For each still-open offer: `node pipeline/commands/quote-items.mjs "<item>" --verbose` (`--positions`
+covers it if held) → fresh verdict → recommend **keep / reprice / cancel**.
 Never frame a sell-side reprice-down as "outrunning a drop" — it's controlled loss-taking
 or it's realizing the band, and you say which (MONITORING.md's sell-side framing).
 
@@ -99,7 +99,7 @@ reprice to the typical; a bare level is the one relay step that can undo the gua
 
 ## 3. Review new positions
 
-`node pipeline/commands/quote-items.mjs --positions` → verdict + price-to-clear for anything acquired
+`node pipeline/commands/quote-items.mjs --positions --verbose` → verdict + price-to-clear for anything acquired
 overnight. The incidental-inventory filter and verdict interpretation follow the shared
 `/positions` doctrine (invoke it via the Skill tool rather than duplicating its rules).
 If you read a `node pipeline/commands/watch-positions.mjs` pass here instead, each held lot's note block is the

@@ -9,6 +9,33 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
 
+## 2026-12-11 — Sell-side reads never block a buy; verify warnings pruned; scalp lane retired; CUT off the headline (APP_VERSION 0.76.16)
+
+- Only three gates set a verify status: no instasell print, no margin (no profit after tax, or the bid above the most
+  the ask pays for; `bidAboveMaxBuy` merged in), buy limit spent. Every rule declares a side in `RULE_META`, and a
+  test asserts no exit rule gates. A missing instabuy is now a `data:` note.
+- `askNeverReached` is an exit note, silent when a 5m print reached the ask in the last 24h: its finished-day count
+  leaves out today, so it failed asks priced off today's market, and the failed picks' asks printed as often as passing
+  ones (Fable, 12-11 output consolidation).
+- Deleted on Fable's per-rule outcome test (no difference in what happened next): `sellEarlyTrigger`,
+  `bidPullingAway`, `fadingBidAboveTodaysLow`, `askAbovePeakLevel`, `staleReach`; `askRarelyReached` (its count
+  stays on the line); never-fired `peakWindowMissing` and `bondFee`. validate-item drops its peak-level re-verify.
+  The registered SCP2 test reads these rules only on rows logged before today (Ben accepted the early end).
+- Scan skill v4.25: the warning list follows; watchlist rows are read on ask (`read-watchlist.mjs`), not always relayed.
+- Also deleted: `nicheUnfolded` (only reachable from the retired scalp lane). New `data:` note `reachUnscored` when a
+  pick has too little hourly history to score reach; `foldUnderBreakEven` reads UNKNOWN again when no fold exists.
+- Scalp scan lane retired (one buy in four weeks, also listed by band): spec, edge, `nicheRow`, the `confirm`/`askAt`
+  spec fields, the replay scenario and `--niche scalp` are gone; `--mode scalp` is refused; the held-lot scalp path
+  label stays. `js/flip-niches.mjs` is app-imported, hence the version bump.
+- CUT and CUT-CANDIDATE are line verdicts, never headline alerts (hold vs cut measured about even); the CUT
+  magnitude clause and its `[flicker]` tag are deleted with them. Positions skill v2.13, morning v1.26.
+- New CI guard `check-warn-cap.mjs`: a verify warning on over a quarter of passing picks (last 7 days of the log)
+  fails unless a `provisional.json` entry lists it in `warnRules`. Cleanup skill v1.10.
+- The loop paces on new alerts: watch keys each alert (`level|item`), and an alert tightens the pace only on
+  the tick it first fires; one still standing is relayed every tick but no longer holds the loop at ACTIVE.
+  Alert memory survives a loop ticking slower than its wake (6h), and a standing CANCEL-BID no longer re-paces.
+- `check-warn-cap.mjs` enforces on the local log (`/cleanup`): the committed `suggestions.jsonl` has no verify rows.
+
 ## 2026-12-11 — Warnings name their side; spike give-back caution; watch shows the floor/ceiling line (pipeline-only, no APP_VERSION bump)
 
 - Every verify/validate warning now opens with `entry:`, `exit:`, `margin:` or `data:` (`WARN_SIDE`); `margin:` is

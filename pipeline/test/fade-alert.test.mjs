@@ -23,7 +23,7 @@
  * thesis??optSell) — a regression confined to that glue keeps this suite green.
  */
 import assert from 'node:assert/strict';
-import { fadeAlert, cutGapClause, FLICKER_GP } from '../commands/watch-positions.mjs';
+import { fadeAlert } from '../commands/watch-positions.mjs';
 import { hoursUnderProfile, fadeMinGp, fadeEntryRead, FADE_MIN_HOURS } from '../lib/market/hourly-lmh.mjs';
 import { windowStats, hourProfile, askExitRead, reachMarginTrigger } from '../../js/windowread.mjs';
 import { breakEven } from '../../js/quotecore.js';
@@ -182,29 +182,6 @@ ok('a firing composite prints the price', () => {
   const a = fadeAlert({ name: 'x', be: BE, _fade: { ...hoursOnly, trigger: true,
     rm: { trend: 'fading', cushionFrom: 45, cushionTo: 5, pace: { stale: false, onPace: false, gap: -50 } } } });
   assert.ok(a.msg.includes('price-to-sell-EARLY: list @ 2,716'), a.msg);
-});
-
-// ── HF3: the CUT magnitude clause + [flicker] tag ─────────────────────────────────────────────
-// BUSINESS REQUIREMENTS pinned here:
-//   - CUT/CUT-CANDIDATE text carries the quick-sell's signed gap vs cost AND vs BE;
-//   - |gap to BE| ≤ FLICKER_GP tags [flicker] (the override rule keys on the tag);
-//   - no quick-sell ⇒ empty clause (never a fabricated gap).
-console.log('\ncutGapClause (HF3) acceptance:');
-
-ok('a −3 gp graze tags [flicker]; the gaps are signed and both bases print', () => {
-  const c = cutGapClause({ row: { quickSell: 2707 }, avgCost: 2655, be: 2710 });
-  assert.ok(c.includes('+52 vs cost'), c);
-  assert.ok(c.includes('−3 vs BE'), c);
-  assert.ok(c.includes('[flicker]'), `|−3| ≤ FLICKER_GP(${FLICKER_GP}): ${c}`);
-});
-ok('a −45 gp break: NO [flicker]', () => {
-  const c = cutGapClause({ row: { quickSell: 2612 }, avgCost: 2655, be: 2710 });
-  assert.ok(c.includes('−43 vs cost') && c.includes('−98 vs BE'), c);
-  assert.ok(!c.includes('[flicker]'), c);
-});
-ok('a missing quick-sell yields an empty clause', () => {
-  assert.equal(cutGapClause({ row: { quickSell: null }, avgCost: 2655, be: 2710 }), '');
-  assert.equal(cutGapClause({ row: {}, avgCost: null, be: null }), '');
 });
 
 console.log(`\nAll ${pass} acceptance checks passed.`);

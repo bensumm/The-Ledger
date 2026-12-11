@@ -178,7 +178,7 @@ restart line. `--watch`/`--scan` are the fastest it goes: an alert tightens the 
 
 | Tier | Book | Wake |
 |---|---|---|
-| `ACTIVE` | an alert, a fill, a new offer or lot, or a class cadence of 5m or tighter | the tightest class cadence |
+| `ACTIVE` | a new alert (one still standing is relayed, not re-paced), a fill, a new offer or lot, or a class cadence of 5m or tighter | the tightest class cadence |
 | `GLANCE` | a held lot, a resting ask, or a near-live bid | 15m |
 | `DEEP` | only deep or `BID-BEHIND` bids | 60m |
 | `DRY` | empty | the scan interval |
@@ -451,14 +451,12 @@ headers — the authority; don't restate it here.
 Resting-bid and target rows keep their own single note line (buy-side; no held sell price). Content
 of the numbered signals, in more detail:
 
-1. **DROP / CUT ALERTS** (held breakdowns + CANCEL-BID offers), in the headline block.
+1. **DROP ALERTS** (held breakdowns + CANCEL-BID offers), in the headline block; CUT is a line verdict.
    Escalation reuses the shared `momVerdict()` gate tree: a **2h breakdown on a held
    lot escalates to CUT before the lagging multi-day regime confirms** (the bludgeon-exit
    lesson). An item also alerts if it's simply UNDERWATER (`instabuy < break-even`).
-   **CUT magnitude + `[flicker]` (HF3, PLAN-HOLD-FADE-ALERT):** CUT / CUT-CANDIDATE alert text
-   carries the quick-sell's signed gap vs cost and vs BE (`cutGapClause`, watch-positions.mjs) and a
-   `[flicker]` tag when |gap to BE| ≤ `FLICKER_GP` (the /positions small-lot override keys on it).
-   **`cause:` (BT1):** every held-verdict alert (not FADE/bids) ends `· cause: <gate>` — `2h-break`, `persistence` (Gate D),
+   **CUT is a line verdict, never a headline** (2026-12-11: holding and cutting measured about even).
+   **`cause:` (BT1):** every held-verdict alert (not FADE/bids) ends `· cause: <gate>` — `2h-break`,
    `underwater`, `no-read`, `diurnal`, `shock` — its one
    firing gate (`heldCause`, item-context.mjs). The support level never raises or suffixes an alert: it is the
    held note's own line (item 4), marked `live below it` when live is under it.
@@ -467,8 +465,8 @@ of the numbered signals, in more detail:
    only hold the instasell UP: a bid flag is a note only and never clears a breakdown, CUT or CANCEL-BID. An own
    ask holds the instabuy DOWN: an ask flag skips UNDERWATER, the Gate-D headline and FADE's cushion-and-pace half
    (the hours half still fires). Only an ADVERSE read is skipped; a benign one stands. Note: `own offer at live, not
-   scored (… fill-backed|no own fill)`. verify-pick's reach rules
-   and the read-window-range pace line skip both sides. offers.json is local-log only (phone offers never land);
+   scored (… fill-backed|no own fill)`. verify-pick's bid-touch rule
+   and the read-window-range pace line skip them. offers.json is local-log only (phone offers never land);
    read-window-range does not sync, so a just-cancelled offer can still flag there (inform-only). Exception: a
    fill-backed own bid is usually a fresh lot, so BT18 still clears its CUT for FRESH_HOURS; `own-fill-not-break` decides it.
    - **Conviction gating — arm-then-confirm, TIME-based (V4 + V7); the DISPLAYED label is gated
@@ -493,14 +491,8 @@ of the numbered signals, in more detail:
      longer manufactures faster alerts — sensitivity is independent of the /loop cadence (the fix for
      the 1-min-cadence flicker headlines). The persistence is measured from the `underwaterSince` /
      `breakdownSince` timestamps carried across passes.
-     - the **Gate-2 breakdown `CUT` is EXEMPT** — it escalates IMMEDIATELY, never time-gated (a live
-       2h breakdown while underwater is not a thing to sit on), unless a declared thesis covers it
-       (thesis block below). Note `LIST-TO-CLEAR` also carries `gate:2` but its verdict string is
-       `LIST-TO-CLEAR`, not `CUT`, so it is NOT exempt — it IS gated (next bullet);
-     - a **Gate-D clean-momentum `CUT-CANDIDATE`** must stay underwater-liquid for **≥ `ALERT_PERSIST_MS`**
-       before it headlines. Before that → **ARMED**: a visible note (`CUT-CANDIDATE armed — underwater
-       ~Nm…`), NOT a headline. A reset (identity change / gap > `STALE_GAP_MS` / surfaced above
-       break-even) zeroes the streak (elapsed 0) and re-arms;
+     - `CUT` and `CUT-CANDIDATE` never headline (line verdicts since 2026-12-11); an armed CUT-CANDIDATE
+       still prints its note;
      - a **`LIST-TO-CLEAR`** (a 2h-momentum breakdown on a held lot that is NOT the gate-2 underwater
        CUT) now ALSO arms-then-confirms on time (V7): a single-pass momentum flicker only **arms**
        (`LIST-TO-CLEAR armed — 2h breakdown ~Nm so far (a flicker at this cadence)…`); it headlines
@@ -548,7 +540,7 @@ of the numbered signals, in more detail:
        **Gate-2 `CUT` (PLAN-BIG-TICKET ruling 7, BT1):** an unexpired thesis above its tripwire covers
        it too — no headline, the frame shows `(machinery: CUT — 2h breakdown & underwater)`, the plan
        line `HOLD (overrode cut) … abort < X (machinery: CUT 2h-break)`. At/below the tripwire or past
-       the `--until` date the CUT headlines as with no thesis (VN-4 retired: CHANGELOG). A thesis binds
+       the `--until` date the CUT shows on its line as with no thesis (VN-4 retired: CHANGELOG). A thesis binds
        only its own lot (`episodeThesis`).
        Absent a thesis (empty store) behavior is byte-identical to today. The thesis is a *declaration*
        Ben makes — never a market claim; it silences a known-expected signal, never manufactures a new

@@ -6,7 +6,7 @@
  * heldCause layer only: driving momVerdict's liquid-window read needs a 5m series this file does not build.
  */
 import assert from 'node:assert/strict';
-import { heldAlert, heldSellAt, supportLine, cutGapClause, bidAction } from '../commands/watch-positions.mjs';
+import { heldAlert, heldSellAt, supportLine, bidAction } from '../commands/watch-positions.mjs';
 import { heldCause, heldDisplay, renderHeldVerdict, positionStage } from '../lib/market/item-context.mjs';
 import { episodeThesis, THESIS_EPISODE_SLACK_S } from '../lib/thesis/holdthesis.mjs';
 import { readOpenPositions, episodeStartTs } from '../lib/reconstruct/positions.mjs';
@@ -51,7 +51,6 @@ ok('mutation: swapping the fixture gate (2 ↔ D) on the same CUT changes the ca
 
 ok('every heldAlert branch reachable without a 5m series ends with ONE cause token naming its gate', () => {
   const cases = [
-    [held(row({ mom: 'breakdown' })), '2h-break'],
     [held(row({ mom: 'breakdown', quickSell: 1_150 }), { gate: { escalate: true, reason: 'clear' } }), '2h-break'],
     [held(row({ reliable: false, reliableReason: 'stale' })), 'no-read'],
     [held(row({})), 'underwater'],
@@ -75,9 +74,7 @@ ok('live below support raises no headline at any unit size (BT6-R deleted the su
     assert.equal(ctx.position.gate.reason, null, `unit ${avgCost}`);
     assert.equal(heldAlert(held(r, { be, avgCost, gate: ctx.position.gate, _support: avgCost * 1.2 })), null, `unit ${avgCost}`);
   }
-  const it = held(row({ mom: 'breakdown' }), { _support: 1_050 });
-  assert.equal(heldAlert(it).cause, '2h-break');
-  assert.ok(!/support|cut-trigger/.test(heldAlert(it).msg + cutGapClause(it)));
+  assert.equal(heldAlert(held(row({ mom: 'breakdown' }), { _support: 1_050 })), null, 'a CUT is a line verdict, never a headline');
 });
 
 ok('the support level is its own context note, marked when live is below it', () => {
@@ -160,11 +157,11 @@ ok('a spike-top diurnal ask (no exitPrice) is never the list price: plan line, n
   assert.equal(clean.planAt, '1,250');
 });
 
-ok('at or below the tripwire: the CUT headlines and escalates exactly as without a thesis', () => {
+ok('at or below the tripwire: the CUT escalates exactly as without a thesis, on its line only', () => {
   for (const live of [950, 900]) {
     const p = pass1(THESIS, live), bare = pass1(null, live);
     assert.equal(p.gate.reason, 'breakdown');
-    assert.equal(p.alert.msg, bare.alert.msg);
+    assert.equal(p.alert, null); assert.equal(bare.alert, null);
     assert.equal(p.display.token, 'CUT');
     assert.match(p.plan, /^CUT X/);
   }
@@ -173,7 +170,7 @@ ok('at or below the tripwire: the CUT headlines and escalates exactly as without
 ok('an expired thesis does not cover the CUT (convictionGate reads expiry off nowMs itself)', () => {
   const p = pass1({ ...THESIS, horizon: '2026-11-01' });
   assert.equal(p.gate.reason, 'breakdown');
-  assert.equal(p.alert.cause, '2h-break');
+  assert.equal(p.alert, null);
   assert.equal(p.display.frame, false);
   assert.equal(p.display.token, 'CUT');
   const live = pass1({ ...THESIS, horizon: '2026-11-24' });   // through its own date (EOD-local)
@@ -195,8 +192,8 @@ ok('no thesis: HEAD output, plus only the cause suffix (recorded strings, not a 
   const p = pass1(null);
   assert.deepEqual(p.gate, { escalate: true, armed: false, reason: 'breakdown' });
   assert.equal(p.display.label, 'CUT');
-  assert.equal(p.alert.msg,
-    'CUT X @ 1,000 — 2h breakdown & underwater · quick-sell 1,000 is −80 vs cost / −100 vs BE; free the capital.' + ' · cause: 2h-break');
+  assert.equal(p.alert, null, 'CUT prints on the plan line, not as a headline');
+  assert.match(p.plan, /^CUT X/);
 });
 
 console.log('\nBT1 — a thesis applies only to the current lot episode:');

@@ -80,6 +80,9 @@ jobs:
       - name: guard-lists (every checks-job script is named in each doc that enumerates this job)
         run: node pipeline/ci/lint-guard-lists.mjs
 
+      - name: warn-cap (a verify warning on over a quarter of passing picks needs a scored provisional entry)
+        run: node pipeline/ci/check-warn-cap.mjs
+
       - name: fills.json / positions.json parse
         run: |
           node -e "

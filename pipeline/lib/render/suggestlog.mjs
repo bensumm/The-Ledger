@@ -143,7 +143,7 @@
 
 /* VERIFY ROWS (script 'verify', PLAN-SCAN-PRECISION SCP1). verify-pick.mjs appends one row per pick it judges,
  * built by its verifyEntry: { ts, script, mode (niche), params:{scan, warnRules (the rules that only warned then)}, itemId, bid, ask, be, net, maxBuy, status
- * ('PASS'|'FAIL'|'UNKNOWN'), warned, rules:{<rule name>: 'ok'|'fail'|'warn'|'unknown'} (warn = a WARN_RULES rule
+ * ('PASS'|'FAIL'|'UNKNOWN'), warned, rules:{<rule name>: 'ok'|'fail'|'warn'|'unknown'} (warn = a non-gate rule
  * failed), live:{low,high,lowAgeMin,highAgeMin}, todayLow, day/peak legs {hit,n,recentHit,recentDays,stale,trend,
  * cushionNow,paceLive,paceMedian}, peak:{resolved,window,level,gap,rarelyPrints}, fold:{estSell,listAt}, limitLeft, trail24, trailBid (shown), trailFrontier (plain), trailLive (liveRead state), cardFrontier/cardLive (a card row's plain pair and 4h read),
  * decay:{fracs,decaying} (askReachDecay at the ask), fade:{trigger,hours} (fadeEntryRead), ownOffers? }. ownOffers

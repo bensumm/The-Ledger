@@ -3,13 +3,13 @@
  * flip-niches.test.mjs — the CONFORMANCE suite for the declarative strategy registry (js/flip-niches.mjs,
  * Pipeline v2 chunk P4c).
  *
- * The registry re-expresses the screen's niches (band/churn + provisional scalp/value; spread/rising were
+ * The registry re-expresses the screen's niches (band/churn + provisional value; spread/rising were
  * DELETED in Steps 3+4) as DATA-SHAPED specs that pipeline/lib/gatecandidates.mjs drives instead of
  * branching on the niche name. This file is the
  * conformance harness the P4c spec calls for: it iterates the registry and asserts every spec's
  * STRUCTURAL contract (required fields, edge callable, default-path key in js/held-item-strategy.mjs's vocabulary,
  * gates well-formed), proves the checker BITES on a deliberately-malformed spec, and runs each edge over
- * the shared replay archetypes for NO-THROW + DETERMINISM — so when P5 registers the scalp/value specs
+ * the shared replay archetypes for NO-THROW + DETERMINISM — so when a spec registers
  * they get conformance-checked for free. Pure + offline — NO live API (CLAUDE.md rule 4).
  *
  * The byte-identity of the edge MATH (that the specs reproduce the old inline gateCandidates logic) is
@@ -20,7 +20,7 @@
 import assert from 'node:assert/strict';
 import {
   FLIP_NICHE_LIST, FLIP_NICHES, MODE_KEYS, ALL_MODE_KEYS, ENTRY_PATH_KEYS,
-  validateNicheSpec, CHURN_MIN_VOL, nicheRow,
+  validateNicheSpec, CHURN_MIN_VOL,
 } from '../../js/flip-niches.mjs';
 import { netMargin } from '../../js/money-math.js';
 import { quotedPair } from '../../js/estimators.mjs';
@@ -36,17 +36,16 @@ const VALID_PATH_KEYS = new Set(Object.values(PATH_KEYS));
 console.log('flip-niches.mjs conformance:');
 
 /* --- registry shape ------------------------------------------------------------------------------- */
-ok('the registry holds the niches (spread/rising/amplitude deleted; RF2 added reverse), in order, keyed correctly', () => {
-  assert.deepEqual(MODE_KEYS, ['band', 'churn', 'scalp', 'value', 'reverse']);
+ok('the registry holds the niches (spread/rising/amplitude/scalp deleted; RF2 added reverse), in order, keyed correctly', () => {
+  assert.deepEqual(MODE_KEYS, ['band', 'churn', 'value', 'reverse']);
   assert.deepEqual(FLIP_NICHE_LIST.map(s => s.key), MODE_KEYS);
   for (const s of FLIP_NICHE_LIST) assert.equal(FLIP_NICHES[s.key], s, `${s.key} indexed by key`);
   // the deleted specs are truly gone from the registry.
-  for (const k of ['spread', 'rising', 'amplitude']) assert.equal(FLIP_NICHES[k], undefined, `${k} spec deleted`);
+  for (const k of ['spread', 'rising', 'amplitude', 'scalp']) assert.equal(FLIP_NICHES[k], undefined, `${k} spec deleted`);
 });
 
-ok('--mode all is the inAll specs (band/churn); scalp and value stay explicit-only', () => {
+ok('--mode all is the inAll specs (band/churn); value stays explicit-only', () => {
   assert.deepEqual(ALL_MODE_KEYS, ['band', 'churn']);
-  assert.equal(FLIP_NICHES.scalp.inAll, false, 'scalp is off-by-default');
   assert.equal(FLIP_NICHES.value.inAll, false, 'value is out of --mode all (still runnable via --mode value/invest)');
   assert.deepEqual(FLIP_NICHE_LIST.filter(s => s.inAll).map(s => s.key), ALL_MODE_KEYS);
 });
@@ -58,11 +57,9 @@ ok('value is relabelled Invest (label-only; the KEY stays value so the suggestio
 
 ok('P5/A2 per-spec falling doctrine + gate selector are registered as designed', () => {
   for (const k of ['band', 'churn']) assert.equal(FLIP_NICHES[k].falling, 'inform', `${k} shows a faller labelled (RL2)`);
-  assert.equal(FLIP_NICHES.scalp.falling, 'accept', 'scalp EXPECTS a falling wide band');
   assert.equal(FLIP_NICHES.value.falling, 'knife-guard', 'value rejects the knife but accepts a value-low');
-  for (const k of ['band', 'churn', 'scalp']) assert.equal(FLIP_NICHES[k].gate, 'band', `${k} uses the shared gate stack`);
+  for (const k of ['band', 'churn']) assert.equal(FLIP_NICHES[k].gate, 'band', `${k} uses the shared gate stack`);
   assert.equal(FLIP_NICHES.value.gate, 'value', 'value routes to the term-structure gate');
-  assert.equal(FLIP_NICHES.scalp.defaultPath, PATH_KEYS.SCALP);
   assert.equal(FLIP_NICHES.value.defaultPath, PATH_KEYS.VALUE_HOLD);
   assert.equal(FLIP_NICHES.value.rank, 'value', 'value ranks by valueScore');
 });
@@ -70,7 +67,7 @@ ok('P5/A2 per-spec falling doctrine + gate selector are registered as designed',
 ok('RF2 reverse niche is registered as an explicit-only, ownership-gated console spec', () => {
   const r = FLIP_NICHES.reverse;
   assert.ok(r, 'reverse spec exists');
-  assert.equal(r.inAll, false, 'reverse is explicit-only (--mode reverse), like scalp — not in --mode all');
+  assert.equal(r.inAll, false, 'reverse is explicit-only (--mode reverse) — not in --mode all');
   assert.equal(r.gate, 'reverse', 'reverse routes to gateReverseFlipCandidates (the owned-item gate)');
   assert.equal(r.label, 'Reverse-flip');
   assert.equal(r.falling, 'accept', 'the inverted read wants a knife/faller; real regime decision is invertedRegimeGate');
@@ -91,7 +88,7 @@ ok('RF2 reverse niche is registered as an explicit-only, ownership-gated console
 ok('trajectory is INFORM in every flip-niche — value included (2026-08-08 demotion; measured backwards)', () => {
   const trajMode = k => FLIP_NICHES[k].validators.find(v => v.key === 'trajectory')?.mode;
   assert.equal(trajMode('value'), 'inform', 'value DEMOTES a knife buy-now→watch; it no longer drops it');
-  for (const k of ['band', 'churn', 'scalp']) assert.equal(trajMode(k), 'inform', `${k} keeps trajectory inform`);
+  for (const k of ['band', 'churn']) assert.equal(trajMode(k), 'inform', `${k} keeps trajectory inform`);
 });
 
 // The demotion is only honest if the finding still SURFACES. trajectory must be in value's inform specs so
@@ -105,19 +102,19 @@ ok('value still RUNS trajectory (demotion must not silence it)', () => {
 });
 
 ok('P6b per-thesis estimator family + price-basis fields are registered as designed', () => {
-  // estimator family: band/scalp share the intraday family; churn ranks the LAP (Step 6); value has its own.
-  for (const k of ['band', 'scalp']) assert.equal(FLIP_NICHES[k].estimator, 'intraday', `${k} → intraday estimator`);
+  // estimator family: band uses the intraday family; churn ranks the LAP (Step 6); value has its own.
+  for (const k of ['band']) assert.equal(FLIP_NICHES[k].estimator, 'intraday', `${k} → intraday estimator`);
   assert.equal(FLIP_NICHES.churn.estimator, 'churn', 'churn → churn estimator (per-lap rank, Step 6)');
   assert.equal(FLIP_NICHES.value.estimator, 'value', 'value → value estimator');
-  // price basis: band/churn/scalp post the 2h band edges; value computes its own surface pair.
-  for (const k of ['band', 'churn', 'scalp']) assert.equal(FLIP_NICHES[k].priceBasis, 'opt', `${k} = patient 2h band edges`);
+  // price basis: band/churn post the 2h band edges; value computes its own surface pair.
+  for (const k of ['band', 'churn']) assert.equal(FLIP_NICHES[k].priceBasis, 'opt', `${k} = patient 2h band edges`);
   assert.equal(FLIP_NICHES.value.priceBasis, 'term', 'value = term-structure pair');
   // and every declared family is one the estimators registry actually serves (no typo).
   for (const s of FLIP_NICHE_LIST) assert.ok(ESTIMATOR_FAMILIES.includes(s.estimator), `${s.key} family in the registry`);
 });
 
-ok('PLAN-OSCILLATION-CYCLE Chunk 6: band/churn/scalp/value declare a driftInform label', () => {
-  for (const k of ['band', 'churn', 'scalp', 'value']) {
+ok('PLAN-OSCILLATION-CYCLE Chunk 6: band/churn/value declare a driftInform label', () => {
+  for (const k of ['band', 'churn', 'value']) {
     assert.ok(FLIP_NICHES[k].driftInform && typeof FLIP_NICHES[k].driftInform.label === 'string' && FLIP_NICHES[k].driftInform.label,
       `${k} carries a non-empty driftInform.label`);
   }
@@ -153,14 +150,13 @@ ok('the default-entry-path proposal is the documented mapping (Ben-vetoable)', (
   // value is a hold-for-the-cycle move → value-hold. See the flip-niches.mjs header for the /scan grounding.
   assert.equal(FLIP_NICHES.band.defaultPath, PATH_KEYS.SCALP);
   assert.equal(FLIP_NICHES.churn.defaultPath, PATH_KEYS.SCALP);
-  assert.equal(FLIP_NICHES.scalp.defaultPath, PATH_KEYS.SCALP);
   assert.equal(FLIP_NICHES.value.defaultPath, PATH_KEYS.VALUE_HOLD);
 });
 
 ok('no shipped spec ranks by proxy (rising deleted); ranks are velocity/value', () => {
   // rising was the only spec that ranked by 'proxy'; its fetch-ordering mechanism is now the rankAndSlice
-  // rising reserve (proxyDrift-based). band/churn/scalp rank by velocity; value ranks by valueScore.
-  for (const k of ['band', 'churn', 'scalp']) assert.equal(FLIP_NICHES[k].rank, 'velocity', `${k} ranks by velocity`);
+  // rising reserve (proxyDrift-based). band/churn rank by velocity; value ranks by valueScore.
+  for (const k of ['band', 'churn']) assert.equal(FLIP_NICHES[k].rank, 'velocity', `${k} ranks by velocity`);
   assert.equal(FLIP_NICHES.value.rank, 'value');
 });
 
@@ -168,7 +164,7 @@ ok('no shipped spec ranks by proxy (rising deleted); ranks are velocity/value', 
 ok('validateNicheSpec catches a deliberately-malformed spec', () => {
   const bad = {
     key: '', label: 42, inAll: 'yes',
-    pool: null, edge: 'not-a-fn', rank: 'sideways', confirm: 7,
+    pool: null, edge: 'not-a-fn', rank: 'sideways',
     validators: 'none', defaultPath: 'not-a-real-path',
   };
   const errs = validateNicheSpec(bad);
@@ -297,21 +293,8 @@ ok('the band edge costs a bond row through the retrade-fee model, not the 2% sel
   assert.equal(FLIP_NICHES.band.edge({ ...inp, bond: true, guide: null }, t), null, 'unknown guide ⇒ refused, never fee-free');
 });
 
-ok('scalp exits at the live instabuy on a falling row; band on the same row keeps the band top', () => {
-  // MUTANT: drop scalp's askAt, or make nicheRow return the row untouched — the scalp ask reads the band top — red.
-  const row = { quickBuy: 1000, quickSell: 1010, optBuy: 980, optSell: 1100, optNet: netMargin(980, 1100), optRoi: 1, falling: true, guide: 1000, retradeFee: null };
-  const sc = nicheRow(FLIP_NICHES.scalp, row), bd = nicheRow(FLIP_NICHES.band, row);
-  assert.equal(sc.optSell, 1010);
-  assert.equal(sc.optNet, netMargin(980, 1010), 'net recomputed at the instabuy');
-  assert.equal(sc.optRoi, netMargin(980, 1010) / 980 * 100);
-  assert.equal(quotedPair(FLIP_NICHES.scalp, sc).ask, 1010, 'the estimator pair reads the same ask');
-  assert.equal(bd, row, 'band: the row is returned untouched');
-  assert.equal(quotedPair(FLIP_NICHES.band, bd).ask, 1100);
-  assert.equal(row.optSell, 1100, 'the shared row is never mutated');
-  assert.equal(nicheRow(FLIP_NICHES.churn, row), row);
-  assert.equal(nicheRow(FLIP_NICHES.scalp, null), null);
-  assert.ok(validateNicheSpec({ ...FLIP_NICHES.scalp, askAt: 'band' }).length > 0, 'an unknown askAt is refused');
-  assert.ok(validateNicheSpec({ ...FLIP_NICHES.band, falling: 'exclude' }).length > 0, "the 'exclude' doctrine is gone");
+ok("the 'exclude' falling doctrine is gone", () => {
+  assert.ok(validateNicheSpec({ ...FLIP_NICHES.band, falling: 'exclude' }).length > 0);
 });
 
 console.log(`\nAll ${pass} conformance checks passed.`);

@@ -53,7 +53,7 @@ revisit at F1, NOT retires — see the notable list at the bottom). All 30 memor
 
 | Rule-block | Disposition | Change / supersession |
 | --- | --- | --- |
-| `--mode scalp` / `--mode value` provisional niches | KEEP-AS-JUDGMENT | Spec is coded (`js/flip-niches.mjs`); "only chase at the desk" is the judgment. |
+| `--mode value` provisional niche | KEEP-AS-JUDGMENT | Spec is coded (`js/flip-niches.mjs`); "only chase at the desk" is the judgment. |
 | Niche set (NY2 — ~~band/spread/rising~~ **band/churn** in `--mode all`; spread, rising, amplitude DELETED, value explicit-only) | ENCODE | `js/flip-niches.mjs` `inAll` + `pipeline/commands/screen-flip-niches.mjs`; the ruling itself is a Ben decision recorded in `PLAN.md`. |
 | Sync first (SY1) / run-from-main (SY1.2) | ENCODE | `pipeline/commands/sync-fills.mjs`; the run-location rule is operational, stays as prose. |
 | 250k gp/day attention floor | ENCODE | `pipeline/commands/screen-flip-niches.mjs` `--min-gpd` (default 250_000; was 500_000 until 2026-08-08, paired with the expUnits 6→2 refill haircut). |
@@ -90,7 +90,7 @@ revisit at F1, NOT retires — see the notable list at the bottom). All 30 memor
 | Run the script / sync-first (SY1, SY1.2) | ENCODE | `quote-items.mjs --positions` (plan lines: `lib/render/plan.mjs`). |
 | Reading watch-positions.mjs per-held note block (V5 EMIT CONTRACT) | ENCODE | `pipeline/lib/render/emit.mjs` `heldNoteBlock()`; the block shape is the code's, the doc points at it (see MONITORING.md). |
 | Verdict-vocabulary table (interpret each verdict) | ENCODE | Verdicts emitted by `momVerdict()` (`js/quotecore.js`) / `renderHeldVerdict` (`pipeline/lib/market/item-context.mjs`); the skill translates them to actions (judgment). |
-| Sell-velocity / HOLD-band-top step-down / rising-item no-underprice / decaying-band-top / trajectory read / entry-age / override-discipline / cut-and-rebid friction / tripwire conviction / limit-blocked CROSSING / fill-progress | KEEP-AS-JUDGMENT | The interpretation layer over the verdicts; several have coded support (`convictionGate` in `lib/watchstate.mjs` for tripwire-conviction; `breakEven()` floor in `js/quotecore.js`), but the step-down/hold taste is the LLM's. **Override-discipline's two BOUNDS are encoded since HF3 (PLAN-HOLD-FADE-ALERT):** the `[flicker]` tag (`cutGapClause`) and BT1's `cause:` print IN the alert; the override stays judgment: a flicker on a small lot, a declared thesis on a lot ≥10m. |
+| Sell-velocity / HOLD-band-top step-down / rising-item no-underprice / decaying-band-top / trajectory read / entry-age / override-discipline / cut-and-rebid friction / tripwire conviction / limit-blocked CROSSING / fill-progress | KEEP-AS-JUDGMENT | The interpretation layer over the verdicts; several have coded support (`convictionGate` in `lib/watchstate.mjs` for tripwire-conviction; `breakEven()` floor in `js/quotecore.js`), but the step-down/hold taste is the LLM's. **Override-discipline's two BOUNDS are encoded since HF3 (PLAN-HOLD-FADE-ALERT):** BT1's `cause:` prints IN the alert; the override stays judgment: a flicker on a small lot, a declared thesis on a lot ≥10m. |
 | Verify SELL leg before quoting profit (MANDATORY) | KEEP-AS-JUDGMENT | Same as /scan's — **no longer blocked;  fires on the in-hand ts1h series.** |
 | Reading recovery-read (V6) as decision support | ENCODE | `pipeline/lib/signal/recovery.mjs`; the "apply judgment on conflict" is the judgment. |
 | Encode-learnings boilerplate | KEEP-AS-JUDGMENT | Shared process boilerplate. |

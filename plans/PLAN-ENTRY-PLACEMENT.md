@@ -76,8 +76,7 @@ market at the bid. With bids resting below the market the paired gap is about ze
   a buy signal. **This plan does not reopen it.** The question is where to rest a bid relative to a normally
   trading item, not whether a low is a signal.
 - `join-asym-outcomes.mjs`: the patient pair rarely completes. Any "bid deeper" change must be read against it.
-- `fadingBidAboveTodaysLow` warns on a deep bid under today's low when the cushion is fading (a FAIL until SCP0, 2026-12-05). That rule and a
-  lower default bid pull in opposite directions; EPL3 must resolve it, not stack on top.
+- `fadingBidAboveTodaysLow` (a deep bid under today's low on a fading cushion) was deleted 2026-12-11 on a null outcome test.
 - `placement()` in `js/windowread.mjs`: reuse. Its own header says no calibrated "safe" cutoff landed, so no
   cutoff is assumed here.
 
@@ -104,7 +103,7 @@ keys it to a **trailing** low: the lowest 1h avgLow over the last W hours ending
   and 24h, plus the 7-day `dipRef` as the incumbent. The shipped W is the one EPL2e's descriptive table favours, or
   24h (a full diurnal cycle) if nothing separates; the choice is written here when made.
 - Print on the screen cell and the PASS line: `premium +P over trailing-Wh low L (k% of net)`. WARN in
-  `verify-pick.mjs` (`WARN_RULES`, never a status change) when P ≥ half the net (placeholder; ruling 3's "whole
+  `verify-pick.mjs` (`RULE_META` side entry, never a gate) when P ≥ half the net (placeholder; ruling 3's "whole
   net" would have stayed silent on the anchor). Grade and rank stay on the 2h bid until EPL2e reports.
 - `/scan` §2 B warnings list gains one line (bump `version:`). SCP1 rows log `trailLow`, W and P, so
   SCP2's scorer (`join-verify-outcomes.mjs`) can read the warning like any other.
@@ -153,7 +152,7 @@ A read-only `pipeline/commands/join-entry-placement.mjs` on the EPL2a harness ov
   2026-11-30 (flagged to Ben for veto):* every depth arm is capped at the control bid (a GE bid above market fills at
   market), which makes the bottom-quarter cohort a zero contrast, so it is now DESCRIPTIVE (p25's own net vs zero).
   Descriptive only: p10/p90, decision hours, class and volume splits, a deep bid under today's low on a fading
-  cushion (the `fadingBidAboveTodaysLow` conflict EPL3 must resolve), and EV per slot-hour (an unfilled deep bid
+  cushion, and EV per slot-hour (an unfilled deep bid
   ties up a slot).
 - **Below-guide caution (its own registration; Ben approved 2026-11-25):** items over 1m trading >1% under the
   guide vs within 1%, market-adjusted 24h return, non-overlapping origins, from 2026-09-30, the variant without
@@ -248,7 +247,7 @@ fill model below.
 - **Power:** 20 origin days from 2026-12-03, each with its 13:00 window's 48h covered, put the earliest run at an
   archive end around 2026-12-25; the script prints
   its own power and refuses under the floor.
-- **Win** → EPL3 reopens for the bid convention (with the `fadingBidAboveTodaysLow` conflict it already names).
+- **Win** → EPL3 reopens for the bid convention.
   **Null** → EPL1-R's WARN is deleted with the result, and the 2h band bid stands.
 - Frozen spec, reviewed adversarially before the first run; its own `provisional.json` entry (`join-trail-bid`).
 
@@ -305,8 +304,7 @@ the k/14 count and an absolute "bid touched → ask within H" count measure the 
 - **v2, archive-replayed (Ben 2026-11-30; replaces logged picks, which only see what today's gates pass and
   grew too slowly). Reviewed as a spec 2026-11-30; the primary is a decision test, not a rank correlation (a
   correlation of net against a predictor built from the same net rewards the pair's own margin).**
-- **Decides:** `askNeverReached`, the hard all-day FAIL (k ≤ 1 of n ≥ 10). `askRarelyReached` (peak window, a WARN)
-  is out of scope and stays as it is.
+- **Decides:** `askNeverReached`, the hard all-day FAIL (k ≤ 1 of n ≥ 10; an exit note since 2026-12-11, Ben). `askRarelyReached` was deleted 2026-12-11.
 - **Pairs:** EPL2's universe and grid (≥20k/d low-side volume in the 14 days before each 30-day block; origins at
   01/07/13/19 fixed UTC−8 on a 72h grid anchored at 09-30; production-falling origins excluded). Bid = EPL2's band
   proxy (the min avgLow of the last two readable buckets); ask = its mirror (the max avgHigh of the same two);
@@ -333,8 +331,8 @@ the k/14 count and an absolute "bid touched → ask within H" count measure the 
   so an underpowered pre era makes the primary null at the first run. The post era is powered from the archive end printed as POWERED_FROM (about
   2026-12-31); one re-run then, and if still underpowered the primary is null and the gate-validity line alone decides.
 - **Gate validity (decides `askNeverReached` whatever B does):** the refused cohort's (k ≤ 1, n ≥ 10) mean net per pair,
-  same interval and power rule (blocks holding a refused pair). Interval wholly below zero in both eras → the FAIL
-  stays; wholly above zero in both → the FAIL is deleted; otherwise it stays as it is (Ben's two-tier rule, 2026-11-30).
+  same interval and power rule (blocks holding a refused pair). Interval wholly below zero in both eras → the note
+  stays; wholly above zero in both → the note is deleted; otherwise it stays as it is (Ben's two-tier rule, 2026-11-30).
   **Population check:** if the proxy's k ≤ 1 share of admitted pairs is under half the production share, the
   gate-validity line is descriptive and decides nothing. Production share = the screen band/churn rows in
   `suggestions.jsonl` and `pipeline/suggestions-archive/*.jsonl` (one row per item-day, estSell < 1m) whose `estSell`
@@ -465,8 +463,7 @@ from July. So the cell scores timing relative to the class, not the market.
 
 ### EPL3b — act on the exit check (opens on EPL2b's result: a B win or a gate-validity verdict)
 
-- A B win replaces the old count: as a FAIL, unless the win is veto-carried or gate validity deletes the FAIL, in
-  which case B ships as a WARN beside it first. Without a B win, gate validity alone acts on `askNeverReached`
+- A B win replaces the old count as an exit note (no exit rule gates since 2026-12-11). Without a B win, gate validity alone acts on `askNeverReached`
   (delete, or it stays). ≥1m items keep the old rule unless the big-ticket cell's matching point estimate (B − A; for a
   deletion, the refused-cohort mean) has the same sign in both eras.
 - **Verification:** fixtures for an oscillation longer than the 7-day median (the Masori ~5-week cycle) and a
@@ -475,8 +472,7 @@ from July. So the cell scores timing relative to the class, not the market.
 ### EPL3 — change the quoted bid (CLOSED: EPL2 null, 2026-12-02)
 
 - One bid convention for patient picks, derived in one place, used by the screen and the quote.
-- Resolve the conflict with `fadingBidAboveTodaysLow` explicitly (a deep bid under today's low on a fading
-  cushion). Ship as a shown comparison first: today's bid beside the deep bid, with both fill rates.
+- Ship as a shown comparison first: today's bid beside the deep bid, with both fill rates.
 - Verification is written when EPL2's shape is known.
 
 ### EPL4 — the price card: measured fill rates by placement zone (Ben 2026-12-05; cut down after two reviews)

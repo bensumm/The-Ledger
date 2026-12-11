@@ -1,5 +1,5 @@
 /* flip-niches.mjs — the DECLARATIVE FLIP-NICHE REGISTRY (declarative flip-niche specs, chunk P4c).
-   VOCAB (see docs/GLOSSARY.md): band/churn/scalp/value are FLIP-NICHES — screen-level find-&-flip
+   VOCAB (see docs/GLOSSARY.md): band/churn/value/reverse are FLIP-NICHES — screen-level find-&-flip
    styles. "strategy" now names the HELD-ITEM level (held-item-strategy.mjs). The registry object is
    `FLIP_NICHES` (keyed by `--mode` value) and the ordered list is `FLIP_NICHE_LIST`.
    DOM-free, near-dependency-free ESM (imports only the pure `netMargin`/`tax` from money-math.js + the path
@@ -20,7 +20,7 @@
    render net>0 gate landed it surfaced ≈0 clean flips (its thin big-ticket lane is already caught by
    band's thin path, MIN_TRADED_THIN:2 + the gp-flow reserve); rising ⊆ band, and its ONE real mechanism
    — proxy-first fetch-pool ordering so risers aren't buried — is ABSORBED into rankAndSlice's "rising
-   reserve". Remaining flip-niches: band / churn (both in --mode all) + off-by-default scalp / value.
+   reserve". Remaining flip-niches: band / churn (both in --mode all) + off-by-default value.
 
    BYTE-IDENTITY (the refactor-proof). The edge functions below are a MECHANICAL re-expression of the
    inline blocks gatecandidates.mjs used to run — same money math, same gate order. The P1 replay goldens
@@ -57,15 +57,6 @@ export const ENTRY_PATH_KEYS = Object.freeze([PATH_KEYS.SCALP, PATH_KEYS.VALUE_H
 // Node-only (screen-flip-niches.mjs churn flip-niche via gatecandidates) — NOT app-imported, so no APP_VERSION bump.
 export const CHURN_MIN_VOL = 65000;
 
-// P5 scalp flip-niche — a DELIBERATE intraday flip on a falling market (Ben's 2026-07-08 amendment: a
-// faller is not necessarily a poor buy). The scalp edge wants a WIDER fresh band than the base `band`
-// flip-niche: after-tax ROI ≥ SCALP_MIN_ROI (above band's MIN_ROI 1.5%), clearing tax + a real scalp
-// margin. Reach-validation against TODAY's high (is the sell level actually printing today?) is the
-// P2 reachValidator, which degrades to pass on the screen (no 1h fetch) exactly like every other
-// surface. Flip-only / no-hold / hard intraday stop — encoded in the path engine (SCALP_NO_HOLD_PENALTY
-// in js/held-item-strategy.mjs) + offerVerdict's scalp tripwire. PLACEHOLDER (n≈0; the PM2/suggestions accrual tunes it).
-export const SCALP_MIN_ROI = 2.0;
-
 // PLAN-OSCILLATION-CYCLE Chunk 6 — the per-thesis drift-adjusted-exit INFORM note threshold. How near the
 // drift-adjusted high the entry sits before the churn caution phrasing calls it "near" — a MAGNITUDE
 // fraction, never a direction test. n≈0 PLACEHOLDER (F1 owns it); INFORM-ONLY, gates NOTHING.
@@ -74,28 +65,19 @@ export const DRIFT_NEAR_HIGH_FRAC = 0.02;
 // F-C (PLAN-OSCILLATION-CYCLE post-landing follow-up, 2026-07-22) — per-thesis HOLD HORIZONS for the
 // drift-adjusted-exit note (`driftExitFrom`'s `holdHorizonDays`, js/forecast.mjs). Chunk 6 originally
 // left every driftInform call site on the bare default (OSC_HOLD_HORIZON_DAYS=1.5d — the OSCILLATION-FORECAST
-// horizon; do NOT change it, it re-scales every driftAdjustedExit for every other caller) — mis-scaled for band/churn/scalp (real hold: hours, not 1.5 days — the
+// horizon; do NOT change it, it re-scales every driftAdjustedExit for every other caller) — mis-scaled for band/churn (real hold: hours, not 1.5 days — the
 // residual-horizon shift ends up OVERSTATED) and for value (real hold: multi-week — 1.5d wildly
 // UNDERSTATES the drift the position will actually ride). Both are NAMED PLACEHOLDERS (n≈0), anchored
 // to an EXISTING constant elsewhere in the codebase rather than invented fresh:
 //   - DRIFT_INTRADAY_HOLD_DAYS anchors to the screen's own "2h band" Bar-E edge (screen-flip-niches.mjs's
-//     BAND_HOURS default) — band/churn/scalp are all same-day flip-first plays priced off that window.
+//     BAND_HOURS default) — band/churn are both same-day flip-first plays priced off that window.
 //   - DRIFT_VALUE_HOLD_DAYS anchors to js/termstructure.mjs's FLOOR_FALLBACK_DAYS=14 — the SAME
 //     "multi-week durable floor" window the value gate itself already reads (valueGate/termStructure),
 //     and matches value's own `reach` validator window ({windowHours:24, nights:14} above).
 // Neither changes ANY gate/admission — driftInform is inform-only by construction (Chunk 6 doctrine);
 // this only re-scales the MAGNITUDE of an already-inform-only display note to the thesis's real hold.
-export const DRIFT_INTRADAY_HOLD_DAYS = 2 / 24;   // ~2 hours, band/churn/scalp's own edge window
+export const DRIFT_INTRADAY_HOLD_DAYS = 2 / 24;   // ~2 hours, band/churn's own edge window
 export const DRIFT_VALUE_HOLD_DAYS = 14;          // multi-week — mirrors termstructure.mjs FLOOR_FALLBACK_DAYS
-
-// scalp: a TRADED intraday band whose after-tax ROI clears the (wider) scalp margin. Unlike band it
-// takes no thin abs-gp fallback — a scalp is a margin play, not a big-ticket gp-flow play.
-function scalpEdge(inp, t) {
-  const e = bandCore(inp, t);
-  if (!e) return null;
-  if (e.modeRoi < SCALP_MIN_ROI) return null;   // wide enough to clear tax + a scalp margin
-  return e;
-}
 
 // value: an after-tax 24h-average amplitude proxy — a conformance-valid, deterministic edge so the
 // spec passes the flip-niches.test.mjs edge sweep. NOTE: the value NICHE does NOT select on this edge;
@@ -131,7 +113,7 @@ function reverseEdge({ avgHigh, avgLow, bond = false, guide = null }, t) {
    money-math BOND opt-in the caller supplies (netMargin cannot see an itemId). ALL numeric math is the
    shared `netMargin()` so the numbers stay byte-identical to screen-flip-niches.mjs / the app. */
 
-// the traded-band common core (band / churn / scalp all price the edge off the intraday band).
+// the traded-band common core (band / churn both price the edge off the intraday band).
 // Returns the band edge + activeWin, or null when the band is missing/untraded. The per-spec gate
 // (ROI vs volume) is applied by the caller edge below.
 //
@@ -184,18 +166,15 @@ function churnEdge(inp, t) {
      inAll       part of `--mode all` (Steps 3+4, Ben 2026-07-09: band + churn. spread + rising are
                  DELETED — spread's 24h-average edge is narrower than the band + surfaced ≈0 clean flips
                  once the net>0 gate landed; rising ⊆ band, its proxy-ordering mechanism absorbed into
-                 rankAndSlice's rising reserve. scalp/value stay off-by-default.)
+                 rankAndSlice's rising reserve. value stays off-by-default.)
      edge        (inputs, thresholds) → { modeNet, modeRoi, activeWin } | null  (the step-3 edge)
      rank        fetch-pool ordering: 'velocity' (the shipped path — expGpDay × softFactor, then the
                  rising reserve front-loads high-proxy risers) | 'value' (valueScore). ('proxy' remains a
                  valid vocabulary value but no shipped spec uses it since rising was deleted.)
-     confirm     'falling' | null — surviveMode REQUIRES a falling row for a spec that sets it (scalp), and
-                 drops that spec under the overnight posture.
      falling     the per-spec falling doctrine:
                    'inform'      — band, churn: the label is shown and never drops the row.
-                   'accept'      — scalp, reverse: a faller is the candidate.
+                   'accept'      — reverse: a faller is the candidate.
                    'knife-guard' — value: the term-structure valueGate rejects a decay knife, not surviveMode.
-     askAt       'instabuy' (scalp) — the row's patient ask IS the live instabuy (nicheRow); absent = band top.
      gate        'band' (default — the shared liquidity+edge pre-fetch stack) | 'value' (the
                  term-structure valueGate in js/valuescreen.mjs; gateCandidates routes on this).
      admitMinNet the PER-NICHE profitability floor on the DISPLAYED pair. The existing render gate drops a
@@ -214,9 +193,8 @@ function churnEdge(inp, t) {
                    inform — COMPUTED + annotated but never downgrades (status clamped to pass, the
                             would-have verdict logged for the track record). The noise reconciliation:
                             the swing/local-min/knife/reach ANALYSIS is useful to every thesis, but only
-                            a thesis that GATES on a key lets it hide a row — so scalp INFORMS on
-                            trajectory (it accepts a falling wide band by thesis) while band could gate.
-                   window — reach-only { windowHours, nights }: the thesis's reach HORIZON (a band/scalp
+                            a thesis that GATES on a key lets it hide a row.
+                   window — reach-only { windowHours, nights }: the thesis's reach HORIZON (a band
                             8h flip window vs value's full-day week+ daily-min TIMING read). Omitted ⇒
                             reachValidator's default 8h/14-night.
                  ROLLOUT (rule 4 — n≈0): the newly-activated validators (reach, trajectory,
@@ -235,11 +213,11 @@ function churnEdge(inp, t) {
                  STRING here (data); the estimator functions + registry live in pipeline/lib.
      priceBasis  (P6b) the ONE price pair the thesis posts — the price-basis principle: net, P(fill),
                  TTF are ALL evaluated at this pair. 'quick' = the live quick pair (transact-now,
-                 spread); 'opt' = the patient 2h band edges (band/rising/churn/scalp); 'term' = the
+                 spread); 'opt' = the patient 2h band edges (band/rising/churn); 'term' = the
                  term-structure floor→recovery pair the value surface computes itself (valuescreen).
      fillShape   (PART II, PLAN-GRADE-REACH — Ben 2026-07-12) the fill SHAPE the thesis targets:
                    'asym'      — deep-buy / reliable-sell (Ben: "I'd much rather hit a 2/14 buy and a
-                                 12/14 sell than 50/50 both sides"). band + scalp. Gets the Part-I
+                                 12/14 sell than 50/50 both sides"). band. Gets the Part-I
                                  ask-reach rank discount + REACH_GRADE_CAP, the asym-fill inform line,
                                  and the shadow asym pair on suggestions.jsonl.
                    'symmetric' — fill-every-lap / own-pricing. churn (sells into continuous two-sided
@@ -255,13 +233,12 @@ function churnEdge(inp, t) {
 export const FLIP_NICHE_LIST = Object.freeze([
   {
     key: 'band', label: 'Band', inAll: true,
-    edge:bandEdge, rank: 'velocity', confirm: null,
+    edge:bandEdge, rank: 'velocity',
     falling: 'inform', gate: 'band',
     // DP1 dip-posture is INFORM (never drops a row — the validator can't reject anyway). Wired on
     // band + churn (both are resting-bid flip plays, where being past the dip's bottom is an ENTRY-
     // QUALITY note — NOT a bid-misses signal; that claim was falsified 2026-08-08, see the
-    // recentDirection MEASURED block in js/quotecore.js); NOT on scalp (accepts fallers by thesis —
-    // direction is the point, not a caution) or value (a buy-hold-the-cycle move, not a bid-fill play).
+    // recentDirection MEASURED block in js/quotecore.js); NOT on value (a buy-hold-the-cycle move, not a bid-fill play).
     admitMinNet: 0,
     validators: [{ key: 'floor', mode: 'gate' }, { key: 'reach', mode: 'inform' }, { key: 'trajectory', mode: 'inform' }, { key: 'dip-posture', mode: 'inform' }, { key: 'limit', mode: 'gate' }],
     // PLAN-OSCILLATION-CYCLE Chunk 6 — the drift-adjusted band top, priced LOWER on a down-drifting item
@@ -271,7 +248,7 @@ export const FLIP_NICHE_LIST = Object.freeze([
   },
   {
     key: 'churn', label: 'Churn', inAll: true,   // the high-volume buy-limit-cycle commodity lane
-    edge:churnEdge, rank: 'velocity', confirm: null,
+    edge:churnEdge, rank: 'velocity',
     falling: 'inform', gate: 'band',
     admitMinNet: 0,
     validators: [{ key: 'floor', mode: 'gate' }, { key: 'reach', mode: 'inform' }, { key: 'trajectory', mode: 'inform' }, { key: 'dip-posture', mode: 'inform' }, { key: 'limit', mode: 'gate' }],
@@ -285,22 +262,9 @@ export const FLIP_NICHE_LIST = Object.freeze([
     defaultPath: PATH_KEYS.SCALP, estimator: 'churn', priceBasis: 'opt', fillShape: 'symmetric',
   },
   {
-    key: 'scalp', label: 'Scalp', inAll: false,   // P5 — off-by-default; explicit --mode scalp only (provisional, n≈0)
-    edge:scalpEdge, rank: 'velocity', confirm: 'falling',
-    // scalp REQUIRES a falling wide band (surviveMode drops a non-falling row 'notFalling') and exits at the live
-    // instabuy (askAt). trajectory + floor stay INFORM; its stop lives in the path engine / offerVerdict.
-    falling: 'accept', gate: 'band', askAt: 'instabuy',
-    admitMinNet: 0,
-    validators: [{ key: 'floor', mode: 'inform' }, { key: 'reach', mode: 'inform' }, { key: 'trajectory', mode: 'inform' }, { key: 'limit', mode: 'gate' }],
-    // PLAN-OSCILLATION-CYCLE Chunk 6 — sharpen the exit-pricing note on scalp's already-accepted falling
-    // regimes (admission UNCHANGED): the exit is the drift-adjusted level, not yesterday's peak.
-    driftInform: { label: 'exit', holdDays: DRIFT_INTRADAY_HOLD_DAYS },
-    defaultPath: PATH_KEYS.SCALP, estimator: 'intraday', priceBasis: 'opt', fillShape: 'asym',
-  },
-  {
     // value (display label 'Invest'; the ledger key stays 'value') is explicit-only: `--mode value` / `--mode invest`.
     key: 'value', label: 'Invest', inAll: false,
-    edge:valueEdge, rank: 'value', confirm: null,
+    edge:valueEdge, rank: 'value',
     // value KEEPS reach — as a full-day week+ daily-min TIMING read (windowHours 24 / 14 nights), not an
     // 8h flip check: it finds WHEN the recent-week low prints so the entry is timed (Hydra/Berserker).
     // value-amplitude is value's own recent-week cycle+proximity check. All inform in the n≈0 rollout.
@@ -345,7 +309,7 @@ export const FLIP_NICHE_LIST = Object.freeze([
   {
     // reverse (RF2, PLAN-REVERSE-FLIP) — HARVEST-AN-OWNED-ITEM: sell a keep item into the diurnal/multi-day
     // PEAK, rebuy at the DIP (capital-free — monetizes an owned asset, nothing deployed to enter). inAll:FALSE,
-    // explicit `--mode reverse` only (like scalp) — its pool is OWNERSHIP-gated (owned-items.json
+    // explicit `--mode reverse` only — its pool is OWNERSHIP-gated (owned-items.json
     // classification:'keep' ∪ hold-thesis reverseFlip:true), so it never overlaps the standard fetch universe.
     // gate:'reverse' routes gateCandidates → gateReverseFlipCandidates (gatecandidates.mjs), which applies
     // js/reverseflip.mjs's INVERTED regime gate + rebuy-leg-weighted liquidity per owned candidate.
@@ -361,7 +325,7 @@ export const FLIP_NICHE_LIST = Object.freeze([
     //   admitMinNet:null — same reason: reverse renders on its own branch and never reaches the render-stage
     //     net gate, so a floor here would be dormant metadata claiming a protection that never runs.
     key: 'reverse', label: 'Reverse-flip', inAll: false,
-    edge: reverseEdge, rank: 'velocity', confirm: null,
+    edge: reverseEdge, rank: 'velocity',
     falling: 'accept', gate: 'reverse',
     admitMinNet: null,
     validators: [],
@@ -372,11 +336,11 @@ export const FLIP_NICHE_LIST = Object.freeze([
 // by-key map + the ordered mode-name lists screen-flip-niches.mjs derives from the registry (so the flip-niche names
 // live in ONE place — the registry — not as a magic-string array in screen-flip-niches.mjs).
 export const FLIP_NICHES = Object.freeze(Object.fromEntries(FLIP_NICHE_LIST.map(s => [s.key, s])));
-export const MODE_KEYS = Object.freeze(FLIP_NICHE_LIST.map(s => s.key));                       // ['band','churn','scalp','value','reverse'] (reverse = RF2, explicit-only, ownership-gated)
-export const ALL_MODE_KEYS = Object.freeze(FLIP_NICHE_LIST.filter(s => s.inAll).map(s => s.key)); // band/churn in --mode all; scalp/value/reverse are explicit-only
+export const MODE_KEYS = Object.freeze(FLIP_NICHE_LIST.map(s => s.key));                       // ['band','churn','value','reverse'] (reverse = RF2, explicit-only, ownership-gated)
+export const ALL_MODE_KEYS = Object.freeze(FLIP_NICHE_LIST.filter(s => s.inAll).map(s => s.key)); // band/churn in --mode all; value/reverse are explicit-only
 
 /* --- PLAN-OSCILLATION-CYCLE Chunk 6 — the per-thesis drift-adjusted-exit INFORM note --------------
-   Each surfacing spec that opts in carries a `driftInform` framing label (band/churn/scalp/value). The
+   Each surfacing spec that opts in carries a `driftInform` framing label (band/churn/value). The
    render paths (screen-flip-niches.mjs) compute the drift-adjusted exit ONCE via the shared
    forecast.mjs `driftExitFrom` (off data ALREADY in hand — the in-hand hourProfile + windowStats().days,
    NO new fetch) and format it through this ONE pure helper — so the per-thesis WORDING is DATA in the
@@ -416,7 +380,7 @@ export function driftInformNote(spec, dae, { entry = null, fmt = String, nearFra
    validateNicheSpec(spec) → string[] of structural violations (empty = conformant). The conformance
    suite (flip-niches.test.mjs) iterates FLIP_NICHE_LIST asserting no violations, feeds a deliberately
    malformed spec to prove the checker BITES, and runs each edge over the replay archetypes for
-   no-throw + determinism — so P5 registering scalp/value gets conformance-checked for free. */
+   no-throw + determinism — so registering a spec gets conformance-checked for free. */
 const VALID_PATH_KEYS = new Set(Object.values(PATH_KEYS));
 const VALID_RANKS = new Set(['velocity', 'proxy', 'value']);
 const VALID_FALLING = new Set(['inform', 'accept', 'knife-guard']);   // P5 per-spec falling doctrine
@@ -427,7 +391,7 @@ const VALID_GATE = new Set(['band', 'value', 'reverse']);  // P5 gate-stack sele
 const VALID_ESTIMATORS = new Set(['intraday', 'value', 'rising', 'churn']);   // Step 6 — churn per-lap rank
 const VALID_PRICE_BASIS = new Set(['quick', 'opt', 'term', 'daily']);   // 'daily' = reverse's surface-computed pair (like 'term')
 // PART II — the fill SHAPE the thesis targets (see the fillShape doc in the header): 'asym' = deep-buy/
-// reliable-sell (band/scalp, the Part-I ask-reach discount applies); 'symmetric' = fill-every-lap /
+// reliable-sell (band, the Part-I ask-reach discount applies); 'symmetric' = fill-every-lap /
 // own-pricing (churn/value — EXEMPT from the discount + the reach grade cap).
 const VALID_FILL_SHAPE = new Set(['asym', 'symmetric']);
 // The validator KEYS a spec may name + the gate/inform modes. Kept as a local literal (NOT imported
@@ -462,10 +426,8 @@ export function validateNicheSpec(spec) {
   if (typeof spec.edge !== 'function') errs.push('edge must be a function');
   else if (spec.edge.length < 1) errs.push('edge must take (inputs, thresholds)');
   if (!VALID_RANKS.has(spec.rank)) errs.push(`rank must be one of ${[...VALID_RANKS].join('/')}`);
-  if (spec.askAt != null && spec.askAt !== 'instabuy') errs.push("askAt must be 'instabuy' when set");
   if (!VALID_FALLING.has(spec.falling)) errs.push(`falling must be one of ${[...VALID_FALLING].join('/')}`);
   if (!VALID_GATE.has(spec.gate)) errs.push(`gate must be one of ${[...VALID_GATE].join('/')}`);
-  if (!(spec.confirm === null || typeof spec.confirm === 'string')) errs.push('confirm must be a string or null');
   if (!Array.isArray(spec.validators)) errs.push('validators must be an array');
   else for (const v of spec.validators) { const e = validatorEntryError(v); if (e) errs.push(e); }
   if (typeof spec.defaultPath !== 'string' || !VALID_PATH_KEYS.has(spec.defaultPath))
@@ -494,14 +456,6 @@ export function validateNicheSpec(spec) {
    `estNet` is estimatePair's net at the rendered Est. buy/Est. sell, never the raw thesis pair the rank is
    built on; the `admitMinNet` entry above governs why. A null floor or a null net both mean "do not drop" —
    absent information is not evidence of a bad trade. `<=` is deliberate: a zero-net trade is work for nothing. */
-/* nicheRow(spec, row) → the computeQuote row the niche prices from. `askAt: 'instabuy'` puts the patient ask at
-   the live instabuy with its net/ROI recomputed, so every consumer of optSell reads the niche's own exit. */
-export function nicheRow(spec, row) {
-  if (!row || !spec || spec.askAt !== 'instabuy' || row.quickSell == null) return row;
-  const optSell = row.quickSell;
-  const optNet = row.optBuy != null ? netMargin(row.optBuy, optSell, row.retradeFee != null ? { bond: true, guide: row.guide ?? null } : null) : null;
-  return { ...row, optSell, optNet, optRoi: optNet != null && row.optBuy ? optNet / row.optBuy * 100 : null };
-}
 
 export function belowAdmitNet(spec, estNet) {
   const floor = spec && spec.admitMinNet;

@@ -216,11 +216,10 @@ ok('G5 rankScore = net × P(fill) ÷ (TTF days + TTF_SAT_DAYS) — saturating, m
   assert.ok(instant / oneHour <= 2, `saturation bounds the blowup: ${instant / oneHour}× (was unbounded pre-G5)`);
 });
 
-ok('quotedPair posts the thesis pair: band/churn/scalp=opt, value=term(null); quick still served', () => {
+ok('quotedPair posts the thesis pair: band/churn=opt, value=term(null); quick still served', () => {
   const row = { quickBuy: 100, quickSell: 110, optBuy: 95, optSell: 115 };
   assert.deepEqual(quotedPair(FLIP_NICHES.band, row), { bid: 95, ask: 115, basis: 'opt' });
   assert.deepEqual(quotedPair(FLIP_NICHES.churn, row), { bid: 95, ask: 115, basis: 'opt' });
-  assert.deepEqual(quotedPair(FLIP_NICHES.scalp, row), { bid: 95, ask: 115, basis: 'opt' });
   assert.deepEqual(quotedPair(FLIP_NICHES.value, row), { bid: null, ask: null, basis: 'term' });
   // no shipped spec posts the 'quick' pair since spread was deleted (Steps 3+4), but quotedPair still serves it.
   assert.deepEqual(quotedPair({ priceBasis: 'quick' }, row), { bid: 100, ask: 110, basis: 'quick' });
@@ -444,27 +443,23 @@ ok('R5 FADE SURFACES: the fade rides the F1 shadow (estConfLean) + a caution tok
   assert.equal(estConfLean(clean).fade, undefined, 'no fade field on a clean read');
   assert.doesNotMatch(estPairCells(clean)[1].t, /fading/, 'no fade token on a clean read');
 });
-ok('rev2/AC1 + AC6 STRATEGY-AWARE entry: scalp near-live; value + band + churn ALL price the band low (churn no longer folds)', () => {
+ok('rev2/AC1 + AC6 STRATEGY-AWARE entry: value + band + churn ALL price the band low (churn no longer folds)', () => {
   // PLAN-ESTIMATOR-POSTURE AC1: band prices the band low (like value's trough). AC6: churn's buy leg no
   // longer folds toward live either — it prices the SAME band low (the day-level reach mismeasures a tight
-  // symmetric lap on both legs). scalp alone bids to fill (near-live).
+  // symmetric lap on both legs). 
   const row = { quickBuy: 1000, quickSell: 1010, optBuy: 900, optSell: 1100 };
   const reach = { bidReach: { reachedDays: 7, nDays: 14 } };   // a mid touch-reach: NEITHER band nor churn folds now
-  const scalp = estimatePair(FLIP_NICHES.scalp, row, reach);
   const value = estimatePair(FLIP_NICHES.value, row, reach);
   const band  = estimatePair(FLIP_NICHES.band,  row, reach);
   const churn = estimatePair(FLIP_NICHES.churn, row, reach);
-  assert.equal(scalp.estBuy, row.quickBuy, 'scalp → near-live (the live instasell)');
   assert.equal(value.estBuy, row.optBuy, 'value → the trough (band low, unfolded)');
   assert.equal(band.estBuy, row.optBuy, 'AC1: band → the band low (no fold toward live)');
   assert.equal(churn.estBuy, row.optBuy, 'AC6: churn → the band low too (its buy-fold branch was deleted)');
   assert.equal(churn.estBuy, band.estBuy, 'AC6: churn buy is byte-identical to band');
-  // scalp's buy cell carries NO reach caveat (a live bid fills); value/band still annotate the touch-reach;
+  // value/band annotate the touch-reach;
   // churn keeps the reach COUNTS in confidence for the shadow but foldExempt suppresses the cell token (AC6).
-  assert.equal(scalp.confidence.bid, null);
   assert.ok(value.confidence.bid && band.confidence.bid && churn.confidence.bid, 'value/band/churn keep the bid counts');
   // the entry doctrine is surfaced in the lean shadow; churn now emits 'band-low' + its foldExempt marker.
-  assert.equal(estConfLean(scalp).doctrine, 'near-live');
   assert.equal(estConfLean(value).doctrine, 'trough');
   assert.equal(estConfLean(band).doctrine, 'band-low', 'AC1: band emits its own band-low doctrine');
   assert.equal(estConfLean(churn).doctrine, 'band-low', 'AC6: churn now prices the band low too');

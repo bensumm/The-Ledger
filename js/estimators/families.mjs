@@ -14,7 +14,7 @@
  * THE PRICE-BASIS PRINCIPLE (coordinator-ruled, Ben-vetoable). Every suggestion commits to ONE price
  * pair — the bid and ask the thesis itself would have Ben post — and net, P(fill) and TTF are all
  * evaluated at that SAME pair. Per thesis (see js/flip-niches.mjs `priceBasis`):
- *   spread → live quick pair (transact now); band/churn/scalp → 2h band edges; rising → near-current
+ *   spread → live quick pair (transact now); band/churn → 2h band edges; rising → near-current
  *   entry → forecast target (band edges are the best available forecast proxy today); value → durable
  *   floor entry → a recovery level the term structure says durably prints (NOT the raw ceiling).
  * The net is ALWAYS the ONE shared js/money-math.js `netMargin` (= (ask − tax(ask)) − bid) — no new tax.
@@ -23,7 +23,7 @@
  *   churn — P(fill)/TTF reuse the intraday family, but the rank is PER LAP: `lapUnits` (the exact buy
  *     limit, bounded by feasible depth) multiplies the per-unit net, because on a buy-limit-cycle
  *     commodity we always max the limit so the lap size is a fact (Step 6, Ben 2026-07-09, decision A).
- *   intraday (band/scalp) — P(fill) from where the quoted bid sits in the live→2h-band
+ *   intraday (band) — P(fill) from where the quoted bid sits in the live→2h-band
  *     span (reuses a real windowread reach read WHEN one is fetched; degrades to a band-depth heuristic
  *     on screen/quote, which do NOT fetch the 1h series — same discipline as reachValidator). TTF from
  *     intraday velocity (quoted size vs daily volume) around the intraday prior. NOTE (2026-07-09, Step 1):
@@ -117,7 +117,7 @@ export function symmetricExemptionHolds(spec, askPlacement) {
 
 /* --- P(fill) estimators — return { value∈[0,1], n, basis } ---------------------------------------- */
 
-// intraday flip family (band/spread/churn/scalp). Prefer a REAL reach read (windowread) when the
+// intraday flip family (band/churn). Prefer a REAL reach read (windowread) when the
 // surface fetched the 1h series; degrade to a band-depth heuristic otherwise (screen/quote fetch only
 // 5m/6h → reach is null here today, exactly like reachValidator — the honest degrade, not a fake number).
 export function pFillIntraday(ctx = {}) {
@@ -318,7 +318,7 @@ export function estimateRank(spec, row = {}, extra = {}) {
   const ttf = est.ttf(ctx);
   // Step 6 (churn): rank the LAP, not the unit — multiply the per-unit net by the family's lapUnits
   // (the exact buy limit, bounded by feasible depth). Families without lapUnits rank per unit (≡ 1), so
-  // band/scalp/value/intraday are byte-identical. er.net stays PER-UNIT (the honest displayed margin).
+  // band/value/intraday are byte-identical. er.net stays PER-UNIT (the honest displayed margin).
   const lapUnits = est.lapUnits ? est.lapUnits(ctx) : 1;
   const rank = rankScore({ net: net * lapUnits, pFill: pFill.value, ttfSec: ttf.value });
   // EF1(a) (PLAN-ESTIMATOR-FIDELITY) — the DEAD-BID REPRICE ALTERNATIVE. When the ENTRY leg's P

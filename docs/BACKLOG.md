@@ -41,7 +41,7 @@
 - PX5 rolling window (Ben 12-04): score the pace ledger on the trailing-24h high and low at the row's time, not `todayHigh` since local midnight. A midnight window is hour-biased: at 01:00 it holds one hour, at 23:00 a whole day. A trailing window always spans one full daily cycle. It can be built offline from the 1h archive, and its decision is BT20's `fresh-gap-scaled` read.
 - Falling-liquid appendix predicate: two-sided liquid, `BIG_TICKET_GP`, dropped ONLY on trend or knife.
 - One-sided staleness: read WHICH side is quiet. Stale instabuy on a live instasell = no buyers, maybe a below-market buy; stale instasell = no sellers, a bid will not fill. Decides whether a thin item with a quiet buy side is pitched instead of dropped.
-- Deep validation read (Ben 12-04, built as `validate-item.mjs`): bid/ask rungs with units traded at each level, net, pace and a verify per exact pair (auto re-verify at the peak level); size frontier (5k/10k or 1/2/3 units, price for size and share of 24h volume, no fill time since 12-05; big-ticket concentration line); failing rule in words; next-day projection; own probes at gross. Own lookbacks are rolling 24h; reused verify reads stay local-day. Next: run it on `--scan` survivors and retire the scan skill's warning-to-pitch lines (SCP3). Spec: `../coffer-reports/2026-12-04-validate-deep/SPEC.md`.
+- Deep validation read (Ben 12-04, built as `validate-item.mjs`): bid/ask rungs with units traded at each level, net, pace and a verify per exact pair; size frontier (5k/10k or 1/2/3 units, price for size and share of 24h volume, no fill time since 12-05; big-ticket concentration line); failing rule in words; next-day projection; own probes at gross. Own lookbacks are rolling 24h; reused verify reads stay local-day. Next: run it on `--scan` survivors and retire the scan skill's warning-to-pitch lines (SCP3). Spec: `../coffer-reports/2026-12-04-validate-deep/SPEC.md`.
 - Size from the volume frontier: PLAN-SIZE-FRONTIER folded 2026-12-05 (CHANGELOG; rulings: `levelvol.mjs` header).
 - One-off dump blurb (Ben 12-04, experimental): flag a trail low when its cheapest hour holds ≥80% of the 24h volume within 2% of it, it was reached on ≤1 of the 14 prior days, and it sits ≥3 robust sigma and ≥2% under the 14-day median daily low. Fires on 3.2% of item-days (1.5% liquid big tickets); flagged lows came back within 72h 33% vs 62% for equal-depth unconcentrated lows (N 5,187 / 6,036, item-days cluster). Market-wide days tag as update shock. Ships provisional; thresholds frozen. Study: `../coffer-reports/2026-12-04-trail24-handoff/archive-check/`.
 - Rebuild a rebid read once the engine is tuned (the /positions Rebid advisory printed "oscillates, rebid viable" with no prices; deleted).
@@ -67,7 +67,8 @@ FIFO pairs by offer PLACEMENT time (FILLS-PIPELINE §5.1). A true fill clock was
 - No band/churn/bid/held-lot falling gate: RL1 found no worse than flat
 - No rank-based cap on the band table: 7 of 19 real buys sat at rank 16 or lower.
 - No queue wall at −5% of guide (placebo); avgHigh bias tiny.
-- 1h and 5m give identical reach counts; "5m hides fills" is false. A reach metric cannot rank estimators by price level.
+- 1h and 5m reach counts differ below the top (5m never lower); 5m is the "never reached" grain, not a better
+  estimator (coffer-reports 12-11, A.4).
 - Grade and rank do not predict "ask printed within 3d": absence of validation, so never filter on grade.
 - Archive-versus-live regime flips: 2 of 120. Floor breaks inside a few gp are below derived-6h noise.
 - Suggestion-to-fill: a price key yields ~51 unique attributions of 437; no exact correlation scheme, no mobile capture.

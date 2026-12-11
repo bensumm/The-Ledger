@@ -75,7 +75,7 @@ ok('a new offer, a partial fill, a closed lot and a new lot each tighten a runni
     assert.equal(c.log.fills + c.log.fresh > 0, true, name); assert.equal(c.log.sinceMin, 15, name);
   }
   const [first] = run([held]);
-  assert.deepEqual(first.log, { at: T0, tier: 'GLANCE', wakeMin: 15, sinceMin: null, fills: 0, fresh: 0, alerts: 0, held: false });
+  assert.deepEqual(first.log, { at: T0, tier: 'GLANCE', wakeMin: 15, sinceMin: null, fills: 0, fresh: 0, alerts: 0, newAlerts: 0, alertKeys: null, held: false });
 });
 
 ok('an old or missing loop-state.json is a fresh start: computed tier, no phantom deltas', () => {
@@ -170,6 +170,30 @@ ok('loopStatus does not re-START a book a tick already judged empty; a new offer
   assert.equal(loopStatus({ state: s2, book: book({ open: 1, offers: [offer(1, 'buy')] }), now: later }).start, true);
   assert.equal(loopStatus({ state: s2, book: book({ open: 1, offers: [offer(1, 'sell', { price: 50 })] }), now: later }).start, false);
   assert.equal(loopStatus({ state: s2, book: book({ open: 1, closed: 51 }), now: later }).start, true, 'a lot that closed and refilled unseen re-arms');
+});
+
+const alertReason = t => t.rec.reasons.some(r => /alert/.test(r));
+ok('an alert paces once, on the tick it first fires; a new one tightens again; keyless blocks count every alert', () => {
+  const b1 = book({ open: 1 }), k = keys => watch({ lots: 1, alerts: keys.length, alertKeys: keys, classCadenceMin: null });
+  const [a, b, c] = run([{ book: b1, watch: k(['FADE|1']) }, { book: b1, watch: k(['FADE|1']) }, { book: b1, watch: k(['FADE|1', 'UNDERWATER|2']) }]);
+  assert.equal(a.log.newAlerts, 1); assert.ok(alertReason(a));
+  assert.equal(b.log.newAlerts, 0); assert.ok(!alertReason(b), b.line);
+  assert.equal(c.log.newAlerts, 1); assert.ok(alertReason(c));
+  assert.equal(run([{ book: b1, watch: watch({ lots: 1, alerts: 2 }) }])[0].log.newAlerts, 2);
+  const [, scanOnly] = run([{ book: b1, watch: k(['FADE|1']) }, { book: b1, watch: null }]);
+  assert.deepEqual(scanOnly.state.lastAlertKeys, ['FADE|1'], 'a tick with no watch pass keeps the last keys');
+});
+
+ok('an hourly loop under a 15m wake still remembers a standing alert; a standing CANCEL-BID does not re-pace', () => {
+  const b1 = book({ open: 1 }), k = keys => watch({ lots: 1, alerts: keys.length, alertKeys: keys, classCadenceMin: null });
+  const ticks = run([{ book: b1, watch: k(['UNDERWATER|5']) }, { book: b1, watch: k(['UNDERWATER|5']) }, { book: b1, watch: k(['UNDERWATER|5']) }].map(s => ({ ...s, dueMin: null })), {}, 60);
+  assert.deepEqual(ticks.map(x => x.log.newAlerts), [1, 0, 0]);
+  const cb = { side: 'buy', qty: 10, filled: 0, verdict: 'CANCEL-BID', placement: 'committed' };
+  const kc = watch({ lots: 1, alerts: 1, alertKeys: ['CANCEL-BID|7'], offers: [cb], classCadenceMin: null });
+  const [, again] = run([{ book: b1, watch: kc }, { book: b1, watch: kc }].map(s => ({ ...s, dueMin: null })), {}, 60);
+  assert.ok(!alertReason(again), again.line);
+  const [, late] = run([{ book: b1, watch: k(['UNDERWATER|5']) }, { book: b1, watch: k(['UNDERWATER|5']) }], {}, 7 * 60);
+  assert.equal(late.log.newAlerts, 1, 'past ALERT_MEMORY_MS a standing alert counts as new');
 });
 
 console.log(`\n${pass} passed`);
