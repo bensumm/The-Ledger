@@ -12,7 +12,7 @@
  *
  *   sync  — sync-fills.mjs --local with the watch pass: a LOCAL rebuild, zero git. The loop never
  *           publishes, so firing it unattended creates no writer to main (FILLS-PIPELINE §12).
- *   watch — watch-positions.mjs.
+ *   watch — watch-positions.mjs --brief --verbose: the one-line book plus alerts, the block MONITORING says to relay.
  *   scan  — screen-flip-niches.mjs --mode all, skipped while deployablePool (derive-cash-tiers.mjs)
  *           is under --min-idle. A skipped scan still stamps its run: the cadence is "decide whether
  *           to scan", not "retry until funded". Classifying resting bids costs one small live fetch
@@ -182,7 +182,7 @@ const runScript = (label, args) => {
 if (watchDue) {
   // refresh the book from the exchange logs FIRST (local rebuild, zero git) so watch reads fresh.
   if (syncOn) runScript('SYNC (sync-fills.mjs --local)', ['pipeline/commands/sync-fills.mjs', '--local']);
-  runScript('POSITIONS (watch-positions.mjs)', ['pipeline/commands/watch-positions.mjs']);
+  runScript('POSITIONS (watch-positions.mjs --brief --verbose)', ['pipeline/commands/watch-positions.mjs', '--brief', '--verbose']);
   state.watch = now;
 }
 if (scanDue) {

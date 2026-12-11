@@ -25,7 +25,7 @@ import { netMargin, isBond } from '../../js/money-math.js';
 import { MODE_KEYS } from '../../js/flip-niches.mjs';
 import { open as openArchive } from '../lib/market/archive.mjs';
 import { history1h, deepRange, archiveSeries } from '../lib/market/archive-series.mjs';
-import { ownFillDeltas, subtractOwn, rollingBlocks, sizeLevel, frontier, mergeM5, liveRead, lastHours, BLOCKS, FILL_K } from '../lib/market/levelvol.mjs';
+import { ownFillDeltas, subtractOwn, rollingBlocks, sizeLevel, frontier, mergeM5, liveRead, lastHours, levelDepth, spikeGiveback, recent5m, BLOCKS, FILL_K } from '../lib/market/levelvol.mjs';
 import { contextBlock, formatContextBlock } from '../lib/signal/context-block.mjs';
 import { readCard } from '../lib/market/pricecard-cache.mjs';
 import { readIndex } from '../lib/market/classindex.mjs';
@@ -121,6 +121,20 @@ export function askNeverReached(f) {
   return a.hit <= ASK_BLOCK_MAX_DAYS ? { fail: `ask reached on only ${a.hit}/${a.n} days at any hour` } : {};
 }
 
+export function askReachFading(f) {
+  const a = f.day?.ask, d = f.depth;
+  if (!a || !fin(a.hit) || !(a.n >= ASK_BLOCK_MIN_N)) return { unknown: 'all-day ask reach not scored' };
+  if (a.hit < a.n - 1) return {};
+  if (d?.fading == null) return { unknown: 'units at the ask not scored' };
+  return d.fading ? { fail: `ask reached ${a.hit}/${a.n} days but fading: units at or above it per day ${d.perDay.map(fmt).join('→')} (not a certain clear)` } : {};
+}
+
+export function spikeGivingBack(f) {
+  const g = f.giveback;
+  if (!g) return { unknown: 'spike give-back not scored' };
+  return g.flag ? { fail: `giving back a spike: the low peaked ${fmt(Math.round(g.peak))} over a base of ${fmt(Math.round(g.base))}, now ${fmt(Math.round(g.now))} with lows still falling (expect a deeper drawdown and a longer hold; in churn more trades lose; not a lower average)` } : {};
+}
+
 export function noMarginAfterTax(f) {
   if (!fin(f.net) || !fin(f.be)) return { unknown: 'break-even or net missing' };
   return f.net <= 0 || f.ask < f.be ? { fail: `no margin after tax: ask ${fmt(f.ask)} vs BE ${fmt(f.be)} (net ${signed(f.net)})` } : {};
@@ -171,14 +185,18 @@ export function bondFee(f) { return f.bond ? { unknown: 'bond retrade fee not mo
 // THE OWNER'S FAIL LIST (SCP0): a pick is blocked only by noMarginAfterTax, bidAboveMaxBuy, buyLimitSpent,
 // askNeverReached (FAIL) or noLivePrint (UNKNOWN); peakWindowMissing and bondFee only mark UNKNOWN. Every other rule
 // is a WARN: the reading agent's soft fail; its own unknowns never block.
-export const WARN_RULES = new Set([sellEarlyTrigger, bidPullingAway, fadingBidAboveTodaysLow, foldUnderBreakEven, askAbovePeakLevel, staleReach, bidNotTouched, noListedLimit, nicheUnfolded, staleLivePrint, askRarelyReached, bidAboveFrontier]);
-export const RULES = [noLivePrint, staleLivePrint, sellEarlyTrigger, bidPullingAway, foldUnderBreakEven, fadingBidAboveTodaysLow, askNeverReached, askRarelyReached,
+export const WARN_RULES = new Set([sellEarlyTrigger, bidPullingAway, fadingBidAboveTodaysLow, foldUnderBreakEven, askAbovePeakLevel, staleReach, bidNotTouched, noListedLimit, nicheUnfolded, staleLivePrint, askRarelyReached, askReachFading, spikeGivingBack, bidAboveFrontier]);
+export const RULES = [noLivePrint, staleLivePrint, sellEarlyTrigger, bidPullingAway, foldUnderBreakEven, fadingBidAboveTodaysLow, askNeverReached, askRarelyReached, askReachFading, spikeGivingBack,
   noMarginAfterTax, bidAboveMaxBuy, bidAboveFrontier, askAbovePeakLevel, staleReach, bidNotTouched, buyLimitSpent, noListedLimit, peakWindowMissing, bondFee, nicheUnfolded];
 
+export const WARN_SIDE = { sellEarlyTrigger: 'exit', bidPullingAway: 'entry', fadingBidAboveTodaysLow: 'entry', foldUnderBreakEven: 'margin', askAbovePeakLevel: 'exit',
+  staleReach: t => t.startsWith('ask') ? 'exit' : t.includes('ask reach') ? 'entry+exit' : 'entry', bidNotTouched: 'entry', noListedLimit: 'entry', nicheUnfolded: 'data', staleLivePrint: 'data',
+  askRarelyReached: 'exit', askReachFading: 'exit', spikeGivingBack: 'entry', bidAboveFrontier: 'entry' };
+export const warnSide = (r, text) => { const s = WARN_SIDE[r.name]; return typeof s === 'function' ? s(text) : s; };
 export function judge(f) {
   const gate = RULES.filter(r => !WARN_RULES.has(r)).map(r => r(f));
   const fails = gate.map(r => r.fail).filter(Boolean), unknowns = gate.map(r => r.unknown).filter(Boolean);
-  const warns = RULES.filter(r => WARN_RULES.has(r)).map(r => r(f).fail).filter(Boolean);
+  const warns = RULES.filter(r => WARN_RULES.has(r)).map(r => [r, r(f).fail]).filter(([, t]) => t).map(([r, t]) => `${warnSide(r, t)}: ${t}`);
   return { status: fails.length ? 'FAIL' : unknowns.length ? 'UNKNOWN' : 'PASS', fails, unknowns, warns };
 }
 
@@ -268,6 +286,8 @@ export function verifyEntry(f, j, { ownOffers = null } = {}) {
     limitLeft: f.limit?.remaining ?? null, trail24: f.trail24 ?? null, trailBid: f.trailSized?.bid ?? null, trailFrontier: f.trailSized?.frontier ?? null, trailLive: f.trailSized?.live?.state ?? null,
     decay: f.decay ? { fracs: f.decay.perDay.map(d => fin(d.frac) ? Math.round(d.frac * 1000) / 1000 : null), decaying: f.decay.decaying } : null,
     fade: f.fade ? { trigger: f.fade.trigger, hours: f.fade.hours } : null,
+    depth: f.depth ?? null,
+    giveback: f.giveback ?? null,
     ...(f.ctx ? { ctx: ctxRow(f.ctx) } : {}),
     ...(ownOffers ? { ownOffers } : {}),
     ...(f.own ? { ownPrint: ownSides(f.own) } : {}),
@@ -307,6 +327,8 @@ export function fieldsFrom({ itemId = null, name, bid, ask, niche = null, trio, 
     trail24: series?.length ? trailLow24(series, now) : null,
     trailSized: series?.length ? atBand(trailFrontier(subtractOwn(m5, { buy: ownFillDeltas(itemId, ownEvents ?? book?.events), sell: ownFillDeltas(itemId, ownEvents ?? book?.events, 'sell') }), { trail: trailLow24(series, now), size: trailSize ?? limit?.remaining, endSec: Math.floor(+now / 300000) * 300, ask }), bid, trailLow24(series, now)) : null,
     atCard,
+    giveback: series?.length ? spikeGiveback(series, Math.floor(+now / 3600000) * 3600) : null,
+    depth: m5?.length ? levelDepth(m5, { side: 'ask', level: ask, endSec: Math.floor(+now / 300000) * 300 }) : null,
     track: st ? formatFloorCeiling(floorCeilingTrack(st.days, { forming: st.forming }), fmt) : null,
     day: st && { bid: dayLeg('bid', bid), ask: dayLeg('ask', ask), todayLow: st.forming?.low ?? null },
     peak: trio ? { resolved: trio.window?.resolvedFrom === 'peak', window: trio.window, level: pk?.level, gap: pk?.user?.gap ?? null, rarelyPrints: trio.exit?.rarelyPrints,
@@ -340,8 +362,7 @@ async function checkPick(p, { map, buys, ownEvents = null, latest = fetchLatest,
   if (!r) return { name: p.item + ' (not in the item mapping)', bid: p.bid, ask: p.ask, be: breakEven(p.bid), net: netMargin(p.bid, p.ask) };
   const or = v => v.catch(() => null);
   const [live, series, m5live, trio] = await Promise.all([or(latest(r.id)), or(fetchTs(r.id, '1h')), or(fetchTs(r.id, '5m')), or(runTrio(r.id, p))]);
-  const end = Math.floor(Date.now() / 300000) * 300;
-  const m5 = archive ? mergeM5(archiveSeries(archive, r.id, '5m', { from: end - (BLOCKS + 1) * 86400, to: end }), m5live) : m5live;
+  const m5 = recent5m(archive, r.id, m5live);
   const deep = archive && isBigTicketUnit(p.bid) ? history1h(archive, r.id, series, { days: BASE_LOOKBACK_DAYS + 1 }) : null;
   return fieldsFrom({ itemId: r.id, name: r.name, bid: p.bid, ask: p.ask, niche: p.niche, trio, series, m5, trailSize: p.size ?? null, atCard: !!p.atCard, ownEvents, latest: live, bond: isBond(r.id), deep, book,
     card, index,

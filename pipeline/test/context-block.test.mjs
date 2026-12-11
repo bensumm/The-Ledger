@@ -25,6 +25,13 @@ const series = level => { const out = []; for (let h = 10 * 24; h >= 1; h--) { c
   out.push({ timestamp: ts, avgHighPrice: level(back, d.getHours()), avgLowPrice: level(back, d.getHours()) - 10 }); } return out; };
 const flat = series(() => 4000);
 
+ok('held reach: a near-certain count on an ask whose units fade says so; steady units say nothing more', () => {
+  const end = Math.floor(T / H) * H, vs = recent => flat.map(b => ({ ...b, highPriceVolume: Math.floor((end - b.timestamp) / 86400) < 3 ? recent : 10 }));
+  const at = s1h => formatContextBlock(contextBlock({ side: 'held', level: 4000, own: true, series1h: s1h, m5: s1h, live: 4000, now: NOW }));
+  assert.match(at(vs(2)), /your ask 4000 reached 7\/7 days but fading \(units at or above it per day 240→240→240→240→\d+→\d+→\d+\) →/);
+  assert.doesNotMatch(formatContextBlock(contextBlock({ side: 'held', level: 4000, own: true, series1h: vs(2), live: 4000, now: NOW })), /fading/, 'no 5m series, no units clause');
+  assert.doesNotMatch(at(vs(10)), /fading/);
+});
 ok('pace: live against the same hour of prior days', () => {
   const s = series((back, hour) => (hour === 12 ? 3986 : 5000));
   const p = paceGap({ series1h: s, live: 3845, now: NOW });

@@ -44,6 +44,7 @@ import { warmOverride } from '../lib/market/warm-term-structure.mjs';   // COD-4
 import { loadWatchlistIds } from '../lib/config/watchlist.mjs';
 import { open as openArchive } from '../lib/market/archive.mjs';
 import { archiveSeries } from '../lib/market/archive-series.mjs';
+import { recent5m } from '../lib/market/levelvol.mjs';
 import { dislocationRead, formatDislocation } from '../lib/signal/dislocation.mjs';
 import { loadMapping, loadGuide, fetchItemInputs, loadSnapshot, loadDaily, loadAll24hWarm, fetchTsCached, TS_TTL_1H, vol24FromInputs } from '../lib/market/marketfetch.mjs';   // SF-3 — warm-only bulk /24h read (fetch-free class convergence); fetchTsCached — Proposal C's targeted 1h read; vol24FromInputs (PLAN-VOL24) — corrected per-item rolling-24h volume off the in-hand ts1h
 import { staleExitRead, STALE_EXIT_RECENT_FRAC } from '../lib/timing/staleexit.mjs';   // Proposal C — stale declared-exit auto-flag (inform-only)
@@ -59,7 +60,7 @@ import { buysByItem, limitWindow } from '../lib/capital/limits.mjs';   // LM1 �
 import { termStructure } from '../../js/termstructure.mjs';   // P3 — term structure / durable floor for floorValidator
 import { loadGuideHistory, guideUpdates, guideAnchorModel, guideAnchorLine } from '../lib/market/guideanchor.mjs';   // YP1 advisory
 import { buildItemContext, renderHeldVerdict, staleBookBanner } from '../lib/market/item-context.mjs';   // P0 — the shared context chain + held-verdict renderer; COD-4 — the shared positions.json-age banner
-import { formatTimedLap, formatAsymFill, asymClassRateNote, dwellSellClassRateNote, formatReachMargin, formatDwell, formatWindowExit, heldListAt, askFrontierNote } from '../lib/render/emit.mjs';   // PLAN-DIURNAL-TIMING DT3 — the ONE shared diurnalTimedLap renderer (also DT2's screen call site); formatAsymFill — the shared ◆ asym fill clause pair (screen emits the same line)
+import { formatTimedLap, formatAsymFill, asymClassRateNote, dwellSellClassRateNote, formatReachMargin, formatDwell, formatWindowExit, heldListAt, askFrontierNote, floorCeilingNote } from '../lib/render/emit.mjs';   // PLAN-DIURNAL-TIMING DT3 — the ONE shared diurnalTimedLap renderer (also DT2's screen call site); formatAsymFill — the shared ◆ asym fill clause pair (screen emits the same line)
 import { loadState, ALERT_PERSIST_MS } from '../lib/thesis/watchstate.mjs';   // P0 — READ the watch loop's cross-pass state (conviction timers; quote never writes it)
 import { loadHoldThesis, pruneHoldThesis, episodeThesis } from '../lib/thesis/holdthesis.mjs';   // P0 — declared-hold-thesis (silences expected-underwater), READ-ONLY
 import { ownFillNote } from '../lib/thesis/ownfill.mjs';   // BT18
@@ -196,15 +197,14 @@ const EST_EXPLAINER = `(Est. buy/sell are ESTIMATES — reach-folded, PLACEHOLDE
 // on the multi-item positions surface so each block stays tied to its item.
 // @test-only: exported so render.test.mjs can pin exact-gp prints; production calls it in-module.
 export function pushTrajectory(notes, days, { liveRef = null, label = '', forming = null } = {}) {
-  const tr = trajectoryRead(days, { liveRef });
-  if (!tr) return null;
+  const note = floorCeilingNote(days, { liveRef, label, forming, todayKey: localDayKey() });
+  if (!note) return null;
+  const { tr, fc, text: fcText } = note;
   notes.push(`  ${label ? label + ': ' : ''}trajectory (14d window low/high, oldest→newest):`);
   for (const [key, n] of tr.scored) notes.push(`    ${key}  low ${fmtP(n.low)}  high ${fmtP(n.hi)}`);
   // PLAN-DRIFT-VS-CRASH + R6: the floor/ceiling slope-asymmetry + floor-break read, now ALSO carrying
   // trajectoryRead's retired band + livePos + the oscillation qualifier — one combined note. EC2:
   // `forming` = windowStats().forming feeds the contradiction read; todayKey = the hand-built-days guard.
-  const fc = floorCeilingTrack(days, { todayKey: localDayKey(), forming });
-  const fcText = formatFloorCeiling(fc, fmtP, { label, live: { ref: tr.liveRef, pos: tr.livePos, floor: tr.floor, ceiling: tr.ceiling } });
   if (fcText) notes.push({ kind: 'fcTrack', text: fcText });
   return fc;   // hand the floorCeilingTrack read back so the caller can thread it into pushSoftBuy's floor-aware @floor cue (no recompute)
 }
@@ -774,7 +774,7 @@ async function runPositions() {
     if (fallingAdjHeld) notes.push({ kind: 'dislocation', itemId, text: `${name}: ${dTxtHeld}` });
     { const s = staleLiveNote(name, itemId, row); if (s) notes.push(s); }
     { const ownAsk = ctx.position.ask?.price ?? null, lvl = ownAsk ?? heldListAt(row, be, ctx.position.mv);
-      const cx = formatContextBlock(contextBlock({ side: 'held', level: lvl, own: ownAsk != null, index: classIndex, zone: zoneAt(priceCard, 'sell', lvl, inp.ts5m, nowMs), price: avgCost, series1h: inp.ts1h, live: row.quickSell ?? null,
+      const cx = formatContextBlock(contextBlock({ side: 'held', level: lvl, own: ownAsk != null, index: classIndex, zone: zoneAt(priceCard, 'sell', lvl, inp.ts5m, nowMs), price: avgCost, series1h: inp.ts1h, m5: recent5m(snap?.archive ?? null, itemId, inp.ts5m, { nowMs }), live: row.quickSell ?? null,
         liveAgeMin: row.quoteAgeMin?.sell ?? null, heldSince: fillTs ?? buyTs ?? null, ownText: ctx.position.ownPrint?.ask?.text ?? null,
         noRead: row.reliable ? null : row.reliableReason || 'unreliable quote', now: new Date(nowMs) }), { fmt: fmtP });
       if (cx) notes.push({ kind: 'context', itemId, text: `${name}: ${cx}` }); }

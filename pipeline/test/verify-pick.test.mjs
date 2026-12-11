@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { subtractOwn } from '../lib/market/levelvol.mjs';
 import { trailLow24, trailFrontier, bidOrders, parsePick, judge, formatLine, formatWhy, fieldsFrom, RULES, noLivePrint, bidAboveFrontier, askNeverReached, staleLivePrint, sellEarlyTrigger, bidPullingAway, foldUnderBreakEven,
-  fadingBidAboveTodaysLow, askRarelyReached, noMarginAfterTax, bidAboveMaxBuy, askAbovePeakLevel, staleReach, bidNotTouched, buyLimitSpent, peakWindowMissing, bondFee, noListedLimit, trioArgs, nicheUnfolded, WARN_RULES, dumpRefusal, scanCandidates, scanReport, mapLimit, verifyEntry, ownOffersOn } from '../commands/verify-pick.mjs';
+  fadingBidAboveTodaysLow, askRarelyReached, askReachFading, spikeGivingBack, noMarginAfterTax, bidAboveMaxBuy, askAbovePeakLevel, staleReach, bidNotTouched, buyLimitSpent, peakWindowMissing, bondFee, noListedLimit, trioArgs, nicheUnfolded, WARN_RULES, warnSide, dumpRefusal, scanCandidates, scanReport, mapLimit, verifyEntry, ownOffersOn } from '../commands/verify-pick.mjs';
 import { digestVerify, contextLine, SHOWN } from '../commands/verify-pick.mjs';
 import { breakEven, maxBuyForExit, QUICK_FRESH_MIN } from '../../js/quotecore.js';
 import { netMargin } from '../../js/money-math.js';
@@ -23,6 +23,7 @@ const base = (o = {}) => ({
   peak: { resolved: true, window: { start: 18, end: 22 }, bid: leg(), ask: leg(), rarelyPrints: false, gap: -5, level: 1105 },
   fold: { estSell: 1080, estSellForward: 1085.4, confidence: { beFloored: false } },
   limit: { limit: 10000, boughtInWindow: 0, remaining: 10000 },
+  giveback: { flag: false, peak: 1000, base: 1000, now: 1000 },
   ...o,
 });
 const peak = o => ({ ...base().peak, ...o });
@@ -33,8 +34,8 @@ const noPace = rm({ pace: null });
 ok('the clean fixture passes every rule', () => { assert.deepEqual(judge(base()), { status: 'PASS', fails: [], unknowns: [], warns: [] }); });
 ok('a skill caution warns and never changes the status', () => {
   const f = base({ peak: peak({ gap: 5, level: 1095 }) }), j = judge(f);
-  assert.equal(j.status, 'PASS'); assert.equal(j.warns.length, 1); assert.match(formatLine(f, j), /warn: ask 5 above/);
-  assert.deepEqual([...WARN_RULES].map(r => r.name).sort(), ['askAbovePeakLevel', 'askRarelyReached', 'bidAboveFrontier', 'bidNotTouched', 'bidPullingAway', 'fadingBidAboveTodaysLow', 'foldUnderBreakEven', 'nicheUnfolded', 'noListedLimit', 'sellEarlyTrigger', 'staleLivePrint', 'staleReach']);
+  assert.equal(j.status, 'PASS'); assert.equal(j.warns.length, 1); assert.match(formatLine(f, j), /warn: exit: ask 5 above/);
+  assert.deepEqual([...WARN_RULES].map(r => r.name).sort(), ['askAbovePeakLevel', 'askRarelyReached', 'askReachFading', 'bidAboveFrontier', 'bidNotTouched', 'bidPullingAway', 'fadingBidAboveTodaysLow', 'foldUnderBreakEven', 'nicheUnfolded', 'noListedLimit', 'sellEarlyTrigger', 'spikeGivingBack', 'staleLivePrint', 'staleReach']);
   assert.equal(judge(base({ day: day({ bid: leg({ recency: null }) }) })).status, 'PASS');
 });
 ok('the fail list (SCP0) is exactly the rules that can FAIL a pick', () => {
@@ -49,6 +50,25 @@ ok('a fired sell-early trigger warns and never changes the status (demoted 2026-
   const j = judge(base({ peak: peak({ ask: leg({ rm: bad }) }) }));
   assert.equal(j.status, 'PASS'); assert.equal(j.fails.length, 0); assert.match(j.warns.join(' '), /⚠⚠ sell-early/);
   assert.equal(judge(base({ peak: peak({ ask: leg({ rm: noPace }) }) })).status, 'PASS', 'an untestable pace is not an UNKNOWN either');
+});
+ok('askReachFading: a 13+/14 ask warns on a units fade only; under 13 or not fading it is silent', () => {
+  const near = o => base({ day: day({ ask: leg({ hit: 14, n: 14, ...o }) }) });
+  const fade = { perDay: [9, 9, 9, 9, 3, 3, 3], fading: true }, flat = { perDay: [9, 9, 9, 9, 9, 9, 9], fading: false };
+  assert.match(askReachFading({ ...near(), depth: fade }).fail, /14\/14 days but fading: units at or above it per day 9→9→9→9→3→3→3/);
+  assert.deepEqual(askReachFading({ ...near({ rm: rm({ trend: 'fading' }) }), depth: flat }), {}, 'a fading cushion slope alone is not the measured read');
+  assert.ok(askReachFading(near()).unknown, 'no units read: unknown');
+  assert.deepEqual(askReachFading({ ...near(), depth: flat }), {});
+  assert.deepEqual(askReachFading({ ...base(), depth: fade }), {}, '12/14 is not a near-certain count');
+  const j = judge({ ...near(), depth: fade });
+  assert.equal(j.status, 'PASS'); assert.equal(j.warns.length, 1);
+});
+ok('every warning names its side: entry, exit or data; staleReach takes the leg that fired', () => {
+  const SIDES = ['entry', 'exit', 'data', 'margin'];
+  for (const r of WARN_RULES) assert.ok(SIDES.includes(warnSide(r, 'ask x')) && SIDES.includes(warnSide(r, 'bid x')), r.name);
+  assert.equal(warnSide(foldUnderBreakEven, 'reach-fold 4,098 under BE 4,184'), 'margin');
+  assert.equal(warnSide(staleReach, 'bid reach ⚠ stale all-day (x), ask reach ⚠ stale in peak (y)'), 'entry+exit');
+  assert.equal(warnSide(staleReach, 'ask reach ⚠ stale'), 'exit'); assert.equal(warnSide(staleReach, 'bid reach ⚠ stale'), 'entry');
+  assert.match(judge(base({ limit: { limit: null, boughtInWindow: 0, remaining: null } })).warns[0], /^entry: no buy limit listed/);
 });
 ok('a bid out of reach at the peak is not a warning: only the all-day bid counts', () => { assert.deepEqual(bidPullingAway(base({ peak: peak({ bid: leg({ rm: bad }) }) })), {}); });
 ok('an item with no listed limit warns and can still PASS; an unreadable log cannot', () => {
@@ -75,6 +95,8 @@ const cases = [
   [fadingBidAboveTodaysLow, 'fading bid under today’s low (all-day)', { day: day({ bid: leg({ rm: rm({ trend: 'fading' }) }) }) }, /today's low 1,010 is above the bid 1,000/, { day: day({ bid: leg({ rm: rm({ trend: 'fading' }) }), todayLow: null }) }],
   [fadingBidAboveTodaysLow, 'fading bid under today’s low (peak)', { peak: peak({ bid: leg({ rm: rm({ trend: 'fading' }) }) }) }, /FADING/, { day: day({ bid: leg({ rm: rm({ trend: null }) }) }) }],
   [askRarelyReached, 'ask reached on too few peak-window days', { peak: peak({ rarelyPrints: true, ask: leg({ hit: 6, n: 14 }) }) }, /ask reached only 6\/14 peak-window days \(12\/14 any hour\)/, { peak: peak({ rarelyPrints: undefined }) }],
+  [askReachFading, 'units fade on a 14/14 ask', { day: day({ ask: leg({ hit: 14, n: 14 }) }), depth: { perDay: [9, 9, 9, 9, 3, 3, 3], fading: true } }, /14\/14 days but fading/, { day: day({ ask: leg({ n: 9 }) }) }],
+  [spikeGivingBack, 'the low gives back a spike', { giveback: { flag: true, peak: 4508.5, base: 4100, now: 4253.5 } }, /giving back a spike: the low peaked 4,509 over a base of 4,100, now 4,254/, { giveback: null }],
   [askNeverReached, 'ask printed on 1 of 14 days at any hour', { day: day({ ask: leg({ hit: 1, n: 14 }) }) }, /ask reached on only 1\/14 days at any hour/, { day: day({ ask: leg({ n: 9 }) }) }],
   [noMarginAfterTax, 'no net after tax', { net: 0 }, /no margin after tax/, { net: null }],
   [noMarginAfterTax, 'ask under break-even', { ask: 1020, net: -1 }, /ask 1,020 vs BE 1,021/, { be: null }],

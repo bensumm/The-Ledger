@@ -8,7 +8,7 @@ import { parseArgs, parseGp, median, mdTable } from '../lib/render/cli.mjs';
 import { limitWindow } from '../lib/capital/limits.mjs';
 import { open as openArchive } from '../lib/market/archive.mjs';
 import { archiveSeries, history1h } from '../lib/market/archive-series.mjs';
-import { fieldsFrom, judge, RULES, WARN_RULES, SHOWN, runTrio, readLog, readPrintBook, askAbovePeakLevel, askNeverReached, noMarginAfterTax, BASE_LOOKBACK_DAYS } from './verify-pick.mjs';
+import { fieldsFrom, judge, RULES, WARN_RULES, SHOWN, runTrio, readLog, readPrintBook, askAbovePeakLevel, askNeverReached, askReachFading, noMarginAfterTax, warnSide, BASE_LOOKBACK_DAYS } from './verify-pick.mjs';
 import { reachMarginTrigger } from '../../js/windowread.mjs';
 import { dayShareText } from '../lib/render/digest-extras.mjs';
 import { breakEven, isBigTicketUnit, grossFromNet } from '../../js/quotecore.js';
@@ -48,7 +48,7 @@ export function verdictWords(v) {
   const gating = RULES.filter(r => !WARN_RULES.has(r)).map(r => [r, r(v.f)]);
   const lines = gating.filter(([, x]) => x.fail).map(([r, x]) => said(r, x.fail));
   const unk = gating.filter(([, x]) => !x.fail && x.unknown).map(([r, x]) => said(r, x.unknown));
-  const warns = RULES.filter(r => WARN_RULES.has(r)).map(r => [r, r(v.f)]).filter(([, x]) => x.fail).map(([r, x]) => said(r, x.fail));
+  const warns = RULES.filter(r => WARN_RULES.has(r)).map(r => [r, r(v.f)]).filter(([, x]) => x.fail).map(([r, x]) => `${warnSide(r, x.fail)}: ${said(r, x.fail)}`);
   return { lines, unk, warns };
 }
 
@@ -143,7 +143,7 @@ async function main() {
   const pace = rm => { const p = rm?.pace; return !p ? '—' : p.stale ? `stale ${Math.ceil(p.ageMin ?? 0)}m` : `${p.onPace ? 'on' : 'OFF'} (${fmt(p.liveNow)} vs ${fmt(p.medianAtHour)})`; };
   const dayRules = f => {
     const fails = [noMarginAfterTax(f).fail, askNeverReached(f).fail].filter(Boolean);
-    const warn = reachMarginTrigger(f.day?.ask?.rm) ? ' (warn: sell-early, all-day)' : '';
+    const warn = (reachMarginTrigger(f.day?.ask?.rm) ? ' (warn: sell-early, all-day)' : '') + (askReachFading(f).fail ? ' (warn: reach fading)' : '');
     return 'day rules: ' + (fails.length ? fails.join('; ') : 'ok') + warn;
   };
   const askRows = dedupe([['your ask', ask], ['peak-window level', peakLevel], ['every block', lv.ask.everyDay], ['~75% blocks', lv.ask.q75], ['~50% blocks', lv.ask.q50], [`recent ${RECENT} ~50%`, lv.ask.recent50]]);

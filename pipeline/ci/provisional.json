@@ -323,5 +323,24 @@
     "files": [
       "pipeline/lib/market/competition.mjs"
     ]
+  },
+  {
+    "id": "ask-reach-fading",
+    "decideBy": "2027-01-31",
+    "passTest": "Re-run the 5m-grain E1 test (coffer-reports 2026-12-11) on days after 12-11: among asks reached on all days but one, a units fade must still cut 72h reach by at least 10pp with a CI excluding zero, in each class it runs for (the study tested the 13-of-14 ceiling level; the rule fires on any ask reached on all days but one); otherwise delete askReachFading, levelDepth and the context-line clause",
+    "files": [
+      "pipeline/lib/market/levelvol.mjs",
+      "pipeline/commands/verify-pick.mjs",
+      "pipeline/lib/signal/context-block.mjs"
+    ]
+  },
+  {
+    "id": "spike-giveback",
+    "decideBy": "2027-01-31",
+    "passTest": "Re-run the 5m-grain section-10 test (coffer-reports 2026-12-11) on picks after 12-11: flagged churn picks must still show a 72h drawdown at least 1pp deeper and a hold at least 6h longer, each CI excluding zero; otherwise delete spikeGiveback and the spikeGivingBack warning",
+    "files": [
+      "pipeline/lib/market/levelvol.mjs",
+      "pipeline/commands/verify-pick.mjs"
+    ]
   }
 ]

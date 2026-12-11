@@ -18,6 +18,7 @@
  *   local weekday (clustered by date). Two weekdays qualify. */
 
 import { classOf, median, dayKey, indexChange, BIG_GP } from '../market/classindex.mjs';
+import { levelDepth } from '../market/levelvol.mjs';
 
 export { classOf };
 const DAY = 86400, HOUR = 3600;
@@ -100,7 +101,7 @@ export function forwardReach({ series1h, level, price = null, index = null, now 
  * a pick when `level` is its ask and `be` its break-even).
  * `zone` is a `zoneRead`. `ownText` marks a live print that is the
  * owner's own offer, and `noRead` an unreliable quote: neither is a pace read. */
-export function contextBlock({ side, level = null, own = false, be = null, zone = null, index = null, price = null, series1h, live, liveAgeMin = null, heldSince = null, ownText = null, noRead = null, now = new Date() }) {
+export function contextBlock({ side, level = null, own = false, be = null, zone = null, index = null, price = null, series1h, m5 = null, live, liveAgeMin = null, heldSince = null, ownText = null, noRead = null, now = new Date() }) {
   const raw = paceGap({ series1h, live, liveAgeMin, now });
   const pace = noRead ? { own: noRead } : ownText && raw && raw.gap < 0 ? { own: ownText } : raw;   // a lagging print that is the owner's own offer is no read
   let mark = null;
@@ -113,7 +114,8 @@ export function contextBlock({ side, level = null, own = false, be = null, zone 
   const everyUnder = side === 'buy' && reach && be > 0 && price < BIG_GP && reach.most <= be ? { most: reach.most, be } : null;
   const run = runUp({ series1h, price: price ?? level, index, now });
   const cls = classOf(price ?? level), wd = WEEKDAY_SIDE[cls]?.[now.getDay()] ?? null;
-  return { side, pace, mark, reach, level, own, zone, everyUnder, run: run && run.state === 'runup' ? run : null,
+  const depth = side === 'held' && reach && m5?.length ? levelDepth(m5, { side: 'ask', level, endSec: Math.floor(+now / 300000) * 300 }) : null;   // units on the 5m grain, as verify
+  return { side, pace, mark, reach, level, own, zone, everyUnder, depth, run: run && run.state === 'runup' ? run : null,
     weekday: wd ? { day: now.getDay(), ...wd } : null };
 }
 
@@ -127,12 +129,13 @@ const MARK_TEXT = {
 /* → one line, or null when no part has a read. */
 export function formatContextBlock(block, { fmt = v => String(Math.round(v)) } = {}) {
   if (!block) return null;
-  const bits = [], { side, pace, mark, reach, level, own, zone, run, weekday, everyUnder } = block;
+  const bits = [], { side, pace, mark, reach, level, own, zone, run, weekday, everyUnder, depth } = block;
   if (pace && pace.own) bits.push(`pace n/a (${pace.own})`);
   else if (pace && pace.stale) bits.push(`pace n/a (live print ${Math.ceil(pace.ageMin)}m old)`);
   else if (pace && pace.gap != null) bits.push(`pace ${pct(pace.gap)} vs the ${hh(pace.hour)} usual ${fmt(pace.usual)}${mark ? ` ${MARK_TEXT[mark]}` : ''}`);
   if (reach) {
     let t = side === 'buy' ? `ask ${fmt(level)} reached on ${reach.hit} of the last ${reach.n} days` : `${own ? 'your ask' : 'list @'} ${fmt(level)} reached ${reach.hit}/${reach.n} days`;
+    if (depth?.fading && reach.hit >= reach.n - 1) t += ` but fading (units at or above it per day ${depth.perDay.map(fmt).join('→')})`;
     if (reach.forward != null) t += ` → ${STATE_TEXT[reach.state]} such a level was reached on ${Math.round(reach.forward * 100)}% or more of the next three days`;
     else if (reach.state === 'fall') t += ` (${STATE_TEXT[reach.state]}, ${pct(reach.change)} over two days)`;
     if (everyUnder) t += `; the level six of those days reached, ${fmt(everyUnder.most)}, is at or under break-even ${fmt(everyUnder.be)}`;

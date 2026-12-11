@@ -21,7 +21,7 @@
  *       { type: 'table', headers, rows, blank? }         // mdTable(headers, rows); leading blank unless blank:false
  *       { type: 'lines', lines, blank? }                 // verbatim lines (brief book, summary, …)
  *       { type: 'notes', items, blank?, keepEmpty? }     // note items — strings OR typed {kind,tier,itemId,data,text}
- *     ]
+ *     ]                                                  // any section with print:false is saved, never rendered
  *   }
  *   Cells in a `table` row are T1 structured `{t,c,title}` cells OR plain strings — mdTable renders
  *   either to plain markdown text (cellText), so stdout stays colorless while the app keeps the class.
@@ -175,6 +175,7 @@ const RENDERERS = {
 export function renderReport(report) {
   const out = [];
   for (const s of (report && report.sections) || []) {
+    if (s.print === false) continue;
     const r = RENDERERS[s.type];
     if (!r) throw new Error(`render.mjs: unknown section type '${s && s.type}'`);
     out.push(...r(s));

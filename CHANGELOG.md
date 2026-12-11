@@ -8,6 +8,38 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+
+## 2026-12-11 — Warnings name their side; spike give-back caution; watch shows the floor/ceiling line (pipeline-only, no APP_VERSION bump)
+
+- Every verify/validate warning now opens with `entry:`, `exit:`, `margin:` or `data:` (`WARN_SIDE`); `margin:` is
+  the realistic sell under break-even and does bear on the buy. The scan skill
+  (v4.24) says an `exit:` warning never vetoes a buy: a fading ask prices the sell, and a falling item at its
+  floor can still be the buy.
+- New `entry:` warning `spikeGivingBack`: the low peaked 5%+ over its 4–14-day base and is giving it back with
+  lows still falling (Purple sweets, 12-11). Fable's 5m-grain study (section 10) found churn picks of that shape
+  sat deeper under water, held longer and lost more often for about the same mean, so it is worded as risk, not a veto. Uses the 1h
+  series verify already fetches. Provisional `spike-giveback`.
+- The watch's held-lot notes carry the quote's floor/ceiling line (crash-risk, floor break, live position), from
+  one builder (`floorCeilingNote`, `emit.mjs`) both commands now call. Inform-only; no verdict reads it. Under the loop's `--brief` the notes and the table are saved, not printed
+  (`read-rows.mjs watch --notes` / `--item`).
+- HX0 (the planned `daygrain.mjs`) dropped from PLAN-HOLD-EXIT-READS: `levelvol.mjs` carries those reads.
+
+## 2026-12-11 — The loop sees every alert; --brief keeps its notes (pipeline-only, no APP_VERSION bump)
+
+A quiet watch run (how run-loop runs it) printed one line with a row count, so an alert reached the loop only if
+an agent opened `watch.json`. The quiet line is now the headline plus every alert line, the freed-capital prompt and the restart-blind warning. `--brief` dropped the
+per-item notes from the saved report as well as from stdout; they are now saved (a `print:false` section the
+renderer skips). run-loop now runs the watch `--brief --verbose`, the block MONITORING says to relay. A render test pins both. Two summary lines that never changed were deleted: the fixed `/loop`
+cadence (run-loop's `# pace:` line sets the pace) and the READ-ONLY reminder. Found by the 12-11 output audit.
+
+## 2026-12-11 — Fading-ask warning beside a near-certain reach count (pipeline-only, no APP_VERSION bump)
+
+"Reach 14/14" read as a certain clear while buyers at that price were drying up (Elder maul 12-11: units bought at
+or above 79.59m fell from about 220 to about 50 a day). Fable's 5m-grain study measured it: among asks reached on 13+ of
+14 days, a units fade cut 72h reach by about 21–29pp in every class (big, mid, churn) at either grain. verify-pick and validate-item
+now warn `askReachFading` (units at the ask per day; the logged cushion-slope `fading` is a different, unmeasured read and does not fire it); the held
+context line on watch and `quote --positions` adds "but fading (units … per day)" from the same archive+live 5m series verify reads (`recent5m`). Provisional `ask-reach-fading`.
+
 ## 2026-12-11 — Slot count includes quarantined items and finished slots (pipeline-only, no APP_VERSION bump)
 
 The book read "3/8 occupied · 5 free" while all 8 slots were taken: five sold bonds awaiting collection (bonds are

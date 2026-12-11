@@ -2,7 +2,7 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 20281,
-    "README.md": 83783,
+    "README.md": 83872,
     "PLAN.md": 4022,
     "pipeline/MONITORING.md": 63928,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -10,7 +10,7 @@
     "docs/FLOW.md": 15864,
     "docs/GLOSSARY.md": 13191,
     "docs/LORE.md": 11935,
-    "docs/MARKET-ANALYSIS.md": 96537,
+    "docs/MARKET-ANALYSIS.md": 96788,
     "docs/PLANNING.md": 6644,
     "docs/SIGNAL-AUDIT.md": 44328,
     "docs/SKILL-TRIAGE.md": 18456,
@@ -20,7 +20,7 @@
     ".claude/skills/morning/SKILL.md": 15535,
     ".claude/skills/overnight/SKILL.md": 16166,
     ".claude/skills/positions/SKILL.md": 19500,
-    ".claude/skills/scan/SKILL.md": 28659,
+    ".claude/skills/scan/SKILL.md": 28987,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
     "docs/BACKLOG.md": 16664
@@ -619,6 +619,41 @@
       "from": 83677,
       "to": 83783,
       "reason": "owner-approved 12-11: competition.mjs registry line (HX8)",
+      "date": "2026-12-11"
+    },
+    {
+      "file": "README.md",
+      "from": 83783,
+      "to": 83837,
+      "reason": "owner-approved 12-11: levelvol registry line (HX7 levelDepth)",
+      "date": "2026-12-11"
+    },
+    {
+      "file": "docs/MARKET-ANALYSIS.md",
+      "from": 96537,
+      "to": 96788,
+      "reason": "owner-approved 12-11: fading-ask doctrine sentence (askReachFading)",
+      "date": "2026-12-11"
+    },
+    {
+      "file": "README.md",
+      "from": 83837,
+      "to": 83872,
+      "reason": "owner-approved 12-11: spikeGiveback registry mention",
+      "date": "2026-12-11"
+    },
+    {
+      "file": ".claude/skills/scan/SKILL.md",
+      "from": 28659,
+      "to": 28917,
+      "reason": "owner-approved 12-11: exit warning never vetoes a buy",
+      "date": "2026-12-11"
+    },
+    {
+      "file": ".claude/skills/scan/SKILL.md",
+      "from": 28917,
+      "to": 28987,
+      "reason": "margin: warning rule (Ben approved 2026-12-11)",
       "date": "2026-12-11"
     }
   ]

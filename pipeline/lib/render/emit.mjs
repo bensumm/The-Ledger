@@ -29,7 +29,7 @@
 import { fmtP, fmt, fmtHour, fmtHourRange } from '../../../js/money-format.js';
 import { archiveSeries } from '../market/archive-series.mjs';
 import { askFrontierRead, BLOCKS } from '../market/levelvol.mjs';
-import { fmtHoldHorizon, realityClause } from '../../../js/windowread.mjs';   // PLAN-DIURNAL-TIMING DT2 — formatTimedLap's hold-horizon renderer; PLAN-DIURNAL-RECENCY-GUARD — realityClause: the spike-top/stale clause appended to the ASK/BID bits
+import { fmtHoldHorizon, realityClause, trajectoryRead, floorCeilingTrack, formatFloorCeiling } from '../../../js/windowread.mjs';   // PLAN-DIURNAL-TIMING DT2 — formatTimedLap's hold-horizon renderer; PLAN-DIURNAL-RECENCY-GUARD — realityClause: the spike-top/stale clause appended to the ASK/BID bits
 
 // (depthReachClause — DE3's two-lens depth-floor/pressure clause — is DELETED: its only
 // render path was gated on the retired --pressure-exit trial. Git-revivable.)
@@ -60,9 +60,17 @@ export function frameListAt(exit, be, holdListAt) {
  * onto its notes list). The header line is `- <name>: …`; every other field is a nested (4-space)
  * sub-line. Optional fields are dropped when null/empty; the sell line is ALWAYS emitted last.
  */
+const localKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export function floorCeilingNote(days, { forming = null, liveRef = null, label = '', todayKey = localKey() } = {}) {
+  const tr = trajectoryRead(days, { liveRef });
+  if (!tr) return null;
+  const fc = floorCeilingTrack(days, { todayKey, forming });
+  return { tr, fc, text: formatFloorCeiling(fc, fmtP, { label, live: { ref: tr.liveRef, pos: tr.livePos, floor: tr.floor, ceiling: tr.ceiling } }) };
+}
+
 export function heldNoteBlock({
   name, verdict, window: win, reliableReason, pressure, staleLive,
-  conviction, delta, tripwire, recovery, path, marginBudget, reachRead, context,
+  conviction, delta, tripwire, recovery, path, marginBudget, reachRead, context, floorCeiling = null,
   listAt, breakEven, fillProgress,
 }) {
   const lines = [];
@@ -93,6 +101,7 @@ export function heldNoteBlock({
   if (marginBudget) lines.push(`    ${marginBudget}`);
   if (reachRead) lines.push(`    ${reachRead}`);
   if (context) lines.push(`    ${context}`);
+  if (floorCeiling) lines.push(`    ⇅ ${floorCeiling}`);
   // 5. SELL/LIST-AT (+ break-even) + fill-progress — GUARANTEED (the standing user rule above).
   const sellBits = [`sell: list @ ${fmtP(listAt)}`, `break-even ${fmtP(breakEven)}`];
   if (fillProgress) sellBits.push(fillProgress);

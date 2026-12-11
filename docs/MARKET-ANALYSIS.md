@@ -655,7 +655,7 @@ yesterday's reach (at prev 70–100%: 18.6% vs 68.3%; n=5,096 signals / 293 item
 a synthetic ask level, and reach-of-high is a FILL PROXY, not an executed fill, so it bounds a real
 offer's experience from above). This is the catch the whole family existed for: the Ghrazi rapier anchor
 (2026-07-24, graded A- fill-now on "ask reached 14/14d" while the ask had already stopped clearing
-intraday) is a decay catch, not a slope catch. The shared renderer `askReachDecayNote`
+intraday) is a decay catch, not a slope catch. Its units twin: a near-certain count (all days but one) whose units at the ask fade (last 3 days' mean at most half the prior 4) prints "but fading" (verify/validate rule `askReachFading`, the held context line; coffer-reports 2026-12-11 5m-grain E1). The shared renderer `askReachDecayNote`
 (`js/windowread.mjs`) prints ONE compact line
 (`ask-reach decay: ask 25.3m reached 75%→46%→27% of each day's hours (sliding under)`), and **only when
 it fires** — a non-decaying or ask-less read stays silent rather than padding every surface with a null

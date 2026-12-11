@@ -1,6 +1,6 @@
 ---
 name: scan
-version: 4.23
+version: 4.24
 description: Screen the GE market for flip opportunities and apply Ben's judgment layer over the rated output. Triggers — "find me flips", "any opportunities", "what should I buy", "screen the market", "anything in <flip-niche>", "scan".
 ---
 
@@ -175,6 +175,9 @@ changes the status. The second form runs
 the fresh trio at your prices; `@churn` judges a churn lap with the churn fold. `--why` adds the inputs
 (prints and ages, max buy, peak window, fold, floor/ceiling track) and each rule's result.
 
+- **An `exit:` warning never vetoes a buy.** _(`WARN_SIDE` in `pipeline/commands/verify-pick.mjs`; Ben 2026-12-11)_
+  It prices the sell; `entry:` bears on bid and size, `data:` is a stale read. `margin:` (sell under BE) is the
+  profit: re-price to a reached ask above BE, or skip. A fading item at its floor can still be the buy.
 - **Only a PASS at the quoted pair is pitched.** _(judgment: Ben 2026-09-21; the rules are `RULES` in `pipeline/commands/verify-pick.mjs`)_
   A PASS is not a fill guarantee. Paste its line as printed. Re-recommending later or before he places
   means re-running it; a dump row or an earlier run is not validation (495 chinchompas bought off a stale row).

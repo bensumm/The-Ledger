@@ -270,7 +270,7 @@ The default run reads the live exchange log via `offers.mjs` (~0 lag) alongside
   cancel & redeploy — CANCEL stays Ben's call, and never a reprice-up-to-chase pitch; a dip level
   repriced-to-live by `deriveDiurnalRange` (`bidBasis 'live'`) is NEVER quoted as the window level —
   the re-read fallback prints instead). The line renders on the pass the flag FIRES — a QUIET pass
-  (run-loop's watch invocations are quiet) carries it only in `last-report/watch.json` notes — and
+  (run-loop runs the watch `--brief --verbose`: the book and alerts print, the notes do not) carries it in `last-report/watch.json` notes — and
   is then deduped cross-pass via V1 state (`stalebid:<id>:<offer>`; re-surfaces only on further
   fill, a new whole-day age bucket, or a trigger change; a repriced bid is a new key). A bid
   declared deep/long (`declare-thesis.mjs bid` → `bid-thesis.json`, 14d TTL) is SILENT. Never a
@@ -351,11 +351,7 @@ attach to a trending item:
 
 `watch-positions.mjs` recommends the **tightest** cadence across everything it monitors. Under
 `run-loop.mjs` that number feeds the `ACTIVE` tier (§Cadence). For a watch-only session on named
-items it prints the paste line, a fixed-interval loop:
-
-```
-/loop 3m node pipeline/commands/watch-positions.mjs "Crystal seed"
-```
+items, the cadence is the saved report's `pace` block (`classCadenceMin`); there is no printed paste line.
 
 Report only what changed vs the prior tick.
 
@@ -649,14 +645,14 @@ emits: the HEADLINE (alerts) → **one line per position** `<dot> <name> · <pos
 (BE Y) · <verdict>` (the `list @ X (BE Y)` tail is ALWAYS present when a sell/BE is known, incl.
 on a resting bid — `state-sell-price-in-loop` enforced mechanically) → the SUMMARY footer.
 
-**The agent's job each pass: relay the `--brief` block verbatim, then ADD judgment.** The
+**The agent's job each pass: relay the `--brief --verbose` block verbatim (without `--verbose` stdout is the quiet line), then ADD judgment.** The
 factual line (dot from the raw verdict, numbers, list-at/BE) is the script's; the agent no
 longer formats it. What the agent still owns is the DECISION — where its call disagrees with
 the script's verdict (fresh-entry noise, window-not-open, a named override), it says so in a
 short note under the line ("script says CUT-CANDIDATE; holding — noise, tripwire 34.4m"). This
 resolves the old "two verdicts" failure mode without hand-layout: the `--brief` line is the raw
-read, the agent's note is the operative call, cleanly separated. Run the full `watch-positions.mjs` (no
-`--brief`) when a decision needs the verbose per-item notes (recovery-read, deltas, tripwire).
+read, the agent's note is the operative call, cleanly separated. The per-item notes (recovery-read, deltas, tripwire) are
+not printed under `--brief` but are always saved in `last-report/watch.json` (`read-rows.mjs watch --notes`).
 
 The dot palette is emitted by `briefDot` and is the fixed contract below. The verbose
 multi-line block that used to be hand-composed (per-item Held@/Break-even/Profit/Sells-by +

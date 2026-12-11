@@ -8,6 +8,7 @@
 // Evidence and re-check recipe: ../coffer-reports/2026-12-10-card-replay/HARDENED-PLAN.md.
 import { breakEven } from '../../../js/quotecore.js';
 import { netMargin } from '../../../js/money-math.js';
+import { archiveSeries } from './archive-series.mjs';
 
 export const BLOCKS = 8, FILL_K = 6, TTF_CAP_H = 24;
 const DAY = 86400, H = 3600;
@@ -34,6 +35,38 @@ const extreme = (rows, side) => {
 export function kOfN(blocks, side, k) {
   const ex = blocks.map(b => extreme(b.rows, side)).filter(fin).sort((a, b) => side === 'bid' ? a - b : b - a);
   return ex.length >= k ? ex[k - 1] : null;
+}
+
+// HX7 level depth: units at or past a level per rolling day, oldest first. Fading = the last FADE_RECENT days'
+// mean is at most FADE_RATIO of the FADE_PRIOR days' before (pre-registered: coffer-reports 5m-grain E1).
+export const FADE_RECENT = 3, FADE_PRIOR = 4, FADE_RATIO = 0.5;
+export function levelDepth(m5, { side, level, endSec }) {
+  if (!m5?.length || !fin(level)) return null;
+  const perDay = rollingBlocks(m5, endSec, FADE_RECENT + FADE_PRIOR).map(b => b.rows.length ? unitsAt(b.rows, side, level) : null).reverse();
+  if (perDay.includes(null)) return { perDay, fading: null };
+  const mean = a => a.reduce((t, x) => t + x, 0) / a.length;
+  const prior = mean(perDay.slice(0, FADE_PRIOR)), recent = mean(perDay.slice(FADE_PRIOR));
+  return { perDay, fading: prior > 0 ? recent <= FADE_RATIO * prior : null };
+}
+
+// Spike give-back (pre-registered F4, coffer-reports 5m-grain): the low's 12h medians peaked at least 5% over the
+// 4–14-day base, the latest block is 2%+ off that peak but still above base, and the latest block's volume-weighted p10 low
+// is under the one before. Same call at 5m or 1h; minRows printing rows per 12h block.
+const med = a => { const s = [...a].sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
+const p10Low = rows => {
+  const s = rows.filter(b => (b.lowPriceVolume || 0) > 0).sort((a, b) => a.avgLowPrice - b.avgLowPrice), tot = s.reduce((t, b) => t + b.lowPriceVolume, 0);
+  if (!tot) return Math.min(...rows.map(b => b.avgLowPrice));
+  let c = 0; for (const b of s) { c += b.lowPriceVolume; if (c >= 0.1 * tot) return b.avgLowPrice; }
+  return s[s.length - 1].avgLowPrice;
+};
+export function spikeGiveback(rows, endSec, { minRows = 3 } = {}) {
+  const lows = (from, to) => (rows || []).filter(b => b.timestamp >= from && b.timestamp < to && fin(b.avgLowPrice));
+  const base = med(lows(endSec - 14 * DAY, endSec - 4 * DAY).map(b => b.avgLowPrice));
+  const blocks = Array.from({ length: 8 }, (_, i) => lows(endSec - (i + 1) * DAY / 2, endSec - i * DAY / 2));
+  if (!fin(base) || blocks.some(b => b.length < minRows)) return null;
+  const M = blocks.map(b => med(b.map(x => x.avgLowPrice))), peak = Math.max(...M);
+  const flag = peak / base - 1 >= 0.05 && M[0] <= 0.98 * peak && p10Low(blocks[0]) < p10Low(blocks[1]) && M[0] > base;
+  return { flag, base, peak, now: M[0] };
 }
 
 // Replay as if placed at endSec's time of day on each of the n prior days (a full 24h horizon each), hours until the
@@ -188,3 +221,10 @@ export function subtractOwn(m5, { buy = [], sell = [] } = {}) {
   return take(take(m5 || [], 'lowPriceVolume', low), 'highPriceVolume', high);
 }
 
+
+/* The recent 5m series every level-depth read uses: the archive's last BLOCKS+1 days merged with the live fetch. */
+export function recent5m(handle, id, live5m, { nowMs = Date.now() } = {}) {
+  if (!handle) return live5m || null;
+  const end = Math.floor(nowMs / 300000) * 300;
+  return mergeM5(archiveSeries(handle, id, '5m', { from: end - (BLOCKS + 1) * 86400, to: end }), live5m);
+}

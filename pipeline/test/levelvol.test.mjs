@@ -1,11 +1,31 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { mergeM5, ownFillDeltas, subtractOwn, askFrontierRead, cardSize, rollingBlocks, liveRead, lastHours, frontier } from '../lib/market/levelvol.mjs';
+import { mergeM5, ownFillDeltas, subtractOwn, askFrontierRead, cardSize, rollingBlocks, liveRead, lastHours, frontier, levelDepth, spikeGiveback } from '../lib/market/levelvol.mjs';
 
 let pass = 0;
 const ok = (name, fn) => { fn(); pass++; console.log('  ✓ ' + name); };
 
+ok('levelDepth: units at or past the level per rolling day, oldest first; fading = last 3 days at most half the prior 4', () => {
+  const D = 86400, end = 7 * D, row = (day, p, v) => ({ timestamp: day * D + 600, avgHighPrice: p, highPriceVolume: v });
+  const m5 = (u) => u.flatMap((v, i) => [row(i, 100, v), row(i, 90, 50)]);
+  const d = levelDepth(m5([10, 10, 10, 10, 5, 5, 5]), { side: 'ask', level: 100, endSec: end });
+  assert.deepEqual(d.perDay, [10, 10, 10, 10, 5, 5, 5]); assert.equal(d.fading, true, 'exactly half fades');
+  assert.equal(levelDepth(m5([10, 10, 10, 10, 6, 6, 6]), { side: 'ask', level: 100, endSec: end }).fading, false);
+  assert.equal(levelDepth(m5([0, 0, 0, 0, 0, 0, 0]), { side: 'ask', level: 100, endSec: end }).fading, null, 'nothing at the level: no read');
+  assert.equal(levelDepth(m5([10, 10, 10, 10, 5, 5]), { side: 'ask', level: 100, endSec: end }).fading, null, 'a day with no rows: no read');
+  assert.equal(levelDepth([], { side: 'ask', level: 100, endSec: end }), null);
+});
+ok('spikeGiveback: peak 5%+ over the 4–14d base, now 2%+ off it and above base, lows still falling; else no flag', () => {
+  const D = 86400, end = 20 * D, H = 3600;
+  const rows = low => { const out = []; for (let t = end - 15 * D; t < end; t += H) out.push({ timestamp: t, avgLowPrice: low((end - t) / H), lowPriceVolume: 10 }); return out; };
+  const spike = h => h > 96 ? 100 : h > 36 ? 112 : 104 + h / 36;   // base 100, a 112 plateau, giving back toward 104 with the newest hours lowest
+  assert.equal(spikeGiveback(rows(spike), end).flag, true);
+  assert.equal(spikeGiveback(rows(h => h > 96 ? 100 : 112), end).flag, false, 'still at the peak');
+  assert.equal(spikeGiveback(rows(h => h > 96 ? 100 : h > 36 ? 112 : 99), end).flag, false, 'back under the base');
+  assert.equal(spikeGiveback(rows(() => 100), end).flag, false, 'no spike');
+  assert.equal(spikeGiveback([], end), null);
+});
 ok('mergeM5: one row per bucket, the live row wins, sorted by time', () => {
   const m = mergeM5([{ timestamp: 600, lowPriceVolume: 1 }, { timestamp: 300, lowPriceVolume: 2 }], [{ timestamp: 600, lowPriceVolume: 9 }, { timestamp: 900, lowPriceVolume: 3 }]);
   assert.deepEqual(m.map(b => [b.timestamp, b.lowPriceVolume]), [[300, 2], [600, 9], [900, 3]]);

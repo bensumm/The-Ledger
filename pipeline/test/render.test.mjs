@@ -15,7 +15,7 @@
  */
 import assert from 'node:assert/strict';
 import { renderReport, formatNote, NOTE_KINDS } from '../lib/render/render.mjs';
-import { buildWatchReport } from '../commands/watch-positions.mjs';
+import { buildWatchReport, quietLine } from '../commands/watch-positions.mjs';
 import { buildQuoteReport, pushTrajectory } from '../commands/quote-items.mjs';
 import { buildScreenNicheReport } from '../commands/screen-flip-niches.mjs';
 import { mdTable } from '../lib/render/cli.mjs';
@@ -108,6 +108,22 @@ const briefFix = {
 ok('watch --brief: headline+alerts+summary still render; table/notes skipped, brief book shown', () => {
   const report = buildWatchReport({ generatedAt: '2026-07-16 07:00', ...briefFix });
   assert.equal(renderReport(report), preVZ1Golden(briefFix));
+});
+
+ok('no mode loses an alert or a note: quiet stdout carries every alert; --brief saves the notes it does not print', () => {
+  const alerts = [{ level: 'FADE', msg: 'FADE Water orb — list @ 205' }, { level: 'CANCEL-BID', msg: 'CANCEL-BID Air orb @ 180' }];
+  const q = quietLine('# watch 07:00 — ⚠ 2 ALERTS · 1 held', 'last-report/watch.json', alerts);
+  for (const a of alerts) assert.ok(q.includes('⚠ ' + a.msg), a.msg);
+  assert.ok(quietLine('h', 'r', [], [null, '  restart-blind']).endsWith('  restart-blind'), 'the freed/blind lines ride the quiet line');
+  const notes = ['- Water orb: ⚠ tripwire', '    ask-reach decay: sliding under'];
+  const report = buildWatchReport({ generatedAt: 'x', ...briefFix, alerts, notes });
+  const saved = report.sections.find(x => x.type === 'notes');
+  assert.deepEqual(saved?.items, notes, 'the saved report keeps every note under --brief');
+  const table = report.sections.find(x => x.type === 'table');
+  assert.ok(table && table.print === false && table.rows.length === briefFix.tableRows.length, 'the saved report keeps the table under --brief (read-rows watch --item)');
+  const out = renderReport(report);
+  assert.ok(!out.includes('tripwire'), '--brief stdout stays compact');
+  for (const a of alerts) assert.ok(out.includes(a.msg), 'alerts print under --brief');
 });
 
 /* --- minimal: headline + empty alerts + empty table + no notes (all quiet, empty board) --------- */

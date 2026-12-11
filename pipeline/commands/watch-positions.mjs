@@ -78,11 +78,13 @@ import { cycleTick, cycleNoteLines } from '../lib/timing/cyclewatch.mjs'; // PLA
 import { driftExitFrom } from '../../js/forecast.mjs'; // Chunk 1/2 — the forecast trough/peak prior the cycle loop tracks
 import { structuralSupport, SUPPORT_LOOKBACK_DAYS } from '../lib/signal/levels.mjs';   // V2 support (description only)
 import { contextBlock, formatContextBlock } from '../lib/signal/context-block.mjs';
+import { open as openArchive } from '../lib/market/archive.mjs';
+import { recent5m } from '../lib/market/levelvol.mjs';
 import { zoneAt } from './build-price-card.mjs';
 import { readCard } from '../lib/market/pricecard-cache.mjs';
 import { verifyBlock } from './verify-pick.mjs';
 import { readIndex } from '../lib/market/classindex.mjs';
-import { heldNoteBlock, heldListAt, frameListAt, formatReachMargin } from '../lib/render/emit.mjs';   // V5 standardized per-held emit contract
+import { heldNoteBlock, heldListAt, frameListAt, formatReachMargin, floorCeilingNote } from '../lib/render/emit.mjs';   // V5 standardized per-held emit contract
 import { askReachDecay, hoursUnderProfile, fadeMinGp, FADE_MIN_HOURS } from '../lib/market/hourly-lmh.mjs';   // HF2 (PLAN-HOLD-FADE-ALERT) — the hours-under-profile half of the FADE read
 import { recoveryRead, recoveryLine, recoveryTrigger } from '../lib/signal/recovery.mjs';   // V6 advisory recover-vs-drop forecast
 import { freedCapital } from '../lib/capital/freed-capital.mjs';   // V6 companion — freed-capital redeploy prompt
@@ -545,6 +547,8 @@ export function fadeAlert(it) {
 // pre-VZ1 {level, msg} shape here (VZ2a restructures them to render the verdict word from the shared
 // display state); the table goes through mdTable via render.mjs (was a hand-built string at :1018);
 // the local quoteCells cell format is UNCHANGED (VZ2b adopts the canonical composite cells).
+export const quietLine = (headline, rel, alerts = [], post = []) => [`${headline} → ${rel}`, ...alerts.map(a => `  ⚠ ${a.msg}`), ...post.filter(Boolean)].join('\n');
+
 export function buildWatchReport({
   generatedAt, headline, alerts = [],
   freedLine = null, blindLine = null,
@@ -560,6 +564,8 @@ export function buildWatchReport({
   sections.push({ type: 'alerts', pre, items: alerts, post });
   if (brief) {
     sections.push({ type: 'lines', lines: briefLines, blank: true });
+    if (tableHeaders) sections.push({ type: 'table', headers: tableHeaders, rows: tableRows, print: false });
+    if (notes.length) sections.push({ type: 'notes', items: notes, print: false });
   } else {
     sections.push({ type: 'table', headers: tableHeaders, rows: tableRows });
     if (notes.length) sections.push({ type: 'notes', items: notes });
@@ -724,6 +730,7 @@ async function main() {
   // break a pass), compute per-held deltas + the escalation decision, rebuild state fresh from THIS
   // pass (so vanished positions drop out), and save at pass end. now = ms; guarded per item.
   const nowMs = Date.now(), priceCard = readCard({ now: nowMs }), classIndex = readIndex({ now: nowMs }), bidPairs = [];
+  let arch5m = null; try { arch5m = openArchive(undefined, { readonly: true }); } catch { arch5m = null; }   // level depth reads the archive's 5m; best-effort
   const priorState = loadState(WATCH_STATE);
   // Chunk 4 (--cycle): the per-item cycle-expectation prior map + the fresh map rebuilt this pass.
   // Loaded ONLY under --cycle so the default path does zero extra IO and stays byte-identical.
@@ -1074,9 +1081,11 @@ async function main() {
       reliableReason: row.reliable ? null : row.reliableReason,
       staleLive,
       conviction, delta, tripwire, recovery, path: pathLine, marginBudget, reachRead: it._reachRead,
-      context: formatContextBlock(contextBlock({ side: 'held', level: ownAskPx ?? heldLa, own: ownAskPx != null, index: classIndex, zone: zoneAt(priceCard, 'sell', ownAskPx ?? heldLa, it.ts5m, nowMs), price: it.avgCost, series1h: it.ts1h, live: row.quickSell ?? null,
+      context: formatContextBlock(contextBlock({ side: 'held', level: ownAskPx ?? heldLa, own: ownAskPx != null, index: classIndex, zone: zoneAt(priceCard, 'sell', ownAskPx ?? heldLa, it.ts5m, nowMs), price: it.avgCost, series1h: it.ts1h, m5: recent5m(arch5m, it.id, it.ts5m, { nowMs }), live: row.quickSell ?? null,
         liveAgeMin: row.quoteAgeMin?.sell ?? null, heldSince: it.fillTs ?? it.buyTs ?? null, ownText: it.own?.ask?.text ?? null,
         noRead: row.reliable ? null : row.reliableReason || 'unreliable quote', now: new Date(nowMs) }), { fmt: fmtP }),
+      floorCeiling: (() => { const st = it.ts1h ? windowStats(it.ts1h, { nights: 14, wStart: 0, wEnd: 0 }) : null;
+        return st ? floorCeilingNote(st.days, { liveRef: row.quickBuy ?? row.quickSell, forming: st.forming })?.text ?? null : null; })(),
       listAt: heldLa, breakEven: be,
       fillProgress: listed || null,
     }), it._undeclared));
@@ -1266,8 +1275,6 @@ async function main() {
       : '  ' + staleBookBanner(null));
     if (incidentalNames.length) summaryLines.push(`  incidental inventory, ignored: ${incidentalNames.join(', ')}`);
   }
-  summaryLines.push(`  loop /loop ${loopMin}m node pipeline/commands/watch-positions.mjs${tokens.length ? ' ' + tokens.map(t => `"${t}"`).join(' ') : ''}  (tightest cadence across ${all.length} item${all.length > 1 ? 's' : ''})`);
-  summaryLines.push('  READ-ONLY decision support — exit at entry · never a stranded ask · cut on breakdown, not hope · you place every offer.');
 
   // VZ1: assemble the report object + render it ONCE — the ONE emission point (byte-identical to the
   // prior console.log sequence, pinned by pipeline/test/render.test.mjs).
@@ -1277,9 +1284,10 @@ async function main() {
     tableHeaders: ['Verdict', 'Item', 'Position', 'Quick', 'Optimistic', 'Vol/d', 'Mom', 'Regime', 'Break-even'],
     tableRows, notes, summaryLines,
   });
+  try { arch5m?.close(); } catch { /* best-effort */ }
   console.log(renderReport(report));   // no-op unless --verbose
   const rel = writeLastReport('watch', report, paceBlock(all, held.length, alerts.length, loopMin));   // AO1: always dump the report object for an agent read
-  if (!VERBOSE) realLog(`# watch (quiet default; --verbose for the table) — ${tableRows.length} row(s) → ${rel}`);
+  if (!VERBOSE) realLog(quietLine(headlineText, rel, alerts, [freedLine, blindLine]));
 }
 
 // Entrypoint guard (matches screen-flip-niches.mjs / quote-items.mjs): importing this module for a

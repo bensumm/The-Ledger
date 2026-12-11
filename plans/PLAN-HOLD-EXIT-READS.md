@@ -5,8 +5,7 @@ Status: **draft v1 (2026-12-10), for owner review.** Nothing is built. Chunk pre
 **Decision it changes:** for a held position, whether to wait for a later window (a weekday, a bounce, a
 set catching its pieces) or exit now, at what ask, and whether to keep adding at a floor. Today each of those
 is answered by a one-off script in a session's tmp directory and read by hand. **If the answer is "no read
-changes a decision":** each chunk's `provisional.json` entry expires and the chunk's read is deleted; the
-shared helper (HX0) goes with the last one.
+changes a decision":** each chunk's `provisional.json` entry expires and the chunk's read is deleted.
 
 ## Context / diagnosis
 
@@ -37,7 +36,7 @@ nearly gave a wrong one:
 ## Rulings
 
 - **2026-12-10, Ben:** codify the analysis as scripts; plan requested. Later the same day: add the fine-grain tape to exit
-  validation "while still being good api users" (HX0 recent-edge rule, HX6).
+  validation "while still being good api users" (recent-edge rule, HX6).
 - **Proposed defaults, flagged for veto:**
   - **Grain:** 5m for anything about fills, extremes or capacity; 1h stays the "typical level" read.
   - **"Typical high":** the day's p90 of 5m `avgHighPrice` (robust to a single spike). PLACEHOLDER; the max
@@ -68,13 +67,11 @@ nearly gave a wrong one:
 
 ## Target architecture
 
-- **One new lib module, `pipeline/lib/market/daygrain.mjs`** (HX0): pure functions over 5m rows, local-day
-  bucketing per the display convention, own fills tagged (counted by default; the floor-read netting is opt-in). Exports per-day extremes
-  (max, p90 high, min, p10 low), units at ≥ P per day or per window, sub-floor runs, and within-week pairs.
-  Every reader below imports it; none re-buckets 5m rows itself.
+- **No new module (HX0 dropped 12-11, Ben).** Reads use `levelvol.mjs` (rolling blocks, `unitsAt`, `levelDepth`);
+  the 5m-grain study found no case for a shared 5m layer (coffer-reports 2026-12-11).
 - **Recent edge from the caller's own fetch, never a refetch.** Every exit check already pulls the item's 24h of 5m
   (`fetchTs(id, '5m')`: `validate-item.mjs:95`, `verify-pick.mjs:336`; one `/timeseries` request per item, 60s TTL,
-  `marketfetch.mjs:96`). HX0 merges that series over the archive the way `itemBlocks({ arch5m, live5m })` already
+  `marketfetch.mjs:96`). Merge that series over the archive the way `itemBlocks({ arch5m, live5m })` already
   does, so a read is never stale between hole-fills (anchor: 12-10, the archive stopped at 18:35 while the dumps ran
   at 19:25–19:35). History stays bulk: whole-market `/5m?timestamp=` via the 6-hourly hole-fill chore
   (`chores.mjs:27–29`). Per-item rows are never written to the archive (its invariant 1; a per-item append would
@@ -90,15 +87,14 @@ nearly gave a wrong one:
 
 | Chunk | What | Primary files | Verification |
 | --- | --- | --- | --- |
-| **HX0** | `daygrain.mjs`: 5m local-day extremes, units ≥ P (own fills counted and tagged), sub-floor runs, within-week pairs | `pipeline/lib/market/daygrain.mjs`, its test | Fixtures: a planted Saturday lift is found; a planted own fill is counted in units and tagged, and netted only under the opt-in floor-read flag; a day crossing DST buckets locally |
 | **HX1** | Floor integrity: `read-window-range "<item>" --floor <gp>` prints each sub-floor run (time, depth, units, whether the buy side stayed), today's 5m low against the floor, and **how unusual today is**: dump units (5m buckets ≥2% under the prior-24h median low), deepest depth and total sell units, each as a percentile of the lookback, own fills counted and shown as a separate column, plus the biggest past dump days and their 72h forward low/high | `read-window-range.mjs`, `windowread` render only if needed | Reproduces the 12-10 Vial run (18:15–18:25, 3,883 units under 7,300, buys still at ~7,663) from the archive |
 | **HX3** | Week-scale capacity (session-report item I): `validate-item --horizon 48h\|72h` prints units at ≥ each ask rung summed over the window, per past window, bad weeks shown separately | `validate-item.mjs`, `levelvol.mjs` (new export only; `BLOCKS` unchanged) | The 24h output is byte-identical without `--horizon`; reproduces the 12-04/05 ≥7,789 volumes as an upper bound, labelled as one |
-| **HX6** | Fine-grain tape on exit checks (`validate-item`, `verify-pick`, `watch-positions`): the last N 5m buckets (instasell avg/units, instabuy avg/units, own fills marked) and flags: a print at an own offer's price while logged out (session-report finding B), a sub-floor dump, a blown-open spread (instabuy holding while instasell collapses), an outsized buy | the three commands' render paths, `daygrain.mjs` | Zero added requests (request count asserted in a test with a stubbed fetch); reproduces the 12-10 19:05 10,200-unit buy and the 19:25 6,993 run from the in-hand series |
-| **HX7** | Level depth for thin items: on a big ticket (a 5m bucket holds 1–3 trades, so its average is close to a trade price) the reach read prints, per day, the units traded at or past each rung (bid: sold at or under; ask: bought at or over) and the day's extreme, beside the existing "reached N/14" count, plus a day × local-hour grid of those units (when it fills, not only whether). On a big ticket the units count replaces the hourly-average peak-window warning (12-11: the hourly peak put Masori body at 55.62m while 5m showed 43–178 buyers a day at ≥55.9m on 7 of 10 days). A churn item keeps the averages: its buckets blend thousands of trades and a threshold on an average blurs | `windowread`/`verify-pick` render, `daygrain.mjs` | Reproduces the 12-11 Elder maul read: "ask 79.59m reached 14/14" beside units bought ≥79.59m of 198 → 193 → 198 → 90 → 92 → 84 → 55 (12-04→12-10), max buy 82.19m → 79.99m |
-| **HX8** | **Watch line built 2026-12-11** (`competition.mjs`: windows ahead, units on a big ticket, latest and extreme price; facts only, no alert until Ben asks). Offer competition, both sides: reads each live offer (RuneLite slot file) against the exact 5m prices since it was placed. Ask: sales that went to a cheaper seller, the gap in gp, and whether that seller is stepping down. Bid: where competing bids sit (sells-into-bids by price band, latest time per band), whether the top bid is stepping up, the empty band above it, and the cheapest first-in-line price | `read-live-state.mjs` slot reader, `daygrain.mjs`, the HX6 tape render | Reproduces 12-10/11: set ask 326,489,000 with six sales at 326,483,324–326,483,325 then 326,477,477 going elsewhere; Masori bids stacked 53.25m → 53.50m with 53.6–53.8m empty since 12-09 |
+| **HX6** | Fine-grain tape on exit checks (`validate-item`, `verify-pick`, `watch-positions`): the last N 5m buckets (instasell avg/units, instabuy avg/units, own fills marked) and flags: a print at an own offer's price while logged out (session-report finding B), a sub-floor dump, a blown-open spread (instabuy holding while instasell collapses), an outsized buy | the three commands' render paths, `levelvol.mjs` | Zero added requests (request count asserted in a test with a stubbed fetch); reproduces the 12-10 19:05 10,200-unit buy and the 19:25 6,993 run from the in-hand series |
+| **HX7** | **Fade warning built 2026-12-11** (verify/validate rule `askReachFading`; held context line on watch/quote, from the 1h series; every class: the 72h-reach cut held for mid and churn too). Not built: the per-rung units table, the hour grid, replacing the peak-window warning. Level depth for thin items: on a big ticket (a 5m bucket holds 1–3 trades, so its average is close to a trade price) the reach read prints, per day, the units traded at or past each rung (bid: sold at or under; ask: bought at or over) and the day's extreme, beside the existing "reached N/14" count, plus a day × local-hour grid of those units (when it fills, not only whether). On a big ticket the units count replaces the hourly-average peak-window warning (12-11: the hourly peak put Masori body at 55.62m while 5m showed 43–178 buyers a day at ≥55.9m on 7 of 10 days). A churn item keeps the averages: its buckets blend thousands of trades and a threshold on an average blurs | `windowread`/`verify-pick` render, `levelvol.mjs` | Reproduces the 12-11 Elder maul read: "ask 79.59m reached 14/14" beside units bought ≥79.59m of 198 → 193 → 198 → 90 → 92 → 84 → 55 (12-04→12-10), max buy 82.19m → 79.99m |
+| **HX8** | **Watch line built 2026-12-11** (`competition.mjs`: windows ahead, units on a big ticket, latest and extreme price; facts only, no alert until Ben asks). Offer competition, both sides: reads each live offer (RuneLite slot file) against the exact 5m prices since it was placed. Ask: sales that went to a cheaper seller, the gap in gp, and whether that seller is stepping down. Bid: where competing bids sit (sells-into-bids by price band, latest time per band), whether the top bid is stepping up, the empty band above it, and the cheapest first-in-line price | `read-live-state.mjs` slot reader, `levelvol.mjs`, the HX6 tape render | Reproduces 12-10/11: set ask 326,489,000 with six sales at 326,483,324–326,483,325 then 326,477,477 going elsewhere; Masori bids stacked 53.25m → 53.50m with 53.6–53.8m empty since 12-09 |
 | **HX5** | Past dips (session-report item D): `read-window-range --dips <gp>` lists every past day whose 5m low went under the level, with 24h/72h/7d forward high and low, counter-examples included, and the `join-crash-entry` verdict line | `read-window-range.mjs` | Lists 11-12/14 (slide, then bounce) and 11-24 for Vials at 7,414; never prints a rate under its sample floor |
 
-Order: HX0 → HX1 (live pain: the 7,300 abort was being read off hourly averages) → HX6 → HX8 → HX7 → HX3 → HX5. HX4 (set exit choice) dropped 12-11: Ben runs that comparison by hand while experimenting.
+Order: HX1 (live pain: the 7,300 abort was being read off hourly averages) → HX6 → HX8 → HX7 → HX3 → HX5. HX4 (set exit choice) dropped 12-11: Ben runs that comparison by hand while experimenting.
 
 ## Encoding boundary
 
@@ -124,7 +120,7 @@ Order: HX0 → HX1 (live pain: the 7,300 abort was being read off hourly average
 
 ## Bookkeeping & compatibility (per chunk)
 
-- README "Files" entry for `daygrain.mjs` in HX0; each flag's contract in its command's header.
+- Each flag's contract in its command's header.
 - `pipeline/ci/provisional.json` entry per chunk: decide-by **2027-02-15** (PLACEHOLDER), pass test "the read
   changed at least one recorded hold/exit decision", else delete.
 - Pipeline-only: no `APP_VERSION` bump. No published-artifact shape changes.
