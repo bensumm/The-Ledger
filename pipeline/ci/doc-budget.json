@@ -23,7 +23,7 @@
     ".claude/skills/scan/SKILL.md": 28659,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
-    "docs/BACKLOG.md": 15947
+    "docs/BACKLOG.md": 16077
   },
   "allowances": [
     {
@@ -577,6 +577,13 @@
       "from": 83239,
       "to": 83391,
       "reason": "LS5 holdings.mjs registry entry (owner-approved 2026-12-10)",
+      "date": "2026-12-11"
+    },
+    {
+      "file": "docs/BACKLOG.md",
+      "from": 15947,
+      "to": 16077,
+      "reason": "bulk weekday measured null, do-not-rebuild line (owner-approved 2026-12-11)",
       "date": "2026-12-11"
     }
   ]

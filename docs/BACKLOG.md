@@ -21,7 +21,7 @@
 - reachFold exit retirement (`join-exit-ev`, 2026-12-04): nominated against asym at 80 items (both era halves); at 20 it falls under the resolution floor, so re-run first. The bid side survives. Decide: retire reachFold from exit pricing, or keep it as the fallback where asym has no read.
 - 2026-12-04 session report (local, outside the repo: `../coffer-reports/2026-12-04-session-report.md`, §5): pick among the pulling-away split by liquidity (or fold into SCP2), a ceiling-slope verify warning, and a STALE-uptrend outcome study before rewording its cue.
 - 2026-12-06 session report (local, outside the repo: `../coffer-reports/2026-12-06-session-report.md`): greenlist an ignored item's sell by lot, not ±6h (A1); a bid-depth-vs-size check in `verify-pick` (B1); a big-ticket sell-early hard fail (D1); an hour-normalised cooling read to split diurnal lulls from real cooling (C1/C3); `add-manual-fill` refuses a line that would dedupe (C4, bug 17).
-- 2026-12-10 session report (local, outside the repo: `../coffer-reports/2026-12-10-session-report.md`): weekday trough for bulk items (A); flag a print at an own offer price while logged out (B); cancelled buy logged as partial + complete, likely bug 15 (C); a dip-rebound read (D).
+- 2026-12-10 session report (local, outside the repo: `../coffer-reports/2026-12-10-session-report.md`): flag a print at an own offer price while logged out (B); a dip-rebound read (D).
 - N1 alert delivery mechanism (MONITORING); `pnl.mjs` realised/open P&L by item and period; alert basis (mid or instant side); whether held-lot tables carry Est. columns plus the asym note.
 
 ## Chores
@@ -61,6 +61,7 @@ FIFO pairs by offer PLACEMENT time (FILLS-PIPELINE §5.1). A true fill clock was
 ## Measured: do not rebuild
 
 - 12-10 card replay (`../coffer-reports/2026-12-10-card-replay/`): no forward card window, card quote default, ratio-recentred bid, or direction label, pace gate or price split on the 4h read. Its optimistic rung is the 24h level: the 7-day-low ruling stands.
+- Weekday context line for bulk (<100k) items, 12-11: no Wednesday trough. The class sits under its week on Sundays in both eras, but a short list carries it (clue pages, seeds, mole parts); bones, herbs and Vials show nothing.
 - From PLAN-SURFACE-CONTEXT (2026-12-07, evidence named there): no exit card keyed on regime and range position (noise); no hard fail for an every-day exit at or under break-even; no dropping of run-up days from a reach count; no bid at the 7-day low on flagged falling days; no curved-fit slope as a falling signal; no buy-side pace gate (it marks winners on the own record).
 - No band/churn/bid/held-lot falling gate: RL1 found no worse than flat
 - No rank-based cap on the band table: 7 of 19 real buys sat at rank 16 or lower.
