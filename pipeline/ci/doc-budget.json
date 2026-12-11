@@ -2,7 +2,7 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 19668,
-    "README.md": 83239,
+    "README.md": 83391,
     "PLAN.md": 4022,
     "pipeline/MONITORING.md": 63928,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -570,6 +570,13 @@
       "from": 15892,
       "to": 15947,
       "reason": "owner-approved 12-10: 4h-read do-not-rebuild line and the 7-day-low note",
+      "date": "2026-12-11"
+    },
+    {
+      "file": "README.md",
+      "from": 83239,
+      "to": 83391,
+      "reason": "LS5 holdings.mjs registry entry (owner-approved 2026-12-10)",
       "date": "2026-12-11"
     }
   ]

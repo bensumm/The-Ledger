@@ -85,6 +85,7 @@ import { askReachDecay, hoursUnderProfile, fadeMinGp, FADE_MIN_HOURS } from '../
 import { recoveryRead, recoveryLine, recoveryTrigger } from '../lib/signal/recovery.mjs';   // V6 advisory recover-vs-drop forecast
 import { freedCapital } from '../lib/capital/freed-capital.mjs';   // V6 companion — freed-capital redeploy prompt
 import { bookUtilization, totalCapital } from '../lib/capital/capital-utilization.mjs';   // YV1 (#3) — working-vs-parked capital line
+import { loadHoldings, holdingsLines } from '../lib/live/holdings.mjs';
 import { loadDerivedCash } from '../lib/capital/derive-cash-tiers.mjs';    // total-capital: DERIVED idle-cash denominator (derive-cash.mjs anchor + log flow)
 import { loadThesis, pruneThesis, thesisLine } from '../lib/thesis/sessionthesis.mjs';   // YT1 (#4) — read-only session-thesis reminder
 import { loadHoldThesis, pruneHoldThesis, thesisFor, episodeThesis } from '../lib/thesis/holdthesis.mjs';   // TG1 — read-only declared-hold-thesis store (gates the expected-underwater headline)
@@ -1226,6 +1227,7 @@ async function main() {
   } else if (exposure > 0 || committed > 0) {
     summaryLines.push(`  committed capital ${fmtP(tc.committedGp)} · idle cash not derived — set an anchor: node pipeline/commands/derive-cash.mjs <amount>`);
   }
+  if (!TARGETS_ONLY) for (const l of holdingsLines(loadHoldings(undefined, { nameFor: id => map.byId[id]?.name }) || [])) summaryLines.push('  ' + l);
   if (!TARGETS_ONLY) {
     summaryLines.push(posAge != null
       ? '  ' + staleBookBanner(posAge) +

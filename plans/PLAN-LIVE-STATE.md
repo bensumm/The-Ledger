@@ -148,7 +148,7 @@ is each offer's growth, so a resting bid is not subtracted twice. A drop with no
 (a deposit box, seen on the first read). Design and limits: the header of `derive-cash-tiers.mjs`.
 *Honest limit:* coins sitting in an uncollected GE slot are in neither file; LS3's slot view supplies them.
 
-**LS5 — holdings check (ruling 3; does not wait on LS2).** For each open lot: book qty against bank + inventory + equipment + the unsold
+**LS5 — holdings check (ruling 3). Built 2026-12-10** (`holdings.mjs`; a set counts for its pieces). For each open lot: book qty against bank + inventory + equipment + the unsold
 remainder of its sell offer + an uncollected buy. One line per mismatch, only when the bank file is newer
 than the lot's last fill. `declare-owned.mjs list` shows the container qty beside the folded one.
 Ships with a `provisional.json` entry. *Pass test:* it flags a real mismatch Ben confirms, or a seeded one in

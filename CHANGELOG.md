@@ -8,6 +8,19 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-10 — LS5: open lots checked against the account (pipeline-only, no APP_VERSION bump)
+
+`holdings.mjs` compares each open lot's book qty with what RuneLite shows: bank, inventory and worn exports (by
+name, so a noted stack counts), the unsold part of an active GE sell, and a set held for its pieces (the 12-10
+Inquisitor pieces sat packed in a listed set). A buy slot's fills and a cancelled sell's remainder only excuse a
+shortfall: a slot keeps its counts until both boxes are collected. A gap prints in the watch footer with the ready
+`add-manual-fill` lines, a shortfall first telling Ben to open the bank; it never edits the book. It stands down while
+the bank or inventory export predates the item's last fill. The file times cannot show stale contents: the 12-10 bank
+export lacked gear Ben owns, so a gap is a prompt to open the bank, not a verdict. `declare-owned list` prints the
+account count and the bank save's age.
+Provisional to 2027-01-31. Finding C: the logger and RuneLite's GE history both record the 12-09 11:57 Ultor buy
+filling; Ben holds one ring and no open lot, so the REMOVE stands.
+
 ## 2026-12-10 — The 45d base token adds the leg to live (pipeline-only, no APP_VERSION bump)
 
 `base 45d … ↗ <older> → <newer>` ordered the two extremes by date, so a riser that had given much of it back still read

@@ -291,5 +291,13 @@
     "files": [
       "pipeline/commands/join-anchor-projection.mjs"
     ]
+  },
+  {
+    "id": "holdings-check",
+    "decideBy": "2027-01-31",
+    "passTest": "the watch footer's ⚠ holdings line flags a real book/account mismatch Ben confirms, with no false ⚠ line he rejects on an ordinary session; a false line he rejects, or none confirmed by the date, deletes holdings.mjs, its footer line and the declare-owned account column",
+    "files": [
+      "pipeline/lib/live/holdings.mjs"
+    ]
   }
 ]

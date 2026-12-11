@@ -21,6 +21,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadMapping } from '../lib/market/marketfetch.mjs';
+import { readLiveState } from '../lib/live/runelite-state.mjs';
+import { accountQty } from '../lib/live/holdings.mjs';
 import {
   loadOwned, saveOwned, ownedFor, upsertOwnedItem, removePending, computeOwnedQty,
 } from '../lib/capital/ownedledger.mjs';
@@ -54,6 +56,15 @@ function loadFillsEvents() {
   catch { return []; }
 }
 
+async function accountReader() {
+  if (process.env.COFFER_OWNED_PATH) return null;
+  const s = readLiveState();
+  if (s.containers.bank.err || s.containers.inventory.err) return null;
+  const map = await loadMapping();
+  const age = Math.round((Date.now() - s.containers.bank.mtimeMs) / 60000), ageTxt = age < 120 ? `${age}m` : `${Math.round(age / 60)}h`;
+  return name => `${accountQty(name, s.containers, s.profile.slots || [], id => map.byId[id]?.name).total} (exports + GE slots; bank saved ${ageTxt} ago)`;
+}
+
 async function main() {
   const argv = process.argv.slice(2);
   const cmd = argv[0];
@@ -62,10 +73,10 @@ async function main() {
   if (cmd === 'list') {
     const store = loadOwned(OWNED_PATH);
     if (!store.items.length && !(store.pendingClassification || []).length) { console.log('(no owned items registered)'); return; }
-    const events = loadFillsEvents();
+    const events = loadFillsEvents(), acct = await accountReader();
     for (const it of store.items) {
       const qty = computeOwnedQty(it, events);
-      console.log(`- ${it.name} (${it.id}): ${it.classification} · qty ${qty} (seed ${it.seedQty}) [${it.source}]`);
+      console.log(`- ${it.name} (${it.id}): ${it.classification} · qty ${qty} (seed ${it.seedQty}) [${it.source}]${acct ? ` · account ${acct(it.name)}` : ''}`);
     }
     for (const p of (store.pendingClassification || [])) {
       console.log(`  pending: ${p.name || ('#' + p.id)} ×${p.qty} @ ${p.buyEach} — flip / keep / consumable?`);
