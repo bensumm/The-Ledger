@@ -146,7 +146,7 @@ await ok('fresh archive: N items × 5m and 1h make zero requests, and the series
     await readAll(['5m', '1h']);
     assert.equal(s.perItem(), 0, s.urls.join(' '));
     const got = await fetchTs(IDS[0], '5m');
-    assert.equal(got.length, 288);
+    assert.ok(got.length === 288 || got.length === 289);   // 289 only if a bucket closes mid-test
     assert.deepEqual(got.at(-1), { timestamp: last('5m'), ...snap(last('5m'))[IDS[0]] });
     const { cachedAgeMs } = await fetchTsCachedAged(IDS[0], '1h', 60e3);
     assert.equal(cachedAgeMs, null);

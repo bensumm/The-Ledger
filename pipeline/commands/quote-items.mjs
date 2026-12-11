@@ -363,7 +363,7 @@ async function runItems() {
     // PLAN-VOL24: the /24h per-item endpoint is unusable as a trailing-24h source (a complete UTC-day
     // aggregate closing 0–24h before the read; "~24–48h" is BULK's staleness, don't apply it here —
     // marketfetch.mjs loadAll24hRolling header). Correct vol24 from the
-    // in-hand 1h series (rolling24, zero new fetch); degrades to the /24h read when the series is too short.
+    // in-hand 1h series (rolling24, zero new fetch); degrades to the warm bulk /24h file or null (fetchItemInputs).
     // Reassigned on inp so EVERY downstream use — computeQuote's Vol/d + pressure, avgLow24/avgHigh24 dip
     // reference, reach-relief input — reads the corrected value. computeQuote itself is untouched (app-safe).
     const _cv = vol24FromInputs(inp); inp.vol24 = _cv.vol24;

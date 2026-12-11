@@ -114,18 +114,14 @@ async function main() {
   const inputsById = new Map();      // id -> fetchItemInputs result
   const quoteById = new Map();       // id -> computeQuote row
   for (const id of union) {
-    const wantTs1h = id === sizerId; // clearability needs the 1h series — scope it to ONLY the sizer target (Risk 3)
     let inp;
-    try { inp = await fetchItemInputs(id, { ts1h: wantTs1h }); }
+    try { inp = await fetchItemInputs(id); }
     catch (e) { console.error(`⚠ fetch failed for #${id}: ${(e && e.message) || e}`); continue; }
     inputsById.set(id, inp);
     // PLAN-VOL24 parity: correct vol24 BEFORE computeQuote so the row and the sizer read one figure off the same
     // `inp` (same reassign-then-quote order as quote-items.mjs / watch-positions.mjs).
-    // COVERAGE LIMIT, stated plainly: only the sizer target fetches a 1h series (`wantTs1h`, Risk 3), and
-    // vol24FromInputs DEGRADES to the raw /24h value without one. So for every other id this is a no-op
-    // and `row.volDay` stays the raw PER-ITEM /24h read — which the reverse-flip thin read below consumes.
-    // Raw and corrected values differ for most of the day (UTC-day aggregate, not a trailing window): a real
-    // figure, not just ordering. See the loadAll24hRolling ONE HOME block.
+    // Every id carries its 1h series, so this is the rolled trailing 24h for all of them (the reverse-flip thin
+    // read below included). See the loadAll24hRolling ONE HOME block.
     inp.vol24 = vol24FromInputs(inp, now).vol24;
     const row = computeQuote({ ...inp, guide: guide[id] ?? null, limit: map.byId[id]?.limit ?? null, now, id });
     quoteById.set(id, row);

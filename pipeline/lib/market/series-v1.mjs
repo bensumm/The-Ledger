@@ -3,7 +3,9 @@
  * back they reach; v2 serves only a lookback window. Live rows win inside v2's window; archive rows (the same
  * buckets the wiki served, rounded identically) fill everything older, and any newer row v2 has not published yet
  * (its per-item 1h can trail by an hour); the newest 365 kept. Pure: no fetch, no open.
- * Lives apart from archive-series.mjs because that file sits in frozen studies' DEPS. */
+ * Lives apart from archive-series.mjs because that file sits in frozen studies' DEPS. With no live rows it is the
+ * archive-first series (marketfetch fetchTs), which does reach priced band edges: it serves only once the archive holds
+ * every bucket the per-item request would have, which supersedes archive-series.mjs's "never a quoted price" line. */
 import { archiveSeries, aggregate1hTo6h } from './archive-series.mjs';
 
 export const V1_POINTS = 365;

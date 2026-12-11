@@ -236,7 +236,9 @@ function coverReady(step, now = Date.now()) {
   const last = lastBucket(grain, now), from = last - span + BUCKET_STEP[grain];
   const key = `${step}:${last}:${h.hasBucket(grain, last) ? '' : Math.floor(now / NEWEST_RETRY_MS)}`;
   if (!afCover.has(key)) afCover.set(key, (async () => {
-    const gap = missingBuckets(h, grain, from, last).length, cap = TAIL_GAP_CAP[grain];
+    let gap;
+    try { gap = missingBuckets(h, grain, from, last).length; } catch { return false; }
+    const cap = TAIL_GAP_CAP[grain];
     const plan = tailPlan({ missing: gap, items: afItems, cap });
     if (plan === 'per-item' && gap > cap) afStats.capped.push(`${step} ${gap}`);
     if (plan === 'bulk') {
@@ -247,21 +249,28 @@ function coverReady(step, now = Date.now()) {
         afStats.tailFetched += r.fetched; afStats.tailMissing += r.missing;
       } catch { return false; } finally { if (own && w) w.close(); }
     }
-    return missingBuckets(h, grain, from, lastSettled(grain, now)).length === 0;
+    try { return missingBuckets(h, grain, from, lastSettled(grain, now)).length === 0; } catch { return false; }
   })());
   return afCover.get(key);
 }
 /* --- fetchItemInputs(id): latest + 5m, 6h and 1h series, and vol24, for every per-item consumer, with
    polite 60ms spacing. Feeds straight into computeQuote({ ...inp, guide, limit, … }). vol24 is the trailing
-   24h rolled up from the 1h series (vol24FromInputs); for an item too new for that, the warm bulk /24h
-   file, else null. No per-item /24h request. A { ts1h } option from a caller is ignored: ts1h is always read. --- */
+   24h rolled up from the 1h series (vol24FromInputs). When the archive served the 1h series its tail is proven
+   stored, so a missing newest hour means no trades and the sum stands; otherwise an item the guard rejects
+   (too new, or no trade in the last complete hour) gets the warm bulk /24h file, else null. No per-item
+   /24h request. A { ts1h } option from a caller is ignored: ts1h is always read. --- */
 export async function fetchItemInputs(id) {
   const latest = await fetchLatest(id); await sleep(60);
   const ts5m = await fetchTs(id, '5m'); await sleep(60);
   const ts6h = await fetchTs(id, '6h'); await sleep(60);
   const ts1h = await fetchTs(id, '1h');
-  const warm = readWarmAll24h();
-  const vol24 = vol24FromInputs({ ts1h, vol24: (warm && (warm[id] || warm[String(id)])) || null }).vol24;
+  const r = vol24FromInputs({ ts1h, vol24: null });
+  let vol24 = r.vol24;
+  if (r.volSrc !== 'rolling') {
+    const deep = ts1h.length > 0 && ts1h[0].timestamp <= lastCompleteHour() - (ROLL24_HOURS - 1) * 3600;
+    if (deep && await archiveServes('1h')) vol24 = rolling24FromTs1h(ts1h);
+    else { const warm = readWarmAll24h(); vol24 = (warm && (warm[id] || warm[String(id)])) || null; }
+  }
   return { latest, ts5m, ts6h, ts1h, vol24 };
 }
 

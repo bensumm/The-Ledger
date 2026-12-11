@@ -397,7 +397,7 @@ async function buildItem({ id, name, qty, avgCost, buyTs, fillTs = null, episode
   // PLAN-VOL24: correct vol24 from the in-hand 1h series (rolling24, zero new fetch) — the /24h per-item
   // endpoint is unusable as a trailing-24h source (a complete UTC-day aggregate closing 0–24h before the
   // read; "~24–48h" is BULK's staleness, don't apply it here — see the marketfetch.mjs loadAll24hRolling
-  // ONE HOME block); degrades to the /24h read when the series is too short.
+  // ONE HOME block); degrades to the warm bulk /24h file or null (fetchItemInputs).
   // Reassigned so Vol/d + pressure read the corrected value; computeQuote untouched.
   const _cv = vol24FromInputs(inp); inp.vol24 = _cv.vol24;
   const held = qty != null;

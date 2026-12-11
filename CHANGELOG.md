@@ -35,8 +35,10 @@ a read needs, so that only what is missing gets asked for.
 
 Chunk 4(a) of the cleanup plan (archive-first fetch), measured with a fetch-counting preload:
 - `fetchItemInputs` no longer downloads the whole-market `/24h?timestamp=` day to read one row. It always reads the
-  item's 1h series and rolls vol24 up from it (`vol24FromInputs`, the corrected trailing 24h every caller already
-  applied). An item too new for that falls back to the warm bulk `/24h` file, else null. `fetch24hOne` is deleted.
+  item's 1h series and rolls vol24 up from it (`vol24FromInputs`, the corrected trailing 24h quote and watch already
+  applied; read-book now gets it for every id, not only the sizer). Where the archive served the 1h series, a
+  missing newest hour counts as no trades; otherwise an item the check rejects (too new, or no trade in the last
+  complete hour) falls back to the warm bulk `/24h` file, else null. `fetch24hOne` is deleted.
 - Verify run inside the scan reads the 1h and 5m series the scan just cached (`fetchTsCached`, 5-minute TTL)
   instead of fetching each again.
 - Deleted the opt-in per-URL fetch cache (FC1: `COFFER_FETCH_CACHE`, `cachedJget`, `.cache/fetch/`) and its suite;
