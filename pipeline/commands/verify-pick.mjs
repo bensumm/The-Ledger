@@ -13,6 +13,7 @@ import { parseGp } from '../lib/render/cli.mjs';
 import { ageMin, STALE_MIN } from '../lib/render/last-report-rows.mjs';
 import { limitWindow, buysByItem } from '../lib/capital/limits.mjs';
 import { LOG_DIR, readOfferRows, offersSnapshot, readOwnBook } from '../lib/reconstruct/offers.mjs';
+import { readLiveState } from '../lib/live/runelite-state.mjs';
 import { ownOfferPrint } from '../lib/thesis/ownfill.mjs';
 import { REPO_DIR } from '../lib/paths.mjs';
 import { logSuggestions, ownSides } from '../lib/render/suggestlog.mjs';
@@ -273,7 +274,11 @@ export function verifyEntry(f, j, { ownOffers = null } = {}) {
   };
 }
 // Every resting own offer on the item from the live RuneLite log ([] = none); null when the log is unreadable.
-function readLiveBook() { try { return fs.existsSync(LOG_DIR) ? offersSnapshot(readOfferRows()).offers : null; } catch { return null; } }
+function readLiveBook() {
+  if (!fs.existsSync(LOG_DIR)) return null;
+  let profile = null; try { profile = readLiveState(path.dirname(LOG_DIR)).profile; } catch { /* log only */ }
+  try { const rows = readOfferRows(); return offersSnapshot(rows, undefined, null, profile).offers; } catch { return null; }
+}
 export const ownOffersOn = (book, itemId) => book && book.filter(o => o.itemId === itemId).map(o => ({ side: o.side, price: o.price, qty: o.qty, filled: o.filled, placedTs: o.placedTs }));
 function logVerdicts(rows, params) {
   const book = readLiveBook();

@@ -299,5 +299,21 @@
     "files": [
       "pipeline/lib/live/holdings.mjs"
     ]
+  },
+  {
+    "id": "print-fill",
+    "decideBy": "2027-01-31",
+    "passTest": "a 'likely filled/filling' note in watch-positions is confirmed by a fill Ben collects, with no note he rejects as false on an ordinary logged-in session; a rejected note, or none confirmed by the date, deletes printfill.mjs and its watch-positions call",
+    "files": [
+      "pipeline/lib/live/printfill.mjs"
+    ]
+  },
+  {
+    "id": "slot-merge",
+    "decideBy": "2027-01-31",
+    "passTest": "over a week of sessions the slot-file view never shows an offer Ben says is gone or misses one he has, and at least one relog wipe is recovered (the watch footer's 'read from RuneLite's slot file' line); then LS3b deletes the restart-blind guesses. A wrong slot line deletes slotmerge.mjs and its four call sites",
+    "files": [
+      "pipeline/lib/live/slotmerge.mjs"
+    ]
   }
 ]

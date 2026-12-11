@@ -40,6 +40,10 @@ Print-only — it never writes trade data. Each run emits:
   as missing. It changes no verdict — it just names the failure so a session doesn't chase "vanished"
   offers (restart-check RuneLite or nudge a slot to force a re-emit). Pure line assembler in
   `pipeline/lib/reconstruct/logblind.mjs` (`blindWarningLine`), fixtures in `pipeline/test/logblind.test.mjs`.
+- **slot file (LS3)** — both commands read each GE slot from the newer of the log and RuneLite's slot
+  file (`slotmerge.mjs`). Both say when the file decided: an offer the log lost, a finished
+  slot to collect, a log offer the file no longer has, and a fill the log missed with its ready
+  `add-manual-fill.mjs` line (bug 25).
 - **ACTIVE OFFERS** — offers open right now (per-slot latest `BUYING`/`SELLING` state),
   with filled/total and the offer price.
 - **FILLS / CANCELS (last 30m)** — recent terminal events with executed price.

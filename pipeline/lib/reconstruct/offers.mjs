@@ -16,6 +16,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { offerQuarantined } from '../ignored.mjs';   // MERCH-book quarantine for resting farm/loot offers
+import { mergeSlotOffers } from '../live/slotmerge.mjs';
+import { readLiveState } from '../live/runelite-state.mjs';
 import { isNetWorthSource } from './reconstruct.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)); // pipeline/lib/
@@ -74,9 +76,10 @@ export function nameLookupFromCache() {
  *  price = offer price each; qty = TOTAL offer size (max); filled = cumulative filled so far (qty
  *  field); lastUpdateTs = the offer line's epoch ms; placedTs = the offer-episode start (FD3 —
  *  additive + NULLABLE, readers must tolerate absence; semantics at episodePlacedTs). EMPTY /
- *  terminal / cancelled slots are excluded by activeOffers(). `nameFor(id)` is best-effort. */
-export function offersSnapshot(rows, nameFor = () => undefined, ignoredCfg = null) {
-  const offers = activeOffers(rows, ignoredCfg).map(r => ({   // same MERCH-book quarantine as watch's live view
+ *  terminal / cancelled slots are excluded by activeOffers(). With `profile`, slotmerge.mjs: `source`, `collect`. */
+export function offersSnapshot(rows, nameFor = () => undefined, ignoredCfg = null, profile = null) {
+  const m = mergeSlotOffers(activeOffers(rows, ignoredCfg), rows, profile, { ignoredCfg });
+  const offers = m.offers.map(r => ({   // same MERCH-book quarantine as watch's live view
     slot: r.slot,
     side: r.state === 'BUYING' ? 'buy' : 'sell',
     itemId: r.item,
@@ -86,8 +89,10 @@ export function offersSnapshot(rows, nameFor = () => undefined, ignoredCfg = nul
     filled: r.qty,
     lastUpdateTs: r.ts,
     placedTs: r.placedTs ?? null,
+    ...(r.source ? { source: r.source } : {}),
   }));
-  return { app: 'the-coffer-offers', version: 1, generatedAt: new Date().toISOString(), offers };
+  const collect = m.collect.filter(c => !c.quarantined).map(c => ({ slot: c.slot, side: c.side, itemId: c.item, item: nameFor(c.item) || ('#' + c.item), price: c.price, qty: c.max, filled: c.filled, state: c.state }));
+  return { app: 'the-coffer-offers', version: 1, generatedAt: new Date().toISOString(), offers, ...(collect.length ? { collect } : {}) };
 }
 
 /** Read the flat repo-root offers.json snapshot (the app-fetched LW1 file written by
@@ -233,10 +238,10 @@ export function restartBlindSuspects(rows, ignoredCfg = null) {
  *  resting in-game. Surfaced (never subtracted — the number is Ben's to correct at source) beside the
  *  deployable figure so a phantom-inflated pool is flagged for a manual check, not silently trusted.
  *  INFORM-ONLY. */
-export function suspectBidEscrow(rows, ignoredCfg = null) {
+export function suspectBidEscrow(rows, ignoredCfg = null, decided = new Set()) {
   let n = 0, gp = 0;
   for (const s of restartBlindSuspects(rows, ignoredCfg)) {
-    if (s.state !== 'BUYING') continue;
+    if (s.state !== 'BUYING' || decided.has(s.slot)) continue;
     const rem = Math.max(0, (s.max || 0) - (s.qty || 0)) * (s.offer || 0);
     if (rem <= 0) continue;
     n++; gp += rem;
@@ -249,7 +254,11 @@ export function suspectBidEscrow(rows, ignoredCfg = null) {
  *  off-machine), so an off-machine caller simply shows no suspect note (same graceful-degrade posture as
  *  the deployablePool marketRef). */
 export function loadSuspectBidEscrow(ignoredCfg = null) {
-  try { return suspectBidEscrow(readExchangeLog().rows, ignoredCfg); }
+  try {
+    const { rows } = readExchangeLog();
+    let profile = null; try { profile = readLiveState(path.dirname(LOG_DIR)).profile; } catch {}
+    return suspectBidEscrow(rows, ignoredCfg, mergeSlotOffers(activeOffers(rows, ignoredCfg), rows, profile, { ignoredCfg }).decided);
+  }
   catch { return { n: 0, gp: 0 }; }
 }
 

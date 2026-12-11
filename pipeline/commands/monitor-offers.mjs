@@ -20,7 +20,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { reconstruct, buildTombstonedEvents } from '../lib/reconstruct/reconstruct.mjs';
-import { readExchangeLog, activeOffers, restartBlindSuspects, restingAge } from '../lib/reconstruct/offers.mjs'; // shared log discovery + open-offer semantics; LH2.4 restart-blindness suspects; FD3 resting age
+import { readExchangeLog, activeOffers, restartBlindSuspects, restingAge, LOG_DIR } from '../lib/reconstruct/offers.mjs';
+import { readLiveState } from '../lib/live/runelite-state.mjs';
+import { mergeSlotOffers, slotViewLines } from '../lib/live/slotmerge.mjs';
 import { breakEven, grossFromNet } from '../../js/quotecore.js'; // shared tax-capped break-even (chunk 4.1 / BE1) + net inverse (PLAN-SALE-LOG-TAX)
 import { loadMapping } from '../lib/market/marketfetch.mjs'; // shared 24h-cached mapping loader (X1) — tolerates the flat cache shape
 import { blindWarningLine } from '../lib/reconstruct/logblind.mjs'; // LH2 restart-blindness header line
@@ -50,13 +52,15 @@ const nm = id => name[id] || ('#'+id);
 const { logLines, rows, staleMin } = readExchangeLog();
 const ep = l => Date.parse(l.date+'T'+l.time);            // local wall-clock -> epoch
 const now = Date.now();                                    // real wall clock — detects a stalled log
-const activeAll = activeOffers(rows);
+let profile = null; try { profile = readLiveState(path.dirname(LOG_DIR)).profile; } catch {}
+const slotView = mergeSlotOffers(activeOffers(rows), rows, profile);
+const activeAll = slotView.offers;
 const active = activeAll.filter(r => !quarantined(r.item, r.offer)); // merch-view: hide ignored-item offers by default
 // LH2.4: slots that went EMPTY in a mass restart-blindness wipe (never re-touched since) — a real
 // cancel logs an intermediate CANCELLED_*/SOLD row first, a client restart skips straight to EMPTY.
 // These are rendered SEPARATELY (never merged into `active`) so a caller can't mistake a suspicion for
 // a confirmed live offer.
-const suspectAll = restartBlindSuspects(rows);
+const suspectAll = restartBlindSuspects(rows).filter(r => !activeAll.some(a => a.slot === r.slot) && !slotView.decided.has(r.slot));
 const suspects = suspectAll.filter(r => !quarantined(r.item, r.offer));
 
 const WIN_MIN = 30;
@@ -139,6 +143,7 @@ for (const h of held) {
   console.log(`${nm(h.item)} (#${h.item})  qty ${h.qty} @ cost ${gp(h.cost)}  · break-even ${gp(h.be)}  · ${listed}`);
 }
 
+for (const l of slotViewLines(slotView, nm, gp)) console.log(l);
 console.log('\nactive_item_ids:', active.map(r=>r.item).join(',') || '(none)');
 console.log('held_item_ids:', held.map(h=>h.item).join(',') || '(none)');
 

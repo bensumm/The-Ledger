@@ -2,7 +2,7 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 20281,
-    "README.md": 83391,
+    "README.md": 83677,
     "PLAN.md": 4022,
     "pipeline/MONITORING.md": 63928,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -598,6 +598,20 @@
       "from": 19668,
       "to": 20281,
       "reason": "owner-approved 12-11: Reporting to Ben section (plain descriptions, open-items carry-forward)",
+      "date": "2026-12-11"
+    },
+    {
+      "file": "README.md",
+      "from": 83391,
+      "to": 83562,
+      "reason": "owner-approved 12-11: printfill.mjs registry line (finding B)",
+      "date": "2026-12-11"
+    },
+    {
+      "file": "README.md",
+      "from": 83562,
+      "to": 83677,
+      "reason": "owner-approved 12-11: slotmerge.mjs registry line (LS3)",
       "date": "2026-12-11"
     }
   ]

@@ -472,8 +472,7 @@ The field-name mapping and cancel semantics also appear in §9's done-checklist 
 detail is authoritative there; the operational rules below are the single home.
 
 - **RuneLite config lives under `~/.runelite/profiles2/*.properties`.** The client saves them on
-  a timer, so a just-changed value can read minutes stale (PLAN-LIVE-STATE LS2); still old after
-  that, ask Ben to restart the client.
+  a timer, so a value can read minutes stale; per slot the newer of it and the log wins (`slotmerge.mjs`).
 - **Exchange Logger plugin log:** `~/.runelite/exchange-logger/`, JSON lines.
   **Format switch 2026-08-26 (between 2026-08-21 and 2026-08-26; PLAN-SALE-LOG-TAX):** the plugin
   stopped writing `exchange_YYYY-MM-DD.log` and now writes `exchange_YYYY-MM-DD.json` (+ the live

@@ -62,7 +62,9 @@ import { loadIgnored } from '../lib/ignored.mjs';   // MERCH-book quarantine (fa
 import { loadWatchlistIds } from '../lib/config/watchlist.mjs';
 import { loadMapping, loadGuide, fetchItemInputs, loadSnapshot, vol24FromInputs } from '../lib/market/marketfetch.mjs';   // vol24FromInputs (PLAN-VOL24) — corrected per-item rolling-24h volume off the in-hand ts1h
 import { readOpenPositions } from '../lib/reconstruct/positions.mjs';
-import { readExchangeLog, activeOffers, restartBlindSuspects, restingAge, readOwnBook } from '../lib/reconstruct/offers.mjs';
+import { readExchangeLog, activeOffers, restartBlindSuspects, restingAge, readOwnBook, LOG_DIR } from '../lib/reconstruct/offers.mjs';
+import { readLiveState } from '../lib/live/runelite-state.mjs';
+import { mergeSlotOffers, slotViewLines } from '../lib/live/slotmerge.mjs';
 import { logSuggestions, suggestionEntry, asymShadow, windowExitShadow } from '../lib/render/suggestlog.mjs';
 import { windowStats, quantLow, quantHigh, touchedDays, reachedDays, recencySplit, RECENT_NIGHTS, hourProfile, deriveDiurnalRange, diurnalTimedLap, asymPair, askExitRead, askReachDecayNote, reachMarginTrigger } from '../../js/windowread.mjs';
 import { estimatePair, asymEstimate, estConfLean, dayHighFrom5m, SELL_TOP_MODELS } from '../lib/signal/estimators.mjs';   // RC-S1 (PLAN-REACHABILITY-CONSOLIDATION): the reachRelief-family estSell + asym pair, co-logged for the head-to-head; PC3 — SELL_TOP_MODELS validates --est-sell
@@ -86,6 +88,8 @@ import { recoveryRead, recoveryLine, recoveryTrigger } from '../lib/signal/recov
 import { freedCapital } from '../lib/capital/freed-capital.mjs';   // V6 companion — freed-capital redeploy prompt
 import { bookUtilization, totalCapital } from '../lib/capital/capital-utilization.mjs';   // YV1 (#3) — working-vs-parked capital line
 import { loadHoldings, holdingsLines } from '../lib/live/holdings.mjs';
+import { printAtOffer, printAtOfferNote } from '../lib/live/printfill.mjs';
+import { buysByItem, limitWindow } from '../lib/capital/limits.mjs';
 import { loadDerivedCash } from '../lib/capital/derive-cash-tiers.mjs';    // total-capital: DERIVED idle-cash denominator (derive-cash.mjs anchor + log flow)
 import { loadThesis, pruneThesis, thesisLine } from '../lib/thesis/sessionthesis.mjs';   // YT1 (#4) — read-only session-thesis reminder
 import { loadHoldThesis, pruneHoldThesis, thesisFor, episodeThesis } from '../lib/thesis/holdthesis.mjs';   // TG1 — read-only declared-hold-thesis store (gates the expected-underwater headline)
@@ -641,19 +645,23 @@ async function main() {
   // Degrades gracefully: no log dir (other machine) → note it and watch held lots only.
   let asks = [], bids = [], noise = [], offersInfo = null;
   let suspectAsks = [], suspectBids = [];   // LH2.4: restart-blindness wipes — never merged into asks/bids
+  let slotView = null;   // LS3: the RuneLite slot file where it is newer than the log
   if (!TARGETS_ONLY) {
     try {
-      const { rows, staleMin } = readExchangeLog();
-      offersInfo = { staleMin };
+      const { rows, staleMin, lastLog } = readExchangeLog();
+      offersInfo = { staleMin, lastLog };
       const ignoreCfgLocal = loadIgnored(path.join(HERE, '..', '..'));
-      for (const o of activeOffers(rows, ignoreCfgLocal)) {   // quarantine farm/loot offers (ignored-items.json)
+      let profile = null;
+      try { profile = readLiveState(path.dirname(LOG_DIR)).profile; } catch { /* no slot file → log only */ }
+      slotView = mergeSlotOffers(activeOffers(rows, ignoreCfgLocal), rows, profile, { ignoredCfg: ignoreCfgLocal });
+      for (const o of slotView.offers) {   // quarantine farm/loot offers (ignored-items.json)
         if (o.max * o.offer < NOISE_OFFER_GP) { noise.push(o); continue; }
         (o.state === 'BUYING' ? bids : asks).push(o);
       }
       // LH2.4: a held lot's ask/bid that vanished in a mass log reset (not a real cancel) reads as
       // "NOT LISTED" below otherwise — a false exit-discipline nudge to relist a lot that's still
       // resting in-game. Kept in SEPARATE arrays, never folded into asks/bids (those stay "confirmed").
-      for (const o of restartBlindSuspects(rows, ignoreCfgLocal)) (o.state === 'BUYING' ? suspectBids : suspectAsks).push(o);
+      for (const o of restartBlindSuspects(rows, ignoreCfgLocal)) if (!slotView.decided.has(o.slot) && !slotView.offers.some(a => a.slot === o.slot)) (o.state === 'BUYING' ? suspectBids : suspectAsks).push(o);
     } catch (e) { offersInfo = { err: (e && e.message) || String(e) }; }
   }
 
@@ -1142,6 +1150,21 @@ async function main() {
       } catch { /* observability only — never block a watch pass */ }
     }
   }
+  const fillLines = [];   // finding B: shown in the summary, so --brief keeps them
+  { const byId = new Map([...held, ...bidItems, ...targets].map(x => [x.id, x]));   // an offer on an item none of these hold is not read
+    let bought = null;
+    const limitLeft = (o) => {
+      const lim = map.byId[o.item]?.limit ?? null;
+      if (lim == null) return null;
+      bought ??= (() => { try { return buysByItem(JSON.parse(fs.readFileSync(FILLS, 'utf8')).events || []); } catch { return new Map(); } })();
+      return Math.min(lim - o.qty, limitWindow({ buys: bought.get(o.item) || [], limit: lim, now: nowMs }).remaining);
+    };
+    for (const o of [...asks, ...suspectAsks, ...bids, ...suspectBids]) {
+      const x = byId.get(o.item), side = o.state === 'BUYING' ? 'buy' : 'sell';
+      const pf = x && printAtOffer({ side, price: o.offer, sinceMs: o.ts }, x.ts5m, x.latest,
+        { nowMs, logLastMs: (o.source || o.suspectRestartBlind) ? -Infinity : (offersInfo?.lastLog ?? Infinity), limitLeft: side === 'buy' ? limitLeft(o) : null });
+      if (pf) fillLines.push(`${x.name} ${printAtOfferNote(pf, { side, price: o.offer, filled: o.qty, max: o.max, blind: !!(o.source || o.suspectRestartBlind) }, fmtP)}`);
+    } }
 
   for (const it of targets) {
     const { row, cls, be, name } = it;
@@ -1227,6 +1250,8 @@ async function main() {
   } else if (exposure > 0 || committed > 0) {
     summaryLines.push(`  committed capital ${fmtP(tc.committedGp)} · idle cash not derived — set an anchor: node pipeline/commands/derive-cash.mjs <amount>`);
   }
+  for (const l of fillLines) summaryLines.push('  ' + l);
+  if (!TARGETS_ONLY) for (const l of slotViewLines(slotView, id => map.byId[id]?.name, fmtP)) summaryLines.push('  ' + l);
   if (!TARGETS_ONLY) for (const l of holdingsLines(loadHoldings(undefined, { nameFor: id => map.byId[id]?.name }) || [])) summaryLines.push('  ' + l);
   if (!TARGETS_ONLY) {
     summaryLines.push(posAge != null

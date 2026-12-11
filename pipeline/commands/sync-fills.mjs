@@ -54,12 +54,13 @@
 
 import { readFileSync, readdirSync, writeFileSync, existsSync, statSync, unlinkSync } from 'node:fs';
 import { execSync } from 'node:child_process';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
 import { homedir } from 'node:os';
 import { pathToFileURL } from 'node:url';   // chunk 6: dropped unused fileURLToPath
 // LW1: offers.json emitter. readOfferRows reads the exchange-logger dir raw; offersSnapshot builds
 // the flat live-offer snapshot; nameLookupFromCache resolves display names offline (best-effort).
 import { readOfferRows, offersSnapshot, nameLookupFromCache } from '../lib/reconstruct/offers.mjs';
+import { readLiveState } from '../lib/live/runelite-state.mjs';
 import { REPO_DIR } from '../lib/paths.mjs';   // chunk 6: REPO_DIR now lives in a lib (was defined here); re-exported below so watch-log.mjs's import is unchanged
 // The ONE reconstruction chain (chunk 8): parse/sequence/collapse/FIFO-match + the content-hash
 // event id all live in reconstruct.mjs so this pipeline AND monitor-offers.mjs reconstruct positions
@@ -323,7 +324,9 @@ export function regenerate({ write = true, logDir = LOG_DIR, repoDir = REPO_DIR,
   const offersPath = join(repoDir, OFFERS_REL);
   let offerRows = [];
   try { offerRows = readOfferRows(logDir); } catch { /* dir gone → empty offers */ }
-  const offersSnap = offersSnapshot(offerRows, nameLookupFromCache(), ignoredCfg);   // quarantine farm/loot offers from offers.json (app-fetched)
+  let profile = null;
+  try { profile = readLiveState(dirname(logDir)).profile; } catch {}
+  const offersSnap = offersSnapshot(offerRows, nameLookupFromCache(), ignoredCfg, profile);   // quarantine farm/loot offers from offers.json (app-fetched)
   let priorOffers = null;
   if (existsSync(offersPath)) { try { priorOffers = JSON.stringify(JSON.parse(readFileSync(offersPath, 'utf8')).offers); } catch { /* rewrite */ } }
   const offersChanged = JSON.stringify(offersSnap.offers) !== priorOffers; // ignore generatedAt (like positions)

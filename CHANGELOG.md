@@ -8,6 +8,36 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-11 — LS3: open offers read from RuneLite's slot file where it is newer than the log (pipeline-only, no APP_VERSION bump)
+
+A relog makes the Exchange Logger write EMPTY for every slot while the offers still rest. The offers then vanished
+from `offers.json`, so the cash math stopped subtracting a resting bid's escrow and showed a false "inferred
+injection" (12-10: +9.94m behind a 10.9m Vial bid). `slotmerge.mjs` now takes each slot from the newer of the log's
+last row and the RuneLite properties file's save (a second's margin: log rows are whole seconds); the filled count
+and times still come from the log, so cash and the book stay built from logged fills. `sync-fills` (so `offers.json`, cash, book, loop), `watch-positions`, `monitor-offers` and
+`verify-pick` use it. The watch footer names what the file decided: an offer the log lost, a finished slot to
+collect, a log offer the file no longer has, and a fill the log missed with its `add-manual-fill.mjs` line (bug 25,
+ruled 12-11; the logged count is the current placement's, manual fills logged since count once, and on a slot still open it says to relog first, since a relog
+re-emits the count). A relog-lost offer the newer file shows gone is named (filled offline, collected after?).
+The restart warning no longer repeats escrow the merge already counts. With a readable slot file the restart-blind guesses no longer show (the file settles every slot); they remain as
+the fallback when it is unreadable, and LS3b deletes them. LS2, the lag measurement that gated this, was dropped
+(Ben, 12-11). Provisional `slot-merge`, decide by 2027-01-31. Replayed on the real files: a simulated wipe leaves
+the log with 0 offers; the merge recovers all 3, the Masori bid's 321m escrow included.
+
+## 2026-12-11 — Likely-filled note on a resting offer the log can't see (pipeline-only, no APP_VERSION bump)
+
+Session-report finding B: on 12-10 all 7 Masori asks sold overnight while the loop reported no fills. The GE fills
+the better-priced offer first, so an instabuy above your ask (an instasell under your bid) with no fill logged
+since means the offer was likely taken out of the log's sight: logged out, a stalled logger (bug 25) or a
+restart-blind slot. `watch-positions` now prints `likely filled` (or `likely filling (some or all)` on a
+multi-unit offer) with the print and its time, in the summary (so `--brief` keeps it). On an offer the log still
+confirms, a print counts only when the whole log has been silent since it; on a slot the log lost (restart-blind,
+or read from the slot file) it counts regardless, since a relog's EMPTY sweep moves the log on while the slot stays
+blind. A bid at its 4h buy limit is skipped (it rests but cannot fill: Blood rune 25,000/50,000). Prints under 10
+minutes old are skipped. In the review backtests most notes on log-confirmed offers were followed by a fill; on lost
+slots, with no silence rule, the note is weaker. Inform-only, provisional `print-fill` (decide by 2027-01-31). Reads the 5m series and /latest
+already fetched: no new requests. HX8 (offer competition) can reuse `printAtOffer`.
+
 ## 2026-12-10 — LS5: open lots checked against the account (pipeline-only, no APP_VERSION bump)
 
 `holdings.mjs` compares each open lot's book qty with what RuneLite shows: bank, inventory and worn exports (by

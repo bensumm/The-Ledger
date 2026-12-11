@@ -1,11 +1,11 @@
 # PLAN-LIVE-STATE — RuneLite's state files augment the log with present state
 
-Status: **draft v2 (2026-12-07): augment, not replace (Ben ruled).** Nothing is built. Chunk prefix `LS`.
+Status: **augment, not replace (Ben ruled 2026-12-07).** LS1, LS3, LS4 and LS5 built; LS2 dropped. Chunk prefix `LS`.
 
 **Decision it changes:** what a session trusts for "which offers are open", "how many slots are free", "how
 much cash is idle" and "do I really hold this lot". Today all four are reconstructed from the Exchange Logger
-or stated by Ben. **If the answer is "no better than the log":** delete the reader (LS1) and this plan; nothing
-else will have shipped on top of it, because LS2 gates the slot chunks.
+or stated by Ben. **If the answer is "no better than the log":** delete the reader (LS1) and this plan; the provisional
+entries (`holdings-check`, `slot-merge`) carry that test.
 
 **The split, in one line:** the Exchange Logger stays the record of what happened and when (fills, partials,
 placements, cancels, tax). The RuneLite files answer what is true now (slots, coins, item counts).
@@ -64,8 +64,8 @@ Not confirmed, and each is a chunk's first job, not an assumption:
 - **How soon the properties file is written after an offer changes.** First evidence (LS1, 2026-12-07 evening):
   the file is saved on a timer, on the zero second, not on each offer change. It showed offers the log had already
   cancelled; the log was ahead each time. While logged out the slots freeze with no bound on the lag, and any
-  plugin re-saves the file, so its age is not the slots' age. LS2 measures the gap; FILLS-PIPELINE §10 is
-  corrected.
+  plugin re-saves the file, so its age is not the slots' age. LS3 lets the newer source win per slot;
+  FILLS-PIPELINE §10 is corrected.
 - **Whether `tradeHistory` holds fills that happened while logged out**, and what time it stamps them with (LS6).
 - **What the `buylimit` instant means.** One value sat about four hours after a buy, so it looks like the
   reset time. Unverified.
@@ -121,14 +121,10 @@ and the coin total. No consumer changes.
 *Files:* the two new files, a test, README entries. *Verify:* fixtures for escaping, an empty slot, two
 accounts, a missing export directory; the command runs against the real files.
 
-**LS2 — measure the write lag (gates LS3 to LS6).** A script under `pipeline/experiments/` that, on each
-sync, records properties modified time, newest log line time and whether the two slot views agree, to a
-gitignored file. *Pass test:* over one attended session with at least ten offer changes, the properties view
-matches the log within two minutes every time. *Fail:* LS3 is dropped, the reader is kept only for LS4 and
-LS5 if those still stand, and the brief's "saved shortly after" claim is corrected in FILLS-PIPELINE §10
-either way. The two-minute bar is a placeholder; LS2's own data replaces it.
+**LS2 — dropped 2026-12-11 (Ben).** The write-lag measurement no longer gates anything: LS3's newer-wins rule
+lets the log win wherever the file lags, and the provisional `slot-merge` entry watches for disagreement.
 
-**LS3 — slots from both sources, per slot (ruling 4).** Where the log has no row for a slot newer than the
+**LS3 — slots from both sources, per slot (ruling 4). Built 2026-12-11** (`slotmerge.mjs`). Where the log has no row for a slot newer than the
 properties file's save, offer existence, state and filled qty come from `geoffer`. Times always come from the
 log, joined on slot, item and price. The ignored-items quarantine applies to both views (bonds are
 quarantined, so `offers.json` omits them while the properties file lists them). A finished, uncollected slot counts as occupied and
@@ -164,8 +160,8 @@ login, and with what time? If it never appears, LS6 keeps only the qty-gap line.
 *Files:* `runelite-state.mjs`, the LS5 surface, a test. *Verify:* a fixture with a phone buy absent from
 the log; one real mobile trade checked by hand.
 
-**Order:** LS1, then LS4 and LS5 (Ben's two asks, which need no lag measurement), then LS6, with LS2
-running alongside and gating LS3 and LS3b.
+**Order:** LS1, then LS4 and LS5 (Ben's two asks, which need no lag measurement), then LS3 (LS2 dropped), then LS6; LS3b after
+a week of LS3 sessions with no disagreement.
 
 **Considered, not built:** replacing the log with the files (rejected above: no times, no partials, no
 unfilled offers, capped history); the `buylimit` keys (they see the same client-side buys the log does, so they add
@@ -180,7 +176,7 @@ conditional on anchor age. Dispositions are recorded in `docs/SKILL-TRIAGE.md` i
 
 ## Bookkeeping & compatibility
 
-- README entry for each new file in the commit that creates it; the LS2 output file goes in `.gitignore`.
+- README entry for each new file in the commit that creates it.
 - `offers.json`: no field removed or renamed. The frozen studies that read it are not edited.
 - `FILLS-PIPELINE.md` §8 and §10, `pipeline/MONITORING.md` and the `NOT LISTED` wording are reconciled in LS3.
 - Pipeline-only; no `APP_VERSION` bump. `check-daemon-safety.mjs` is re-read before `watch-log.mjs` watches a
@@ -189,7 +185,7 @@ conditional on anchor age. Dispositions are recorded in `docs/SKILL-TRIAGE.md` i
 
 ## Honesty
 
-- The lag bar in LS2 and the one-week wait in LS3b are placeholders with no data behind them.
+- The one-week wait in LS3b is a placeholder with no data behind it.
 - The bank file is only as fresh as the last time the bank was opened. Every figure from it prints its age;
   LS4 holds a coin drop with no bank save since its anchor, and LS5 stands down when it is older than the lot it checks.
 - Fills made on the phone or while logged out reach the account files only at the next login and bank
