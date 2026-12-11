@@ -166,10 +166,13 @@ function tsHandle() {
 }
 export async function fetchTs(id, step) {
   if (await archiveServes(step)) {
-    const r = seriesV1(tsHandle(), id, step, [], { liveFrom: Math.floor(Date.now() / 1000) });
-    afStats.archive++;
-    if (r.short) tsShort++;
-    return r.series;
+    let r = null;
+    try { r = seriesV1(tsHandle(), id, step, [], { liveFrom: Math.floor(Date.now() / 1000) }); } catch { /* per-item below */ }
+    if (r) {
+      afStats.archive++;
+      if (r.short) tsShort++;
+      return r.series;
+    }
   }
   if (archiveFirst) afStats.live++;
   const { rows, liveFrom } = await fetchTsLive(id, step);
@@ -229,7 +232,7 @@ export async function ensureTail(grain, fromTs, { db, now = Date.now() } = {}) {
   return { missing: missing.length, fetched };
 }
 async function archiveServes(step) {
-  return archiveFirst && ARCHIVE_FIRST_STEPS.has(step) && !!tsHandle() && await coverReady(step);
+  try { return archiveFirst && ARCHIVE_FIRST_STEPS.has(step) && !!tsHandle() && await coverReady(step); } catch { return false; }
 }
 function coverReady(step, now = Date.now()) {
   const { grain, span } = COVER[step], h = tsHandle();

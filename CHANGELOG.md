@@ -30,6 +30,8 @@ a read needs, so that only what is missing gets asked for.
   rest of them 6h); one-item quote 10 → 4; `quote --positions` with one held item 14 → 9; one watch tick
   9 → 6. A scan, quotes and a watch tick printed the same output with it on and off apart from timings and
   the disk-cache age label.
+- `COFFER_ARCHIVE_FIRST=0` is not a parity switch for a thin item's vol24: archive-on rolls the trailing 24h from the
+  1h series, archive-off falls back to the bulk day file. An archive read that throws falls back to the per-item request.
 
 ## 2026-12-11 — No per-item /24h request; verify reuses the scan's series; the per-URL fetch cache is gone (0.76.17)
 
