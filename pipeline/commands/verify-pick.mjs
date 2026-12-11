@@ -188,15 +188,16 @@ export const BASE_LOOKBACK_DAYS = 45;
 export function baseRange(deep, live) {
   if (!deep || deep.basis.archiveFrom == null) return null;
   const st = windowStats(deep.series, { nights: BASE_LOOKBACK_DAYS, wStart: 0, wEnd: 0 });
-  const dr = st && st.days.length ? deepRange(st.days, live ? (live.low ?? live.high ?? null) : null) : null;
-  return dr && { n: st.days.length, pos: dr.pos, floor: dr.floor, ceiling: dr.ceiling, floorDay: dr.floorDay, ceilingDay: dr.ceilingDay };
+  const ref = live ? (live.low ?? live.high ?? null) : null, dr = st && st.days.length ? deepRange(st.days, ref) : null;
+  return dr && { n: st.days.length, live: ref, pos: dr.pos, floor: dr.floor, ceiling: dr.ceiling, floorDay: dr.floorDay, ceilingDay: dr.ceilingDay };
 }
-// Older extreme first, so a faller (ceiling then floor) reads ↘ and is never mistaken for a base.
+// Older extreme first (a faller reads ↘, never a base); live ≥ a third of the range off the later one adds its leg.
 export const baseToken = b => {
   if (!b) return [];
   const md = k => k.slice(5), lo = [b.floor, b.floorDay], hi = [b.ceiling, b.ceilingDay];
   const [a, z] = b.floorDay <= b.ceilingDay ? [lo, hi] : [hi, lo];
-  return [`base ${b.n}d live p${fin(b.pos) ? Math.round(b.pos * 100) : '—'} ${a === lo ? '↗' : '↘'} ${fmt(a[0])} (${md(a[1])}) → ${fmt(z[0])} (${md(z[1])})`];
+  const off = fin(b.pos) ? (z === hi ? 1 - b.pos : b.pos) : 0, leg = fin(b.live) && off >= 1 / 3 ? ` ${z === hi ? '↘' : '↗'} live ${fmt(b.live)}` : '';
+  return [`base ${b.n}d live p${fin(b.pos) ? Math.round(b.pos * 100) : '—'} ${a === lo ? '↗' : '↘'} ${fmt(a[0])} (${md(a[1])}) → ${fmt(z[0])} (${md(z[1])})${leg}`];
 };
 export const SHOWN = { PASS: '✅', FAIL: '❌ FAIL', UNKNOWN: '? UNKNOWN' };
 export function trailLow24(series, now = new Date()) {

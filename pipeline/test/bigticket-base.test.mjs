@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { fieldsFrom, formatLine, judge, baseRange, BASE_LOOKBACK_DAYS } from '../commands/verify-pick.mjs';
+import { fieldsFrom, formatLine, judge, baseRange, baseToken, BASE_LOOKBACK_DAYS } from '../commands/verify-pick.mjs';
 import { undeclaredPrompt } from '../lib/thesis/watchstate.mjs';
 import { undeclaredStem, withSuffix, briefRowLines } from '../commands/watch-positions.mjs';
 import { placeholderFlagError } from '../commands/declare-thesis.mjs';
@@ -58,6 +58,15 @@ ok('direction: a faller reads ↘ ceiling then floor, a riser ↗ floor then cei
   const rise = line(pick(16_000_000, rising));
   const r = baseRange(rising, latest);
   assert.ok(rise.includes(`↗ ${fmtN(r.floor)} (${md(45)}) → ${fmtN(r.ceiling)} (${md(1)})`), rise);
+});
+
+ok('a riser that gave a third or more back adds a ↘ live leg; a faller at its low adds none (Torva 12-10)', () => {
+  const torva = { n: 45, floor: 369_734_007, floorDay: '2026-11-18', ceiling: 430_047_558, ceilingDay: '2026-11-27', live: 403_000_000 };
+  torva.pos = (torva.live - torva.floor) / (torva.ceiling - torva.floor);
+  assert.equal(baseToken(torva)[0], 'base 45d live p55 ↗ 369,734,007 (11-18) → 430,047,558 (11-27) ↘ live 403,000,000');
+  assert.ok(!baseToken({ ...torva, live: 425e6, pos: (425e6 - torva.floor) / (torva.ceiling - torva.floor) })[0].includes('live 425'), 'near the high: no leg');
+  const helm = { n: 45, floor: 84_996_020, floorDay: '2026-12-06', ceiling: 167_622_618, ceilingDay: '2026-10-30', live: 85.5e6, pos: 0.01 };
+  assert.equal(baseToken(helm)[0], 'base 45d live p1 ↘ 167,622,618 (10-30) → 84,996,020 (12-06)');
 });
 
 ok('no archive rows → no token, and the line is otherwise byte-identical', () => {

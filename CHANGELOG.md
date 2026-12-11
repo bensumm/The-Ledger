@@ -8,6 +8,13 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-10 — The 45d base token adds the leg to live (pipeline-only, no APP_VERSION bump)
+
+`base 45d … ↗ <older> → <newer>` ordered the two extremes by date, so a riser that had given much of it back still read
+↗: on 12-10 every Torva leg printed ↗ (lows 11-14 to 11-18, highs 11-27 to 11-29) beside a cooling or floor-broke
+track. When live sits a third of the range or more off the later extreme, the token now ends `↘ live X` (or `↗ live X`
+after a faller's bounce). A faller still at its low reads as before.
+
 ## 2026-12-10 — Conversion legs show their trend and market volume (pipeline-only, no APP_VERSION bump)
 
 `read-conversion.mjs` printed each leg's live price against its frontier bid and nothing else, so on 12-10 the great helm
