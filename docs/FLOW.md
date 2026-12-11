@@ -93,7 +93,7 @@ The flip-niche is a **data spec**, not a code branch: adding a niche registers a
 selects which specs run (`all` = band+churn; value is explicit-only via `--mode value`/`--mode invest`). Doctrine home: `js/flip-niches.mjs` header
 + the `/scan` skill.
 
-**Verify.** A digest scan checks each digest row at its screen pair (`verifyRows` in `verify-pick.mjs`) before
+**Verify.** A digest scan checks each digest row at its card pair (`verifyRows` in `verify-pick.mjs`) before
 printing; a row with no result prints no pick. Every other read that prints a buy price calls `verifyBlock`.
 
 ---

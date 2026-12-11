@@ -4,7 +4,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { subtractOwn } from '../lib/market/levelvol.mjs';
-import { trailLow24, trailFrontier, bidOrders, parsePick, judge, formatLine, formatWhy, fieldsFrom, RULES, noLivePrint, askNeverReached, staleLivePrint, sellEarlyTrigger, bidPullingAway, foldUnderBreakEven,
+import { trailLow24, trailFrontier, bidOrders, parsePick, judge, formatLine, formatWhy, fieldsFrom, RULES, noLivePrint, bidAboveFrontier, askNeverReached, staleLivePrint, sellEarlyTrigger, bidPullingAway, foldUnderBreakEven,
   fadingBidAboveTodaysLow, askRarelyReached, noMarginAfterTax, bidAboveMaxBuy, askAbovePeakLevel, staleReach, bidNotTouched, buyLimitSpent, peakWindowMissing, bondFee, noListedLimit, trioArgs, nicheUnfolded, WARN_RULES, dumpRefusal, scanCandidates, scanReport, mapLimit, verifyEntry, ownOffersOn } from '../commands/verify-pick.mjs';
 import { digestVerify, contextLine, SHOWN } from '../commands/verify-pick.mjs';
 import { breakEven, maxBuyForExit, QUICK_FRESH_MIN } from '../../js/quotecore.js';
@@ -18,7 +18,7 @@ const rec = (o = {}) => ({ fullHit: 12, fullN: 14, recentHit: 3, recentDays: 3, 
 const leg = (o = {}) => ({ hit: 12, n: 14, recency: rec(), rm: rm(), ...o });
 const base = (o = {}) => ({
   name: 'Test rune', bid: 1000, ask: 1100, be: breakEven(1000), net: netMargin(1000, 1100), maxBuy: maxBuyForExit(1100, 0),
-  live: { low: 1005, high: 1095, lowAgeMin: 2, highAgeMin: 3 },
+  live: { low: 1005, high: 1095, lowAgeMin: 2, highAgeMin: 3 }, trailSized: { bid: 1000, need: 6, n: 8 },
   day: { bid: leg(), ask: leg(), todayLow: 1010 },
   peak: { resolved: true, window: { start: 18, end: 22 }, bid: leg(), ask: leg(), rarelyPrints: false, gap: -5, level: 1105 },
   fold: { estSell: 1080, estSellForward: 1085.4, confidence: { beFloored: false } },
@@ -34,7 +34,7 @@ ok('the clean fixture passes every rule', () => { assert.deepEqual(judge(base())
 ok('a skill caution warns and never changes the status', () => {
   const f = base({ peak: peak({ gap: 5, level: 1095 }) }), j = judge(f);
   assert.equal(j.status, 'PASS'); assert.equal(j.warns.length, 1); assert.match(formatLine(f, j), /warn: ask 5 above/);
-  assert.deepEqual([...WARN_RULES].map(r => r.name).sort(), ['askAbovePeakLevel', 'askRarelyReached', 'bidNotTouched', 'bidPullingAway', 'fadingBidAboveTodaysLow', 'foldUnderBreakEven', 'nicheUnfolded', 'noListedLimit', 'sellEarlyTrigger', 'staleLivePrint', 'staleReach']);
+  assert.deepEqual([...WARN_RULES].map(r => r.name).sort(), ['askAbovePeakLevel', 'askRarelyReached', 'bidAboveFrontier', 'bidNotTouched', 'bidPullingAway', 'fadingBidAboveTodaysLow', 'foldUnderBreakEven', 'nicheUnfolded', 'noListedLimit', 'sellEarlyTrigger', 'staleLivePrint', 'staleReach']);
   assert.equal(judge(base({ day: day({ bid: leg({ recency: null }) }) })).status, 'PASS');
 });
 ok('the fail list (SCP0) is exactly the rules that can FAIL a pick', () => {
@@ -61,6 +61,7 @@ ok('a bond is UNKNOWN: its retrade fee is not modelled', () => { assert.equal(ju
 
 // [rule, name, fields that must FAIL, text, fields that must be UNKNOWN]
 const cases = [
+  [bidAboveFrontier, 'bid above the size frontier bid', { trailSized: { bid: 990, need: 6, n: 8 } }, /bid 1,000 is 10\/u above the size frontier bid 990/, { trailSized: null }],
   [staleLivePrint, 'instasell print older than the bar', { live: { ...base().live, lowAgeMin: QUICK_FRESH_MIN + 0.1 } }, /stale live print: instasell 16m old/, { live: { ...base().live, highAgeMin: null } }],
   [staleLivePrint, 'instabuy print older than the bar', { live: { ...base().live, highAgeMin: 64 } }, /instabuy 64m old/, { live: null }],
   [sellEarlyTrigger, 'ask trigger in the peak window', { peak: peak({ ask: leg({ rm: bad }) }) }, /⚠⚠ sell-early.*peak/, { peak: peak({ ask: leg({ rm: noPace }) }) }],
@@ -295,9 +296,16 @@ ok('the scan\'s digest: a status per row; UNKNOWN, an unchecked row and a check 
   const none = digestVerify(rows, null);
   assert.equal(none.unverified.length, 4); assert.equal(none.lines.length, 2);
   assert.ok([...none.marks.values()].every(m => m.status === 'UNKNOWN'));
+  const nc = digestVerify([{ ...D(5, 'N'), card: 'none' }, { ...D(6, 'S'), card: 'short' }], []);
+  assert.ok(nc.lines.at(-1).includes('N (no card: the 6/8 bid→ask spread misses the ROI floor at every size), S (no card: under 6 days'));
+});
+ok('a hand bid above the 24h size frontier warns (the Frost 6,400 vs 6,365 overpay); a card pick, the band, or at/under it is silent', () => {
+  const t = (x, o = {}) => base({ bid: 6400, trailSized: x, ...o });
+  assert.ok(judge(t({ bid: 6365, need: 6, n: 8 })).warns.some(w => w.includes('6,400 is 35/u above the size frontier bid 6,365')));
+  for (const [x, o] of [[{ bid: 6365, need: 6, n: 8 }, { atCard: true }], [{ bid: 6400, need: 6, n: 8 }], [{ bid: 6365, atBand: true }], [{ bid: null }], [null]]) assert.ok(!judge(t(x, o)).warns.some(w => /size frontier/.test(w)));
 });
 ok('--scan says so when nothing passes', () => {
-  assert.match(scanReport([res({ net: 0 })])[0], /nothing clears at screen prices \(1 checked\)/);
+  assert.match(scanReport([res({ net: 0 })])[0], /nothing clears at the checked prices \(1 checked\)/);
   assert.match(scanReport([res({ limit: null })])[0], /1 checked, 1 UNKNOWN/);
   assert.match(scanReport([])[0], /0 checked/);
 });

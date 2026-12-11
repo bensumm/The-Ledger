@@ -99,6 +99,11 @@ function fadingBidRaw(f) {
   return trends.includes(null) ? { unknown: 'bid cushion trend unknown' } : {};
 }
 
+export function bidAboveFrontier(f) {
+  const s = f.trailSized;
+  if (!s || !fin(s.bid)) return { unknown: 'no size frontier read' };
+  return !s.atBand && !f.atCard && fin(f.bid) && f.bid > s.bid ? { fail: `bid ${fmt(f.bid)} is ${fmt(f.bid - s.bid)}/u above the size frontier bid ${fmt(s.bid)} (the size traded there today and on ≥${s.need}/${s.n} days): bid ${fmt(s.bid)}` } : {};
+}
 export function askRarelyReached(f) {
   const a = f.peak?.ask;
   if (f.peak?.rarelyPrints === true) return { fail: `ask reached only ${reach(a)} peak-window days (${reach(f.day?.ask)} any hour)` };
@@ -164,9 +169,9 @@ export function bondFee(f) { return f.bond ? { unknown: 'bond retrade fee not mo
 // THE OWNER'S FAIL LIST (SCP0): a pick is blocked only by noMarginAfterTax, bidAboveMaxBuy, buyLimitSpent,
 // askNeverReached (FAIL) or noLivePrint (UNKNOWN); peakWindowMissing and bondFee only mark UNKNOWN. Every other rule
 // is a WARN: the reading agent's soft fail; its own unknowns never block.
-export const WARN_RULES = new Set([sellEarlyTrigger, bidPullingAway, fadingBidAboveTodaysLow, foldUnderBreakEven, askAbovePeakLevel, staleReach, bidNotTouched, noListedLimit, nicheUnfolded, staleLivePrint, askRarelyReached]);
+export const WARN_RULES = new Set([sellEarlyTrigger, bidPullingAway, fadingBidAboveTodaysLow, foldUnderBreakEven, askAbovePeakLevel, staleReach, bidNotTouched, noListedLimit, nicheUnfolded, staleLivePrint, askRarelyReached, bidAboveFrontier]);
 export const RULES = [noLivePrint, staleLivePrint, sellEarlyTrigger, bidPullingAway, foldUnderBreakEven, fadingBidAboveTodaysLow, askNeverReached, askRarelyReached,
-  noMarginAfterTax, bidAboveMaxBuy, askAbovePeakLevel, staleReach, bidNotTouched, buyLimitSpent, noListedLimit, peakWindowMissing, bondFee, nicheUnfolded];
+  noMarginAfterTax, bidAboveMaxBuy, bidAboveFrontier, askAbovePeakLevel, staleReach, bidNotTouched, buyLimitSpent, noListedLimit, peakWindowMissing, bondFee, nicheUnfolded];
 
 export function judge(f) {
   const gate = RULES.filter(r => !WARN_RULES.has(r)).map(r => r(f));
@@ -276,7 +281,7 @@ export function readPrintBook() { const b = readOwnBook(REPO_DIR), live = readLi
 
 const atBand = (s, bid, trail) => (s && fin(s.bid) && fin(bid) && s.bid >= bid ? { ...s, bid, atBand: true, above: trail > bid } : s);
 
-export function fieldsFrom({ itemId = null, name, bid, ask, niche = null, trio, series, m5 = null, trailSize = null, ownEvents = null, latest, limit, bond = false, deep = null, book = null, card = null, index = null, now = new Date() }) {
+export function fieldsFrom({ itemId = null, name, bid, ask, niche = null, trio, series, m5 = null, trailSize = null, ownEvents = null, latest, limit, bond = false, deep = null, book = null, card = null, index = null, atCard = false, now = new Date() }) {
   const ageMin = t => fin(t) ? (now / 1000 - t) / 60 : null;
   const live = latest && { low: latest.low ?? null, high: latest.high ?? null, lowAgeMin: ageMin(latest.lowTime), highAgeMin: ageMin(latest.highTime) };
   const isStale = age => !(fin(age) && age <= QUICK_FRESH_MIN);
@@ -293,6 +298,7 @@ export function fieldsFrom({ itemId = null, name, bid, ask, niche = null, trio, 
     itemId, name, bid, ask, niche, bond, own: latest && book ? ownOfferPrint(itemId, { low: latest.low, high: latest.high }, book, +now) : null, base: isBigTicketUnit(bid) ? baseRange(deep, latest) : null, be: breakEven(bid), net: netMargin(bid, ask), maxBuy: trio?.exit?.maxBuy, live, fold: trio?.fold ?? null, limit, seriesCachedAgeMs: trio?.seriesCachedAgeMs ?? null,
     trail24: series?.length ? trailLow24(series, now) : null,
     trailSized: series?.length ? atBand(trailFrontier(subtractOwn(m5, { buy: ownFillDeltas(itemId, ownEvents ?? book?.events), sell: ownFillDeltas(itemId, ownEvents ?? book?.events, 'sell') }), { trail: trailLow24(series, now), size: trailSize ?? limit?.remaining, endSec: Math.floor(+now / 300000) * 300 }), bid, trailLow24(series, now)) : null,
+    atCard,
     track: st ? formatFloorCeiling(floorCeilingTrack(st.days, { forming: st.forming }), fmt) : null,
     day: st && { bid: dayLeg('bid', bid), ask: dayLeg('ask', ask), todayLow: st.forming?.low ?? null },
     peak: trio ? { resolved: trio.window?.resolvedFrom === 'peak', window: trio.window, level: pk?.level, gap: pk?.user?.gap ?? null, rarelyPrints: trio.exit?.rarelyPrints,
@@ -329,7 +335,7 @@ async function checkPick(p, { map, buys, ownEvents = null, latest = fetchLatest,
   const end = Math.floor(Date.now() / 300000) * 300;
   const m5 = archive ? mergeM5(archiveSeries(archive, r.id, '5m', { from: end - (BLOCKS + 1) * 86400, to: end }), m5live) : m5live;
   const deep = archive && isBigTicketUnit(p.bid) ? history1h(archive, r.id, series, { days: BASE_LOOKBACK_DAYS + 1 }) : null;
-  return fieldsFrom({ itemId: r.id, name: r.name, bid: p.bid, ask: p.ask, niche: p.niche, trio, series, m5, trailSize: p.size ?? null, ownEvents, latest: live, bond: isBond(r.id), deep, book,
+  return fieldsFrom({ itemId: r.id, name: r.name, bid: p.bid, ask: p.ask, niche: p.niche, trio, series, m5, trailSize: p.size ?? null, atCard: !!p.atCard, ownEvents, latest: live, bond: isBond(r.id), deep, book,
     card, index,
     limit: buys && limitWindow({ buys: buys.get(r.id) || [], limit: map.byId[r.id]?.limit ?? null }) });
 }
@@ -387,7 +393,7 @@ export function scanReport(results, { all = false, why = false } = {}) {
   for (const { f } of fails) counts.set(leadingReason(f), (counts.get(leadingReason(f)) || 0) + 1);
   const tally = [...counts].sort((a, b) => b[1] - a[1]).map(([r, k]) => `${r} ${k}`).join(', ');
   return [
-    ...(passes.length ? [] : [`⚠ nothing clears at screen prices (${results.length} checked${unknowns.length ? `, ${unknowns.length} UNKNOWN` : ''})`]),
+    ...(passes.length ? [] : [`⚠ nothing clears at the checked prices (${results.length} checked${unknowns.length ? `, ${unknowns.length} UNKNOWN` : ''})`]),
     ...passes.filter(x => !x.j.warns.length).flatMap(line), ...passes.filter(x => x.j.warns.length).flatMap(line),
     `${SHOWN.FAIL} ${fails.length}${tally ? ': ' + tally : ''} · ${SHOWN.UNKNOWN} ${unknowns.length}${unknowns.length ? ': ' + unknowns.map(x => x.f.name).join(', ') : ''}`,
     ...(all ? fails.flatMap(line) : []),
@@ -401,7 +407,7 @@ export async function verifyRows(rows, params = { scan: true }, { log: logIt = t
   const ctx = { map, buys: log.buys ?? null, ownEvents: log.events ?? null, latest: bulk ? async id => bulk[id] ?? null : fetchLatest, archive: readArchive(), book: readPrintBook(), card: readCard(), index: readIndex() };
   const results = (await mapLimit(rows, SCAN_CONCURRENCY, async row => {
     try {
-      const f = await checkPick({ item: map && row.itemId != null ? String(row.itemId) : row.name, bid: row.bid, ask: row.ask, niche: row.mode, size: row.units }, ctx);
+      const f = await checkPick({ item: map && row.itemId != null ? String(row.itemId) : row.name, bid: row.bid, ask: row.ask, niche: row.mode, size: row.cardSize ?? row.units, atCard: row.card === 'frontier' }, ctx);
       return { row, f, j: judge(f) };
     } catch { return null; }
   })).filter(Boolean);
@@ -419,16 +425,18 @@ export async function verifyBlock(pairs, params, opts) {
     ...pairs.flatMap(p => { const x = by.get(p); return (x && shown(x)) || [`${SHOWN.UNKNOWN} ${p.name}: not checked`]; })];
 }
 
+const CARD_WHY = { none: 'no card: the 6/8 bid→ask spread misses the ROI floor at every size', short: 'no card: under 6 days of 5m history', spent: 'no card: buy limit spent this window' };
 export function digestVerify(rows, results) {
   const by = new Map((results || []).map(x => [x.row.itemId + ':' + x.row.mode, x]));
   const marks = new Map(), lines = [], unverified = [];
   for (const r of rows) {
     const x = by.get(r.itemId + ':' + r.mode), status = x ? x.j.status : 'UNKNOWN';
-    marks.set(r.itemId + ':' + r.mode, { status, shown: SHOWN[status], note: x ? [...x.j.fails, ...x.j.unknowns, ...x.j.warns.map(w => 'warn: ' + w)].join('; ') || null : 'not checked' });
-    if (status === 'UNKNOWN') unverified.push(x ? `${r.name} (${x.j.unknowns.join('; ') || 'no read'})` : `${r.name} (not checked)`);
+    const why = !x && CARD_WHY[r.card] || 'not checked';
+    marks.set(r.itemId + ':' + r.mode, { status, shown: SHOWN[status], note: x ? [...x.j.fails, ...x.j.unknowns, ...x.j.warns.map(w => 'warn: ' + w)].join('; ') || null : why });
+    if (status === 'UNKNOWN') unverified.push(x ? `${r.name} (${x.j.unknowns.join('; ') || 'no read'})` : `${r.name} (${why})`);
     else lines.push(formatLine(x.f, x.j), ...contextLine(x.f));
   }
-  const head = 'verify: each digest pick at its screen pair (a re-priced pair needs its own check; rows outside the digest: verify-pick.mjs --scan)';
+  const head = 'verify: each digest pick at its price-card pair (a re-priced pair needs its own check; rows outside the digest: verify-pick.mjs --scan)';
   return { marks, unverified, lines: [head, ...lines, ...(unverified.length ? [`unverified, removed from the digest (${unverified.length}): ${unverified.join(', ')}`] : [])] };
 }
 

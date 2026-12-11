@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import { mergeM5, ownFillDeltas, subtractOwn, askFrontierRead } from '../lib/market/levelvol.mjs';
+import { mergeM5, ownFillDeltas, subtractOwn, askFrontierRead, cardSize, rollingBlocks } from '../lib/market/levelvol.mjs';
 
 let pass = 0;
 const ok = (name, fn) => { fn(); pass++; console.log('  ✓ ' + name); };
@@ -59,4 +59,19 @@ ok('askFrontierRead: the k-th best day capped by today, own sells out, short his
   assert.equal(askFrontierRead({ arch5m: [], live5m: live, events: sold, itemId: 1, qty: 10, endSec: end }).today, false, 'own sells come off today');
   assert.deepEqual(askFrontierRead({ arch5m: [], live5m: live.slice(0, 288 * 3), events: [], itemId: 1, qty: 10, endSec: end }), { ask: null, short: true, seen: 3, n: 8 });
 });
+ok('cardSize: buy-window volume caps the size; the ask comes from the day blocks; no size clears BE → null', () => {
+  const DAY = 86400, end = 10 * DAY, rows = [];
+  for (let d = 0; d < 9; d++) for (let h = 0; h < 24; h++) {
+    const ts = end - d * DAY - (h + 1) * 3600;
+    rows.push({ timestamp: ts, avgLowPrice: 1000, lowPriceVolume: h < 4 ? 50 : 500, avgHighPrice: 1100, highPriceVolume: 500 });
+  }
+  const bid4 = rollingBlocks(rows, end, 8, 4 * 3600), day = rollingBlocks(rows, end, 8);
+  const c = cardSize(bid4, day, 10000);
+  assert.ok(c.size > 180 && c.size <= 200, 'the last 4h hold 4 x 50 bid units each day: ' + c.size);
+  assert.equal(c.bid, 1000); assert.equal(c.ask, 1100); assert.equal(c.capped, false);
+  assert.equal(cardSize(bid4, day, 150).capped, true, 'a cap under the volume binds');
+  const flat = rows.map(r => ({ ...r, avgHighPrice: 1012 }));   // clears BE, nets under 0.5%
+  assert.equal(cardSize(rollingBlocks(flat, end, 8, 4 * 3600), rollingBlocks(flat, end, 8), 10000), null);
+});
+
 console.log(`levelvol: ${pass} passed`);

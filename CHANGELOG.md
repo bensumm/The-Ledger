@@ -8,6 +8,35 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
+## 2026-12-10 — Two price-card fixes (pipeline-only, no APP_VERSION bump)
+
+A card pick no longer trips `bidAboveFrontier` against itself: the card's 4h bid sits above the 24h size frontier by
+construction, so 4 of the 6 digest picks in the 12-10 11:02 scan warned against their own bid. A hand bid still warns.
+
+A capital-bound digest row (0u) now takes its card pair, sized at the buy limit left, and the size line prints it
+(`0u capital (card N @ pair)`). Before, the row skipped the card and was verified at its screen pair under a
+"price-card pair" heading.
+
+Built and dropped the same day, measured: a forward-looking card window, the card as the default pair on quotes and
+positions adds, and a falling/rising card label (BACKLOG "Measured: do not rebuild"; study
+`../coffer-reports/2026-12-10-card-replay/`).
+
+## 2026-12-08 — The scan prices and sizes picks from the price card; the price cap reads liquid capital (pipeline-only, no APP_VERSION bump)
+
+The digest's size line came from the buy limit and capital alone, so it kept suggesting sizes the market never printed
+(Diamond bracelet: 10k suggested, 60 filled in 1.5h). Each digest row now takes its pair and size from the price card
+(`cardSize` in `levelvol.mjs`, `applyCard` in the scan): the bid the market's own volume covered in the last 4h and the
+same 4h on 6 of 8 days, the ask it covered over 24h, at the size making the most gp per flip that still clears the band ROI gate (churn 0.5%), inside
+the limit and capital. Verify runs at that pair; a row with no such size leaves the digest as `no card`. A 24h bid window was tried
+first and rejected: it still sized Diamond bracelet at the full 10k. Provisional `digest-price-card`.
+
+verify-pick warns `bidAboveFrontier` when a bid sits above the size frontier bid: the size already traded there, so paying
+up buys no certainty (Frost dragon bones, 12-08: 6,400 pitched over a 6,365 frontier, ~140k).
+
+The scan's discovery cap (`MAX_PRICE`) now reads liquid capital (coins plus every resting bid's escrow), not the
+deployable pool, so a big ticket no longer vanishes while cash sits in near-live bids (Ultor, 12-08). Sizing still reads
+the deployable pool.
+
 ## 2026-12-08 — LS4: cash anchors on RuneLite's coins (pipeline-only, no APP_VERSION bump)
 
 `loadDerivedCash` now anchors idle cash on coins in the bank and inventory exports whenever those files are

@@ -21,6 +21,7 @@
 - reachFold exit retirement (`join-exit-ev`, 2026-12-04): nominated against asym at 80 items (both era halves); at 20 it falls under the resolution floor, so re-run first. The bid side survives. Decide: retire reachFold from exit pricing, or keep it as the fallback where asym has no read.
 - 2026-12-04 session report (local, outside the repo: `../coffer-reports/2026-12-04-session-report.md`, §5): pick among the pulling-away split by liquidity (or fold into SCP2), a ceiling-slope verify warning, and a STALE-uptrend outcome study before rewording its cue.
 - 2026-12-06 session report (local, outside the repo: `../coffer-reports/2026-12-06-session-report.md`): greenlist an ignored item's sell by lot, not ±6h (A1); a bid-depth-vs-size check in `verify-pick` (B1); a big-ticket sell-early hard fail (D1); an hour-normalised cooling read to split diurnal lulls from real cooling (C1/C3); `add-manual-fill` refuses a line that would dedupe (C4, bug 17).
+- 2026-12-10 session report (local, outside the repo: `../coffer-reports/2026-12-10-session-report.md`): weekday trough for bulk items (A); flag a print at an own offer price while logged out (B); cancelled buy logged as partial + complete, likely bug 15 (C); a dip-rebound read (D).
 - N1 alert delivery mechanism (MONITORING); `pnl.mjs` realised/open P&L by item and period; alert basis (mid or instant side); whether held-lot tables carry Est. columns plus the asym note.
 
 ## Chores
@@ -41,8 +42,6 @@
 - One-sided staleness: read WHICH side is quiet. Stale instabuy on a live instasell = no buyers, maybe a below-market buy; stale instasell = no sellers, a bid will not fill. Decides whether a thin item with a quiet buy side is pitched instead of dropped.
 - Deep validation read (Ben 12-04, built as `validate-item.mjs`): bid/ask rungs with units traded at each level, net, pace and a verify per exact pair (auto re-verify at the peak level); size frontier (5k/10k or 1/2/3 units, price for size and share of 24h volume, no fill time since 12-05; big-ticket concentration line); failing rule in words; next-day projection; own probes at gross. Own lookbacks are rolling 24h; reused verify reads stay local-day. Next: run it on `--scan` survivors and retire the scan skill's warning-to-pitch lines (SCP3). Spec: `../coffer-reports/2026-12-04-validate-deep/SPEC.md`.
 - Size from the volume frontier: PLAN-SIZE-FRONTIER folded 2026-12-05 (CHANGELOG; rulings: `levelvol.mjs` header).
-  Open, unscheduled: score each day's frontier level against that day's own median low (a rising item's old,
-  cheaper days vouch for a level today no longer reaches; Gourmet impling jar 4,700 → 5,880).
 - One-off dump blurb (Ben 12-04, experimental): flag a trail low when its cheapest hour holds ≥80% of the 24h volume within 2% of it, it was reached on ≤1 of the 14 prior days, and it sits ≥3 robust sigma and ≥2% under the 14-day median daily low. Fires on 3.2% of item-days (1.5% liquid big tickets); flagged lows came back within 72h 33% vs 62% for equal-depth unconcentrated lows (N 5,187 / 6,036, item-days cluster). Market-wide days tag as update shock. Ships provisional; thresholds frozen. Study: `../coffer-reports/2026-12-04-trail24-handoff/archive-check/`.
 - Rebuild a rebid read once the engine is tuned (the /positions Rebid advisory printed "oscillates, rebid viable" with no prices; deleted).
 - LEAN, unmeasured: `node -e` < 10% of shell calls, `/scan` ≤ 18k and `/positions` ≤ 14k tokens.
@@ -61,6 +60,7 @@ FIFO pairs by offer PLACEMENT time (FILLS-PIPELINE §5.1). A true fill clock was
 
 ## Measured: do not rebuild
 
+- 12-10 card replay (`../coffer-reports/2026-12-10-card-replay/`): no forward card window; no card as the quote/add default; no frontier-gap direction label; no ratio-recentred bid.
 - From PLAN-SURFACE-CONTEXT (2026-12-07, evidence named there): no exit card keyed on regime and range position (noise); no hard fail for an every-day exit at or under break-even; no dropping of run-up days from a reach count; no bid at the 7-day low on flagged falling days; no curved-fit slope as a falling signal; no buy-side pace gate (it marks winners on the own record).
 - No band/churn/bid/held-lot falling gate: RL1 found no worse than flat
 - No rank-based cap on the band table: 7 of 19 real buys sat at rank 16 or lower.

@@ -9,10 +9,11 @@ export const BLOCKS = 8, FILL_K = 6, TTF_CAP_H = 24;
 const DAY = 86400, H = 3600;
 const fin = Number.isFinite;
 
-// Rolling 24h blocks: block 0 = [end − 24h, end), block i ends i×24h earlier. Never calendar days.
-export function rollingBlocks(m5, endSec, n = BLOCKS) {
+// Rolling blocks: block 0 = [end − span, end), block i ends i×24h earlier (span 24h = whole days; 4h = the same clock
+// hours each day). Never calendar days.
+export function rollingBlocks(m5, endSec, n = BLOCKS, span = DAY) {
   return Array.from({ length: n }, (_, i) => {
-    const to = endSec - i * DAY, from = to - DAY;
+    const to = endSec - i * DAY, from = to - span;
     return { from, to, rows: m5.filter(b => b.timestamp >= from && b.timestamp < to) };
   });
 }
@@ -72,6 +73,24 @@ export function frontier(blocks, size, k = FILL_K) {
 }
 
 
+// The price card for a new pick: over sizes up to capUnits (limit left, capital), the bid volume covers in the buy window
+// (bidBlocks, e.g. 4h) and the ask it covers over a day (askBlocks), at the size making the most gp per flip (net x size).
+// null when no size nets CARD_MIN_ROI after tax (the /scan thin-flip bar). capUnits null = today's bid-side volume in the buy window.
+export const CARD_MIN_ROI = 0.005;
+export function cardSize(bidBlocks, askBlocks, capUnits, minRoi = CARD_MIN_ROI) {
+  const cap = fin(capUnits) ? Math.floor(capUnits) : (bidBlocks[0]?.rows.reduce((t, b) => t + vol(b, 'bid'), 0) ?? 0);
+  if (!(cap >= 1)) return null;
+  const grid = new Set([1, 2, 3]);
+  for (let n = cap; n >= 1; n *= 0.9) grid.add(Math.floor(n));   // ~10% steps: the size is within 10% of the volume's
+  let best = null;
+  for (const n of [...grid].filter(x => x >= 1 && x <= cap)) {
+    const bid = frontier(bidBlocks, n).bid, ask = frontier(askBlocks, n).ask;
+    const net = fin(bid) && fin(ask) && ask >= breakEven(bid) ? netMargin(bid, ask) : null;
+    if (fin(net) && net > 0 && net >= minRoi * bid && (!best || net * n > best.gp)) best = { size: n, bid, ask, net, gp: net * n, capped: n === cap };
+  }
+  return best;
+}
+
 // A held lot's exit: the highest ask whose qty traded at or above it in the last 24h and on ≥ k of n blocks, own fills out;
 // drift = the last 6h's median high against the last 24h's.
 export function askFrontierRead({ arch5m, live5m, events, itemId, qty, endSec, k = FILL_K, n = BLOCKS }) {
@@ -83,10 +102,10 @@ export function askFrontierRead({ arch5m, live5m, events, itemId, qty, endSec, k
 }
 
 // One item's 5m series: raw (touches) and net of own fills (units, frontier), each also as rolling blocks.
-export function itemBlocks({ arch5m, live5m, events, itemId, endSec, n = BLOCKS }) {
+export function itemBlocks({ arch5m, live5m, events, itemId, endSec, n = BLOCKS, span = DAY }) {
   const m5raw = mergeM5(arch5m || [], live5m);
   const m5 = subtractOwn(m5raw, { buy: ownFillDeltas(itemId, events, 'buy'), sell: ownFillDeltas(itemId, events, 'sell') });
-  return { m5raw, m5, blocks: rollingBlocks(m5, endSec, n), raw: rollingBlocks(m5raw, endSec, n) };
+  return { m5raw, m5, blocks: rollingBlocks(m5, endSec, n, span), raw: rollingBlocks(m5raw, endSec, n, span) };
 }
 
 // Archive 5m plus the live 5m tail, one row per bucket (live wins).

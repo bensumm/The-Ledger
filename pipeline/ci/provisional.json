@@ -90,6 +90,15 @@
     ]
   },
   {
+    "id": "digest-price-card",
+    "decideBy": "2027-03-31",
+    "passTest": "scan buys placed at the card pair and size after 2026-12-08: at least 10, and their round trips (buy filled, then sold) complete within 28h at least 15 points more often than band-placed first offers before 2026-12-08, with realised net gp per buy no lower (a higher bid fills more by construction); otherwise the digest goes back to the screen pair and the limit/capital size (delete applyCard and cardSize)",
+    "files": [
+      "pipeline/commands/screen-flip-niches.mjs",
+      "pipeline/lib/market/levelvol.mjs"
+    ]
+  },
+  {
     "id": "thin-reserve-12",
     "decideBy": "2027-03-30",
     "passTest": "over >=40 active-posture scan passes of TR2 aggregate rows: the >=10m thin rows in slots 7-12 (thinIds past displacedVs) beat the rows in displaced on reach-qualified net (forward reach in the archive from the logged ids; fills where they exist); otherwise revert THIN_RESERVE_DEFAULT to 6",

@@ -72,7 +72,8 @@ import { askReachDecay, fadeEntryRead } from '../lib/market/hourly-lmh.mjs';   /
 // the spec's declared price-basis; rank = net × P(fill) ÷ TTF is the new displayed/graded metric.
 import { estimateRank, rankScore, ESTIMATORS, estSampleN, asymEstimate, estimatePair, estPairCells, estConfLean, EST_HEADERS, dayHighFrom5m, SELL_TOP_MODELS, MIRAGE_PLACEMENT, DEADBID_PFILL_FLOOR, reachFraction } from '../lib/signal/estimators.mjs';   // reachFraction (RB-5, PLAN-RECENCY-BASIS) = the ONE recency-basis rule; MIRAGE_PLACEMENT (EF1, PLAN-ESTIMATOR-FIDELITY) also bounds the churn ask-reach exemption; DEADBID_PFILL_FLOOR = the dead-bid reprice trigger the ↻ note names; dayHighFrom5m (PLAN-LIQUIDITY-REACH) = the observed 24h high off the in-hand 5m series; SELL_TOP_MODELS (PC3) = the named sell-top registry (--est-sell).
 import { loadMapping, loadGuide, loadAll24h, loadAll24hRolling, rolling24FromTs1h, loadAllLatest, loadBands, loadDaily, loadDailyRangeBulk, fetchTsCached, TS_TTL_1H, pruneCache, tsDepthShortCount } from '../lib/market/marketfetch.mjs';   // loadDailyRangeBulk (PLAN-LANE-ADMISSION Chunk A) — zero-fetch per-item daily intraday range powering Path-A's console sort. No `sleep` import (SP1): the two worker-pool bounds ARE the throttle.
-import { verifyRows, digestVerify } from './verify-pick.mjs';
+import { verifyRows, digestVerify, readLog } from './verify-pick.mjs';
+import { itemBlocks, cardSize, BLOCKS, FILL_K, CARD_MIN_ROI } from '../lib/market/levelvol.mjs';
 import { parseArgs, parseGp, mdTable, stdCells, writeLastReport, RANK_TABLE_HEADERS } from '../lib/render/cli.mjs';   // writeLastReport — AO1 agent-readable dump
 import { resolve, loadPipelineConfig, refusePublishIfNonNeutral, shadowModelsOf } from '../lib/market/compose.mjs';   // PC1 — the flag>config>default precedence resolver + the ONE publish-refusal guard; PC3 — shadowModelsOf pools the default-shadow sell models
 import { open as openArchive } from '../lib/market/archive.mjs';   // AF5b — READONLY handle for --archive-regime's 6h read (open() runs schema DDL unless readonly; never take that path on the live DB)
@@ -149,8 +150,8 @@ const FLOOR = A.floor != null ? +A.floor : 3500;   // PLAN-VOL24 step 2: recalib
 const MIN_ROI = A['min-roi'] != null ? +A['min-roi'] : 1.5;
 const MIN_PRICE = A['min-price'] != null ? parseGp(A['min-price']) : 0;
 const MAX_PRICE_EXPLICIT = A['max-price'] != null;
-// MAX_PRICE is no longer a literal — it DERIVES from capital. Declared after VALUE_CAPITAL resolves
-// (search MAX_PRICE below), and re-synced in main() once the market-ref pool is known.
+// MAX_PRICE is no longer a literal — it DERIVES from liquid capital. Declared after VALUE_CAPITAL resolves
+// (search MAX_PRICE below), and re-synced in main().
 // Fetch-pool size per niche, default 90 (PLAN-FETCH-POOL-SCALING). A 40 default is
 // mis-tuned AT ITS OWN REFERENCE POINT: `scaleSlots`' CAP_REF is 100m — the bankroll the fixed defaults
 // are treated as tuned against — yet a measured pass at 100.75m showed `--top 40` leaving 37 gradeable
@@ -193,15 +194,15 @@ let VALUE_CAPITAL = VALUE_CAPITAL_EXPLICIT ? parseGp(A.capital)
 const VALUE_SLOTS = A.slots != null ? Math.max(1, +A.slots) : 5;
 let VALUE_CAP_GP = VALUE_CAPITAL / VALUE_SLOTS;
 
-// MAX_PRICE — DERIVED FROM CAPITAL, never a literal. A fixed 45m cap sits at 45% of the codebase's 100m
-// reference bankroll, so it silently hides every big ticket regardless of how much cash is actually free.
-//
-// The rule: you can be shown anything you can afford ONE unit of. Deliberately the FULL deployable pool, not ÷slots: this is
-// a DISCOVERY cap answering "could I buy this at all", while position sizing stays the sizing layer's
-// job. A pool of 0/unknown falls back to the 100m placeholder so a missing cash anchor degrades to a
-// working discovery screen rather than an empty board. `--max-price` still overrides for a filtered read.
-let MAX_PRICE = MAX_PRICE_EXPLICIT ? parseGp(A['max-price'])
-  : (VALUE_CAPITAL > 0 ? VALUE_CAPITAL : 100_000_000);
+// MAX_PRICE — a DISCOVERY cap: show anything one unit of which is affordable from LIQUID capital (coins
+// plus the escrow of every resting bid, i.e. what cancelling bids would free). Not the deployable pool:
+// that hid Ultor and other big tickets whenever cash sat in near-live bids. Sizing still reads
+// VALUE_CAPITAL. An explicit --capital is the cap; 0/unknown falls back to the 100m placeholder.
+const discoveryCap = () => {
+  const liq = (!VALUE_CAPITAL_EXPLICIT && VALUE_CAPITAL_DERIVED) ? DERIVED_CASH.liquidCapital : VALUE_CAPITAL;
+  return liq > 0 ? liq : 100_000_000;
+};
+let MAX_PRICE = MAX_PRICE_EXPLICIT ? parseGp(A['max-price']) : discoveryCap();
 // --- S1 screening economics (gp-flow gate + 250k attention floor) ------------------------------
 // GP_FLOOR: the alternative liquidity path. The two-sided gate (hpv>0 && lpv>0 — the ghost-spread
 // lesson) is NON-NEGOTIABLE and untouched; but the UNIT floor (--floor, 50/d when this was written,
@@ -2097,6 +2098,31 @@ function renderValueMode({ cand, survivors }, qcache, map, series6h, series1h, g
 // NON-NEGOTIABLE — a plain open() runs schema DDL against the multi-GB live DB. Opened LAZILY and once.
 // A missing/locked archive degrades to no dislocation note, never a throw.
 let WF_ARCHIVE_H = null, WF_ARCHIVE_TRIED = false;
+// The price card sets each digest row's pair and size before verify (cardSize): the bid the market's volume covered in the
+// 4h buy window, the ask it covered over 24h, at the size making the most gp per flip inside the limit/capital units,
+// netting the band ROI gate (churn: CARD_MIN_ROI). No card = no pick: the digest drops the row. With no capital free (units 0)
+// the card still sets the pair, sized at the limit left (cardSize), and the size line keeps 0u capital.
+const CARD_BUY_WINDOW_S = 4 * 3600;   // the GE buy-limit window
+export function applyCard(rows, { archive, live5m, events, vol24Of, limitLeftOf = () => null, nowMs = Date.now() }) {
+  const endSec = Math.floor(nowMs / 300000) * 300;
+  for (const r of rows) {
+    if (!(r.bid > 0)) continue;
+    const broke = r.units === 0, left = broke ? limitLeftOf(r) : r.units;
+    if (left === 0) { Object.assign(r, { card: 'spent', units: null, gp: null, windows: null, dayShare: null }); continue; }
+    const arch5m = archive ? archiveSeries(archive, r.itemId, '5m', { from: endSec - (BLOCKS + 1) * 86400, to: endSec }) : [];
+    const blocks = span => itemBlocks({ arch5m, live5m: live5m(r.itemId) ?? [], events, itemId: r.itemId, endSec, span }).blocks;
+    const day = blocks(86400), short = day.filter(b => b.rows.length).length < FILL_K;
+    const c = short ? null : cardSize(blocks(CARD_BUY_WINDOW_S), day, left, r.mode === 'churn' ? CARD_MIN_ROI : MIN_ROI / 100);
+    r.screenPair = { bid: r.bid, ask: r.ask };
+    if (!c) { Object.assign(r, { card: short ? 'short' : 'none', units: null, gp: null, windows: null, dayShare: null }); continue; }
+    const v24 = vol24Of(r.itemId);
+    Object.assign(r, { bid: c.bid, ask: c.ask, netEach: Math.round(c.net), be: breakEven(c.bid), roi: Math.round(c.net / c.bid * 10000) / 100,
+      cardSize: c.size, card: 'frontier', ...(broke ? {} : { units: c.size, gp: Math.round(c.size * c.bid), dayShare: v24 > 0 ? c.size / v24 : null,
+      ...(c.capped ? {} : { bound: 'volume', windows: null }) }) });
+  }
+  return rows;
+}
+
 function wfArchive() {
   if (WF_ARCHIVE_TRIED) return WF_ARCHIVE_H;
   WF_ARCHIVE_TRIED = true;
@@ -2395,7 +2421,7 @@ async function main() {
   // using its item's live instasell (latest[id].low). A resting-bid item absent from /latest → no ref →
   // COMMITTED (conservative). Re-derives on a DERIVED (non-explicit) capital when value runs, and under
   // `--mode all`, which read the refined pool while the deleted amplitude lane ran in it (that lane's
-  // gate triggered it); keeping it holds band/churn's THROUGHPUT_CAP_GP and MAX_PRICE where they were.
+  // gate triggered it); keeping it holds band/churn's THROUGHPUT_CAP_GP where it was.
   if (!VALUE_CAPITAL_EXPLICIT && VALUE_CAPITAL_DERIVED && (MODE === 'all' || RUN_MODES.some(m => FLIP_NICHES[m].gate === 'value'))) {
     const bidMarketRef = {};
     for (const o of readOffersSnapshot(join(REPO_ROOT, 'offers.json'))) {
@@ -2413,11 +2439,10 @@ async function main() {
   // or the explicit --capital). The FULL pool, NOT ÷slots — the attention floor asks "if I put everything
   // in this ONE lane…". Left null under --throughput legacy → gateCandidates uses the capital-blind value.
   if (THROUGHPUT_MODE !== 'legacy') THRESHOLDS.THROUGHPUT_CAP_GP = VALUE_CAPITAL;
-  // Same sync for the capital-derived MAX_PRICE (see its declaration): pick up the market-ref-refined
-  // pool when the re-derive above ran, so a reclaimable DEEP bid's escrow counts toward what Ben can
-  // afford. Gating (gateCandidates, below) reads THRESHOLDS, and the banner/ledger read MAX_PRICE.
-  if (!MAX_PRICE_EXPLICIT && VALUE_CAPITAL > 0) {
-    MAX_PRICE = VALUE_CAPITAL;
+  // Re-sync the discovery cap from the re-derived cash (see its declaration). Gating reads THRESHOLDS;
+  // the banner and ledger read MAX_PRICE.
+  if (!MAX_PRICE_EXPLICIT) {
+    MAX_PRICE = discoveryCap();
     THRESHOLDS.MAX_PRICE = MAX_PRICE;
     SCREEN_PARAMS.maxPrice = MAX_PRICE;
   }
@@ -2584,6 +2609,8 @@ async function main() {
       prevOf: id => prevScan?.rows[id]?.verdict ?? null,
       sizeOf,
     });
+    applyCard(digestRows, { archive: wfHd, live5m: id => series5m.get(id), events: readLog().events ?? null, vol24Of,
+      limitLeftOf: r => limitWindow({ buys: BUYS_BY_ITEM.get(r.itemId), limit: r.limit }).remaining });
     const bandWins = bands ? Object.values(bands).reduce((m, b) => Math.max(m, b.tradedWin), 0) : N_WIN;
     partial = [
       !digestRows.length ? 'digest empty' : null,
@@ -2601,7 +2628,7 @@ async function main() {
       return g && !g.cand.some(c => c.id === id) ? 'off the ' + p.mode + ' gate' : null;
     } });
     // Every digest row is verified at its screen pair before it prints; an unverified row prints no pick.
-    const priced = digestRows.filter(r => r.bid > 0 && r.ask > 0), t0 = Date.now();
+    const priced = digestRows.filter(r => r.bid > 0 && r.ask > 0 && !r.card?.match(/^(none|short|spent)$/)), t0 = Date.now();
     let checked = null;
     try { checked = priced.length ? await verifyRows(priced, { scan: true, inScan: true }) : []; } catch { checked = null; }
     const dv = digestVerify(digestRows, checked);

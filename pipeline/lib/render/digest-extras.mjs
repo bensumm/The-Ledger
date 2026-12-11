@@ -45,17 +45,18 @@ export function sizeDigestRow(r, { capital = null, bought = 0, vol24 = null } = 
   return { units: now.units, gp: now.units == null ? null : Math.round(now.units * r.bid), windows, bound: now.bound, dayShare: now.units > 0 && vol24 > 0 ? now.units / vol24 : null };
 }
 
-const BOUND_WORD = { 'buy-limit': 'limit', capital: 'capital' };
+const BOUND_WORD = { 'buy-limit': 'limit', capital: 'capital', volume: 'volume' };
 export const dayShareText = x => (x == null ? '' : ` ${x < 0.001 ? '<0.1' : x < 0.01 ? (x * 100).toFixed(1) : Math.round(x * 100)}% of 24h vol`);
 export function sizeLine(digestRows, { placeholderCapital = false } = {}) {
   if (!digestRows.length) return null;
   const cell = d => {
     const why = [BOUND_WORD[d.bound], d.limit == null ? 'limit unknown' : null].filter(Boolean).join(', ');
     if (d.units == null) return `${d.name} ?${why ? ' ' + why : ''}`;
-    if (d.units === 0) return `${d.name} 0u ${why}${dayShareText(d.dayShare)}`;
-    return `${d.name} ${d.units.toLocaleString('en-US')}u ${fmtP(d.gp)}${d.windows ? ` x${d.windows}w` : ''} ${why}${dayShareText(d.dayShare)}`;
+    const pair = d.card === 'frontier' ? ` @ ${d.bid.toLocaleString('en-US')}→${d.ask.toLocaleString('en-US')} +${d.netEach.toLocaleString('en-US')}/u` : '';
+    if (d.units === 0) return `${d.name} 0u ${why}${d.card === 'frontier' ? ` (card ${d.cardSize.toLocaleString('en-US')}u${pair})` : ''}${dayShareText(d.dayShare)}`;
+    return `${d.name} ${d.units.toLocaleString('en-US')}u ${fmtP(d.gp)}${pair}${d.windows ? ` x${d.windows}w` : ''} ${why}${dayShareText(d.dayShare)}`;
   };
-  return `size per 4h window (buy limit left or whole-pool ${placeholderCapital ? 'PLACEHOLDER ' : ''}capital; xNw = windows to fill the 2-day deploy column; % of 24h vol = units ÷ both sides' 24h volume, lower fills faster, an ordering not a time): ${digestRows.map(cell).join(' | ')}`;
+  return `size per 4h window (price card: the bid the market's volume covered in the last 4h and the same 4h on 6/8 days, the ask it covered over 24h, at the size making the most gp per flip (net ≥ the ROI gate) inside buy limit left or whole-pool ${placeholderCapital ? 'PLACEHOLDER ' : ''}capital; volume = that volume binds; it assumes the front of the queue; xNw = windows to fill the 2-day deploy column; % of 24h vol = units ÷ both sides' 24h volume, lower fills faster, an ordering not a time): ${digestRows.map(cell).join(' | ')}`;
 }
 
 const age = ms => ms < 3600e3 ? `${Math.max(0, Math.round(ms / 60e3))}m` : ms < 48 * 3600e3 ? `${(ms / 3600e3).toFixed(1)}h` : `${Math.round(ms / 86400e3)}d`;

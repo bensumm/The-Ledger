@@ -23,7 +23,7 @@
     ".claude/skills/scan/SKILL.md": 28659,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
-    "docs/BACKLOG.md": 15608
+    "docs/BACKLOG.md": 15892
   },
   "allowances": [
     {
@@ -543,6 +543,13 @@
       "to": 83027,
       "reason": "LS4: RuneLite cash auto-anchor registry entries (owner-approved 2026-12-08)",
       "date": "2026-12-08"
+    },
+    {
+      "file": "docs/BACKLOG.md",
+      "from": 15608,
+      "to": 15892,
+      "reason": "owner-approved 12-10: pointer to the 2026-12-10 session report",
+      "date": "2026-12-10"
     }
   ]
 }
