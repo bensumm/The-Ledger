@@ -167,6 +167,12 @@ sweep's winner properly (whole candidate pool, both eras, the battery), and its 
 sweet-spot universe for every later chunk. Tunables: ask quantile p50/p75/p90; hold 3/7/14d.
 Unique test: same-day vs carried-over fills (does it only work intraday?). Differs from EPL2: 5m grain, a 24h
 extreme for the entry instead of a 14-day median.
+Prototype read (full era, 12-12): passes battery lines 1, 2, 4, 5, 6; FAILS line 3 (boom −0.01% with the top 5% of
+trades dropped). The top trades are spread across every month, so the boom edge is thin rather than outlier-driven;
+the update windows' forced exits eat it (outside them line 3 holds: +0.35% boom, +0.82% bust). Frozen universe
+(volatility rule C fixed at a 5.53m daily gp range): cells positive in both eras, 71 of 88 items. Dropped: 20–50m at
+500+/day, 50–100m under 100/day, 100–250m at 25–50 and 100–200/day. Several kept cells hold one or two items, so
+the cell rule is noisy at the 100m+ edge.
 
 **LHZ3: wider entry anchor (cycle low).** Bid the trailing 2-, 3- or 7-day low; ask the same window's p75 high.
 Tunables: the window. Unique test: fills vs depth, so a cheaper entry that rarely fills is visible.
@@ -197,8 +203,7 @@ does range persist week to week (rank correlation)?
 study left standing: no entry while the trailing 6h market breadth (share of the universe at its 24h low, ending
 the previous hour) is ≥ 0.20. Tunables 0.15/0.20/0.25. A price stop is not registered: the prototype's 5/8/12%
 stops all lost money in both eras, because most stuck units later sold. Unique tests: forced-exit rate and gp per
-slot-day against LHZ2; what the gate skips, by era. Prototype read: forced exits 153 → 141 and boom still
-negative, so the gate is expected to fail the both-eras line and is registered to measure that properly.
+slot-day against LHZ2; what the gate skips, by era. Prototype read (two-week boom, superseded by the era fix): forced exits 153 → 141; re-run on the full era.
 
 **LHZ11: update stand-aside (event-aware).** LHZ2, no new entries from 8 days before an announced game update to 7
 days after; units already held follow LHZ2's exit. The update calendar is an input fixed before the run. Calendar (OSRS
