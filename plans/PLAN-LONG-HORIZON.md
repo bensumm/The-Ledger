@@ -1,0 +1,228 @@
+# PLAN-LONG-HORIZON — big-ticket flip strategies past the day, validated across boom and bust
+
+Status: **draft v1 (2026-12-12), for owner review.** Nothing is built. Chunk prefix `LHZ`.
+
+**Decision it changes:** where Ben's ~1.2b of big-ticket capital goes: which items, at what bid and ask, held how
+long, and when to stand aside. Today that is answered by one-off scripts in a session's tmp directory.
+**If the answer is "no strategy survives":** each strategy's null goes to `docs/BACKLOG.md` as one measured line,
+its registration stays in git history, and big-ticket flips stay discretionary. The engine (LHZ1) stays only if a
+second strategy uses it; otherwise it is deleted with the last null.
+
+## Context / diagnosis
+
+Ben, 2026-12-12: "if a strategy is going to work it will probably work on pre and post fractured archive (boom and
+bust economy) since we have the 5m grain." And: "After each backtest we have to slice and dice the data to try to
+understand what is causing it to behave good and bad … where are the losses and where are the wins." And: "these
+belong under a single plan and need to be validated and hardened."
+
+Anchor: **the 12-12 ten-week sweep** (session tmp scripts, not in the repo; summary in auto-memory). Five day-scale
+rules, one unit, 16 items, 10-05 → 12-11. Every rule lost over all ten weeks: the Fractured Archive update window
+(10-12 → 10-26) wiped out the gains. Outside it, bid = trailing-24h low and ask = trailing-24h p75 high won (median
+week +0.97%, 66% of weeks positive). The 50–170m tier carried it; 300m+ sets and 1b weapons did not. No weekly cycle
+passed an out-of-sample test on any item. A pre-registered "lows not falling" filter failed narrowly.
+
+What that sweep could not say, and this plan must: whether anything holds in BOTH eras; why winners win (entry
+context, item, week, hold time); what a stuck unit costs if held instead of marked out; whether the edge is a few
+trades or a broad base.
+
+**Measured negatives this plan must not re-run under a new name** (`docs/BACKLOG.md`):
+- The big-ticket patient pair (bid p50 of the 14 prior daily lows, ask p50 of the highs, 1h archive, items ≥1m)
+  lost in both eras: EPL2, 2026-12-02. The no-bail amplitude lane was deleted on the same evidence.
+- Crash entry on one-item dumps: no rule beats no buy (`join-crash-entry.mjs`).
+- Entry depth follows amplitude, not trend direction.
+Each LHZ strategy states how it differs from these (grain, entry anchor, universe, exit), or it does not run.
+
+## Rulings (Ben, 2026-12-12)
+
+1. **One plan** for every long-horizon strategy, each validated and hardened by the same battery.
+2. **Validation is the boom/bust split.** A strategy must hold both before and after the Fractured Archive update
+   (2026-10-20). Working in one era only is a finding about that era, not a strategy.
+3. **Touch is a fill, volume-aware for big tickets.** A level fills when a 5m bucket's average reaches it (met or
+   crossed) with at least one unit of volume on that side. The units filled are capped at that bucket's volume.
+4. **No decide-by date.** Research chunks carry no `provisional.json` entry. If a validated strategy is later wired
+   into a live surface (scan, verify, watch), that change is a separate commit, and process rule 13b applies to it.
+5. **Too-volatile items are excluded by a rule, not a list.** Scythe of Vitur, Twisted bow, Masori, Necklace of
+   rupture, Inquisitor's armour set and Inquisitor's mace are the calibration guide: "use the listed items as a guide
+   for items that are too volatile, it's too hard to define a list." LHZ0 picks the measure and threshold that
+   separate them, and prints every other item the rule catches.
+6. **Slice and dice after every backtest:** where the wins and losses come from, with shared tests for every
+   strategy and unique tests where a strategy needs them.
+7. **Narrow the scope to a sweet spot of price and volume** (second message, same day): "for big ticket we should
+   also narrow our scope — what's the gp cutoff and how many items are participating? I think the best items will
+   be in a sweet spot of volume and price." LHZ0 measures the spot; the strategies run inside it.
+8. **Guard against outlier traps:** "there's a few traps where the random items may hit outliers." Structural
+   outliers are excluded by rule (below); every result is also shown trimmed and per item, so one item cannot carry
+   or sink a verdict.
+9. **Every backtest explains why it passed or failed:** "for each backtest we need to understand why it is passing
+   or failing." The diagnosis section below is mandatory output, not an optional read.
+10. **All new raid items are excluded.** Exclusion (a) below does it: an item without 5m history before the boom era
+    cannot be tested in both eras.
+11. **One test at a time, iterating on the process:** "test one at a time and we'll iterate on the process." Each
+    chunk first runs as a prototype whose output Ben reviews; the process changes it prompts go into this plan; only
+    then is the chunk encoded in the repo with its fixtures.
+
+### Proposed defaults, flagged for veto
+
+- **Candidate pool:** every item with a mean 5m avgLow ≥ 10m since 2026-10-02 and ≥ 25 units a day on its thinner
+  side, minus the volatility rule (ruling 5) and the structural exclusions below. Picked by rule, never by name.
+- **Structural exclusions (outlier traps, by rule):** (a) items without 5m history before the boom era starts, so
+  every item trades in both eras (removes launch collapses such as the Fractured Archive releases); (b) Old school
+  bond (tax-free plus a retrade fee the engine does not model; `conversion.mjs` refuses bond legs for the same
+  reason); (c) any item whose single worst or best item-week exceeds ±50% is printed by name for review, never
+  silently kept or dropped.
+- **Sweet spot:** LHZ0 reports the candidate pool as a price-band × volume-band grid (counts per cell, and the LHZ2
+  baseline's mean weekly result per cell in each era). The universe for LHZ3 onward is the cells positive in BOTH
+  eras, chosen once from LHZ2's grid and frozen before any later strategy runs. Proposed bands: price 10–20m,
+  20–50m, 50–100m, 100–250m, ≥250m; thinner-side volume 25–50, 50–100, 100–200, 200–500, ≥500 a day.
+- **Eras:** boom = 2026-10-02 → 10-19 (all 5m history before the update); bust = 10-20 → now. Bust is also reported
+  in two halves (10-20 → 11-15 dump, 11-16 → now recovery), descriptive only.
+- **Unit size:** one unit per item per strategy. Size is LHZ8's question, not the engine's.
+- **Own fills count** as market prints (Ben 2026-12-11), each tagged in the trade log, so a slice can show how much
+  of a strategy's fills sat on Ben's own trades.
+
+## Existing scaffolding (not greenfield)
+
+- `pipeline/lib/market/archive.mjs`: the 5m whole-market archive (`seriesFor(id,'5m',{from,to})`), complete since
+  2026-10-02; `backfill-archive.mjs --grain 5m` tops it up.
+- `pipeline/lib/market/placement.mjs`: `restingFill` (strict or touch, `minVol`), `roundTripNet`, `scoreRoundTrip`.
+  LHZ1 extends these to multi-day holds, rather than writing a parallel fill function.
+- `pipeline/lib/market/expectedfill.mjs`: the EPL2d hourly fill model; it becomes LHZ1's fill sensitivity, not the
+  primary (ruling 3).
+- `pipeline/lib/signal/cluster-ci.mjs`: seeded item-cluster bootstrap intervals and the Holm step.
+- The `join-*.mjs` registration pattern: a frozen header (`FROZEN-AT` sha), the rule copied from the plan, POST-HOC
+  labels on anything added after the freeze, verdict lines first.
+- `js/money-math.js` `tax()`: the only tax function (2%, 5m cap).
+
+## Target architecture
+
+- `pipeline/lib/market/strategy-sim.mjs` (new, PURE): one engine. In: a 5m series, a strategy object
+  `{ entry(ctx) → bid|null, exit(ctx, lot) → ask, maxHoldH, filter? }`, a fill rule. Out: a trade log, one row per
+  round trip: item, era, entry/exit time and price, units, hold hours, net after tax, how it ended (sold / held at
+  the window end, marked at the seller price), and the entry context the slices need.
+- `pipeline/lib/market/strategies.mjs` (new): each strategy as a registered object, one per LHZ chunk.
+- `pipeline/lib/render/strategy-slices.mjs` (new, PURE): the shared slice report and the validation battery, over
+  a trade log.
+- `pipeline/commands/join-strategy.mjs` (new): `--strategy <key> [--json path]`. Runs the universe, prints the
+  battery's verdict lines first, then the slices. One command for every strategy (one home), with each strategy's
+  pre-registration copied into `strategies.mjs` beside its object and frozen by sha before its first real run.
+
+## The validation battery (shared, run on every strategy)
+
+Pre-registered once, here. A strategy is **validated** only if all of 1–6 pass; 7–9 are printed, never gating.
+
+1. **Both eras positive:** mean net % per trade > 0 with its item-cluster 95% interval above zero, separately in boom
+   and bust.
+2. **Beats a random-entry null in both eras:** the same number of entries per item and era at random 5m times (seeded),
+   with the strategy's own exit rule. Matched within each item and era, so a random draw never lands on another
+   item's outlier; the paired difference's interval excludes zero, and also with the top and bottom 5% trimmed.
+3. **Not a few trades:** dropping the top 5% of trades by net leaves the mean positive in both eras.
+4. **Not one item:** leave-one-item-out never flips the sign of either era's mean.
+5. **Robust to its parameters:** each tunable one step either side (listed per strategy) keeps the sign in both
+   eras.
+6. **Robust to the fill rule:** under strict trade-through fills, the mean stays positive in both eras.
+7. Descriptive: EPL2d expected-fill result; result with own fills removed.
+8. Descriptive: gp per slot-day, not just % per trade (a 7-day hold ties up a slot).
+9. Descriptive: the update window alone (10-12 → 10-26).
+
+## The slice report (shared, printed after every run)
+
+Each slice shows trades, win rate, mean and sum of net, and share of total P/L:
+- era (boom / bust, plus bust halves), week, weekday and hour of entry;
+- tier and item, ranked, with a concentration line (top 3 items' share of P/L);
+- entry context: position in the 7-day and 30-day range, 14-day floor slope (rising/flat/falling), entry-bucket sell
+  volume vs that item's median, distance from the trailing-24h low, and own-fill share;
+- outcome: hold-time buckets, sold vs marked at the window end, and for each held unit its recovery path (did it
+  reach break-even within 3, 7, 14 days after the window end, where data allows);
+- the ten best and ten worst trades with their full context.
+A slice that suggests a fix is a candidate for a NEW registration, labelled POST-HOC in this run. It is never
+patched into the strategy being tested.
+
+## Diagnosis (mandatory, after every run)
+
+Every result ends with a written answer, backed by the slices, to:
+1. **Why did it pass or fail?** Name the battery line that decided it, and the slices that explain it.
+2. **Where are the wins?** Which items, eras, entry contexts and hold times produce the profit, and how concentrated
+   it is.
+3. **Where are the losses?** The same, plus whether losses are many small marks or a few stuck units.
+4. **Is it an outlier?** Results trimmed (top and bottom 5% of item-weeks) and the per-item ranking beside the
+   headline; any item-week beyond ±50% named.
+5. **What would refute the explanation?** The test that would show the stated cause is wrong, run when it costs
+   under a minute (process rule 11), otherwise listed as a candidate registration.
+
+## Staged chunks
+
+**LHZ0: candidate pool, eras, data audit.** Pure function + test. Applies the pool rule and exclusions, prints
+each item's price band, volume band, history start and any launch or gap artifact, and the counts per cell and per
+price cutoff (how many items participate at 10m, 20m, 30m, 50m, 100m, 250m). Verification: fixture series with a
+launch item, a bond and an excluded name; the printed pool is stable on re-run.
+
+**LHZ1: engine, fill rule, battery, slices.** `strategy-sim.mjs`, `strategy-slices.mjs`, `join-strategy.mjs`.
+Verification: synthetic series with known fills and known P/L (touch vs strict, volume cap, multi-day hold, mark
+at the window end); the random-entry null is seeded and reproducible; the battery's pass/fail fixtures.
+
+**LHZ2: the day-rule baseline.** Bid trailing-24h low, ask trailing-24h p75 high, 7-day max hold. Registers the 12-12
+sweep's winner properly (whole candidate pool, both eras, the battery), and its price × volume grid fixes the
+sweet-spot universe for every later chunk. Tunables: ask quantile p50/p75/p90; hold 3/7/14d.
+Unique test: same-day vs carried-over fills (does it only work intraday?). Differs from EPL2: 5m grain, a 24h
+extreme for the entry instead of a 14-day median.
+
+**LHZ3: wider entry anchor (cycle low).** Bid the trailing 2-, 3- or 7-day low; ask the same window's p75 high.
+Tunables: the window. Unique test: fills vs depth, so a cheaper entry that rarely fills is visible.
+
+**LHZ4: patience on stuck units.** LHZ2's entries, but unsold units are held up to 3/7/14/21 days instead of being
+marked out. Unique tests: the recovery curve by entry context; the slot-days a stuck unit costs.
+
+**LHZ5: multi-week trend gate.** LHZ2, entered only when the 14-day floor slope is flat or rising. Tunables: slope
+window 10/14/21d, threshold. Unique test: what the gate skips (the skipped trades' P/L, by era).
+
+**LHZ6: capitulation floors.** LHZ2, entered only when the 24h low printed on sell volume ≥ k× the item's median
+5m volume. Tunables: k = 2/3/5. Unique test: flushes vs thin lows; overlap with the BACKLOG one-off-dump flag.
+
+**LHZ7: 30-day reversal.** Each week, rank the universe by 30-day return; bid the bottom third at the trailing-24h
+low, hold up to 14 days. The 30-day lookback leaves only part of boom; if boom has under three weekly origins, the
+verdict prints UNDERPOWERED and nothing is claimed. Unique test: reversal strength by tier.
+
+**LHZ8: laddered size.** Two units: one at the 24h low, one at the 3-day low, vs two at the 24h low. Unique test: fill
+share of the second unit; queue risk (volume cap) at 2 units.
+
+**LHZ9: rotation by range.** Each week, fund the items whose prior-week range as % of price is widest. Unique test:
+does range persist week to week (rank correlation)?
+
+**LHZ10: combine survivors, forward record.** Only strategies that passed the battery. Combined portfolio under the
+8-slot and capital limits; then a forward log of the live picks from the date it starts, read later against the
+backtest. Opens only if at least one strategy validates.
+
+Order: LHZ0 → LHZ1 → LHZ2, then LHZ3–LHZ9 in any order (independent, one registration each), LHZ10 last. A
+strategy's slices may propose a new registration; it gets its own id (LHZ2b, …) and is frozen before it runs.
+
+## Encoding boundary
+
+Encoded: the universe rule, fill rule, engine, battery and slices (scripts with tests). Judgment: what a slice
+suggests (written as a proposed registration, never applied silently), and which validated strategy Ben trades. No
+skill prose changes until a strategy validates; then `/scan` gets a pointer, not a copy.
+
+## Bookkeeping
+
+Per chunk: README entries for each new file at creation (`strategy-sim.mjs`, `strategies.mjs`,
+`strategy-slices.mjs`, `join-strategy.mjs`) and the `@ask` tag on the command so the CLAUDE.md table regenerates
+(`build-registry.mjs --write`); CHANGELOG line; pipeline-only, no APP_VERSION bump; `run-tests.mjs` picks up the new
+tests. A strategy's result (pass or null) lands as one CHANGELOG entry and, for a null, one BACKLOG line.
+
+## Honesty
+
+- **Boom is short:** about 2.5 weeks of 5m data. A strategy can pass boom on few trades; the interval says so, and
+  "positive in both eras" is the minimum bar, not proof.
+- **Two regimes, one update.** Both eras together are one boom and one bust; the next update is the real
+  out-of-sample test, and LHZ10's forward log is how the plan accrues it.
+- **5m averages hide the extreme print,** so touch fills are under-counted, while the queue (others ahead at the same
+  price) is ignored, which over-counts. The volume cap and the strict-fill check bound this from both sides.
+- **Universe-by-rule** removes the sweep's hand selection, but the exclusion list itself was chosen after seeing
+  results; the battery's per-item slice shows what each exclusion changed.
+- All thresholds here (30m, 50 units a day, 21 days, k, slope cutoffs, the step sizes) are placeholders chosen
+  before data; none is tuned.
+
+## Verification
+
+Each chunk ships with its fixtures passing in `run-tests.mjs`. Each strategy's run is reproducible from its frozen
+sha and a seeded null, and its verdict lines match the battery's definitions above word for word. A "validated"
+claim names the battery lines that passed; a null names the first line that failed.
