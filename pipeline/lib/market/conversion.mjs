@@ -8,6 +8,9 @@ import { tax, isBond } from '../../../js/money-math.js';
 export const RECIPES = Object.freeze({
   torva: { set: 'Torva armour set', pieces: ['Torva full helm', 'Torva platebody', 'Torva platelegs'] },
   inquisitor: { set: "Inquisitor's armour set", pieces: ["Inquisitor's great helm", "Inquisitor's hauberk", "Inquisitor's plateskirt"] },
+  oathplate: { set: 'Oathplate armour set', pieces: ['Oathplate helm', 'Oathplate chest', 'Oathplate legs'] },
+  ancestral: { set: 'Ancestral robes set', pieces: ['Ancestral hat', 'Ancestral robe top', 'Ancestral robe bottom'] },
+  masori: { set: 'Masori armour set (f)', pieces: ['Masori mask (f)', 'Masori body (f)', 'Masori chaps (f)'] },
 });
 
 const legNames = r => [r.set, ...r.pieces];

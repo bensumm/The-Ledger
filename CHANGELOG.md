@@ -9,6 +9,11 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
 
+## 2026-12-11 — Conversion recipes: Oathplate, Ancestral, Masori (f) (pipeline-only, no APP_VERSION bump)
+`RECIPES` in `pipeline/lib/market/conversion.mjs` adds three sub-cap sets beside Torva and Inquisitor's, so
+`read-conversion.mjs oathplate|ancestral|masori` prices the pack and `holdings.mjs` counts a held set as its pieces.
+These sets trade under the 5m tax cap, so their `tax saved` is 0 and any pack edge is the price gap alone.
+
 ## 2026-12-11 — One exit card per held lot; declared holds logged for scoring (pipeline-only, no APP_VERSION bump)
 
 - `held-exit.mjs` builds the one sell card watch and `quote --positions` print: who decides (a declared, unexpired
