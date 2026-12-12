@@ -63,7 +63,7 @@ Each LHZ strategy states how it differs from these (grain, entry anchor, univers
 
 ### Proposed defaults, flagged for veto
 
-- **Candidate pool:** every item with a mean 5m avgLow ≥ 10m since 2026-10-02 and ≥ 25 units a day on its thinner
+- **Candidate pool:** every item with a mean 5m avgLow ≥ 10m since 2026-06-27 and ≥ 25 units a day on its thinner
   side, minus the volatility rule (ruling 5) and the structural exclusions below. Picked by rule, never by name.
 - **Structural exclusions (outlier traps, by rule):** (a) items without 5m history before the boom era starts, so
   every item trades in both eras (removes launch collapses such as the Fractured Archive releases); (b) Old school
@@ -74,8 +74,10 @@ Each LHZ strategy states how it differs from these (grain, entry anchor, univers
   baseline's mean weekly result per cell in each era). The universe for LHZ3 onward is the cells positive in BOTH
   eras, chosen once from LHZ2's grid and frozen before any later strategy runs. Proposed bands: price 10–20m,
   20–50m, 50–100m, 100–250m, ≥250m; thinner-side volume 25–50, 50–100, 100–200, 200–500, ≥500 a day.
-- **Eras:** boom = 2026-10-02 → 10-19 (all 5m history before the update); bust = 10-20 → now. Bust is also reported
-  in two halves (10-20 → 11-15 dump, 11-16 → now recovery), descriptive only.
+- **Eras:** boom = 2026-06-27 → 10-19 (all 5m history before the Fractured Archive update, three other gear releases
+  inside it); bust = 10-20 → now. Bust is also reported in two halves (10-20 → 11-15 dump, 11-16 → now recovery),
+  descriptive only. Draft v1 started boom at 10-02 on a wrong belief about the archive's start; the LHZ0/LHZ2
+  prototype reads below used that two-week boom and are re-run on the full era before anything is frozen.
 - **Unit size:** one unit per item per strategy. Size is LHZ8's question, not the engine's.
 - **Own fills count** as market prints (Ben 2026-12-11), each tagged in the trade log, so a slice can show how much
   of a strategy's fills sat on Ben's own trades.
@@ -83,7 +85,7 @@ Each LHZ strategy states how it differs from these (grain, entry anchor, univers
 ## Existing scaffolding (not greenfield)
 
 - `pipeline/lib/market/archive.mjs`: the 5m whole-market archive (`seriesFor(id,'5m',{from,to})`), complete since
-  2026-10-02; `backfill-archive.mjs --grain 5m` tops it up.
+  2026-06-27; `backfill-archive.mjs --grain 5m` tops it up.
 - `pipeline/lib/market/placement.mjs`: `restingFill` (strict or touch, `minVol`), `roundTripNet`, `scoreRoundTrip`.
   LHZ1 extends these to multi-day holds, rather than writing a parallel fill function.
 - `pipeline/lib/market/expectedfill.mjs`: the EPL2d hourly fill model; it becomes LHZ1's fill sensitivity, not the
@@ -199,10 +201,15 @@ slot-day against LHZ2; what the gate skips, by era. Prototype read: forced exits
 negative, so the gate is expected to fail the both-eras line and is registered to measure that properly.
 
 **LHZ11: update stand-aside (event-aware).** LHZ2, no new entries from 8 days before an announced game update to 7
-days after; units already held follow LHZ2's exit. The update calendar is an input fixed before the run. The 5m
-archive holds one update (Fractured Archive, 10-20), so the gating run uses the 1h archive back to its start for
-the event count, the 5m run is descriptive, and the verdict prints UNDERPOWERED under five events. Unique test:
-the entries it skips vs what LHZ2 earned on them, per event.
+days after; units already held follow LHZ2's exit. The update calendar is an input fixed before the run. Calendar (OSRS
+wiki, fixed 2026-12-12): Blood Moon Rises 06-30, Summer Sweep-Up gear & PvM 07-22, Wyrmscraig 07-29, Fractured
+Archive 10-20 (the 07-22/07-29 windows merge, so three independent windows). Runs on the 5m archive only: the 1h
+archive cannot model a touch fill (the same rule on the same post-update weeks read +0.76% on 5m, −0.60% on 1h). The
+verdict prints UNDERPOWERED under five independent events. Unique tests: the entries it skips vs what LHZ2 earned
+on them, per event; a random-window null (the same window lengths placed at random, seeded); window widths ±4–14d.
+Prototype read (12-12, POST-HOC on the era fix): stand-aside +0.54% [+0.43, +0.63] before the update, +1.01%
+[+0.83, +1.18] after; LHZ2 on the same history +0.16% / +0.76%; the calendar beat 2,000 of 2,000 random windows.
+UNDERPOWERED at three events, so it is evidence, not a validated strategy; LHZ10's forward log is the next test.
 
 **LHZ10: combine survivors, forward record.** Only strategies that passed the battery. Combined portfolio under the
 8-slot and capital limits; then a forward log of the live picks from the date it starts, read later against the
