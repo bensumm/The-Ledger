@@ -341,7 +341,7 @@ async function main() {
   console.log(`\n── THE PRE-REGISTERED VERDICT ──`);
   if (nullBranch) {
     console.log(`  ✗ NULL BRANCH FIRED: no k beats the 2h-breakdown replay (CI-supported M>0) at any r ∈ {${COST_RATIOS.join(', ')}}.`);
-    console.log(`    ⇒ R-HF-2 is DROPPED. HF2 ships the FADE alert on the reachMargin composite alone; HF4 keys on the composite.`);
+    console.log(`    ⇒ the hours half fails: delete FADE (the composite measured null 2026-12-11 and no longer fires it).`);
   } else {
     for (const w of winners)
       console.log(`  ✓ k=${w.k} beats the baseline at ${w.beat.map(b => `r=${b.r} (M ${pp(b.M)}, CI [${pp(b.ci.lo)},${pp(b.ci.hi)}])`).join(' · ')}`);

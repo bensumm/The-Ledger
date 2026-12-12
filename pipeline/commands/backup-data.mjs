@@ -46,6 +46,8 @@ export function runBackup({ root = ROOT, dest, logDir = path.join(os.homedir(), 
   for (const f of fs.readdirSync(root)) if (DATA_RE.test(f) && !ROOT_SKIP.has(f)) small.push([path.join(root, f), f]);
   const guide = path.join(root, 'pipeline', '.guide-history.jsonl');
   if (fs.existsSync(guide)) small.push([guide, 'guide-history.jsonl']);
+  const theses = path.join(root, 'pipeline', '.thesis-history.jsonl');
+  if (fs.existsSync(theses)) small.push([theses, 'thesis-history.jsonl']);
   if (fs.existsSync(logDir)) for (const f of fs.readdirSync(logDir)) if (fs.statSync(path.join(logDir, f)).isFile()) small.push([path.join(logDir, f), path.join('exchange-logger', f)]);
 
   const weekly = path.join(dest, 'weekly', mondayKey(now));

@@ -342,5 +342,13 @@
       "pipeline/lib/market/levelvol.mjs",
       "pipeline/commands/verify-pick.mjs"
     ]
+  },
+  {
+    "id": "held-exit-card",
+    "decideBy": "2027-03-31",
+    "passTest": "declared holds (pipeline/.thesis-history.jsonl) closed by the date, >= 10: each hold's realised sell net per unit beats the band-top rung on watch's ledger row nearest its declaredAt, mean gap CI excluding zero; otherwise the card's 'PLAN decides' head prints the plan as context only, and the week line is deleted. Too few holds: Ben decides",
+    "files": [
+      "pipeline/lib/market/held-exit.mjs"
+    ]
   }
 ]

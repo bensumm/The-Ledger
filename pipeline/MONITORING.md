@@ -241,8 +241,8 @@ The default run reads the live exchange log via `offers.mjs` (~0 lag) alongside
   `BID-BEHIND` (market moved away; name the next dip window, never chase),
   `CROSSING` (at/above live instasell — fills imminent, have the exit priced), and
   **`CANCEL-BID`** (item in a *reliable* 2h breakdown — a fill would be adverse
-  selection: the market dropped to meet you). Only `CANCEL-BID` joins the alerts section;
-  placement feedback never alerts.
+  selection: the market dropped to meet you). No bid verdict is a headline alert;
+  CANCEL-BID is unmeasured, so it is a line, and watch logs each bid verdict with its price for scoring.
   - **P5 path-aware CANCEL-BID.** `offerVerdict` now takes an optional declared-thesis path (from
     `declare-thesis.mjs set --path`, read off the hold-thesis store). The falling REGIME never cancels a bid (RL2); a declared thesis
     cancels on its OWN tripwire: **scalp** cancels on a live *reliable* 2h
@@ -438,8 +438,8 @@ field is a nested (4-space) sub-line. **Fixed field order:**
 4b. **dominant path** (V2-P4b, decision SUPPORT) — the persistence-gated `path <current> 0.6 ·
    entered under <key> · menu: …` line (a CONFIRMED migration headlines as `path MIGRATED a → b`).
    Never an alert input; the verdict string is untouched.
-5. **sell/list-at (+ break-even) + fill-progress** — `sell: list @ X · break-even Y · <ask n/m
-   or NOT LISTED>`. **ALWAYS emitted on a held lot, unconditionally** (Ben, 2026-07-06: a fill you
+5. **the exit card** (`held-exit.mjs`) — `exit: TODAY|PLAN decides — list @ X (BE Y) · <ask n/m or NOT
+   LISTED>`, then `rungs:` (7d reach, net/u) and a `week:` context line; a declared unexpired plan decides. **ALWAYS emitted on a held lot, unconditionally** (Ben, 2026-07-06: a fill you
    didn't see may have happened) — `breakEven()`-floored, guaranteed even if fields 2–4b fail to
    compute. This is the load-bearing invariant the skills read for every held item's list-at.
 
@@ -451,7 +451,8 @@ headers — the authority; don't restate it here.
 Resting-bid and target rows keep their own single note line (buy-side; no held sell price). Content
 of the numbered signals, in more detail:
 
-1. **DROP ALERTS** (held breakdowns + CANCEL-BID offers), in the headline block; CUT is a line verdict.
+1. **DROP ALERTS** (held lots underwater, no-read, diurnal, shock, FADE), in the headline block; CUT,
+   LIST-TO-CLEAR and CANCEL-BID are line verdicts. No UNDERWATER headline within `FRESH_HOURS` of a fill.
    Escalation reuses the shared `momVerdict()` gate tree: a **2h breakdown on a held
    lot escalates to CUT before the lagging multi-day regime confirms** (the bludgeon-exit
    lesson). An item also alerts if it's simply UNDERWATER (`instabuy < break-even`).
@@ -495,8 +496,8 @@ of the numbered signals, in more detail:
        still prints its note;
      - a **`LIST-TO-CLEAR`** (a 2h-momentum breakdown on a held lot that is NOT the gate-2 underwater
        CUT) now ALSO arms-then-confirms on time (V7): a single-pass momentum flicker only **arms**
-       (`LIST-TO-CLEAR armed — 2h breakdown ~Nm so far (a flicker at this cadence)…`); it headlines
-       only once the breakdown HOLDS ≥ `ALERT_PERSIST_MS`. This is the direct fix for the momentum
+       (`LIST-TO-CLEAR armed — 2h breakdown ~Nm so far (a flicker at this cadence)…`); the line verdict
+       confirms once the breakdown HOLDS ≥ `ALERT_PERSIST_MS` (never a headline since 2026-12-11). This is the direct fix for the momentum
        reading that flips clean↔breakdown each minute and used to headline every ↓ pass;
      - **no support escalation at any size.** The support/cut-trigger `CUT` and its armed graze were
        deleted by BT6-R (CHANGELOG): BT6 found no continued fall after a breach (≥10m items only; the
@@ -507,7 +508,7 @@ of the numbered signals, in more detail:
        underwater IS the plan. When an **agent-written hold thesis** (`hold-thesis.json`, read via
        `lib/holdthesis.mjs`) declares `{exitPrice, tripwire, horizon, window}` for the item AND the
        live price still holds **ABOVE the declared tripwire**, `convictionGate` returns **ARMED, not a
-       headline** — for `UNDERWATER`/`CUT-CANDIDATE` and (**VN-2**) for **`LIST-TO-CLEAR`** too: on a
+       headline** for `UNDERWATER` (CUT-CANDIDATE and LIST-TO-CLEAR are line verdicts since 2026-12-11): on a
        declared hold the pre-peak trough's band-top "clear" is exactly the expected dip the declared
        abort level supersedes (the band-flip frame was re-litigating the plan — PLAN-VERDICT-NOISE
        RC7). Below the tripwire it **falls through** to the normal escalation above so the *real* risk
@@ -564,18 +565,12 @@ of the numbered signals, in more detail:
      candidates (including thesis-armed) are visible in the notes, never the headline.
    - **`FADE` (HF2, PLAN-HOLD-FADE-ALERT — held lots, ADDITIVE beside the verdict alerts).** The
      reach-margin fade read PROMOTED from the per-held notes into `alerts` (the loop relay reads alerts,
-     never notes — the Diamond-bolts 09-21 miss). Fires on the ONE
-     shared `reachMarginTrigger` (`js/windowread.mjs` — the same ⚠⚠ "price-to-sell-EARLY" composite
-     `read-window-range.mjs` renders: cushion fading-or-negative AND live pace lagging), computed
-     where the held reach read already runs (the big-ticket/watchlist branch), OR on an alert-grade
-     hours-under-profile run — `hoursUnderProfile` (`lib/market/hourly-lmh.mjs`) ≥ `FADE_MIN_HOURS`,
+     never notes — the Diamond-bolts 09-21 miss). Fires only on an alert-grade
+     hours-under-profile run (the cushion/pace composite measured null 2026-12-11: it adds clauses, never fires) — `hoursUnderProfile` (`lib/market/hourly-lmh.mjs`) ≥ `FADE_MIN_HOURS`,
      computed for EVERY held lot. HF1's decisive `join-fade-outcomes.mjs` run measured the hours
      trigger: it beats the shipped 2h-breakdown replay at cost ratio r=3 (CI-supported, k ∈ {2,3,4})
-     and loses at r ≤ 2; on the big-ticket stratum the hours half is weakest (r\* ≈ 7–8), where the
-     composite + CUT machinery carry the load. Text is magnitude-first: `FADE <item> — today's highs
-     under the 7d profile <N>h (−<X> gp) · cushion <from>→<to> fading · pace −<p> lagging ·
-     price-to-sell-EARLY: list @ <fold sell, BE-floored> (BE <be>)`; any half that did not fire is
-     omitted, and the price needs a firing composite (BT5). INFORM-level: it never changes `momVerdict`, never gates,
+     and loses at r ≤ 2; on the big-ticket stratum it is weakest (r\* ≈ 7–8). Text is magnitude-first: `FADE <item> — today's highs
+     under the 7d profile <N>h (−<X> gp) · cushion <from>→<to> fading · pace −<p> lagging`; clauses print only off a firing composite. FADE names no price: the exit card prices the lot. INFORM-level: it never changes `momVerdict`, never gates,
      never places, and an item can carry `CUT` *and* `FADE` in the same pass — that pairing is the
      point. Fixture-pinned in `pipeline/test/fade-alert.test.mjs`.
 2. **Live re-quoted buy-at / list-at**, `break-even`-floored — never list below the shared

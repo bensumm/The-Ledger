@@ -992,8 +992,7 @@ response an agent needs). Current per-script behavior (facts, not doctrine):
 - **`watch-positions.mjs`** — watches every position = any committed capital (held inventory PLUS every
   active GE offer). Output: headline alerts → numbers-only table → per-item note block → summary footer.
   Load-bearing: the **sell/list-at + break-even line is ALWAYS emitted on a held lot** (a fill you
-  didn't see may have happened). Bids get rows (BID-OK/BID-BEHIND/CROSSING/CANCEL-BID — only CANCEL-BID
-  alerts). The ONE writer of the path fields on watch-state. Full tick contract: `pipeline/MONITORING.md`.
+  didn't see may have happened). Bids get rows (BID-OK/BID-BEHIND/CROSSING/CANCEL-BID; none alerts). The ONE writer of the path fields on watch-state. Full tick contract: `pipeline/MONITORING.md`.
 - **`read-window-range.mjs`** — scores the last ~14 local days for a window: per-day low/high + volume,
   bid/ask levels touched/reached on ~50/75/all days, the RC1 recency split (+ `⚠ stale`), the `--exit`
   back-solve (§4), `--profile` (the diurnal read), and `--trajectory` (the recency-weighted forward

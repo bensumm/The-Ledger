@@ -103,9 +103,9 @@ ok('new exposure (offer placed) → ACTIVE from any tier', () => {
   const r = pace({ lots: 0, offers: [liveBid], newExposure: 1, prevTier: 'DRY' });
   assert.equal(r.tier, 'ACTIVE');
 });
-ok('CANCEL-BID verdict on an offer is itself an alert → ACTIVE', () => {
+ok('a CANCEL-BID verdict on an offer is a line, not an alert: it does not tighten to ACTIVE', () => {
   const r = pace({ lots: 0, offers: [{ ...liveBid, verdict: 'CANCEL-BID' }], prevTier: 'GLANCE' });
-  assert.equal(r.tier, 'ACTIVE');
+  assert.notEqual(r.tier, 'ACTIVE');
 });
 ok('tight class cadence (≤5m) → ACTIVE at that cadence', () => {
   const r = pace({ lots: 1, offers: [], classCadenceMin: 3, prevTier: 'GLANCE' });
@@ -173,9 +173,9 @@ ok('missing placement reads committed (the FAST side) → GLANCE', () => {
   const r = pace({ lots: 0, offers: [{ side: 'buy', qty: 5, filled: 0, verdict: 'BID-OK' }], prevTier: 'GLANCE' });
   assert.equal(r.tier, 'GLANCE');
 });
-ok('negative alerts count cannot swallow a live CANCEL-BID → ACTIVE', () => {
-  const r = pace({ lots: 0, offers: [{ ...liveBid, verdict: 'CANCEL-BID' }], alerts: -1, prevTier: 'GLANCE' });
-  assert.equal(r.tier, 'ACTIVE');
+ok('a negative alerts count reads as zero', () => {
+  const r = pace({ lots: 0, offers: [liveBid], alerts: -1, prevTier: 'GLANCE' });
+  assert.notEqual(r.tier, 'ACTIVE');
 });
 
 // --- loopPresumedDead (R-AL-7) --------------------------------------------------------------------

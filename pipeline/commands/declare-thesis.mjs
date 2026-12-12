@@ -32,13 +32,14 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadMapping } from '../lib/market/marketfetch.mjs';
 import { loadThesis, saveThesis, upsertThesis, clearThesis, pruneThesis, thesisLine } from '../lib/thesis/sessionthesis.mjs';
-import { loadHoldThesis, saveHoldThesis, pruneHoldThesis, thesisFor as holdThesisFor, upsertThesis as upsertHoldThesis, clearThesis as clearHoldThesis, parseHorizonDate, HOLD_THESIS_TTL_DAYS } from '../lib/thesis/holdthesis.mjs';
+import { loadHoldThesis, saveHoldThesis, pruneHoldThesis, thesisFor as holdThesisFor, upsertThesis as upsertHoldThesis, clearThesis as clearHoldThesis, logDeclaration, parseHorizonDate, HOLD_THESIS_TTL_DAYS } from '../lib/thesis/holdthesis.mjs';
 import { loadBidThesis, saveBidThesis, pruneBidThesis, upsertBidThesis, clearBidThesis, BID_THESIS_TTL_DAYS } from '../lib/thesis/bidthesis.mjs';   // FD4 — declared deep/long-bid store
 import { parseGp } from '../lib/render/cli.mjs';   // VN-2 — numeric tripwire/exit for the hold-thesis write
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const THESIS_PATH = path.join(HERE, '..', '.cache', 'session-thesis.json');
 const HOLD_THESIS_PATH = path.join(HERE, '..', '..', 'hold-thesis.json');   // TRACKED repo-root store (P4a path decl)
+const THESIS_HISTORY = path.join(HERE, '..', '.thesis-history.jsonl');
 const BID_THESIS_PATH = path.join(HERE, '..', '..', 'bid-thesis.json');     // TRACKED repo-root store (FD4 bid decl)
 
 // BT3: refuse a placeholder or non-numeric value rather than silently keeping the old one. PURE; error text or null.
@@ -186,6 +187,7 @@ async function main() {
         horizon, window: win, path: flags.path, enteredUnder,
       });
       saveHoldThesis(HOLD_THESIS_PATH, next);
+      logDeclaration(THESIS_HISTORY, { id, exitPrice: exit, tripwire: trip, horizon, window: win, path: flags.path, enteredUnder });
       console.log(`declared plan for ${name} (${id}): path=${flags.path} enteredUnder=${enteredUnder}`
         + `${trip != null ? ` tripwire=${trip}` : ''}${exit != null ? ` exit=${exit}` : ''}${win != null ? ` window=${win}` : ''}`
         + `${untilDate != null ? ` until=${horizon} (frame lapses LOUDLY past it, and the Gate-2 CUT cover ends)` : ''} (hold-thesis.json)`);

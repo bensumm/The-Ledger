@@ -29,3 +29,4 @@ cycle-watch.json
 # locally (`npm install --no-save playwright`) to run pipeline/ci/smoke-test.mjs or a targeted
 # browser check of a js/*.js render path. Never committed.
 node_modules/
+pipeline/.thesis-history.jsonl

@@ -8,10 +8,8 @@
  *     + a lagging live pace) produces ONE FADE alert carrying the 12h magnitude, the cushion
  *     from→to, the pace gap, and the price-to-sell-EARLY list-at (BE-floored fold sell);
  *   - the healthy 09-20 shape (printing AT profile, on-pace) produces NO FADE;
- *   - FADE fires on EITHER half (R-HF-3; HF1's decisive run kept R-HF-2): an alert-grade
- *     hours-under-profile run (≥ FADE_MIN_HOURS) triggers even without the composite, the composite
- *     triggers even on a profile-tracking day, and below the bar with a quiet composite nothing
- *     fires; the hours clause is omitted below FADE_MIN_HOURS;
+ *   - FADE fires only on an alert-grade hours-under-profile run (≥ FADE_MIN_HOURS); the composite
+ *     (measured null, 2026-12-11) only adds its cushion/pace clauses beside it;
  *   - fadeAlert is a pure read of it._fade — an unevaluable read never alerts.
  * SCOPE HONESTY: these fixtures drive fadeAlert + the SAME primitives the held-lot loop composes
  * (hoursUnderProfile / windowStats / hourProfile / askExitRead / reachMarginTrigger). The loop's
@@ -79,14 +77,13 @@ ok('fixture sanity: the shape really is 12 completed hours under the profile + a
   assert.equal(boltsFade.rm.pace.onPace, false, 'live 2,690 lags the hour median');
   assert.equal(boltsFade.trigger, true);
 });
-ok('the 09-21 shape → ONE FADE alert: 12h magnitude, cushion from→to, pace, list-at (BE-floored)', () => {
+ok('the 09-21 shape → ONE FADE alert: 12h magnitude, cushion from→to, pace, and no price of its own', () => {
   const a = fadeAlert({ name: 'Diamond dragon bolts (e)', be: BE, _fade: boltsFade });
   assert.equal(a.level, 'FADE');
   assert.ok(a.msg.includes('12h'), `the hours magnitude must lead: ${a.msg}`);
   assert.ok(/cushion .*fading/.test(a.msg), `the cushion half: ${a.msg}`);
   assert.ok(/pace −\d+ lagging/.test(a.msg), `the pace half: ${a.msg}`);
-  assert.ok(a.msg.includes('price-to-sell-EARLY'), `the actionable fold list-at: ${a.msg}`);
-  assert.ok(a.msg.includes('BE'), `break-even rides along: ${a.msg}`);
+  assert.ok(!/list @/.test(a.msg), `the exit card prices the lot, never FADE: ${a.msg}`);
 });
 ok('the healthy 09-20 shape (printing AT profile, on-pace) → no FADE', () => {
   // flat prior days + today printing at the profile, live at the hour median
@@ -123,15 +120,10 @@ ok('an hours-only FADE never narrates the quiet composite — no fabricated "lag
   assert.ok(!a.msg.includes('lagging'), `no fabricated pace clause: ${a.msg}`);
   assert.ok(!a.msg.includes('cushion'), `no cushion clause off a non-firing composite: ${a.msg}`);
 });
-ok('unevaluable / sub-bar never alerts; a sub-FADE_MIN_HOURS hours clause is omitted on a composite fire', () => {
+ok('unevaluable / sub-bar never alerts', () => {
   assert.equal(fadeAlert({ name: 'x', be: BE, _fade: null }), null);
   assert.equal(fadeAlert({ name: 'x', be: BE, _fade: { hours: FADE_MIN_HOURS - 1, maxDeficit: 40, trigger: null, rm: null } }), null,
     'below the bar with no composite read ⇒ quiet');
-  const a = fadeAlert({ name: 'x', be: BE, _fade: { hours: FADE_MIN_HOURS - 1, maxDeficit: 40, minGp: 27,
-    trigger: true, rm: { trend: 'fading', cushionFrom: 45, cushionTo: 5, pace: { stale: false, onPace: false, gap: -50 } }, listAt: null } });
-  assert.equal(a.level, 'FADE');
-  assert.ok(!a.msg.includes('under the 7d profile'), `a sub-bar run is not printed as magnitude: ${a.msg}`);
-  assert.ok(/cushion \+45→\+5 fading/.test(a.msg), `cushion half still renders: ${a.msg}`);
 });
 
 // ── fadeEntryRead — the ENTRY composition executed DIRECTLY (review finding: it had no direct
@@ -178,10 +170,16 @@ ok('an hours-only FADE (composite not firing) still alerts, with no price — fr
   }
   assert.ok(!fadeAlert({ name: 'x', be: BE, _fade: { ...hoursOnly, trigger: null } }).msg.includes('price-to-sell-EARLY'), 'unevaluated composite → no price');
 });
-ok('a firing composite prints the price', () => {
+ok('a firing composite still names no price (the exit card prices the lot)', () => {
   const a = fadeAlert({ name: 'x', be: BE, _fade: { ...hoursOnly, trigger: true,
     rm: { trend: 'fading', cushionFrom: 45, cushionTo: 5, pace: { stale: false, onPace: false, gap: -50 } } } });
-  assert.ok(a.msg.includes('price-to-sell-EARLY: list @ 2,716'), a.msg);
+  assert.ok(!/list @|price-to-sell/.test(a.msg), a.msg);
+});
+
+ok('a firing composite alone raises no FADE (its half measured null); it only describes beside the hours half', () => {
+  const rm = { trend: 'fading', cushionFrom: 45, cushionTo: 5, pace: { stale: false, onPace: false, gap: -50 } };
+  assert.equal(fadeAlert({ name: 'x', be: BE, _fade: { hours: null, maxDeficit: null, minGp: null, trigger: true, rm } }), null);
+  assert.equal(fadeAlert({ name: 'x', be: BE, _fade: { hours: FADE_MIN_HOURS - 1, maxDeficit: 10, minGp: null, trigger: true, rm } }), null);
 });
 
 console.log(`\nAll ${pass} acceptance checks passed.`);

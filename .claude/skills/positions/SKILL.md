@@ -1,6 +1,6 @@
 ---
 name: positions
-version: 2.13
+version: 2.14
 description: Review Ben's held GE positions against the live market and produce a prioritized cut/list/hold action plan. Triggers — "how are my positions", "check the market against what I hold", "am I underwater", "should I cut/hold anything", "review my holds", "positions".
 ---
 
@@ -23,8 +23,8 @@ Run each command alone: no pipe, no redirect, no `;`, and never `node -e` over
   note block per lot, the `Conviction` block, any `Reverse-flip
   pending` block, and LAST the plan lines (one per lot, action-ordered).
 - **Call 2 whenever call 1 shows a held lot or the `sync ·` line an open offer.** _(judgment:
-  procedure)_ It adds what call 1 cannot print: the alerts (`FADE`, `cause:`,
-  `CANCEL-BID`), `listed n/m` or `NOT LISTED` per lot, `support`,
+  procedure)_ It adds what call 1 cannot print: the alerts (`FADE`, `cause:`),
+  bid verdicts, `listed n/m` or `NOT LISTED` per lot, `support`,
   `recovery-read`, a row per resting offer, and the capital `SUMMARY`.
 - **Details on demand, one command each.** A row of the last saved report: `read-rows.mjs` with
   `quote --item "<item>"` (its row and notes; or `watch`; re-run the read when it prints STALE). A lot's history:

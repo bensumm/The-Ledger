@@ -12,6 +12,13 @@ const groupOf = word => { const i = GROUPS.findIndex(r => r.test(word)); return 
 const headWord = t => String(t || '').split(/ @| \(| —| ·/)[0].trim() || 'HOLD';
 const clip = s => s.length > 70 ? s.slice(0, 69) + '…' : s;
 
+/** lotPrice(l) — the one list price for a lot: the plan line and the held-exit card both print it. */
+export function lotPrice(l) {
+  const d = l.display, frame = d?.mvDisplay?.synthetic && d.mvDisplay.kind === 'frame';
+  const exitWord = !frame && groupOf(headWord(d ? d.token : l.verdictText)) < WATCH;
+  return exitWord ? l.listAt : frame ? frameListAt(d.frameExit, l.be, l.holdListAt) : l.listAt >= l.be ? l.listAt : l.holdListAt;
+}
+
 export function planLine(l) {
   const d = l.display, kind = d?.mvDisplay?.synthetic ? d.mvDisplay.kind : null;
   const frame = kind === 'frame', expired = kind === 'expired';
@@ -23,7 +30,7 @@ export function planLine(l) {
   const arming = d?.arming && d.armedKey ? `${d.armedKey} arming` : null;
   if (expired || (arming && /^CUT/.test(d.armedKey))) g = Math.min(g, WATCH);
   const exitWord = !frame && groupOf(token) < WATCH;
-  const price = exitWord ? l.listAt : frame ? frameListAt(d.frameExit, l.be, l.holdListAt) : l.listAt >= l.be ? l.listAt : l.holdListAt;
+  const price = lotPrice(l);
   const reason = expired ? 'plan expired — reassess' : overrode && l.tripwire != null ? `abort < ${fmtP(l.tripwire)} (machinery: ${d.raw}${d.cause ? ` ${d.cause}` : ''})`
     : frame ? '' : arming ?? (/\(([^)]*)\)/.exec(l.verdictText || '') || [])[1] ?? '';
   const cur = d?.state?.displayVerdict;

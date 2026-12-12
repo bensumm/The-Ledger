@@ -51,7 +51,6 @@ ok('mutation: swapping the fixture gate (2 ↔ D) on the same CUT changes the ca
 
 ok('every heldAlert branch reachable without a 5m series ends with ONE cause token naming its gate', () => {
   const cases = [
-    [held(row({ mom: 'breakdown', quickSell: 1_150 }), { gate: { escalate: true, reason: 'clear' } }), '2h-break'],
     [held(row({ reliable: false, reliableReason: 'stale' })), 'no-read'],
     [held(row({})), 'underwater'],
   ];
@@ -63,6 +62,23 @@ ok('every heldAlert branch reachable without a 5m series ends with ONE cause tok
     assert.equal(causeCount(a.msg), 1, a.msg);
     assert.ok(a.msg.endsWith(` · cause: ${want}`), a.msg);
   }
+});
+
+ok('heldSellAt is lotPrice: an armed CUT under a HOLD display lists at the hold price, never under BE', () => {
+  const r = row({ quickSell: 95, quickBuy: 94, optSell: 100, optBuy: 93, rawBandLo: 93, rawBandHi: 100 });
+  const mv = { action: 'CUT', verdict: 'CUT-CANDIDATE', listAt: 95, gate: 'D' };
+  assert.ok(heldSellAt(held(r, { be: 105, _display: { token: 'HOLD' } }), mv) >= 105);
+  assert.equal(heldSellAt(held(r, { be: 105, _display: null }), mv), 95, 'a shown CUT word may list under BE');
+});
+
+ok('a confirmed LIST-TO-CLEAR is a line verdict, never a headline', () => {
+  assert.equal(heldAlert(held(row({ mom: 'breakdown', quickSell: 1_150 }), { gate: { escalate: true, reason: 'clear' } })), null);
+});
+
+ok('a fresh fill raises no UNDERWATER headline, even outside the PARKED dead-band; an older lot does', () => {
+  const now = Math.floor(Date.now() / 1000), tight = row({ quickSell: 1_000, rawBandLo: 995, rawBandHi: 1_005 });
+  assert.equal(heldAlert(held(tight, { fillTs: now - 600 })), null, '10 minutes after the fill');
+  assert.equal(heldAlert(held(tight, { fillTs: now - 2 * 3600 })).level, 'UNDERWATER', 'two hours after the fill');
 });
 
 ok('live below support raises no headline at any unit size (BT6-R deleted the support escalation)', () => {

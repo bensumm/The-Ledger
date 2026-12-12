@@ -1,6 +1,6 @@
 ---
 name: morning
-version: 1.26
+version: 1.27
 description: Morning-after review — reconstruct what filled overnight, re-verdict stale bids, book realized P/L. Triggers — "what happened overnight", "morning review", "what filled", "catch me up", "morning".
 ---
 
@@ -104,7 +104,7 @@ overnight. The incidental-inventory filter and verdict interpretation follow the
 `/positions` doctrine (invoke it via the Skill tool rather than duplicating its rules).
 If you read a `node pipeline/commands/watch-positions.mjs` pass here instead, each held lot's note block is the
 fixed V5 EMIT CONTRACT — verdict → conviction → Δ → tripwire → **guaranteed
-`sell: list @ X · break-even Y` line** → fill-progress (`MONITORING.md` "What each tick
+`exit:` card** (`list @ X (BE Y)`, rungs, week) (`MONITORING.md` "What each tick
 surfaces"); the sell line is where you read every held item's list-at without re-deriving it.
 
 ## 4. Book the realized P/L narrative, then run `/scan`

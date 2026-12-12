@@ -71,7 +71,7 @@ export function floorCeilingNote(days, { forming = null, liveRef = null, label =
 export function heldNoteBlock({
   name, verdict, window: win, reliableReason, pressure, staleLive,
   conviction, delta, tripwire, recovery, path, marginBudget, reachRead, context, floorCeiling = null,
-  listAt, breakEven, fillProgress,
+  listAt, breakEven, fillProgress, exitCard = null,
 }) {
   const lines = [];
   // 1. VERDICT — action first sentence, + window context + buy/sell pressure (the compact
@@ -102,7 +102,8 @@ export function heldNoteBlock({
   if (reachRead) lines.push(`    ${reachRead}`);
   if (context) lines.push(`    ${context}`);
   if (floorCeiling) lines.push(`    ⇅ ${floorCeiling}`);
-  // 5. SELL/LIST-AT (+ break-even) + fill-progress — GUARANTEED (the standing user rule above).
+  // 5. SELL/LIST-AT (+ break-even) + fill-progress — GUARANTEED; the held-exit card replaces the bare line.
+  if (exitCard && exitCard.length) { lines.push(...exitCard.map(l => `    ${l}`)); return lines; }
   const sellBits = [`sell: list @ ${fmtP(listAt)}`, `break-even ${fmtP(breakEven)}`];
   if (fillProgress) sellBits.push(fillProgress);
   lines.push(`    ${sellBits.join(' · ')}`);
@@ -346,7 +347,7 @@ export function formatAskFrontier(fa, { qty, ask, fmt }) {
   const sliding = fa.drift != null && fa.drift < -0.01;
   const slide = sliding ? ` · the last 6h run ${Math.round(-fa.drift * 100)}% under the last 24h: it still holds the older peak, a ceiling, and does not hold an ask up` : '';
   const lv = fa.live, up = lv?.state === 'through' && lv.use === 'confident';
-  const mine = ask == null ? '' : up && ask < lv.price ? ` · your ask ${fmt(ask)} is under the confident ask: list @ ${fmt(lv.price)} (+${fmt(lv.price - ask)}/u)`
+  const mine = ask == null ? '' : up && ask < lv.price ? ` · your ask ${fmt(ask)} is ${fmt(lv.price - ask)}/u under the confident level ${fmt(lv.price)} (sizing read; the exit card prices the lot)`
     : ask > (up ? lv.price : fa.ask) ? ` · your ask ${fmt(ask)} is above it`
     : ` · your ask ${fmt(ask)} is at or under it${sliding ? '' : ': a lagging pace alone is no reason to step it down'}`;
   return `volume frontier ask ${fmt(fa.ask)}: ${fmt(qty)} traded at or above it in the last 24h and on ≥${fa.k} of ${fa.n} days (front of queue; no fill time)${lv?.token ? ` · ${lv.token}` : ''}${mine}${slide}`;

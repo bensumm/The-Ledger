@@ -28,7 +28,7 @@ export function pace(input = {}) {
   const lots = n(input.lots);
   const offers = (Array.isArray(input.offers) ? input.offers : [])
     .filter(o => o && (!Number.isFinite(o.qty) || (o.qty - n(o.filled)) > 0));
-  const alerts = Math.max(0, n(input.alerts)) + (input.alertsKeyed ? 0 : offers.filter(o => o.verdict === 'CANCEL-BID').length);
+  const alerts = Math.max(0, n(input.alerts));
   const fills = n(input.fillsSince);
   const fresh = n(input.newExposure);
   const classMin = Number.isFinite(input.classCadenceMin) ? input.classCadenceMin : null;

@@ -78,6 +78,10 @@ export function thesisExpired(thesis, nowMs = Date.now()) {
 
 /* loadHoldThesis — read the tracked store. Degrades to [] on ANY failure (missing / corrupt) so a
    bad store file can never break a watch pass — matches watchstate.loadState's degrade-not-throw. */
+export function logDeclaration(file, entry, nowSec = Math.floor(Date.now() / 1000)) {
+  try { fs.appendFileSync(file, JSON.stringify({ ...entry, declaredAt: nowSec }) + '\n'); return true; } catch { return false; }
+}
+
 export function loadHoldThesis(p) {
   try { const o = JSON.parse(fs.readFileSync(p, 'utf8')); return Array.isArray(o) ? o : []; }
   catch { return []; }

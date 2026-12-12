@@ -52,12 +52,13 @@ import { readOpenPositions } from '../lib/reconstruct/positions.mjs';
 import { readOffersSnapshot, askFromSnapshot, bidFromSnapshot, readOwnBook } from '../lib/reconstruct/offers.mjs';   // P0 — offers.json book (the askFilling source quote lacked)
 import { stdCells, writeLastReport } from '../lib/render/cli.mjs';   // mdTable is no longer called here — the table now renders via render.mjs's `table` section (VZ3); writeLastReport — AO1 agent-readable dump
 import { resolve, loadPipelineConfig } from '../lib/market/compose.mjs';   // PC1 — the flag>config>default precedence resolver (routes --est-sell here)
-import { planLines } from '../lib/render/plan.mjs';
+import { planLines, lotPrice } from '../lib/render/plan.mjs';
+import { heldExit, formatHeldExit, ret30From } from '../lib/market/held-exit.mjs';
 import { renderReport } from '../lib/render/render.mjs';   // VZ3 (PLAN-VIZ-LAYER) — the ONE render layer; both modes build a report object and print renderReport(buildQuoteReport(...)); the flat lines[] is now typed note items (the sigil moved from the push site into render.mjs's per-kind formatter)
 import { logSuggestions, suggestionEntry, classAndSource, asymShadow, windowExitShadow } from '../lib/render/suggestlog.mjs';   // SF-3 — classAndSource picks class + volSrc from a warm bulk map (or per-item fallback); RC-S2 — shared asym ledger-shadow reshaper; WC1 — windowExitShadow (the window-clear ask-rung forward record)
 import { runValidators, flags, leanValidators, durableFloorRead } from '../../js/validate.mjs';   // P2 — validator registry (reachValidator); quote NEVER hides a row, only annotates
 import { buysByItem, limitWindow } from '../lib/capital/limits.mjs';   // LM1 — per-item 4h buy-limit window (regime-line + limitValidator)
-import { termStructure } from '../../js/termstructure.mjs';   // P3 — term structure / durable floor for floorValidator
+import { termStructure, basePosition } from '../../js/termstructure.mjs';   // P3 — term structure / durable floor for floorValidator
 import { loadGuideHistory, guideUpdates, guideAnchorModel, guideAnchorLine } from '../lib/market/guideanchor.mjs';   // YP1 advisory
 import { buildItemContext, renderHeldVerdict, staleBookBanner } from '../lib/market/item-context.mjs';   // P0 — the shared context chain + held-verdict renderer; COD-4 — the shared positions.json-age banner
 import { formatTimedLap, formatAsymFill, asymClassRateNote, dwellSellClassRateNote, formatReachMargin, formatDwell, formatWindowExit, heldListAt, askFrontierNote, floorCeilingNote } from '../lib/render/emit.mjs';   // PLAN-DIURNAL-TIMING DT3 — the ONE shared diurnalTimedLap renderer (also DT2's screen call site); formatAsymFill — the shared ◆ asym fill clause pair (screen emits the same line)
@@ -660,6 +661,8 @@ async function runPositions() {
   // fetch/latency on the fresh-cache common case, and never throws — the try/catch is belt-and-suspenders.
   try { await ensureDaemons({ log: () => {} }); } catch { /* opportunistic warm — never blocks the read */ }
 
+  let daily = {};
+  try { ({ series: daily } = await loadDaily(35, 6, { noFetch: true })); } catch { daily = {}; }
   const { err, groups: allGroups, openLots, ageMin } = readOpenPositions(POSITIONS, { fillsPath: FILLS });
   if (err) { console.error('cannot read positions.json: ' + err); process.exit(1); }
   // TERMINAL-STATE EMISSION. An early return must NOT report through bare `console.log`: main() stubs
@@ -753,9 +756,13 @@ async function runPositions() {
     const v = renderHeldVerdict(ctx, { mode: 'compact' });   // the shared held-verdict renderer (P0)
     {
       const P = ctx.position, dl = P.deltas, fresh = !dl || dl.firstSeen || dl.reset;
-      planLots.push({ name, qty, be, display: P.display, verdictText: v, listAt: heldListAt(row, be, P.mv), holdListAt: heldListAt(row, be, null), live: row.quickSell,
+      const lot = { name, qty, be, display: P.display, verdictText: v, listAt: heldListAt(row, be, P.mv), holdListAt: heldListAt(row, be, null), live: row.quickSell,
         tripwire: thesisEntry && thesisEntry.tripwire,
-        prev: fresh ? null : ((priorState['held:' + itemId] || {}).displayVerdict ?? null) });
+        prev: fresh ? null : ((priorState['held:' + itemId] || {}).displayVerdict ?? null) };
+      planLots.push(lot);
+      const card = formatHeldExit(heldExit({ avgCost, be, row, verdictListAt: lotPrice(lot), thesis: thesisEntry, planInForce: !!(P.display && P.display.frame), ts1h: inp.ts1h,
+        basePos: basePosition(termStructure(daily[itemId])), ret30: ret30From(daily[itemId]), nowMs }), fmtP);
+      notes.push({ kind: 'exit', itemId, text: `${name}: ${card.join('\n    ')}` });
     }
     // P2 validators — the level we'd list the held lot at (patient band top). Set the reach candidate
     // on the built ctx (row now available) and run the registry. ts1h is NOT fetched here → degrade to

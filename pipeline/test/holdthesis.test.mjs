@@ -22,7 +22,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {
+import { logDeclaration,
   loadHoldThesis, saveHoldThesis, thesisFor, upsertThesis, clearThesis, pruneHoldThesis,
   HOLD_THESIS_TTL_DAYS,
 } from '../lib/thesis/holdthesis.mjs';
@@ -154,6 +154,17 @@ ok('pruneHoldThesis drops entries older than the TTL and malformed rows', () => 
   ];
   const kept = pruneHoldThesis(store, NOW).map(e => e.id);
   assert.deepEqual(kept, [1, 3], 'fresh + no-ts kept; stale/malformed/id-less dropped');
+});
+
+ok('logDeclaration appends one stamped line per declaration and never rewrites earlier ones', () => {
+  const f = path.join(os.tmpdir(), `thesis-history-${process.pid}.jsonl`);
+  try { fs.rmSync(f, { force: true }); } catch {}
+  assert.equal(logDeclaration(f, { id: 1, exitPrice: 100 }, 10), true);
+  assert.equal(logDeclaration(f, { id: 2, exitPrice: 200 }, 20), true);
+  const rows = fs.readFileSync(f, 'utf8').trim().split('\n').map(l => JSON.parse(l));
+  assert.deepEqual(rows, [{ id: 1, exitPrice: 100, declaredAt: 10 }, { id: 2, exitPrice: 200, declaredAt: 20 }]);
+  assert.equal(logDeclaration(path.join(f, 'nope', 'x.jsonl'), { id: 3 }), false, 'an unwritable path reports false, never throws');
+  fs.rmSync(f, { force: true });
 });
 
 console.log(`\nAll ${pass} checks passed.`);

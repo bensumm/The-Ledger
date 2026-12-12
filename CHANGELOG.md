@@ -9,6 +9,25 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
 
+## 2026-12-11 — One exit card per held lot; declared holds logged for scoring (pipeline-only, no APP_VERSION bump)
+
+- `held-exit.mjs` builds the one sell card watch and `quote --positions` print: who decides (a declared, unexpired
+  hold plan, else today), one list price (the same price the plan line prints, `lotPrice`), rungs with 7-day reach and
+  net per unit, and a week line (7d range position, 14d base, 30d change) marked context, not a forecast.
+- Deleted: watch's bare `sell: list @` line (the card replaces it), FADE's own `price-to-sell-EARLY: list @`, and the
+  frontier note's "list @" clause (the frontier reports the gap; it sizes, it does not price). Morning skill v1.27.
+- Every declared hold appends to `pipeline/.thesis-history.jsonl` (gitignored, backed up). Provisional
+  `held-exit-card` (2027-03-31): declared holds must beat the band-top rung at declaration, or the plan head goes back
+  to context and the week line is deleted.
+
+## 2026-12-11 — LIST-TO-CLEAR and CANCEL-BID off the headline; no UNDERWATER right after a fill (APP_VERSION 0.76.18)
+
+- LIST-TO-CLEAR and CANCEL-BID are line verdicts, never headline alerts: neither has a logged outcome, and their
+  thresholds are placeholders (Fable, 12-11 cleanup plan, table 1.4). A CANCEL-BID no longer tightens the loop's pace.
+- Watch's ledger rows now carry each bid's price, so a CANCEL-BID can be scored later against what the bid did next.
+- No UNDERWATER headline within `FRESH_HOURS` of a fill: a fresh buy is underwater by construction, and the PARKED
+  dead-band (kept) misses it on a tight-band item. Positions skill v2.14.
+
 ## 2026-12-11 — Archive-first 5m and 1h series: a scan drops from about 560 requests to about 200 (pipeline-only, no APP_VERSION bump)
 
 Chunk 4(b) and 4(c) of the cleanup plan. Ben asked whether bulk data could fill the archive for just the window

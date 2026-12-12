@@ -34,7 +34,7 @@
  *     recent trade's lag is visible);
  *   - active offers = the live exchange log via offers.mjs (~0 lag): asks annotate their held row (listed
  *     n/m @ X, or NOT LISTED as an exit-discipline nudge); bids get their own section + verdicts (BID-OK /
- *     BID-BEHIND / CROSSING / CANCEL-BID — the last also alerts: a bid filling into a 2h breakdown
+ *     BID-BEHIND / CROSSING / CANCEL-BID — lines only; CANCEL-BID marks a bid filling into a 2h breakdown
  *     market is adverse selection, cancel it).
  *   Noise guard: offers under NOISE_OFFER_GP total value collapse to one ignored line.
  *
@@ -54,7 +54,7 @@ import { renderReport } from '../lib/render/render.mjs';   // VZ1 (PLAN-VIZ-LAYE
 import { writeLastReport } from '../lib/render/cli.mjs';   // AO1 — agent-readable last-report dump (pipeline/.cache/last-report/watch.json)
 import { computeQuote, breakEven, momVerdict, offerVerdict, isBigTicketUnit, isBigTicketLot,
   diurnalRead, phase, underwaterHours, isOvernightNow, pressureText,
-  quoteCells as canonicalQuoteCells, cellText } from '../../js/quotecore.js';   // VZ2b — the ONE canonical table-v2 cell format for the watch Quick/Optimistic cells
+  quoteCells as canonicalQuoteCells, cellText, FRESH_HOURS } from '../../js/quotecore.js';   // VZ2b — the ONE canonical table-v2 cell format for the watch Quick/Optimistic cells
 import { fmtP, fmt } from '../../js/money-format.js';
 import { briefLine } from '../../js/watchcore.js';   // --brief compact book: format owned by the script
 import { renderHeldVerdict, pathsStage, renderPathLine, rawHeldToken, heldDisplay, staleBookBanner, heldCause, thesisDiurnalExit } from '../lib/market/item-context.mjs';   // P0 — the ONE shared held-verdict renderer (verbose mode = this surface); P4b — path stage + shared dominant-path line; VN-1 — persistence-gated display layer
@@ -84,7 +84,9 @@ import { zoneAt } from './build-price-card.mjs';
 import { readCard } from '../lib/market/pricecard-cache.mjs';
 import { verifyBlock } from './verify-pick.mjs';
 import { readIndex } from '../lib/market/classindex.mjs';
-import { heldNoteBlock, heldListAt, frameListAt, formatReachMargin, floorCeilingNote } from '../lib/render/emit.mjs';   // V5 standardized per-held emit contract
+import { heldNoteBlock, heldListAt, frameListAt, formatReachMargin, floorCeilingNote } from '../lib/render/emit.mjs';
+import { heldExit, formatHeldExit } from '../lib/market/held-exit.mjs';
+import { lotPrice } from '../lib/render/plan.mjs';   // V5 standardized per-held emit contract
 import { askReachDecay, hoursUnderProfile, fadeMinGp, FADE_MIN_HOURS } from '../lib/market/hourly-lmh.mjs';   // HF2 (PLAN-HOLD-FADE-ALERT) — the hours-under-profile half of the FADE read
 import { recoveryRead, recoveryLine, recoveryTrigger } from '../lib/signal/recovery.mjs';   // V6 advisory recover-vs-drop forecast
 import { freedCapital } from '../lib/capital/freed-capital.mjs';   // V6 companion — freed-capital redeploy prompt
@@ -381,17 +383,6 @@ export function bidAction(row, off, pathCtx) {
   }
 }
 
-// A bid is an ALERT only in the adverse-selection case (a 2h breakdown) — the one state
-// where a RESTING order needs action. Placement feedback never alerts.
-function bidAlert(it) {
-  const { row, name, bid } = it;
-  // P5: path-aware — a bid declared under a scalp/value-hold thesis only CANCEL-BIDs on its OWN
-  // tripwire (scalp: a live 2h breakdown; value-hold: a floor break), never on the falling regime alone.
-  if (offerVerdict(row, bid.offer, it._bidPathCtx) === 'CANCEL-BID')
-    return { level: 'CANCEL-BID', msg: `CANCEL-BID ${name} @ ${fmtP(bid.offer)} — ${it._bidPathCtx ? `${(typeof it._bidPathCtx==='object'?it._bidPathCtx.path:it._bidPathCtx)} tripwire hit` : '2h breakdown'}; a fill here is adverse selection. Cancel unless you want the falling price.` };
-  return null;
-}
-
 async function buildItem({ id, name, qty, avgCost, buyTs, fillTs = null, episodeTs, lots = null }, map, guide, ownBook = null) {
   const inp = await fetchItemInputs(id, { ts1h: true }); // ts1h feeds the window-context line
   // PLAN-VOL24: correct vol24 from the in-hand 1h series (rolling24, zero new fetch) — the /24h per-item
@@ -429,10 +420,10 @@ export const undeclaredStem = name => ` · undeclared — node pipeline/commands
 export const withSuffix = (lines, suffix) => suffix ? [lines[0] + suffix, ...lines.slice(1)] : lines;
 export const briefRowLines = rows => rows.map(r => briefLine(r) + (r.suffix || ''));
 
-// The note/brief sell price: the frame's exit when a declared plan governs (as plan.mjs prints), else the verdict's.
+// The note/brief sell price: the same lotPrice the plan line prints (one price per lot).
 export function heldSellAt(it, mv) {
-  return (it._display && it._display.frame)
-    ? frameListAt(it._display.frameExit, it.be, heldListAt(it.row, it.be, null)) : heldListAt(it.row, it.be, mv);
+  return lotPrice({ display: it._display, verdictText: rawHeldToken(it.row, it.be, mv), be: it.be,
+    listAt: heldListAt(it.row, it.be, mv), holdListAt: heldListAt(it.row, it.be, null) });
 }
 
 export function heldAlert(it) {
@@ -448,15 +439,9 @@ function heldAlertCore(it) {
   const mv = momVerdict(row, be, lotValue, ts5m, undefined, lotCtxOf(it));
   const cause = heldCause(mv);
   if (mv) {
-    // CUT is a verdict on the lot's line, never a headline: holding and cutting measured about the same.
+    // CUT and LIST-TO-CLEAR are verdicts on the lot's line, never headlines (unmeasured or null as alerts).
     if (mv.action === 'CUT') return null;
     {
-      // LIST-TO-CLEAR — V7 arm-then-confirm on TIME: headline only once the 2h breakdown has PERSISTED
-      // (gate.reason==='clear'). A single-pass momentum flicker only arms (no headline) — fall through
-      // (the armed note is emitted in the table loop).
-      if (mv.action === 'CLEAR' && gate && gate.escalate && gate.reason === 'clear')
-        return { level: 'CLEAR', cause, msg: `LIST-TO-CLEAR ${name} @ ${fmtP(mv.listAt)} — 2h breakdown held; bank it, don't hold for the premium.` };
-      if (mv.action === 'CLEAR') { /* armed flicker — no CLEAR headline; fall through */ }
       if (mv.action === 'NO_READ') {
         // VN-1 (RC3): a NO-READ against an established display incumbent is a feed artifact, not
         // news — demoted to the "(read unreliable this pass)" note on the label; no headline.
@@ -474,6 +459,8 @@ function heldAlertCore(it) {
   // VN-3 (F2): inside the break-even dead-band the HOLD↔UNDERWATER flip is noise — the display
   // reads PARKED and the ungated UNDERWATER headline is suppressed.
   if (it._display && it._display.parked) return null;
+  const fillTs = it.fillTs ?? it.buyTs;
+  if (fillTs != null && Date.now() - fillTs * 1000 < FRESH_HOURS * 3600_000) return null;   // a fresh fill is underwater by construction
   if (instabuy != null && be != null && instabuy < be && !(it.own && it.own.ask))
     return { level: 'UNDERWATER', cause: 'underwater', msg: `UNDERWATER ${name} — live sell ${fmtP(instabuy)} < break-even ${fmtP(be)}. List at break-even or better; cut on a confirmed break, not the regime label.` };
   return null;
@@ -485,15 +472,14 @@ function heldAlertCore(it) {
 // README's join-fade-outcomes.mjs entry; weakest on big-ticket, where the composite carries) OR
 // reachMarginTrigger (the ⚠⚠ doctrine, computed where the big-ticket/watchlist reach read runs).
 // Inform-level: never changes momVerdict, never gates/places; unfired halves are omitted, never "ok".
-// BT5 (PLAN-BIG-TICKET): the sell-early price prints only off a firing composite (it was never measured).
 export function fadeAlert(it) {
   const f = it._fade;
   if (!f) return null;
   const hoursFired = f.hours != null && f.hours >= FADE_MIN_HOURS;
-  if (f.trigger !== true && !hoursFired) return null;
+  if (!hoursFired) return null;   // the composite half measured null: it describes, never fires
   const sg = v => (v >= 0 ? '+' : '−') + fmt(Math.abs(Math.round(v)));
   const parts = [];
-  if (hoursFired && f.maxDeficit != null)
+  if (f.maxDeficit != null)
     parts.push(`today's highs under the 7d profile ${f.hours}h (−${fmt(Math.round(f.maxDeficit))} gp)`);
   const rm = (f.trigger === true && f.rm) || {};   // clauses only off a FIRING composite — never narrate a quiet one as lagging
 
@@ -502,8 +488,6 @@ export function fadeAlert(it) {
   else if (rm.cushionNow != null && rm.cushionNow < 0)
     parts.push(`cushion ${sg(rm.cushionNow)} NEGATIVE`);
   if (rm.pace && rm.pace.onPace === false && rm.pace.gap != null) parts.push(`pace ${sg(rm.pace.gap)} lagging`);
-  if (f.trigger === true && f.listAt != null && it.be != null)
-    parts.push(`price-to-sell-EARLY: list @ ${fmtP(f.listAt)} (BE ${fmtP(it.be)})`);
   return { level: 'FADE', msg: `FADE ${it.name} — ${parts.join(' · ')}` };
 }
 
@@ -777,8 +761,6 @@ async function main() {
           const rawTrig = reachMarginTrigger(fadeRm), fadeTrig = ownAsk && rawTrig === true ? null : rawTrig;
           if (!it._fade) it._fade = { hours: null, maxDeficit: null, minGp: null, trigger: null, rm: null };
           it._fade.trigger = fadeTrig; it._fade.rm = fadeRm || null;
-          it._fade.listAt = (it._estShadow && it._estShadow.estSell != null)
-            ? Math.max(it.be ?? 0, Math.round(it._estShadow.estSell)) : null;
         }
       }
     } catch { /* inform-only — never block a pass */ }
@@ -889,7 +871,7 @@ async function main() {
       estConfidence: estConfLean(it._estShadow),
       asym: asymShadow(it._asymShadow), windowExit: it._windowExit })),   // WC1: the window-clear ask-rung shadow rides big-ticket held rows
     ...targets.map(it => suggestionEntry(it.row, { itemId: it.id, cls: it.cls, verdict: targetVerdict(it), posture: wPosture })),
-    ...bidItems.map(it => suggestionEntry(it.row, { itemId: it.id, cls: it.cls, verdict: bidVerdict(it), posture: wPosture })),
+    ...bidItems.map(it => suggestionEntry(it.row, { itemId: it.id, cls: it.cls, verdict: bidVerdict(it), posture: wPosture, bid: it.bid.offer })),
   ]);
 
   // ---------------------------------------------------------------------------
@@ -904,7 +886,7 @@ async function main() {
   // ---- HEADLINE: the whole state in one line; alert details right under it ----
   // HF2: FADE rides BESIDE the held verdict alerts, never instead of them (additive — see fadeAlert).
   const keyed = (f, it) => { const a = f(it); return a && { ...a, key: `${a.level}|${it.id ?? it.name}` }; };
-  const alerts = [...held.map(it => keyed(heldAlert, it)), ...held.map(it => keyed(fadeAlert, it)), ...bidItems.map(it => keyed(bidAlert, it))].filter(Boolean);
+  const alerts = [...held.map(it => keyed(heldAlert, it)), ...held.map(it => keyed(fadeAlert, it))].filter(Boolean);
   const bidCount = bidItems.reduce((n, it) => n + it.bids.length, 0);
   const orphanAsks = asks.filter(a => !held.some(h => h.id === a.item));
   const counts = [];
@@ -1018,7 +1000,7 @@ async function main() {
       else if (it.gate && it.gate.armed && it.gate.reason === 'cut-candidate-armed')
         conviction = `CUT-CANDIDATE armed — underwater ~${heldMin(it._deltas && it._deltas.underwaterMs)}m through a liquid window; the CUT shows on the line, never as a headline.`;
       else if (it.gate && it.gate.armed && it.gate.reason === 'clear-armed')
-        conviction = `LIST-TO-CLEAR armed — 2h breakdown ~${heldMin(it._deltas && it._deltas.breakdownMs)}m so far (a flicker at this cadence); headline only if the breakdown HOLDS ~${persistMin}m.`;
+        conviction = `LIST-TO-CLEAR armed — 2h breakdown ~${heldMin(it._deltas && it._deltas.breakdownMs)}m so far (a flicker at this cadence); the verdict confirms on the line if it HOLDS ~${persistMin}m.`;
     } catch { /* state/levels are observability only — never block a watch pass */ }
     // PLAN-ESTIMATOR-HONEST-SELL E1: estSell is no longer BE-clamped in the shell — it stays the HONEST,
     // possibly-sub-BE number, and we show it AS-IS here (no BE floor). A sub-BE list-at is NOT a bug: it's
@@ -1057,6 +1039,8 @@ async function main() {
         return st ? floorCeilingNote(st.days, { liveRef: row.quickBuy ?? row.quickSell, forming: st.forming })?.text ?? null : null; })(),
       listAt: heldLa, breakEven: be,
       fillProgress: listed || null,
+      exitCard: formatHeldExit(heldExit({ avgCost: it.avgCost, be, row, verdictListAt: heldLa,
+        thesis: it._thesis, planInForce: !!(it._display && it._display.frame), ts1h: it.ts1h, nowMs }), fmtP, listed || null),
     }), it._undeclared));
     { const of = ownFillNote(row); if (of) notes.push(`    ${of}`); }
     notes.push(...ownNotes(it));

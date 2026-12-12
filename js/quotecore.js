@@ -750,8 +750,7 @@ export function momVerdict(row, breakEvenPrice, lotValue, ts5m, now, lotCtx){
      CROSSING    bid ≥ live instasell → expect fills about now
      BID-BEHIND  bid below the 2h band low → unlikely to fill soon
      BID-OK      resting inside the band
-   Only CANCEL-BID is an ALERT (the sole state where a resting order needs action); the rest are
-   placement feedback. Fixture-pinned in pipeline/test/watchcore.test.mjs.
+   Every verdict is a line on the bid; none is a headline alert (CANCEL-BID is unmeasured). Fixture-pinned in pipeline/test/watchcore.test.mjs.
 
    P5 — PATH-AWARE (OPTIONAL third arg). `pathCtx` is the DECLARED thesis this resting bid was placed
    under: a bare path key ('scalp' / 'value-hold', the js/held-item-strategy.mjs PATH_KEYS values) OR an object
