@@ -172,8 +172,11 @@ Tunables: the window. Unique test: fills vs depth, so a cheaper entry that rarel
 **LHZ4: patience on stuck units.** LHZ2's entries, but unsold units are held up to 3/7/14/21 days instead of being
 marked out. Unique tests: the recovery curve by entry context; the slot-days a stuck unit costs.
 
-**LHZ5: multi-week trend gate.** LHZ2, entered only when the 14-day floor slope is flat or rising. Tunables: slope
-window 10/14/21d, threshold. Unique test: what the gate skips (the skipped trades' P/L, by era).
+**LHZ5: multi-week trend gate, buy the falling floor.** LHZ2, entered only when the 14-day floor slope is below
+−0.3%/day (falling). Secondary arm: skip only rising floors (> +0.3%/day). Registered the opposite way round from
+draft v1 (Ben, 2026-12-12) because LHZ2's prototype slices had falling-floor entries best (+0.81% a trade vs +0.08%
+rising); that slice is the hypothesis, so this run is its out-of-sample test only on the battery's both-eras line.
+Tunables: slope window 10/14/21d, threshold. Unique test: what the gate skips (the skipped trades' P/L, by era).
 
 **LHZ6: capitulation floors.** LHZ2, entered only when the 24h low printed on sell volume ≥ k× the item's median
 5m volume. Tunables: k = 2/3/5. Unique test: flushes vs thin lows; overlap with the BACKLOG one-off-dump flag.
@@ -188,11 +191,24 @@ share of the second unit; queue risk (volume cap) at 2 units.
 **LHZ9: rotation by range.** Each week, fund the items whose prior-week range as % of price is widest. Unique test:
 does range persist week to week (rank correlation)?
 
+**LHZ2b: fewer forced exits (POST-HOC, from LHZ2's slices).** LHZ2 identical, plus the one variant the forced-exit
+study left standing: no entry while the trailing 6h market breadth (share of the universe at its 24h low, ending
+the previous hour) is ≥ 0.20. Tunables 0.15/0.20/0.25. A price stop is not registered: the prototype's 5/8/12%
+stops all lost money in both eras, because most stuck units later sold. Unique tests: forced-exit rate and gp per
+slot-day against LHZ2; what the gate skips, by era. Prototype read: forced exits 153 → 141 and boom still
+negative, so the gate is expected to fail the both-eras line and is registered to measure that properly.
+
+**LHZ11: update stand-aside (event-aware).** LHZ2, no new entries from 8 days before an announced game update to 7
+days after; units already held follow LHZ2's exit. The update calendar is an input fixed before the run. The 5m
+archive holds one update (Fractured Archive, 10-20), so the gating run uses the 1h archive back to its start for
+the event count, the 5m run is descriptive, and the verdict prints UNDERPOWERED under five events. Unique test:
+the entries it skips vs what LHZ2 earned on them, per event.
+
 **LHZ10: combine survivors, forward record.** Only strategies that passed the battery. Combined portfolio under the
 8-slot and capital limits; then a forward log of the live picks from the date it starts, read later against the
 backtest. Opens only if at least one strategy validates.
 
-Order: LHZ0 → LHZ1 → LHZ2, then LHZ3–LHZ9 in any order (independent, one registration each), LHZ10 last. A
+Order: LHZ0 → LHZ1 → LHZ2, then LHZ2b–LHZ9 and LHZ11 in any order (independent, one registration each), LHZ10 last. A
 strategy's slices may propose a new registration; it gets its own id (LHZ2b, …) and is frozen before it runs.
 
 ## Encoding boundary
