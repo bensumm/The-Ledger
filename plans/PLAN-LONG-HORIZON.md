@@ -236,6 +236,14 @@ candidate, and only a forward record can validate it. The 160 remaining forced e
 **LHZ10: combine survivors, forward record.** Only strategies that passed the battery. Combined portfolio under the
 8-slot and capital limits; then a forward log of the live picks from the date it starts, read later against the
 backtest. Opens only if at least one strategy validates.
+Prototype read (12-12, the 1d rule + stand-aside, 71 items, 8 slots, slot budget = capital/8, 4h buy limits,
+fills capped at a share of each 5m bucket, bids repriced hourly and dropped after 24h, 7d forced exit): 1.2b ends at
+1.26b over 168 days (+5.0%; realised 81m: 0.27m/day before Fractured Archive, 0.93m/day after). Capacity-bound, not
+edge-bound: 600m earns 41m, 2.4b earns 77m; queue share 25%→100% moves it only 83m→110m. Slots are busy 74% of the
+time but hold inventory only 36%: the rest is bids waiting for the exact 24h low to retest, and capital sits idle
+~half the time. Clean round trips +2.1% each; 24 forced exits (−9.1%) cost 160m against 241m earned. The one-unit
+LHZ2 runs hid this by trading all 71 items at once. Candidate registrations: rank free slots by expected gp per
+slot-hour instead of margin %; a shallower anchor (6h/12h low) for fill rate; list filled units while the bid rests.
 
 Order: LHZ0 → LHZ1 → LHZ2, then LHZ2b–LHZ9 and LHZ11 in any order (independent, one registration each), LHZ10 last. A
 strategy's slices may propose a new registration; it gets its own id (LHZ2b, …) and is frozen before it runs.
