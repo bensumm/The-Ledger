@@ -183,6 +183,10 @@ random-entry line in boom (+0.13%). Long holds: trades held ≥ 24h lose on aver
 (+0.71%; on a flat or falling floor +1.1%), and a 7d anchor with a 21-day hold reads +1.72% boom / +3.01% bust a trade
 with 137k per slot-day. That is the one capital-parking candidate (LHZ3b, POST-HOC): register and test it on its
 own, never as a substitute for the 1d rule.
+LHZ3b read (12-12): FAILS line 2 narrowly (boom vs random entry +0.91% [−0.03, +1.78]); passes 1, 3–6 (boom +1.67%,
+bust +3.12%; every half of both eras positive). The floor gate adds nothing (gate off: same means, 137k vs 145k per
+slot-day), so the edge is the 7d anchor plus a wide, patient ask, and random entries with that exit earn +0.3% /
++0.7%. Units that sell inside 7 days earn; those held 14–21d average −11.9%. Not in LHZ10.
 
 **LHZ4: patience on stuck units.** LHZ2's entries, but unsold units are held up to 3/7/14/21 days instead of being
 marked out. Unique tests: the recovery curve by entry context; the slot-days a stuck unit costs.
