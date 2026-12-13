@@ -250,6 +250,16 @@ converges onto the same path within days. Every portfolio comparison therefore r
 LHZ10b read (12-12): free slots ranked by the item's summed return on the rule's one-unit trades closed in the prior
 14 days (no look-ahead), else unchanged. Paired over six subsets at 1.2b: +7.3% → +9.1% mean over 168 days, 4 better,
 1 tie, 1 worse (−6.1 points); about 360 round trips vs 300 every time. Inconclusive at n=6 and still capacity-bound.
+Loser study (12-12, all 3,933 closed one-unit trades of LHZ2 + stand-aside, 160 forced): no warning sign avoids the
+loss profitably. At entry the best separators are a 7d run-up, a high 7d-range position and a rising 14d floor (AUC
+0.57–0.59, same sign both eras); every gate on them skips more profit than loss in at least one era. After the fill the
+losers show by 6h (below cost, AUC 0.69–0.75), but every exit rule at 24h/48h loses (−61 to −1,283 summed points), and
+dropping the ask to break-even rescues forced units only at 6–12h, at a larger cost in cut winners; the one positive
+variant (BE+1% after 24h unsold, +52 points, both eras) rescues none of them. Portfolio forced rate rises with filled
+position size (1.7% under 20m → 9.8% at 60–120m), but capping positions at 60m or 30m earns less (paired, six subsets:
+7.6% → 5.1% / 6.8%) with the forced count unchanged, so size is largely an item-price confound. The 30m cap keeps
+most of the gp on about a fifth of the capital, which frees capital for other lanes. The portfolio slot loop also
+stopped on an unaffordable candidate instead of skipping it; fixed for these runs.
 
 Order: LHZ0 → LHZ1 → LHZ2, then LHZ2b–LHZ9 and LHZ11 in any order (independent, one registration each), LHZ10 last. A
 strategy's slices may propose a new registration; it gets its own id (LHZ2b, …) and is frozen before it runs.
