@@ -268,6 +268,13 @@ lines pass) but the forced share stays ~4–5% until 5% deep, and fills fall 9.9
 (paired, six subsets, 1.2b, 168d): 24h low +7.6% (range 5.0–11.7), 1% deep +5.7% (0.7–8.6), 2% deep +4.4% (3.3–5.6),
 p10-of-14 +3.9% (2.7–5.2) with 0–1 forced exits a run but ~25 trades and 62% of capital escrowed in waiting bids.
 Depth buys consistency, not gp: in 8 slots a waiting deep bid costs more than the losses it avoids.
+LHZ13 (point-in-time ranking + hybrid, 12-12, paired six subsets, slot-loop fix in all arms): ranking free slots by the
+item's summed one-unit result over the prior 14 days (+9.4%, 5 of 6 better) or by margin × the share of the last 14
+days that revisited the prior day's low (a scan-style net × P(fill); +9.1%, 5 of 6 better) beats margin % (+7.6%).
+The live scan's own logged ranks cover only 12-01 → 12-11 and its logic changed over time, so they are not replayed.
+Hybrid on the trailing ranking: 2 deep slots (p10 of 14 daily lows, 7-day bid life) +7.7%, 4 deep slots +6.6%, vs +9.4%
+all on the 24h low; forced exits fall slightly, but the run-to-run spread does not narrow. Best so far: all 8 slots on
+the 24h-low rule, ranked by recent results. Still in-sample (frozen universe and calendar), so the forward log decides.
 
 Order: LHZ0 → LHZ1 → LHZ2, then LHZ2b–LHZ9 and LHZ11 in any order (independent, one registration each), LHZ10 last. A
 strategy's slices may propose a new registration; it gets its own id (LHZ2b, …) and is frozen before it runs.
