@@ -283,6 +283,23 @@ Realistic fills roughly halve the return. A blended ranking (sum of the trailing
 vs +9.4% for the trailing ranking (5 of 6 better), one more variant on the same data. Volume study (130 items, ~20k
 item-days): volume alone does not predict direction; a ≥1.25× volume day that fell >2% is followed by −1.7% to −2.0%
 the next day and −2.8% over 7d in both eras. Candidate registration: skip entries after a heavy-volume down day.
+LHZ14 (12-13, that gate): null. It removes 2–20 of ~3,960 one-unit trades, all winners (mean +2.6% to +4.0%), no forced
+exit among them; a heavy selloff already drops the 24h-low bid. Not taken to the portfolio.
+Realistic fills (strict + volume-capped forced exits, paired six subsets, 1.2b): blend +11.1%, trailing +5.8%, margin
++3.3%; blend beats trailing 5/6 and margin 6/6, about 0.66% a trade vs 0.31%. Blend was built on this data: forward-log it.
+Scaling (realistic, trailing rank): gain peaks near 600m in 8 slots (150m +49m, 600m +81m, 1.2b +70m, 2.4b +2m, 4.8b
+−16m). The ~20 forced exits keep their count and grow with lot size, and forced lots are bigger than average (a bid
+that fills fast in size is the falling case); sold-lot margin shrinks 1.5% → 0.9% a gp. A 75m per-slot cap at 1.2b
+earns +6.7% vs +5.8% uncapped (5/6), reversing the lenient-fill cap result above. 4 slots −0.5%; 16 slots +13.2% (not
+possible on one account); volume share 0.25–1.0 moves little. Binding limits: GE slots and exit depth, not capital.
+Candidate: stop adding to a bid that fills in size fast.
+Indicator panel (point-in-time, 71 items): margin steadiness, 7d/30d volatility, 30d range position and time to sell
+are independent of the two rank inputs (|r| ≤ 0.23; time to sell 0.41 with trailing). Pre-registered: select on boom
+gp, confirm once on bust. Boom vs blend: all four +45m 6/6, the three without time to sell +34m 6/6, time to sell
++26m 5/6. Bust: −14m 0/6, −10m 3/6, −36m 0/6. All dropped (they cut forced exits 20 → 16 but cost bust winners).
+Update calendar sources (research, 12-13): official news RSS + the wiki's Update: pages, cross-checked against the
+wiki schedule table, proposing entries for confirmation. Lead time 32/17/13 days (Blood Moon, Fractured Archive,
+Wyrmscraig); Summer Sweep-Up had none.
 
 Order: LHZ0 → LHZ1 → LHZ2, then LHZ2b–LHZ9 and LHZ11 in any order (independent, one registration each), LHZ10 last. A
 strategy's slices may propose a new registration; it gets its own id (LHZ2b, …) and is frozen before it runs.
