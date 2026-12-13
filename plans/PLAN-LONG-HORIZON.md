@@ -244,6 +244,12 @@ time but hold inventory only 36%: the rest is bids waiting for the exact 24h low
 ~half the time. Clean round trips +2.1% each; 24 forced exits (−9.1%) cost 160m against 241m earned. The one-unit
 LHZ2 runs hid this by trading all 71 items at once. Candidate registrations: rank free slots by expected gp per
 slot-hour instead of margin %; a shallower anchor (6h/12h low) for fill rate; list filled units while the bid rests.
+A single portfolio path is one draw: a few large forced exits move it several percent, and shifting the start date
+converges onto the same path within days. Every portfolio comparison therefore runs paired on six seeded random
+50-item subsets of the frozen universe and reports the per-seed differences.
+LHZ10b read (12-12): free slots ranked by the item's summed return on the rule's one-unit trades closed in the prior
+14 days (no look-ahead), else unchanged. Paired over six subsets at 1.2b: +7.3% → +9.1% mean over 168 days, 4 better,
+1 tie, 1 worse (−6.1 points); about 360 round trips vs 300 every time. Inconclusive at n=6 and still capacity-bound.
 
 Order: LHZ0 → LHZ1 → LHZ2, then LHZ2b–LHZ9 and LHZ11 in any order (independent, one registration each), LHZ10 last. A
 strategy's slices may propose a new registration; it gets its own id (LHZ2b, …) and is frozen before it runs.
