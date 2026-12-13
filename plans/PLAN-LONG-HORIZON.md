@@ -295,6 +295,12 @@ possible on one account); volume share 0.25–1.0 moves little. Binding limits: 
 Fast-fill stop (12-13, stop buying once ≥ half, or a third, of the target fills within 1h or 4h of the first
 fill): uncapped +0.2 to +1.4 points (4–5/6) by shrinking lots (forced count unchanged, forced loss 174m → 136–149m);
 with the 75m cap −0.3 to −0.4 (2–3/6). Null as a signal: lot size is the lever and the cap already pulls it.
+Scaled caps (12-13, blend rank, realistic, 1.2b): the flat 75m cap LOSES under blend (−3.6 points vs uncapped, 0/6),
+so the 75m result above belongs to the trailing rank only. Caps from the prior 14d: 3% of thin-side daily volume
++1.7 (6/6; boom +37m, bust −17m), 6% +1.2 (boom +16m, bust −2m), 12% −0.4; exit depth (units at ≥ the day's p75)
+0.25–1× within ±0.5. Blend capital sweep, uncapped / 6% cap gain: 300m 84/88m, 600m 91/100m, 1.2b 134/148m, 2.4b
+96/128m, 4.8b 21/53m. Best size ~1.2b (150m a slot); the 6% cap wins at every size and narrows the spread. Kept as a
+safety rail, not a proven lever (it does not win both eras vs uncapped). Single-item stacks past ~150m stay unrepeatable.
 Indicator panel (point-in-time, 71 items): margin steadiness, 7d/30d volatility, 30d range position and time to sell
 are independent of the two rank inputs (|r| ≤ 0.23; time to sell 0.41 with trailing). Pre-registered: select on boom
 gp, confirm once on bust. Boom vs blend: all four +45m 6/6, the three without time to sell +34m 6/6, time to sell
