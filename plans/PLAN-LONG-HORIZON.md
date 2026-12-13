@@ -176,6 +176,13 @@ the cell rule is noisy at the 100m+ edge.
 
 **LHZ3: wider entry anchor (cycle low).** Bid the trailing 2-, 3- or 7-day low; ask the same window's p75 high.
 Tunables: the window. Unique test: fills vs depth, so a cheaper entry that rarely fills is visible.
+Prototype read (12-12, stand-aside on, frozen 71 items): NOT a replacement. Per trade a wider anchor earns more
+(sold +1.3% at 1d → +3.7% at 7d) but fills far less often (9.9 → 1.8 trades per item-month), so total gp falls
+(1.00b → 0.28b, one unit each) and gp per slot-day falls (274k → 112k). 2d and 3d pass the battery; 7d fails the
+random-entry line in boom (+0.13%). Long holds: trades held ≥ 24h lose on average (−0.60%) except from a 7d anchor
+(+0.71%; on a flat or falling floor +1.1%), and a 7d anchor with a 21-day hold reads +1.72% boom / +3.01% bust a trade
+with 137k per slot-day. That is the one capital-parking candidate (LHZ3b, POST-HOC): register and test it on its
+own, never as a substitute for the 1d rule.
 
 **LHZ4: patience on stuck units.** LHZ2's entries, but unsold units are held up to 3/7/14/21 days instead of being
 marked out. Unique tests: the recovery curve by entry context; the slot-days a stuck unit costs.
