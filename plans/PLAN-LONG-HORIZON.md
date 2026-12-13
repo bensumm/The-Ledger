@@ -260,6 +260,14 @@ position size (1.7% under 20m → 9.8% at 60–120m), but capping positions at 6
 7.6% → 5.1% / 6.8%) with the forced count unchanged, so size is largely an item-price confound. The 30m cap keeps
 most of the gp on about a fifth of the capital, which frees capital for other lanes. The portfolio slot loop also
 stopped on an unaffordable candidate instead of skipping it; fixed for these runs.
+LHZ12 (deeper entry, Ben 12-12: "deep enough that no matter the fill you can exit at breakeven within 24h"): bid 1/2/3/5%
+under the 24h low, or the p10 of the last 14 daily lows; otherwise LHZ2 + stand-aside. Break-even was reachable within
+24h on ~98% of fills at every depth, the 24h low included, so the forced losers mostly touched BE early and then
+fell while the ask waited at p75. One unit: deeper is more consistent per trade (2%: +1.95% / +2.59%, all battery
+lines pass) but the forced share stays ~4–5% until 5% deep, and fills fall 9.9 → 1.7 per item-month at 2%. Portfolio
+(paired, six subsets, 1.2b, 168d): 24h low +7.6% (range 5.0–11.7), 1% deep +5.7% (0.7–8.6), 2% deep +4.4% (3.3–5.6),
+p10-of-14 +3.9% (2.7–5.2) with 0–1 forced exits a run but ~25 trades and 62% of capital escrowed in waiting bids.
+Depth buys consistency, not gp: in 8 slots a waiting deep bid costs more than the losses it avoids.
 
 Order: LHZ0 → LHZ1 → LHZ2, then LHZ2b–LHZ9 and LHZ11 in any order (independent, one registration each), LHZ10 last. A
 strategy's slices may propose a new registration; it gets its own id (LHZ2b, …) and is frozen before it runs.
