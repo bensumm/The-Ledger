@@ -292,7 +292,9 @@ Scaling (realistic, trailing rank): gain peaks near 600m in 8 slots (150m +49m, 
 that fills fast in size is the falling case); sold-lot margin shrinks 1.5% → 0.9% a gp. A 75m per-slot cap at 1.2b
 earns +6.7% vs +5.8% uncapped (5/6), reversing the lenient-fill cap result above. 4 slots −0.5%; 16 slots +13.2% (not
 possible on one account); volume share 0.25–1.0 moves little. Binding limits: GE slots and exit depth, not capital.
-Candidate: stop adding to a bid that fills in size fast.
+Fast-fill stop (12-13, stop buying once ≥ half, or a third, of the target fills within 1h or 4h of the first
+fill): uncapped +0.2 to +1.4 points (4–5/6) by shrinking lots (forced count unchanged, forced loss 174m → 136–149m);
+with the 75m cap −0.3 to −0.4 (2–3/6). Null as a signal: lot size is the lever and the cap already pulls it.
 Indicator panel (point-in-time, 71 items): margin steadiness, 7d/30d volatility, 30d range position and time to sell
 are independent of the two rank inputs (|r| ≤ 0.23; time to sell 0.41 with trailing). Pre-registered: select on boom
 gp, confirm once on bust. Boom vs blend: all four +45m 6/6, the three without time to sell +34m 6/6, time to sell
