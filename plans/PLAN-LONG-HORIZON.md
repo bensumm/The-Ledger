@@ -215,6 +215,12 @@ on them, per event; a random-window null (the same window lengths placed at rand
 Prototype read (12-12, POST-HOC on the era fix): stand-aside +0.54% [+0.43, +0.63] before the update, +1.01%
 [+0.83, +1.18] after; LHZ2 on the same history +0.16% / +0.76%; the calendar beat 2,000 of 2,000 random windows.
 UNDERPOWERED at three events, so it is evidence, not a validated strategy; LHZ10's forward log is the next test.
+Combined run (LHZ2 + stand-aside on the frozen 71-item universe, 12-12): all six battery lines PASS (boom +0.56%
+[+0.45, +0.66], bust +1.14% [+0.96, +1.32]; vs random entry +0.74% / +0.85%; top 5% dropped +0.39% / +0.92%;
+strict fills +0.47% / +0.97%). In-sample on three counts: the universe was frozen from LHZ2's grid on the same
+data, the calendar is hindsight, and the window width was set after seeing Fractured Archive. It is the LHZ10
+candidate, and only a forward record can validate it. The 160 remaining forced exits are spread across months
+(item-specific drops: weapon scrolls, Volatile orb, Armadyl crossbow), not clustered on one event.
 
 **LHZ10: combine survivors, forward record.** Only strategies that passed the battery. Combined portfolio under the
 8-slot and capital limits; then a forward log of the live picks from the date it starts, read later against the
