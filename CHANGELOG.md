@@ -9,6 +9,17 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
 
+## 2026-12-13 — Forward log for the long-horizon strategy (pipeline-only, no APP_VERSION bump)
+The long-horizon day rule (PLAN-LONG-HORIZON: bid the 24h low, ask the 24h p75, 7-day forced exit, stand aside around
+game updates, rank by the last 14 days' one-unit results) passed its backtest in-sample only. This starts the
+out-of-sample record.
+- `pipeline/lib/market/strategy-sim.mjs`: the rule as pure functions. Over the frozen 71 items from 06-27 it reproduces
+  the prototype's one-unit run trade for trade.
+- `log-strategy-picks.mjs` logs the day's top 8 to `pipeline/.strategy-forward.jsonl` (gitignored, backed up) once a
+  local day, run by a daily chore; `--score` simulates each pick once 8 days of archive follow it and prints the
+  backtest reference beside the result. Frozen inputs: `pipeline/lib/config/strategy-forward.json`; upcoming game
+  updates are added there by hand, and the command warns when none is listed.
+
 ## 2026-12-11 — Conversion recipes: Oathplate, Ancestral, Masori (f) (pipeline-only, no APP_VERSION bump)
 `RECIPES` in `pipeline/lib/market/conversion.mjs` adds three sub-cap sets beside Torva and Inquisitor's, so
 `read-conversion.mjs oathplate|ancestral|masori` prices the pack and `holdings.mjs` counts a held set as its pieces.

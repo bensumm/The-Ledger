@@ -2,7 +2,7 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 20281,
-    "README.md": 83872,
+    "README.md": 84439,
     "PLAN.md": 4022,
     "pipeline/MONITORING.md": 63928,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -655,6 +655,13 @@
       "to": 28987,
       "reason": "margin: warning rule (Ben approved 2026-12-11)",
       "date": "2026-12-11"
+    },
+    {
+      "file": "README.md",
+      "from": 83872,
+      "to": 84439,
+      "reason": "registry entries for the LHZ forward log (strategy-sim, config, command, jsonl, stamp); Ben approved 2026-12-13",
+      "date": "2026-12-13"
     }
   ]
 }

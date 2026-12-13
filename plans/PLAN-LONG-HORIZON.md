@@ -159,6 +159,7 @@ price cutoff (how many items participate at 10m, 20m, 30m, 50m, 100m, 250m). Ver
 launch item, a bond and an excluded name; the printed pool is stable on re-run.
 
 **LHZ1: engine, fill rule, battery, slices.** `strategy-sim.mjs`, `strategy-slices.mjs`, `join-strategy.mjs`.
+`strategy-sim.mjs` exists (12-13) with the frozen day rule only; the slices, battery and join script do not.
 Verification: synthetic series with known fills and known P/L (touch vs strict, volume cap, multi-day hold, mark
 at the window end); the random-entry null is seeded and reproducible; the battery's pass/fail fixtures.
 
@@ -235,7 +236,8 @@ candidate, and only a forward record can validate it. The 160 remaining forced e
 
 **LHZ10: combine survivors, forward record.** Only strategies that passed the battery. Combined portfolio under the
 8-slot and capital limits; then a forward log of the live picks from the date it starts, read later against the
-backtest. Opens only if at least one strategy validates.
+backtest. Opens only if at least one strategy validates. Forward log live from 12-13: `log-strategy-picks.mjs`
+(daily chore; `--score` reads it), frozen inputs in `pipeline/lib/config/strategy-forward.json`.
 Prototype read (12-12, the 1d rule + stand-aside, 71 items, 8 slots, slot budget = capital/8, 4h buy limits,
 fills capped at a share of each 5m bucket, bids repriced hourly and dropped after 24h, 7d forced exit): 1.2b ends at
 1.26b over 168 days (+5.0%; realised 81m: 0.27m/day before Fractured Archive, 0.93m/day after). Capacity-bound, not
@@ -275,6 +277,12 @@ The live scan's own logged ranks cover only 12-01 → 12-11 and its logic change
 Hybrid on the trailing ranking: 2 deep slots (p10 of 14 daily lows, 7-day bid life) +7.7%, 4 deep slots +6.6%, vs +9.4%
 all on the 24h low; forced exits fall slightly, but the run-to-run spread does not narrow. Best so far: all 8 slots on
 the 24h-low rule, ranked by recent results. Still in-sample (frozen universe and calendar), so the forward log decides.
+Robustness batch (12-13, paired six subsets, margin ranking as base +7.8%): ask p60 +2.7%, p50 +1.6%; bid life 12h +3.9%,
+6h +3.1%; forced exits capped by bucket volume +7.1%; strict fills +4.0%, strict + capped +3.2%; all 88 items +7.0%.
+Realistic fills roughly halve the return. A blended ranking (sum of the trailing-result and scan-style ranks) read +12.2%
+vs +9.4% for the trailing ranking (5 of 6 better), one more variant on the same data. Volume study (130 items, ~20k
+item-days): volume alone does not predict direction; a ≥1.25× volume day that fell >2% is followed by −1.7% to −2.0%
+the next day and −2.8% over 7d in both eras. Candidate registration: skip entries after a heavy-volume down day.
 
 Order: LHZ0 → LHZ1 → LHZ2, then LHZ2b–LHZ9 and LHZ11 in any order (independent, one registration each), LHZ10 last. A
 strategy's slices may propose a new registration; it gets its own id (LHZ2b, …) and is frozen before it runs.

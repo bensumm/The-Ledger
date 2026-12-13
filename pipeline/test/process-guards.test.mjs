@@ -17,7 +17,7 @@ const ok = (name, fn) => { fn(); pass++; console.log('  ✓ ' + name); };
 const H = 3600e3, D = 24 * H;
 
 ok('chores: fresh state does nothing', () => {
-  assert.deepEqual(dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H, pruneAge: H }), { runBackup: false, runPrune: false, runHoleFill: false, runPriceCard: false, notices: [] });
+  assert.deepEqual(dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H, pruneAge: H }), { runBackup: false, runPrune: false, runHoleFill: false, runPriceCard: false, runStrategyLog: false, notices: [] });
   assert.equal(dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H, priceCardAge: 25 * H }).runPriceCard, true);
   assert.equal(dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H, priceCardAge: null }).runPriceCard, true);
 });
@@ -30,6 +30,10 @@ ok('chores: the hole-fill runs every 6h, 5m over 2 days then 1h over 7, capped',
   const at = h => dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H, holeFillAge: h }).runHoleFill;
   assert.deepEqual([at(7 * H), at(null), at(5 * H)], [true, true, false]);
   assert.deepEqual(HOLEFILL_ARGS, ['--grain', '5m,1h', '--days', '2,7', '--limit', '400']);
+});
+ok('chores: the strategy forward log runs once a local day, and on a first run', () => {
+  const at = a => dueChores({ backupAge: H, attemptAge: H, outcomesAge: D, noticeAge: H, strategyLogAge: a }).runStrategyLog;
+  assert.deepEqual([at(25 * H), at(null), at(23 * H)], [true, true, false]);
 });
 ok('chores: never backed up runs; a recent failed attempt is not retried at once', () => {
   assert.equal(dueChores({ backupAge: null, attemptAge: null, outcomesAge: D, noticeAge: H }).runBackup, true);

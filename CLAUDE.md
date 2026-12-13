@@ -94,6 +94,7 @@ import `js/quotecore.js`, so their numbers match the app's.
 | "which trend projection is right?", "run the trend backtest", "run TP1" | `join-trend-projection.mjs [--json path]` — read the verdict line; flat winning deletes the forward extrapolation (TP2) |
 | "do verify-pick's warnings mean anything?", "score the verify rows", "run the SCP2 test" | `join-verify-outcomes.mjs [--json path]` |
 | "how often do my bids fill by zone?", "the price card" | `join-zone-fills.mjs [--json path]` — pulls fail; read both eras |
+| "what would the strategy buy today?", "log the strategy picks", "score the forward log" | `log-strategy-picks.mjs [--dry \| --score]` — inform-only; add new game updates to the config by hand |
 | "how's X?", "quote X", "what's X doing?", "check X and Y" | `quote-items.mjs "<item>" [...] --verbose` |
 | "show my open lots", "last closed flips", "what did I do with X?", "lots of X" | `read-book.mjs --lots [N] [--item "<item or id>"]` — offline after the local sync: lots only, no live fetch; times are local |
 | "can I buy more X?", "how much limit left?", "when does it reset?" | `read-buy-limits.mjs ["<item>" ...]` |

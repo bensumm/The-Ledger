@@ -15,6 +15,7 @@ const ANNOUNCE_STAMP = join(CACHE, 'last-chore-notice');
 const PRUNE_STAMP = join(CACHE, 'last-archive-prune');
 const HOLEFILL_STAMP = join(CACHE, 'last-archive-holefill');
 const PRICECARD_STAMP = join(CACHE, 'last-price-card');
+const STRATEGY_STAMP = join(CACHE, 'last-strategy-log');
 const OUTCOMES = join(PIPELINE, '..', 'outcomes.json');
 
 const HOUR = 3600e3;
@@ -26,10 +27,11 @@ const ANNOUNCE_EVERY = 6 * HOUR;
 const PRUNE_EVERY = 24 * HOUR;
 const HOLEFILL_EVERY = 6 * HOUR;
 const PRICECARD_EVERY = 24 * HOUR;
+const STRATEGY_EVERY = 24 * HOUR;
 export const HOLEFILL_ARGS = ['--grain', '5m,1h', '--days', '2,7', '--limit', '400'];
 
 /* PURE. Ages in ms, null = never. → { runBackup, notices[] } */
-export function dueChores({ backupAge, attemptAge, outcomesAge, noticeAge, pruneAge = 0, holeFillAge = 0, priceCardAge = 0 }) {
+export function dueChores({ backupAge, attemptAge, outcomesAge, noticeAge, pruneAge = 0, holeFillAge = 0, priceCardAge = 0, strategyLogAge = 0 }) {
   const over = (age, lim) => age == null || age > lim;
   const notices = [];
   if (over(noticeAge, ANNOUNCE_EVERY)) {
@@ -37,7 +39,7 @@ export function dueChores({ backupAge, attemptAge, outcomesAge, noticeAge, prune
     if (backupAge == null ? attemptAge > BACKUP_RETRY : backupAge > BACKUP_OVERDUE) notices.push(`private backup ${backupAge == null ? 'has never succeeded' : `last succeeded ${days(backupAge)}d ago`} — run: node pipeline/commands/backup-data.mjs`);
     if (over(outcomesAge, OUTCOMES_STALE)) notices.push(`outcomes.json is ${outcomesAge == null ? 'missing' : days(outcomesAge) + 'd old'} — run when idle: node pipeline/commands/join-outcomes.mjs`);
   }
-  return { runBackup: over(backupAge, BACKUP_EVERY) && over(attemptAge, BACKUP_RETRY), runPrune: over(pruneAge, PRUNE_EVERY), runHoleFill: over(holeFillAge, HOLEFILL_EVERY), runPriceCard: over(priceCardAge, PRICECARD_EVERY), notices };
+  return { runBackup: over(backupAge, BACKUP_EVERY) && over(attemptAge, BACKUP_RETRY), runPrune: over(pruneAge, PRUNE_EVERY), runHoleFill: over(holeFillAge, HOLEFILL_EVERY), runPriceCard: over(priceCardAge, PRICECARD_EVERY), runStrategyLog: over(strategyLogAge, STRATEGY_EVERY), notices };
 }
 
 const detach = args => { const p = spawn(process.execPath, args, { detached: true, stdio: 'ignore', windowsHide: true }); p.on('error', () => {}); p.unref(); };
@@ -52,7 +54,7 @@ export const isLinkedWorktree = root => { try { return fs.statSync(join(root, '.
 export function runChores({ now = Date.now(), env = process.env } = {}) {
   if (env.CI || env.COFFER_NO_CHORES || isLinkedWorktree(join(PIPELINE, '..'))) return;
   try {
-    const r = dueChores({ backupAge: mtimeAge(BACKUP_STAMP, now), attemptAge: mtimeAge(ATTEMPT_STAMP, now), outcomesAge: mtimeAge(OUTCOMES, now), noticeAge: mtimeAge(ANNOUNCE_STAMP, now), pruneAge: mtimeAge(PRUNE_STAMP, now), holeFillAge: mtimeAge(HOLEFILL_STAMP, now), priceCardAge: sameLocalDay(PRICECARD_STAMP, now) ? mtimeAge(PRICECARD_STAMP, now) : null });
+    const r = dueChores({ backupAge: mtimeAge(BACKUP_STAMP, now), attemptAge: mtimeAge(ATTEMPT_STAMP, now), outcomesAge: mtimeAge(OUTCOMES, now), noticeAge: mtimeAge(ANNOUNCE_STAMP, now), pruneAge: mtimeAge(PRUNE_STAMP, now), holeFillAge: mtimeAge(HOLEFILL_STAMP, now), priceCardAge: sameLocalDay(PRICECARD_STAMP, now) ? mtimeAge(PRICECARD_STAMP, now) : null, strategyLogAge: sameLocalDay(STRATEGY_STAMP, now) ? mtimeAge(STRATEGY_STAMP, now) : null });
     if (r.runPrune) {
       stamp(PRUNE_STAMP);
       const before = new Date(now - ARCHIVE_RETAIN_DAYS * 24 * HOUR).toISOString();
@@ -65,6 +67,10 @@ export function runChores({ now = Date.now(), env = process.env } = {}) {
     if (r.runPriceCard) {
       stamp(PRICECARD_STAMP);
       detach([join(PIPELINE, 'commands', 'build-price-card.mjs')]);
+    }
+    if (r.runStrategyLog) {
+      stamp(STRATEGY_STAMP);
+      detach([join(PIPELINE, 'commands', 'log-strategy-picks.mjs')]);
     }
     if (r.runBackup) {
       stamp(ATTEMPT_STAMP);

@@ -30,3 +30,6 @@ cycle-watch.json
 # browser check of a js/*.js render path. Never committed.
 node_modules/
 pipeline/.thesis-history.jsonl
+
+# PLAN-LONG-HORIZON forward log (log-strategy-picks.mjs): desk-side record, backed up, never committed.
+pipeline/.strategy-forward.jsonl
