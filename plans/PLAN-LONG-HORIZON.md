@@ -302,6 +302,11 @@ so the 75m result above belongs to the trailing rank only. Caps from the prior 1
 0.25–1× within ±0.5. Blend capital sweep, uncapped / 6% cap gain: 300m 84/88m, 600m 91/100m, 1.2b 134/148m, 2.4b
 96/128m, 4.8b 21/53m. Best size ~1.2b (150m a slot); the 6% cap wins at every size and narrows the spread. Kept as a
 safety rail, not a proven lever (it does not win both eras vs uncapped). Single-item stacks past ~150m stay unrepeatable.
+Check cadence (12-13, blend + 6% cap, realistic): bids, asks and entries change only at checks; a fill is listed at the
+next check; the day-7 cut fires at a check. 8 slots / 1.2b gain: hourly 147m, 1×/day 105m, 2× 125m, 3× 117m. 4 slots /
+600m: hourly 96m, 1× 61m, 2× 58m, 3× 67m. Every cadence positive in every subset and era, 0.6–0.9% a trade; the loss
+is round trips (idle slots between a fill and its listing). Expect ~60–67m / 169d from the 4-slot lane. Holding time
+is day-scale (one unit: median 9h, 80% within 24h; lots: median 20h): the "long horizon" name is historical.
 Indicator panel (point-in-time, 71 items): margin steadiness, 7d/30d volatility, 30d range position and time to sell
 are independent of the two rank inputs (|r| ≤ 0.23; time to sell 0.41 with trailing). Pre-registered: select on boom
 gp, confirm once on bust. Boom vs blend: all four +45m 6/6, the three without time to sell +34m 6/6, time to sell
