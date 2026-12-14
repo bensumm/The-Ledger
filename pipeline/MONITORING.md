@@ -156,10 +156,9 @@ Print-only — it never writes trade data. Each run emits:
      Both are DISPLAY states: the raw momVerdict/fallback token is unchanged underneath and stays
      what the ledger logs; an escalated verdict or a print outside the band
      exits PARKED. Home: `heldDisplay` (`lib/item-context.mjs`), pinned in `verdictpersist.test.mjs`.
-     A Swing strategy lot (`strategy-lane.mjs`, inform-only) prints `SWING <item> · list @ X (BE Y)`
-     following exit B (p85, day 14) by default, or the exit declared with `declare-thesis.mjs plan`, the other exit beside it; a due cut prints
-     `CUT (day-N)`; the machinery word stays beside it (a declared frame wins); `▣` lines repeat it and give Swing bids (near a shown bid) their duties (`re-set bid to X`, `bid past its 24h
-     life`, `cancel: update stand-aside`).
+     A Swing strategy lot (`strategy-lane.mjs`, inform-only): quote's plan line: `SWING <item> · list @ X (BE Y)` from
+     its exit card (field 5), `CUT (day-N)` when due; watch quiet/`--brief` adds `▣ … cut due` (declared frame wins). `▣` lines give
+     Swing bids (near a shown bid) their duties (`re-set bid to X`, `bid past its 24h life`, `cancel: update stand-aside`).
 5. **Flag** if an item's total held qty exceeds its exposure cap, or if held inventory is
    **UNLISTED** (bought but not in a sell offer).
 6. Keep each report tight — one line if nothing changed. Only re-run a full multi-day trend
@@ -442,8 +441,10 @@ field is a nested (4-space) sub-line. **Fixed field order:**
 4b. **dominant path** (V2-P4b, decision SUPPORT) — the persistence-gated `path <current> 0.6 ·
    entered under <key> · menu: …` line (a CONFIRMED migration headlines as `path MIGRATED a → b`).
    Never an alert input; the verdict string is untouched.
-5. **the exit card** (`held-exit.mjs`) — `exit: TODAY|PLAN decides — list @ X (BE Y) · <ask n/m or NOT
-   LISTED>`, then `rungs:` (7d reach, net/u) and a `week:` context line; a declared unexpired plan decides. **ALWAYS emitted on a held lot, unconditionally** (Ben, 2026-07-06: a fill you
+5. **the exit card** (`held-exit.mjs`) — `exit: TODAY decides|PLAN decides (<plan>) — list @ X (BE Y) · <ask n/m or NOT
+   LISTED>`, then rungs per playbook, each naming grain and proof (`Swing rungs`: exits B and A on 5m with cut dates; Flip
+   `rungs`, or `today's rungs` under a plan, on 1h), reach `N/7d` over rolling 24h days with `(last 24h ✓)`, net/u, and a `week:` context line. The plan record
+   decides: a declared override in force, else a Swing lot's exit (B by default). **ALWAYS emitted on a held lot, unconditionally** (Ben, 2026-07-06: a fill you
    didn't see may have happened) — `breakEven()`-floored, guaranteed even if fields 2–4b fail to
    compute. This is the load-bearing invariant the skills read for every held item's list-at.
 

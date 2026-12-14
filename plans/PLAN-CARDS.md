@@ -1,9 +1,9 @@
 # PLAN-CARDS — two cards (entry, exit), one plan record per position, playbooks as rung providers
 
-Status: **v3 (2026-12-14), approved to start; CRD1 built 12-14 (plan-record.mjs, declared Swing exit via `declare-thesis.mjs plan`); CRD2 next.** Absorbs `PLAN-LONG-HORIZON` (folded 2026-12-14: its Swing
+Status: **v3 (2026-12-14), approved to start; CRD1 built 12-14 (plan-record.mjs, declared Swing exit via `declare-thesis.mjs plan`); CRD2 built 12-14 (exit card on rolling days, Swing exits from the plan record; the interim Swing notes deleted); CRD3 next.** Absorbs `PLAN-LONG-HORIZON` (folded 2026-12-14: its Swing
 research is summarised under "Swing evidence"; full text `git show edca67c:plans/PLAN-LONG-HORIZON.md`) and
 the never-landed held-cards draft (its findings table is copied below). The interim Swing integration
-(`59ccc71`, provisional `swing-lane`) is live and is what CRD2/CRD3 absorb. Chunk prefix `CRD`.
+(`59ccc71`, provisional `swing-lane`): CRD2 absorbed its lot notes and plan routing; its bid duties remain for CRD3. Chunk prefix `CRD`.
 
 **Decision it changes:** for every position (a candidate, a resting bid, a held lot, a sold keep awaiting rebuy),
 what price to put the offer at, which kind of trade it is, and who decides (a declared plan, or the last 24h).

@@ -1,14 +1,17 @@
 #!/usr/bin/env node
 /* strategy-lane.test.mjs — pins pipeline/lib/market/strategy-lane.mjs: cache keying and cache-hit equivalence, the
  * calendar read, exit-B scoring, strategy-lot matching, both exit plans and the ask that picks one, bid check duties,
- * the scan block, and the plan line a lane lot prints (pipeline/lib/render/plan.mjs). Synthetic data, no archive. */
+ * the scan block, the exit card a Swing lot prints (held-exit.mjs) and its plan line (pipeline/lib/render/plan.mjs). Synthetic data, no archive. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { breakEven } from '../../js/quotecore.js';
-import { cacheKey, computeLane, withArchive, laneCalendar, pickRefs, matchStrategyLots, isSwingBid, recordShown, readShown, lanePlan, laneView, checkDuties, laneBlockLines, exitRule, scoreRuleFor, scorePick } from '../lib/market/strategy-lane.mjs';
+import { cacheKey, computeLane, withArchive, laneCalendar, pickRefs, matchStrategyLots, isSwingBid, recordShown, readShown, lanePlan, swingExits, checkDuties, laneBlockLines, exitRule, scoreRuleFor, scorePick } from '../lib/market/strategy-lane.mjs';
 import { planLines, lotPrice } from '../lib/render/plan.mjs';
+import { exitCard, formatExitCard } from '../lib/market/held-exit.mjs';
+import { swingRecord } from '../lib/thesis/plan-record.mjs';
+import { fmtP } from '../../js/money-format.js';
 
 let pass = 0;
 const ok = (name, fn) => { fn(); pass++; console.log('  ✓ ' + name); };
@@ -80,17 +83,21 @@ ok('recordShown/readShown: appends shown bids and prunes rows older than 3 days'
   assert.equal(readShown(p).length, 1, 'a torn line drops only itself');
 });
 
-ok('lanePlan + laneView: exit B by default; an ask picks A only when the lists differ; an ask under both is flagged; never lowers his ask; cut wording', () => {
-  const cfg = cfgOf(), lot = { buyTs: 1_800_000_000, buyEach: 10_000_000 }, be = breakEven(10_000_000);
+ok('lanePlan + the exit card: exit B by default; an ask picks A only when the lists differ; an ask under both is flagged; never lowers his ask; cut wording', () => {
+  const cfg = cfgOf(), lot = { itemId: 1, buyTs: 1_800_000_000, buyEach: 10_000_000 }, be = breakEven(10_000_000);
   const asks = { askA: 10_500_000, askB: 10_800_000 }, close = { askA: 10_500_000, askB: 10_520_000 }, at = d => lot.buyTs + d * DAY;
   const p = lanePlan(lot, asks, cfg, at(1));
   assert.equal(lanePlan({ ...lot, fillTs: lot.buyTs + 6 * H }, asks, cfg, at(1)).B.cutTs, at(14) + 6 * H, 'the cut counts from the fill');
   assert.deepEqual([p.A.listAt, p.A.cutTs, p.B.listAt, p.B.cutTs, p.chosen, p.listAt], [10_500_000, at(7), 10_800_000, at(14), 'B', 10_800_000]);
   assert.equal(lanePlan(lot, { askA: 9e6, askB: 9.5e6 }, cfg, at(0)).A.listAt, be);
   assert.equal(lanePlan(lot, null, cfg, at(0)).B.listAt, be);
-  const def = laneView(p);
-  assert.match(def.note, /^Swing lot \(unproven\) · following exit B \(default\): list @ 10,800,000 · cut \S+ \S+ · or exit A: list @ 10,500,000 · cut \S+ \S+ \(BE [\d,]+\)$/);
-  assert.deepEqual([def.lane.word, def.lane.listAt, def.lane.due], ['SWING', 10_800_000, false]);
+  const card = (q, now, quickSell = 9_800_000) => exitCard({ avgCost: 10_000_000, be: q.be, row: { quickSell },
+    swing: swingExits(q, swingRecord(lot, q), [], { whole: true, covered: 3, total: 3 }), nowMs: now * 1000 });
+  const lines = (q, now) => formatExitCard(card(q, now), fmtP);
+  const def = lines(p, at(1));
+  assert.match(def[0], /^exit: PLAN decides \(Swing exit B, default\) — list @ 10\.80m \(BE [\d.]+m\) · cut \S+ \S+$/);
+  assert.match(def[1], /^ {2}Swing rungs \(rolling days · 5m · in-sample · forward log pending\): exit B \(plan\) 10\.80m \+[\d.]+k\/u · cut \S+ \S+ · exit A 10\.50m \+[\d.]+k\/u · cut \S+ \S+$/);
+  assert.deepEqual([card(p, at(1)).plan.word, card(p, at(1)).plan.price, card(p, at(1)).plan.due], ['SWING', 10_800_000, false]);
   assert.equal(lanePlan(lot, asks, cfg, at(1), 10_760_000).chosen, 'B');
   assert.equal(lanePlan(lot, asks, cfg, at(1), 10_700_000).chosen, 'A');
   assert.equal(lanePlan(lot, close, cfg, at(1), 10_500_000).chosen, 'B', 'lists within 0.5%: the ask cannot tell them apart, B stays');
@@ -98,16 +105,16 @@ ok('lanePlan + laneView: exit B by default; an ask picks A only when the lists d
   assert.deepEqual([hi.chosen, hi.listAt], ['B', 11_500_000], 'an ask above the exit list is printed, never lowered');
   const lo = lanePlan(lot, asks, cfg, at(1), 10_000_000);
   assert.deepEqual([lo.chosen, lo.under, lo.listAt], ['B', true, 10_800_000]);
-  assert.match(laneView(lo).note, /following exit B \(your ask @ 10,000,000 is under both exits\): list @ 10,800,000/);
-  const fa = laneView(lanePlan(lot, asks, cfg, at(7), 10_600_000));
-  assert.match(fa.note, /following exit A \(your ask @ 10,600,000\): day-7 cut due: sell at market \(BE/);
-  assert.deepEqual([fa.lane.word, fa.lane.due], ['CUT (day-7)', true]);
-  const d7 = laneView(lanePlan(lot, asks, cfg, at(7)));
-  assert.match(d7.note, /following exit B \(default\): list @ 10,800,000 · cut \S+ \S+ · exit A's day-7 cut is due if you follow A/);
-  assert.deepEqual([d7.lane.word, d7.lane.due], ['SWING', false]);
-  const d14 = laneView(lanePlan(lot, asks, cfg, at(14), 10_800_000));
-  assert.match(d14.note, /following exit B .*day-14 cut due: sell at market/);
-  assert.deepEqual([d14.lane.word, d14.lane.due], ['CUT (day-14)', true]);
+  assert.match(lines(lo, at(1))[0], /\(Swing exit B, your ask @ 10m is under both exits\) — list @ 10\.80m/);
+  const fa = card(lanePlan(lot, asks, cfg, at(7), 10_600_000), at(7));
+  assert.match(formatExitCard(fa, fmtP)[0], /\(Swing exit A, your ask @ 10\.60m\) — day-7 cut due: sell at market @ 9\.80m \(BE/);
+  assert.deepEqual([fa.plan.word, fa.plan.due, fa.plan.price], ['CUT (day-7)', true, 9_800_000]);
+  const d7 = lines(lanePlan(lot, asks, cfg, at(7)), at(7));
+  assert.match(d7[0], /\(Swing exit B, default\) — list @ 10\.80m .* · cut \S+ \S+$/);
+  assert.match(d7[1], /exit A 10\.50m .* · cut \S+ \S+ \(due\)$/, "exit A's day-7 cut shows due beside the plan");
+  const d14 = card(lanePlan(lot, asks, cfg, at(14), 10_800_000), at(14));
+  assert.match(formatExitCard(d14, fmtP)[0], /Swing exit B, .*day-14 cut due: sell at market/);
+  assert.deepEqual([d14.plan.word, d14.plan.due], ['CUT (day-14)', true]);
 });
 
 ok('checkDuties: only Swing bids (near a ref bid, placed within 24h after it); stand-aside cancels; ≥ 24h drops or re-places; > 0.5% off the low re-sets', () => {
@@ -145,20 +152,21 @@ ok('laneBlockLines: degrades to one line on a reason or a stale archive; stand-a
   assert.equal(out.some(l => l.startsWith('Gamma')), false);
 });
 
-ok('plan line: a lane lot prints SWING at its list price with the cut time and the machinery word; day 7 prints CUT at the live price, first', () => {
-  const lane = { word: 'SWING', listAt: 11_000_000, due: false, detail: 'exit A cut 2027-01-02 03:04 · or exit B @ 11,400,000 cut 2027-01-09 03:04' };
+ok('plan line: a Swing-decided card prints SWING at its plan price with the cut time and the machinery word; a due cut prints CUT at the live price, first', () => {
+  const swingCard = (due, playbook = 'swing') => ({ plan: { playbook, price: due ? 9_800_000 : 11_000_000, due, word: due ? 'CUT (day-7)' : 'SWING',
+    detail: due ? 'exit A: day-7 cut due: sell at market' : 'exit A · cut 2027-01-02 03:04' } });
   const base = { name: 'Alpha', qty: 3, be: 10_200_000, display: null, verdictText: 'CUT @ 9.8m (2h-break)', listAt: 9_800_000, holdListAt: 10_200_000, live: 9_800_000 };
-  const other = { ...base, name: 'Other', verdictText: 'HOLD', lane: null, listAt: 5, holdListAt: 5 };
-  const [a, b] = planLines([other, { ...base, lane }]);
+  const other = { ...base, name: 'Other', verdictText: 'HOLD', listAt: 5, holdListAt: 5 };
+  const [a, b] = planLines([other, { ...base, card: swingCard(false) }]);
   assert.match(a, /^HOLD Other/);
-  assert.match(b, /^SWING Alpha ×3 · list @ 11(\.0)?m \(BE 10\.20?m\) · exit A cut 2027-01-02 03:04 · or exit B @ 11,400,000 cut 2027-01-09 03:04 · machinery: CUT$/);
-  assert.equal(lotPrice({ ...base, lane }), 11_000_000);
-  const due = { ...base, lane: { word: 'CUT (day-7)', listAt: 11_000_000, due: true, detail: 'exit A: day-7 cut due: sell at market' } };
+  assert.match(b, /^SWING Alpha ×3 · list @ 11(\.0)?m \(BE 10\.20?m\) · exit A · cut 2027-01-02 03:04 · machinery: CUT$/);
+  assert.equal(lotPrice({ ...base, card: swingCard(false) }), 11_000_000);
+  const due = { ...base, card: swingCard(true) };
   assert.equal(lotPrice(due), 9_800_000);
   const [first] = planLines([other, due]);
   assert.match(first, /^CUT \(day-7\) Alpha ×3 · list @ 9\.80?m \(BE 10\.20?m\) · exit A: day-7 cut due: sell at market/);
-  const framed = { ...base, lane, display: { mvDisplay: { synthetic: true, kind: 'frame' }, frameExit: 12e6, token: 'HOLD — per thesis' } };
-  assert.doesNotMatch(planLines([framed])[0], /^SWING/);
+  const framed = { ...base, card: swingCard(false, 'override'), display: { mvDisplay: { synthetic: true, kind: 'frame' }, frameExit: 12e6, token: 'HOLD — per thesis' } };
+  assert.doesNotMatch(planLines([framed])[0], /^SWING/, 'a card the frame decides keeps the frame line');
 });
 
 ok('computeLane: a cache hit at the same newest bucket reproduces the fresh picks and skips the full-series read (a later bucket in the hour reuses the cached trailing scores, so the ranking may lag up to an hour)', () => {

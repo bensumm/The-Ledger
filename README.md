@@ -260,7 +260,7 @@ One line per file; `git ls-files` is the truth, this is the purpose index. A mod
 - `pipeline/lib/market/compose.mjs` — pipeline composition resolver (`resolve()`: CLI flag > `pipeline-config.json` > fallback)
 - `pipeline/lib/market/conversion.mjs` — pure conversion leg math: set recipes, three-basis `legNet`, `taxSaved`, `remainingCeiling` (PLAN-CONVERSIONS)
 - `pipeline/lib/market/strategy-sim.mjs` — pure long-horizon day rule: levels, stand-aside, one-unit sim, trailing score, top-8 rank; shadow blend rank and volume-capped size
-- `pipeline/lib/market/strategy-lane.mjs` — Swing lane (provisional): `computeLane` (shared with `log-strategy-picks.mjs`), the scan `--digest` block, Swing-lot plan lines (a declared exit wins) and bid duties for `quote --positions` and watch
+- `pipeline/lib/market/strategy-lane.mjs` — Swing lane (provisional): `computeLane` (shared with `log-strategy-picks.mjs`), the scan `--digest` block, exit-card Swing exits and bid duties for `quote --positions` and watch
 - `pipeline/lib/market/crash-entry.mjs` — per-item dump events, entry rules and fill/exit simulators over 1h series (`join-crash-entry.mjs` scores them)
 - `pipeline/lib/market/expectedfill.mjs` — the placement harness round trip with fills counted as probabilities (EF1)
 - `pipeline/lib/market/fill-surface.mjs` — keying/feature layer and inversion (`loadSurface`, `askAtFillRate`, `itemFeaturesFromSeries`) of the measured ask-fill surface
@@ -268,7 +268,7 @@ One line per file; `git ls-files` is the truth, this is the purpose index. A mod
 - `pipeline/lib/market/levelvol.mjs` — volume-at-level over rolling 5m blocks: archive+live merge, own fills subtracted (logged-out spilled back), units at a level, size level, frontier (today + k of n), the 4h read (`liveRead`: confident/optimistic rungs), same-time fill time, level depth per day and its fade (`levelDepth`, HX7), spike give-back (`spikeGiveback`); for validate-item/verify-pick, scan, positions, read-conversion (PLAN-SIZE-FRONTIER)
 - `pipeline/lib/market/reachfill.mjs` — pure EPL2f reach model: an hour's reach from the item's trailing-72h 5m excursions shrunk to the EPL2d cell, hours combined as a max; consumed by EPL2e
 - `pipeline/lib/market/forward-reach.mjs` — one-line re-export shim of `js/forward-reach.mjs`
-- `pipeline/lib/market/held-exit.mjs` — the held-lot exit card (watch, `quote --positions`)
+- `pipeline/lib/market/held-exit.mjs` — exit card (watch, `quote --positions`): rolling days, plan record decides
 - `pipeline/.thesis-history.jsonl` — gitignored log of declared holds and plans (`declare-thesis.mjs`), backed up
 - `pipeline/.plan-record.json` — gitignored plan store (`plan-record.mjs`): declared Swing exits; backed up
 - `pipeline/.strategy-forward.jsonl` — gitignored daily picks of the long-horizon strategy; `log-strategy-picks.mjs` writes and scores it; backed up

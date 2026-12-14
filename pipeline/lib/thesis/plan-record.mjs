@@ -4,7 +4,7 @@
  * bid-thesis.json and reverse-flip-state.json into records READ-ONLY (those stores stay their own writers);
  * the plan store (pipeline/.plan-record.json, gitignored, backed up) holds only declarations with no older
  * home: today a Swing exit (A or B). A Swing exit is not a hold thesis: a hold-thesis entry activates the
- * thesis frame on watch, which replaces the Swing plan line. Pure core; loadPlanRecords is the IO loader. */
+ * thesis frame, which decides the exit card ahead of the Swing plan. Pure core; loadPlanRecords is the IO loader. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

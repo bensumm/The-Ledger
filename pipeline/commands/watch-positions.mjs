@@ -60,7 +60,7 @@ import { briefLine } from '../../js/watchcore.js';   // --brief compact book: fo
 import { renderHeldVerdict, pathsStage, renderPathLine, rawHeldToken, heldDisplay, staleBookBanner, heldCause, thesisDiurnalExit } from '../lib/market/item-context.mjs';   // P0 — the ONE shared held-verdict renderer (verbose mode = this surface); P4b — path stage + shared dominant-path line; VN-1 — persistence-gated display layer
 import { loadIgnored } from '../lib/ignored.mjs';   // MERCH-book quarantine (farming/loot) for the live-offer view
 import { loadWatchlistIds } from '../lib/config/watchlist.mjs';
-import { loadMapping, loadGuide, fetchItemInputs, loadSnapshot, vol24FromInputs } from '../lib/market/marketfetch.mjs';   // vol24FromInputs (PLAN-VOL24) — corrected per-item rolling-24h volume off the in-hand ts1h
+import { loadMapping, loadGuide, fetchItemInputs, loadSnapshot, vol24FromInputs, loadDaily } from '../lib/market/marketfetch.mjs';   // vol24FromInputs (PLAN-VOL24) — corrected per-item rolling-24h volume off the in-hand ts1h
 import { readOpenPositions } from '../lib/reconstruct/positions.mjs';
 import { readExchangeLog, activeOffers, restartBlindSuspects, restingAge, readOwnBook, LOG_DIR } from '../lib/reconstruct/offers.mjs';
 import { readLiveState } from '../lib/live/runelite-state.mjs';
@@ -85,7 +85,7 @@ import { readCard } from '../lib/market/pricecard-cache.mjs';
 import { verifyBlock } from './verify-pick.mjs';
 import { readIndex } from '../lib/market/classindex.mjs';
 import { heldNoteBlock, heldListAt, frameListAt, formatReachMargin, floorCeilingNote } from '../lib/render/emit.mjs';
-import { heldExit, formatHeldExit } from '../lib/market/held-exit.mjs';
+import { exitCard, formatExitCard, weekInputs } from '../lib/market/held-exit.mjs';
 import { lotPrice } from '../lib/render/plan.mjs';   // V5 standardized per-held emit contract
 import { positionsLane, positionsLaneLines } from '../lib/market/strategy-lane.mjs';
 import { askReachDecay, hoursUnderProfile, fadeMinGp, FADE_MIN_HOURS } from '../lib/market/hourly-lmh.mjs';   // HF2 (PLAN-HOLD-FADE-ALERT) — the hours-under-profile half of the FADE read
@@ -421,11 +421,15 @@ export const undeclaredStem = name => ` · undeclared — node pipeline/commands
 export const withSuffix = (lines, suffix) => suffix ? [lines[0] + suffix, ...lines.slice(1)] : lines;
 export const briefRowLines = rows => rows.map(r => briefLine(r) + (r.suffix || ''));
 
-// The note/brief sell price: the same lotPrice the plan line prints (one price per lot).
+// The note/brief sell price before the exit card: the same lotPrice the plan line prints (one price per lot).
 export function heldSellAt(it, mv) {
   return lotPrice({ display: it._display, verdictText: rawHeldToken(it.row, it.be, mv), be: it.be,
-    listAt: heldListAt(it.row, it.be, mv), holdListAt: heldListAt(it.row, it.be, null), lane: it._lane, live: it.row.quickSell });
+    listAt: heldListAt(it.row, it.be, mv), holdListAt: heldListAt(it.row, it.be, null) });
 }
+
+/* The exit card for one held lot on this surface; quote-items.mjs positionExitCard is its twin (same card, same lot). */
+export const watchExitCard = (it, { be, row, verdictListAt, daily, nowMs }) => exitCard({ avgCost: it.avgCost, be, row, verdictListAt,
+  thesis: it._thesis, planInForce: !!(it._display && it._display.frame), swing: it._swing ?? null, ts1h: it.ts1h, ...weekInputs(daily), nowMs });
 
 export function heldAlert(it) {
   const a = heldAlertCore(it);
@@ -697,9 +701,9 @@ async function main() {
   const lane = positionsLane({ groups: heldSpecs.map(s => ({ itemId: s.id, name: s.name, lots: s.lots })),
     bids: bids.map(b => ({ itemId: b.item, name: map.byId[b.item]?.name || ('#' + b.item), price: b.offer, placedMs: b.placedTs ?? null })),
     asks: [...asks, ...suspectAsks].map(a => ({ itemId: a.item, price: a.offer })), nowMs });
-  for (const it of held) it._lane = lane.plans.get(it.id) ?? null;
-  const laneNote = new Map();
-  for (const n of lane.notes) laneNote.set(n.itemId, [...(laneNote.get(n.itemId) || []), n.body]);
+  for (const it of held) it._swing = lane.swing.get(it.id) ?? null;
+  let daily = {};
+  if (held.length) try { ({ series: daily } = await loadDaily(35, 6, { db: arch5m ?? undefined, noFetch: true })); } catch { daily = {}; }
   const wlWindow = loadWatchlistIds({ map, tolerant: true });   // WC1: big-ticket force-include (mirrors the incidental filter's watchlist test) for the window-clear rung shadow
   for (const it of held) {
     it.gate = { escalate: false, armed: false, reason: null };
@@ -806,7 +810,7 @@ async function main() {
       newState[key].verdictArmedSince = it._display.state.verdictArmedSince;
       const up = undeclaredPrompt(priorState[key], { bigUnit: isBigTicketUnit(it.avgCost), declared: !!it._thesis, episodeTs: it.episodeTs });
       newState[key].undeclaredPromptedEp = up.promptedEp;
-      it._undeclared = up.prompt && !it._lane ? undeclaredStem(it.name) : null;
+      it._undeclared = up.prompt && !it._swing?.whole ? undeclaredStem(it.name) : null;
       // V2-P4b: weigh the lot's thesis-paths + persistence-gate dominance flips (arm-then-confirm +
       // hysteresis, pathPersistence via pathsStage) against the prior state entry. pathsStage folds
       // currentPath/pathArmedKey/pathArmedSince/enteredUnder ADDITIVELY into newState[key] — this
@@ -906,6 +910,7 @@ async function main() {
   // below is COLLECTED into a local instead of printed inline; the report is assembled + rendered last.
   const headlineText = `# watch ${stamp} — ${alerts.length ? `⚠ ${alerts.length} ALERT${alerts.length > 1 ? 'S' : ''}` : 'all quiet'} · ${counts.join(' · ') || 'empty board'}`;
   let freedLine = null, blindLine = null;
+  const swingDue = [];
   // V6 COMPANION — capital awareness: a SELL that FREED ≥ threshold since last pass (a held lot's
   // qty dropped, detected via V1's prior-pass state) surfaces a redeploy prompt. Surface-ONLY — it
   // never auto-places and never runs the scan (Ben places every offer; the LLM/Ben runs /scan).
@@ -1015,7 +1020,9 @@ async function main() {
     // instabuy, deliberately below break-even to free stuck capital; heldListAt passes it through
     // unfloored). The note block renders `list @ X · break-even Y` (line below), so a sub-BE X is
     // self-labeling — the operator sees the cut price beside its break-even, never a hidden loss.
-    const heldLa = heldSellAt(it, mvHeld);
+    const card = watchExitCard(it, { be, row, verdictListAt: heldSellAt(it, mvHeld), daily: daily[it.id], nowMs });
+    const heldLa = card.plan.price;
+    if (card.plan.due) swingDue.push(`  ▣ ${name}: ${card.plan.detail} @ ${fmtP(heldLa)}`);
     // V2-P4b: the persistence-gated dominant-path line (shared renderPathLine) — decision support
     // rendered ALONGSIDE the verdict in the note block; a CONFIRMED migration surfaces prominently
     // here as `path MIGRATED <enteredUnder> → <current>` (never a new alert class).
@@ -1046,10 +1053,8 @@ async function main() {
         return st ? floorCeilingNote(st.days, { liveRef: row.quickBuy ?? row.quickSell, forming: st.forming })?.text ?? null : null; })(),
       listAt: heldLa, breakEven: be,
       fillProgress: listed || null,
-      exitCard: formatHeldExit(heldExit({ avgCost: it.avgCost, be, row, verdictListAt: heldLa,
-        thesis: it._thesis, planInForce: !!(it._display && it._display.frame), ts1h: it.ts1h, nowMs }), fmtP, listed || null),
+      exitCard: formatExitCard(card, fmtP, listed || null),
     }), it._undeclared));
-    for (const b of laneNote.get(it.id) || []) notes.push(`    ▣ ${b}`);
     { const of = ownFillNote(row); if (of) notes.push(`    ${of}`); }
     notes.push(...ownNotes(it));
     briefRows.push({ verdict: heldVer, name, position: heldPos, listAt: heldLa, breakEven: be, suffix: it._undeclared });
@@ -1155,7 +1160,7 @@ async function main() {
   // --brief: the compact one-line-per-item book. Format is OWNED BY watchcore.briefLine (stable,
   // fixture-pinned) — the agent relays this verbatim and only ADDS judgment notes. Headline
   // (alerts) above and SUMMARY below still render; the verbose table + per-item notes are skipped.
-  const briefLines = BRIEF ? briefRowLines(briefRows) : [];
+  const briefLines = BRIEF ? [...briefRowLines(briefRows), ...swingDue, ...positionsLaneLines(lane, '  ▣ ')] : [];   // the loop runs --brief: due Swing cuts and bid duties must reach it
 
   // V1: persist THIS pass's state (rebuilt fresh from current items) for the next pass's deltas.
   // Guarded — a save failure is silent; it must never break the pass output. (VZ1: no output ordering
@@ -1249,7 +1254,7 @@ async function main() {
   try { arch5m?.close(); } catch { /* best-effort */ }
   console.log(renderReport(report));   // no-op unless --verbose
   const rel = writeLastReport('watch', report, paceBlock(all, held.length, alerts.length, loopMin, alerts.map(a => a.key)));   // AO1: always dump the report object for an agent read
-  if (!VERBOSE) realLog(quietLine(headlineText, rel, alerts, [freedLine, blindLine, ...positionsLaneLines(lane, '  ▣ ')]));
+  if (!VERBOSE) realLog(quietLine(headlineText, rel, alerts, [freedLine, blindLine, ...swingDue, ...positionsLaneLines(lane, '  ▣ ')]));
 }
 
 // Entrypoint guard (matches screen-flip-niches.mjs / quote-items.mjs): importing this module for a

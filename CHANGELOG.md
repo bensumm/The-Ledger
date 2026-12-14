@@ -9,6 +9,27 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
 
+## 2026-12-14 — CRD2: the exit card on rolling days, any playbook (pipeline-only, no APP_VERSION bump)
+PLAN-CARDS chunk CRD2 (the exit card). `held-exit.mjs` now builds the one sell card for a held lot from the lot's plan
+record (`plan-record.mjs`), the same way on watch and `quote --positions`:
+- **Who decides.** A declared hold plan the frame is applying, still in date, decides (head `PLAN decides (declared
+  override)`). Otherwise a Swing lot decides by its record: exit B by default, exit A when declared or inferred from
+  the resting ask (head `PLAN decides (Swing exit B, default)`, with the cut date; past the cut date it says sell at
+  market at the live price). Otherwise `TODAY decides`, as before. A holding only partly bought as Swing stays on today.
+- **Rolling days.** Reach `N/7d` now counts seven 24h blocks ending now (`rollingDays`, on `levelvol.rollingBlocks`),
+  not calendar days, and `(last 24h ✓)` replaces `(today ✓)`: at 09:00 a peak at 20:00 yesterday counts (Ben
+  2026-12-11: "today" means the last 24 hours). The typical high and the week line's 7d range use the same days.
+- **Rungs by playbook.** A Swing lot prints `Swing rungs` with both exits on the 5m archive (reach, net, cut date, the
+  plan marked) labelled "in-sample · forward log pending"; the Flip rungs (1h, "live record") follow as today's
+  context. A declared override adds no rungs of its own.
+- **Deleted, not kept beside the card:** the `▣` Swing lot notes and the `laneView` plan routing. The quote plan line
+  for a Swing lot (`SWING` / `CUT (day-N)`) now reads its price from the card. The Swing bid duties stay (CRD3).
+- Watch's card now carries the 14d base and 30d change, as quote's did, so both print the same card for the same lot
+  (`watchExitCard` / `positionExitCard`; a test pins that both pass the same inputs through alike). A quiet watch
+  run prints a due Swing cut as a `▣` line.
+- Provisional: `held-exit-card` names the rolling basis and which playbooks it scores; `swing-lane` also lists
+  `held-exit.mjs`. Exit-card reach before 2026-12-14 is calendar days: split the era there.
+
 ## 2026-12-14 — CRD1: the plan record; a declared Swing exit (pipeline-only, no APP_VERSION bump)
 PLAN-CARDS chunk CRD1 (the plan record). `pipeline/lib/thesis/plan-record.mjs` gives every position one record,
 `{ id, playbook, entry, exit, cutTs, abort, declaredTs, source, exitPlan? }`, with playbook flip, swing, reverse or

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /* plan-record.test.mjs — pins pipeline/lib/thesis/plan-record.mjs (CRD1): the record shape and its playbook key, the
  * three legacy-store mappers, the read-only loader (files byte-identical), the declared Swing exit's window, the plan
- * store, the declare CLI against temp files, and a declared exit honoured end to end through positionsLane on a
- * fixture archive. Never touches the real stores. */
+ * store, the declare CLI against temp files, and a declared exit honoured end to end through positionsLane and the exit
+ * card on a fixture archive. Never touches the real stores. */
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -12,7 +12,9 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { makeRecord, fromHoldThesis, fromBidThesis, fromReverseFlip, swingRecord, declaredSwingExit, planDeclError, loadPlanRecords,
   loadPlanStore, savePlanStore, upsertPlanRecord, clearPlanRecord, prunePlanStore, PLAYBOOKS, PLAN_RECORD_TTL_DAYS } from '../lib/thesis/plan-record.mjs';
-import { lanePlan, laneView, positionsLane, loadLaneConfig } from '../lib/market/strategy-lane.mjs';
+import { lanePlan, swingExits, positionsLane, loadLaneConfig } from '../lib/market/strategy-lane.mjs';
+import { exitCard, formatExitCard } from '../lib/market/held-exit.mjs';
+import { fmtP } from '../../js/money-format.js';
 import { open } from '../lib/market/archive.mjs';
 
 let pass = 0;
@@ -107,11 +109,12 @@ ok('lanePlan: a declared exit beats the default and the resting ask; swingRecord
   assert.equal(swingRecord(lot, lanePlan(lot, asks, CFG, NOW + H, 10_700_000)).exitPlan, 'A', 'an ask at A\'s level with the lists apart infers A');
   const decA = lanePlan(lot, asks, CFG, NOW + H, null, { exitPlan: 'A', declaredTs: NOW + 60 });
   assert.deepEqual([decA.chosen, decA.listAt, decA.A.cutTs], ['A', 10_500_000, NOW + 7 * DAY]);
-  assert.match(laneView(decA).note, /following exit A \(declared\): list @ 10,500,000/);
+  const head = (p, ask = null) => formatExitCard(exitCard({ be: p.be, swing: swingExits(p, swingRecord(lot, p), [], { whole: true, covered: 1, total: 1 }), nowMs: (NOW + H) * 1000 }), fmtP)[0];
+  assert.match(head(decA), /^exit: PLAN decides \(Swing exit A, declared\) — list @ 10\.50m /);
   assert.deepEqual(swingRecord(lot, decA), { id: 101, playbook: 'swing', entry: 10_000_000, exit: 10_500_000, cutTs: NOW + 7 * DAY, abort: null, declaredTs: NOW + 60, source: 'declared', exitPlan: 'A' });
   const decB = lanePlan(lot, asks, CFG, NOW + H, 10_700_000, { exitPlan: 'B', declaredTs: NOW });
   assert.equal(decB.chosen, 'B', 'a declared B holds even with the ask at A\'s level');
-  assert.match(laneView(decB).note, /following exit B \(declared; your ask @ 10,700,000\)/);
+  assert.match(head(decB), /PLAN decides \(Swing exit B, declared; your ask @ 10\.70m\)/);
 });
 
 /* End to end: a temp archive, config, forward log and plan store; positionsLane opens them through io. */
@@ -132,21 +135,23 @@ function fixture() {
   return { d, f, run, buyTs, nowSec: newest + 300 };
 }
 
-ok('positionsLane end to end: B by default; a stored declaration of A flips the plan line, note and record; an old one does not', () => {
+ok('positionsLane end to end: B by default; a stored declaration of A flips the card, its plan price and the record; an old one does not', () => {
   const { d, f, run, buyTs } = fixture();
   const inf = run();
   assert.deepEqual(inf.duties, []);
-  assert.match(inf.plans.get(101).detail, /^exit B · cut /);
-  assert.match(inf.notes[0].text, /^Alpha: Swing lot \(unproven\) · following exit B \(default\)/);
+  const card = r => exitCard({ be: 10_100_000, swing: r.swing.get(101), nowMs: (buyTs + 8 * H) * 1000 });
+  assert.equal(inf.swing.get(101).whole, true);
+  assert.match(formatExitCard(card(inf), fmtP)[0], /^exit: PLAN decides \(Swing exit B, default\) — list @ /);
+  assert.equal(card(inf).plan.detail.startsWith('exit B · cut '), true);
   assert.deepEqual([inf.records[0].exitPlan, inf.records[0].source], ['B', 'inferred']);
   savePlanStore(f('plan.json'), upsertPlanRecord([], { id: 101, playbook: 'swing', exitPlan: 'A' }, buyTs + H));
   const dec = run();
-  assert.match(dec.plans.get(101).detail, /^exit A · cut /);
-  assert.match(dec.notes[0].text, /following exit A \(declared\)/);
-  assert.ok(dec.plans.get(101).listAt < inf.plans.get(101).listAt, 'exit A lists under exit B on this fixture');
+  assert.match(formatExitCard(card(dec), fmtP)[0], /^exit: PLAN decides \(Swing exit A, declared\)/);
+  assert.ok(card(dec).plan.price < card(inf).plan.price, 'exit A lists under exit B on this fixture');
+  assert.ok(dec.swing.get(101).exits.B.reach.n >= 2, 'the 5m reach reads the fixture archive');
   assert.deepEqual([dec.records[0].exitPlan, dec.records[0].source, dec.records[0].declaredTs], ['A', 'declared', buyTs + H]);
   savePlanStore(f('plan.json'), upsertPlanRecord([], { id: 101, playbook: 'swing', exitPlan: 'A' }, buyTs - 2 * DAY));
-  assert.match(run().plans.get(101).detail, /^exit B · /, 'a declaration from before the entry window is ignored');
+  assert.equal(card(run()).record.exitPlan, 'B', 'a declaration from before the entry window is ignored');
   fs.rmSync(d, { recursive: true, force: true });
 });
 

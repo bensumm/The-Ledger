@@ -346,7 +346,7 @@
   {
     "id": "held-exit-card",
     "decideBy": "2027-03-31",
-    "passTest": "declared holds (pipeline/.thesis-history.jsonl) closed by the date, >= 10: each hold's realised sell net per unit beats the band-top rung on watch's ledger row nearest its declaredAt, mean gap CI excluding zero; otherwise the card's 'PLAN decides' head prints the plan as context only, and the week line is deleted. Too few holds: Ben decides",
+    "passTest": "declared holds (pipeline/.thesis-history.jsonl) closed by the date, >= 10: each hold's realised sell net per unit beats the band-top rung on watch's ledger row nearest its declaredAt, mean gap CI excluding zero; otherwise the card's 'PLAN decides' head prints the plan as context only, and the week line is deleted. Too few holds: Ben decides. Basis: reach over 7 rolling 24h days (CRD2, from 2026-12-14; split the era there). Playbooks: Flip rungs (1h) and a declared override are scored here; a lot its Swing plan record decides (5m rungs) is scored by swing-lane, not here",
     "files": [
       "pipeline/lib/market/held-exit.mjs"
     ]
@@ -354,9 +354,10 @@
   {
     "id": "swing-lane",
     "decideBy": "2027-02-28",
-    "passTest": "log-strategy-picks.mjs --score shows the shadow arm (lhz-blend-vol6-2026-12-13) or the exit-B arm (lhz-blend-vol6-h14-p85-2026-12-13) with at least 30 filled picks, a positive mean a trade and a forced share under 8%; an exit arm that fails alone loses its plan in the positions notes and its scan column; both failing deletes the scan block, the positions notes and check duties, and strategy-lane.mjs",
+    "passTest": "log-strategy-picks.mjs --score shows the shadow arm (lhz-blend-vol6-2026-12-13) or the exit-B arm (lhz-blend-vol6-h14-p85-2026-12-13) with at least 30 filled picks, a positive mean a trade and a forced share under 8%; an exit arm that fails alone loses its exit-card rung and its scan column; both failing deletes the scan block, the exit card's Swing rungs and check duties, and strategy-lane.mjs",
     "files": [
-      "pipeline/lib/market/strategy-lane.mjs"
+      "pipeline/lib/market/strategy-lane.mjs",
+      "pipeline/lib/market/held-exit.mjs"
     ]
   }
 ]
