@@ -9,6 +9,12 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
 
+## 2026-12-14 — PLAN-CARDS opens; PLAN-LONG-HORIZON folds into it (docs-only)
+`plans/PLAN-CARDS.md` (two cards, entry and exit; one plan record per position; playbooks Flip, Swing, Reverse;
+a deliberate deep bid is a declared override, not a playbook) opens with CRD1 next. PLAN-LONG-HORIZON's Swing
+research is summarised in its "Swing evidence" section, with a 12-14 head-to-head: the band rest-day pair lost to
+Swing in 17 of 18 paired runs. Its measured nulls are one BACKLOG line; the live Swing lane keeps `swing-lane`.
+
 ## 2026-12-13 — Swing on the scan and positions surfaces (pipeline-only, no APP_VERSION bump)
 The forward log's shadow arm (PLAN-LONG-HORIZON: bid the 24h low, list the 24h p75 raised to break-even, cut at market
 on day 7, stand aside 8 days before to 7 days after a game update; blend rank, lots capped at 6% of thin-side volume

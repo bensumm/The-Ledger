@@ -23,7 +23,7 @@
     ".claude/skills/scan/SKILL.md": 29228,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
-    "docs/BACKLOG.md": 16664
+    "docs/BACKLOG.md": 17246
   },
   "allowances": [
     {
@@ -696,6 +696,13 @@
       "from": 29187,
       "to": 29228,
       "reason": "Swing relay line (bid as printed); owner-approved raise for the Swing change (2026-12-14)",
+      "date": "2026-12-14"
+    },
+    {
+      "file": "docs/BACKLOG.md",
+      "from": 16664,
+      "to": 17246,
+      "reason": "Swing variants do-not-rebuild line from the PLAN-LONG-HORIZON fold; owner-approved 2026-12-14",
       "date": "2026-12-14"
     }
   ]

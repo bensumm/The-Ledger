@@ -3,7 +3,7 @@
 // @ask "what would the strategy buy today?", "log the strategy picks", "score the forward log" => [--dry | --score]
 // @read inform-only; add new game updates to the config by hand
 /**
- * log-strategy-picks.mjs — the forward log for the frozen strategy in plans/PLAN-LONG-HORIZON.md.
+ * log-strategy-picks.mjs — the forward log for the frozen Swing strategy (plans/PLAN-CARDS.md "Swing evidence"; research in the folded PLAN-LONG-HORIZON).
  *
  *   node pipeline/commands/log-strategy-picks.mjs [--dry]
  *       Picks as of the archive's newest 5m bucket; appends one row per pick to pipeline/.strategy-forward.jsonl.
