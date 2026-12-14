@@ -244,7 +244,7 @@ One line per file; `git ls-files` is the truth, this is the purpose index. A mod
 - `pipeline/lib/capital/limits.mjs` — pure GE buy-limit window math (`read-buy-limits.mjs` is its CLI)
 - `pipeline/lib/capital/ownedledger.mjs` — owned-item registry store and the pure owned-qty fold (`computeOwnedQty`, `keepIds`, `keepMisclassificationRisks`)
 - `pipeline/lib/config/chores.mjs` — `dueChores`/`runChores`: recurring upkeep the tool tracks itself (runs `backup-data.mjs` when due, prunes and hole-fills the archive, rebuilds the price-card and class-index caches daily, logs the strategy picks daily, announces stale outcomes after a local sync); `COFFER_NO_CHORES` opts out; skipped under `CI` and in a linked worktree
-- `pipeline/lib/config/strategy-forward.json` — frozen forward-log inputs: universe, rule, update calendar (add new updates by hand)
+- `pipeline/lib/config/strategy-forward.json` — frozen forward-log inputs: universe, rule, update calendar (add new updates by hand), shadow-arm settings
 - `pipeline/lib/config/watchlist.mjs` — the ONE reader of `watchlist.json` + `watchlist-meta.json` (`loadWatchlistIds`/`Entries`/`Names`, options `{map, root, tolerant}`); a bad file degrades to empty, an object entry throws `WatchlistFormatError` unless `tolerant` (then one stdout banner per process)
 - `pipeline/lib/ignored.mjs` — the merch-book quarantine reader/matcher for `ignored-items.json` (a view filter, never a deletion)
 - `pipeline/lib/live/holdings.mjs` — LS5: open lots vs the account (exports, GE slots, sets); watch footer gap lines, `declare-owned list`
@@ -259,7 +259,7 @@ One line per file; `git ls-files` is the truth, this is the purpose index. A mod
 - `pipeline/lib/market/archive.mjs` — the Tier-1 SQLite market archive wrapper (`node:sqlite`); the producer of `.market-archive.sqlite`
 - `pipeline/lib/market/compose.mjs` — pipeline composition resolver (`resolve()`: CLI flag > `pipeline-config.json` > fallback)
 - `pipeline/lib/market/conversion.mjs` — pure conversion leg math: set recipes, three-basis `legNet`, `taxSaved`, `remainingCeiling` (PLAN-CONVERSIONS)
-- `pipeline/lib/market/strategy-sim.mjs` — pure long-horizon day rule: levels, stand-aside, one-unit sim, trailing score, top-8 rank
+- `pipeline/lib/market/strategy-sim.mjs` — pure long-horizon day rule: levels, stand-aside, one-unit sim, trailing score, top-8 rank; shadow blend rank and volume-capped size
 - `pipeline/lib/market/crash-entry.mjs` — per-item dump events, entry rules and fill/exit simulators over 1h series (`join-crash-entry.mjs` scores them)
 - `pipeline/lib/market/expectedfill.mjs` — the placement harness round trip with fills counted as probabilities (EF1)
 - `pipeline/lib/market/fill-surface.mjs` — keying/feature layer and inversion (`loadSurface`, `askAtFillRate`, `itemFeaturesFromSeries`) of the measured ask-fill surface

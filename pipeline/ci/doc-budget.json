@@ -2,7 +2,7 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 20281,
-    "README.md": 84439,
+    "README.md": 84502,
     "PLAN.md": 4022,
     "pipeline/MONITORING.md": 63928,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -662,6 +662,13 @@
       "to": 84439,
       "reason": "registry entries for the LHZ forward log (strategy-sim, config, command, jsonl, stamp); Ben approved 2026-12-13",
       "date": "2026-12-13"
+    },
+    {
+      "file": "README.md",
+      "from": 84439,
+      "to": 84502,
+      "reason": "registry notes for the forward log shadow arm (strategy-sim, strategy-forward.json); Ben approved 2026-12-13",
+      "date": "2026-12-14"
     }
   ]
 }
