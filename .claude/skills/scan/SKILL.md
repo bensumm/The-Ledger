@@ -1,6 +1,6 @@
 ---
 name: scan
-version: 4.25
+version: 4.26
 description: Screen the GE market for flip opportunities and apply Ben's judgment layer over the rated output. Triggers — "find me flips", "any opportunities", "what should I buy", "screen the market", "anything in <flip-niche>", "scan".
 ---
 
@@ -330,6 +330,9 @@ Order by what Ben can act on now, not by the script's order.
   mechanism expected to fill it. A churn target can be "(fill-now) normal daily churn".
 - **Winners only.** _(judgment: Ben 2026-09-02)_ No "what failed and why", no drop counts, no gate
   chatter. If Ben asks about an item you passed on, answer then.
+- **The Swing block is its own lane.** _(judgment: relay discipline; `scanLaneLines` in `pipeline/lib/market/strategy-lane.mjs`)_
+  Unproven, inform-only: relay it after the picks at its own levels, bid as printed (lots match within 0.5%); Ben picks the exit. Never mix it into digest
+  picks or card pairs.
 - **Shape.** _(judgment: Ben's display)_ Numbers in a tight table or one line per item; no prose in
   table cells; never two items on one line; every item line carries `list @ X (BE Y)`.
 

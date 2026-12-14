@@ -107,6 +107,7 @@ import { buildWatchlistReport, estFields, round2 } from '../lib/signal/watchlist
 import { PIPELINE_VERSION } from '../lib/version.mjs';   // PV — stamped into screen.json so the app can display the pipeline version
 import { loadDerivedCash } from '../lib/capital/derive-cash-tiers.mjs';   // value niche: DERIVED deployable pool → --capital default (derive-cash.mjs anchor + log flow)
 import { readOffersSnapshot, loadSuspectBidEscrow, suspectBidNote } from '../lib/reconstruct/offers.mjs';   // resting-bid item ids for the deployablePool marketRef (deep-vs-committed classification); L2 suspect-bid flag
+import { scanLaneLines } from '../lib/market/strategy-lane.mjs';
 import { readOpenPositions } from '../lib/reconstruct/positions.mjs';   // held-item ids — the code-enforced "always show a held item" exception
 import { runValidators, flags, informFlags, leanValidators, worstStatus, durableFloorRead, FLOOR_CAUTION_RANGES, FLOOR_REJECT_RANGES } from '../../js/validate.mjs';   // P2 — validator registry: DROP reject, FLAG caution, INFORM = annotate-only
 import { buysByItem, limitWindow } from '../lib/capital/limits.mjs';   // LM1 — per-item 4h buy-limit window (limitValidator BUY-side)
@@ -2678,6 +2679,7 @@ async function main() {
       realLog(under.join('\n') + '\n');
     }
   }
+  if (DIGEST) realLog(scanLaneLines({ held: HELD_IDS, offers: readOffersSnapshot(join(REPO_ROOT, 'offers.json')), limitOf: id => map.byId[id]?.limit ?? null }).join('\n') + '\n');   // console-only: never the digest, gates, verify or the dump
 
   // --publish: self-describing per-niche snapshot for the app's Scan tab. `headers` travels WITH the
   // rows so a stale published file can never mismatch app-side header code. Cells are the raw `r.cells`

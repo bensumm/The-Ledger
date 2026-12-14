@@ -53,6 +53,7 @@ import { readOffersSnapshot, askFromSnapshot, bidFromSnapshot, readOwnBook } fro
 import { stdCells, writeLastReport } from '../lib/render/cli.mjs';   // mdTable is no longer called here — the table now renders via render.mjs's `table` section (VZ3); writeLastReport — AO1 agent-readable dump
 import { resolve, loadPipelineConfig } from '../lib/market/compose.mjs';   // PC1 — the flag>config>default precedence resolver (routes --est-sell here)
 import { planLines, lotPrice } from '../lib/render/plan.mjs';
+import { positionsLane, positionsLaneLines } from '../lib/market/strategy-lane.mjs';
 import { heldExit, formatHeldExit, ret30From } from '../lib/market/held-exit.mjs';
 import { renderReport } from '../lib/render/render.mjs';   // VZ3 (PLAN-VIZ-LAYER) — the ONE render layer; both modes build a report object and print renderReport(buildQuoteReport(...)); the flat lines[] is now typed note items (the sigil moved from the push site into render.mjs's per-kind formatter)
 import { logSuggestions, suggestionEntry, classAndSource, asymShadow, windowExitShadow } from '../lib/render/suggestlog.mjs';   // SF-3 — classAndSource picks class + volSrc from a warm bulk map (or per-item fallback); RC-S2 — shared asym ledger-shadow reshaper; WC1 — windowExitShadow (the window-clear ask-rung forward record)
@@ -678,6 +679,8 @@ async function runPositions() {
     console.log(renderReport(report));            // no-op unless --verbose, exactly like the main path
     const rel = writeLastReport('quote', report); // AO1: refresh the dump so no agent reads a stale prior run
     realLog(planLines([]).join('\n'));
+    const ln = positionsLaneLines(positionsLane({ groups: [], bids: laneBids(readOffersSnapshot(OFFERS)) }));
+    if (ln.length) realLog(ln.join('\n'));
     if (!VERBOSE) realLog(`${msg} → ${rel}`);
   };
   if (!allGroups.length) { finishEarly('No open positions in positions.json.'); return; }
@@ -718,6 +721,7 @@ async function runPositions() {
   const hist = loadGuideHistory(GUIDE_HISTORY);   // YP1 advisory (gated → silent until history accrues)
   const buysByItemMap = loadBuysByItem();   // LM1: per-item 4h buy-limit windows (regime-line + limitValidator — accumulation awareness on a held lot)
   const planLots = [];
+  const lane = positionsLane({ groups: groups.map(g => ({ itemId: g.itemId, name: map.byId[g.itemId]?.name || ('#' + g.itemId), lots: g.lots })), bids: laneBids(offers, map), asks: offers.filter(o => o && o.side === 'sell').map(o => ({ itemId: o.itemId, price: o.price })), nowMs });
   let ownEvents = [];
   try { ownEvents = JSON.parse(fs.readFileSync(FILLS, 'utf8')).events || []; } catch { ownEvents = []; }
   const rows = [], notes = [], sugg = [], staleRisk = [], convLines = [], softPairs = [];
@@ -757,7 +761,7 @@ async function runPositions() {
     {
       const P = ctx.position, dl = P.deltas, fresh = !dl || dl.firstSeen || dl.reset;
       const lot = { name, qty, be, display: P.display, verdictText: v, listAt: heldListAt(row, be, P.mv), holdListAt: heldListAt(row, be, null), live: row.quickSell,
-        tripwire: thesisEntry && thesisEntry.tripwire,
+        tripwire: thesisEntry && thesisEntry.tripwire, lane: lane.plans.get(itemId) ?? null,
         prev: fresh ? null : ((priorState['held:' + itemId] || {}).displayVerdict ?? null) };
       planLots.push(lot);
       const card = formatHeldExit(heldExit({ avgCost, be, row, verdictListAt: lotPrice(lot), thesis: thesisEntry, planInForce: !!(P.display && P.display.frame), ts1h: inp.ts1h,
@@ -982,6 +986,8 @@ async function runPositions() {
     if (row.reliable && ((row.quickSell != null && row.quickSell < be) || row.mom === 'breakdown')) staleRisk.push(name);
   }
   // O1 suggestions ledger: log the position verdicts at emit time, unconditionally.
+  for (const n of lane.notes) notes.push({ kind: 'lane', itemId: n.itemId, text: n.text });
+  for (const d of lane.duties) notes.push({ kind: 'lane', text: d });
   logSuggestions('quote', { mode: null, params: { positions: true } }, sugg);
   if (snap) { try { snap.archive.close(); } catch {} }   // P0: loadSnapshot leaves the archive open when it owns it
   // VZ3: build the report + render it ONCE (byte-identical to the prior console.log sequence). The
@@ -1011,8 +1017,12 @@ async function runPositions() {
   console.log(renderReport(report));   // no-op unless --verbose
   const rel = writeLastReport('quote', report);   // AO1: always dump the report object for an agent read
   realLog(planLines(planLots).join('\n'));
+  { const ln = positionsLaneLines(lane); if (ln.length) realLog(ln.join('\n')); }
   if (!VERBOSE) realLog(`# positions (quiet default; --verbose for the table) — ${groups.length} item(s), ${openLots} lot(s) → ${rel}`);
 }
+
+const laneBids = (offers, map) => offers.filter(o => o && o.side === 'buy')
+  .map(o => ({ itemId: o.itemId, name: map?.byId[o.itemId]?.name || o.item || ('#' + o.itemId), price: o.price, placedMs: o.placedTs ?? null }));
 
 // Entrypoint guard (matches watch-positions.mjs / screen-flip-niches.mjs): importing this module for a
 // unit test (buildQuoteReport off fixtures) must NOT fire a live market read / hit the API.

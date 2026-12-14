@@ -1,6 +1,6 @@
 ---
 name: positions
-version: 2.14
+version: 2.15
 description: Review Ben's held GE positions against the live market and produce a prioritized cut/list/hold action plan. Triggers — "how are my positions", "check the market against what I hold", "am I underwater", "should I cut/hold anything", "review my holds", "positions".
 ---
 
@@ -120,6 +120,8 @@ one line, `overriding: <script's> → <yours> — <rule>`, then how the plan pla
 - **A declared lot is reported in the plan's terms.** _(judgment: Ben-ruled terse)_ Relay the plan
   line's word (`HOLD`, or `HOLD (overrode cut) · abort < Y`) and its price, which is the declared
   exit. Do not re-litigate the gate. Exit, abort and date detail only when asked or changed.
+- **Relay a `SWING` / `CUT (day-N)` plan line as printed.** _(judgment: relay; `lanePlan` in
+  `pipeline/lib/market/strategy-lane.mjs`)_ Ben picks the exit. Each `▣` bid duty is an action line.
 - **`plan expired — reassess` means decide now.** _(judgment: re-decide)_ Re-declare with a new
   date, or drop the plan and follow the machinery verdict. The entry also prunes about 14 days
   after declaration (`pipeline/lib/thesis/holdthesis.mjs`): re-declare mid-hold to extend.

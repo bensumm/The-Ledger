@@ -9,6 +9,34 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
 
+## 2026-12-13 — Swing on the scan and positions surfaces (pipeline-only, no APP_VERSION bump)
+The forward log's shadow arm (PLAN-LONG-HORIZON: bid the 24h low, list the 24h p75 raised to break-even, cut at market
+on day 7, stand aside 8 days before to 7 days after a game update; blend rank, lots capped at 6% of thin-side volume
+within 150m) is day-scale despite the plan's name (holds of a day to two weeks), so it is shown as "Swing". Inform-only and
+unproven: provisional `swing-lane`, decided by the forward record by 2027-02-28. The backtest put most of
+the gap to hourly checking in slots idle between a fill and its listing, so every scan and positions run acts as a check.
+One entry list, two exit plans: exit A is the rule above; exit B lists at the 24h p85 and cuts on day 14 (4 slots, 600m,
+checks 2×/day, realistic fills, in-sample: 110m / 169d vs 58m, 6/6 subsets in both eras, chosen after seeing the data).
+- `log-strategy-picks.mjs` logs a third version, `lhz-blend-vol6-h14-p85-2026-12-13` (`arm: 'h14p85'`): the shadow
+  arm's picks and sizes, scored by `--score` with exit B's rule and a 15-day wait. The two existing arms are unchanged.
+- `pipeline/lib/market/strategy-lane.mjs`: `computeLane` is now the one pick computation (`log-strategy-picks.mjs`
+  uses it, output unchanged). Trailing scores are cached in `pipeline/.cache/strategy-lane.json`, keyed on the
+  archive's newest-bucket hour and the config; levels are read live and the ranking may lag up to an hour.
+- `screen-flip-niches.mjs --digest` prints a block after the digest: the top `lane.slots` (4) blend picks with the
+  24h-low bid, both exits' asks, size, lot gp, buy limit, and a tag when the frozen trailing rank also picks the item or
+  Ben holds it or has an offer resting; the stand-aside line instead of picks; a warning
+  when the calendar holds no future update; one line when the archive is missing or stale. Console-only: never in the
+  digest, gates, verify or the last-report dump.
+- The scan block and re-set duties record the bids they show (`pipeline/.cache/swing-shown.jsonl`, 3 days); a re-set or
+  re-place is offered only while a scan or log pick of the item is under 24h old, else "drop". Cuts count from the fill.
+- `quote-items.mjs --positions` and `watch-positions.mjs`: an open lot of the same item bought within 24h after a
+  shown or lane-arm logged bid, at a cost within 0.5% of it, is a Swing lot. Its `SWING` plan line and `▣` note follow
+  exit B (list @ max(24h p85, BE), cut day 14) by default, with exit A (max(24h p75, BE), cut day 7) beside it; a
+  resting ask picks A only when the two lists are more than 0.5% apart and the ask sits under B's (they usually are
+  not); an ask under both is flagged, and the line never prints below Ben's ask. A due cut prints `CUT (day-N)`. The machinery word stays beside it; a declared thesis frame still wins; a holding that mixes Swing and other lots keeps
+  the machinery plan line and gets only the `▣` note. Swing bids (within 0.5% of a shown or logged bid, placed within 24h after it) get check duties: re-set to the 24h low when more than 0.5% off, drop or
+  re-place after 24h, cancel under stand-aside. Watch drops its `undeclared` prompt on a strategy lot.
+
 ## 2026-12-13 — Forward log shadow arm: blend rank, volume-capped size (pipeline-only, no APP_VERSION bump)
 The blend rank (summed positions on the trailing score and a scan score: margin × how often the 24h low filled) and a
 lot cap of 6% of the item's thin-side daily volume within a 150m slot were chosen on the backtest data

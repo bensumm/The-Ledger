@@ -2,7 +2,7 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 20281,
-    "README.md": 84502,
+    "README.md": 84871,
     "PLAN.md": 4022,
     "pipeline/MONITORING.md": 63928,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -19,8 +19,8 @@
     ".claude/skills/cleanup/SKILL.md": 12095,
     ".claude/skills/morning/SKILL.md": 15535,
     ".claude/skills/overnight/SKILL.md": 16166,
-    ".claude/skills/positions/SKILL.md": 19500,
-    ".claude/skills/scan/SKILL.md": 28987,
+    ".claude/skills/positions/SKILL.md": 19695,
+    ".claude/skills/scan/SKILL.md": 29228,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
     "docs/BACKLOG.md": 16664
@@ -668,6 +668,34 @@
       "from": 84439,
       "to": 84502,
       "reason": "registry notes for the forward log shadow arm (strategy-sim, strategy-forward.json); Ben approved 2026-12-13",
+      "date": "2026-12-14"
+    },
+    {
+      "file": "README.md",
+      "from": 84502,
+      "to": 84871,
+      "reason": "Swing lane registry/relay text; owner-approved raise after a light trim (2026-12-14)",
+      "date": "2026-12-14"
+    },
+    {
+      "file": ".claude/skills/positions/SKILL.md",
+      "from": 19500,
+      "to": 19695,
+      "reason": "Swing lane registry/relay text; owner-approved raise after a light trim (2026-12-14)",
+      "date": "2026-12-14"
+    },
+    {
+      "file": ".claude/skills/scan/SKILL.md",
+      "from": 28987,
+      "to": 29187,
+      "reason": "Swing lane registry/relay text; owner-approved raise after a light trim (2026-12-14)",
+      "date": "2026-12-14"
+    },
+    {
+      "file": ".claude/skills/scan/SKILL.md",
+      "from": 29187,
+      "to": 29228,
+      "reason": "Swing relay line (bid as printed); owner-approved raise for the Swing change (2026-12-14)",
       "date": "2026-12-14"
     }
   ]

@@ -350,5 +350,13 @@
     "files": [
       "pipeline/lib/market/held-exit.mjs"
     ]
+  },
+  {
+    "id": "swing-lane",
+    "decideBy": "2027-02-28",
+    "passTest": "log-strategy-picks.mjs --score shows the shadow arm (lhz-blend-vol6-2026-12-13) or the exit-B arm (lhz-blend-vol6-h14-p85-2026-12-13) with at least 30 filled picks, a positive mean a trade and a forced share under 8%; an exit arm that fails alone loses its plan in the positions notes and its scan column; both failing deletes the scan block, the positions notes and check duties, and strategy-lane.mjs",
+    "files": [
+      "pipeline/lib/market/strategy-lane.mjs"
+    ]
   }
 ]

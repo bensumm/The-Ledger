@@ -64,6 +64,20 @@
    "perTradePct": 0.77
   }
  },
+ "exitB": {
+  "version": "lhz-blend-vol6-h14-p85-2026-12-13",
+  "arm": "h14p85",
+  "note": "the shadow arm's entries (same picks, bids and sizes) with exit B: list at the 24h p85 (raised to break-even), cut at market on day 14",
+  "askQuantile": 0.85,
+  "holdDays": 14,
+  "backtest": {
+   "note": "4 slots, 600m, checks 2×/day, realistic fills, in-sample: 110m / 169d vs 58m for the p75/day-7 exit; chosen after seeing the data"
+  }
+ },
+ "lane": {
+  "note": "live Swing surfaces (scan block, positions check duties): slots shown; display only, never a pick input",
+  "slots": 4
+ },
  "universe": [
   {"id": 2577, "name": "Ranger boots"},
   {"id": 11785, "name": "Armadyl crossbow"},

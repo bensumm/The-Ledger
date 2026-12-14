@@ -105,6 +105,7 @@ export const NOTE_KINDS = {
   dislocation:  { prefix: '  ◇ ',  tier: TIER.context },  // WK4 — the class-conditional dislocation/yield read (lib/signal/dislocation.mjs); inform-only, never a price input
   askFrontier:  { prefix: '  ⧉ ',  tier: TIER.core },
   context:      { prefix: '  ◎ ',  tier: TIER.core },
+  lane:         { prefix: '  ▣ ',  tier: TIER.core },
   dwell:        { prefix: '  ⇄ ',  tier: TIER.core },     // dwell-basis comparison (emit.mjs formatDwell) — FILL-NOW vs REST-DAY pricing; core: the basis choice is the decision the line forces
 };
 

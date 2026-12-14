@@ -239,6 +239,10 @@ candidate, and only a forward record can validate it. The 160 remaining forced e
 backtest. Opens only if at least one strategy validates. Forward log live from 12-13: `log-strategy-picks.mjs`
 (daily chore; `--score` reads it), frozen inputs in `pipeline/lib/config/strategy-forward.json`. Shadow arm from
 12-13: blend rank, lots ≤ 6% of 14d thin-side volume within 150m, logged as its own version beside the trailing rank.
+Live from 12-13 as "Swing" (inform-only, provisional `swing-lane`, decide by 2027-02-28):
+the scan `--digest` block (one entry list: top 4 blend picks), strategy-lot plan lines (exit B, p85, day 14, by default;
+exit A, p75, day 7, beside it), and bid check duties on `quote --positions` and watch
+(`pipeline/lib/market/strategy-lane.mjs`). Exit B is forward-logged as a third version from 12-14.
 Prototype read (12-12, the 1d rule + stand-aside, 71 items, 8 slots, slot budget = capital/8, 4h buy limits,
 fills capped at a share of each 5m bucket, bids repriced hourly and dropped after 24h, 7d forced exit): 1.2b ends at
 1.26b over 168 days (+5.0%; realised 81m: 0.27m/day before Fractured Archive, 0.93m/day after). Capacity-bound, not
@@ -307,6 +311,10 @@ next check; the day-7 cut fires at a check. 8 slots / 1.2b gain: hourly 147m, 1�
 600m: hourly 96m, 1× 61m, 2× 58m, 3× 67m. Every cadence positive in every subset and era, 0.6–0.9% a trade; the loss
 is round trips (idle slots between a fill and its listing). Expect ~60–67m / 169d from the 4-slot lane. Holding time
 is day-scale (one unit: median 9h, 80% within 24h; lots: median 20h): the "long horizon" name is historical.
+Exit management (12-13, 4 slots / 600m, checks 2×/day, blend + 6% cap; base 58m): stop-losses at a check (sell when
+net live ≤ cost −2/−3/−5%) −101/−72/−35m, 0/6 each (17–44 cuts a run vs 8 forced). Hold 10d +15m (5/6), 14d +23m
+(6/6; forced 8 → 2.5 a run), 21d +11m. Ask p85 +23m (4/6, bust +1m), p90 +2m. Hold 14d + ask p85: 110m, +52m 6/6,
+boom +42m 6/6, bust +9m 6/6. Chosen after seeing this data: forward-log it as a separate arm.
 Indicator panel (point-in-time, 71 items): margin steadiness, 7d/30d volatility, 30d range position and time to sell
 are independent of the two rank inputs (|r| ≤ 0.23; time to sell 0.41 with trailing). Pre-registered: select on boom
 gp, confirm once on bust. Boom vs blend: all four +45m 6/6, the three without time to sell +34m 6/6, time to sell

@@ -156,6 +156,10 @@ Print-only — it never writes trade data. Each run emits:
      Both are DISPLAY states: the raw momVerdict/fallback token is unchanged underneath and stays
      what the ledger logs; an escalated verdict or a print outside the band
      exits PARKED. Home: `heldDisplay` (`lib/item-context.mjs`), pinned in `verdictpersist.test.mjs`.
+     A Swing strategy lot (`strategy-lane.mjs`, inform-only) prints `SWING <item> · list @ X (BE Y)`
+     following exit B (p85, day 14) by default with exit A (p75, day 7) beside it; a due cut prints
+     `CUT (day-N)`; the machinery word stays beside it (a declared frame wins); `▣` lines repeat it and give Swing bids (near a shown bid) their duties (`re-set bid to X`, `bid past its 24h
+     life`, `cancel: update stand-aside`).
 5. **Flag** if an item's total held qty exceeds its exposure cap, or if held inventory is
    **UNLISTED** (bought but not in a sell offer).
 6. Keep each report tight — one line if nothing changed. Only re-run a full multi-day trend
@@ -537,7 +541,7 @@ of the numbered signals, in more detail:
        `node pipeline/commands/declare-thesis.mjs set "<item>" "<plan>" --tripwire <gp> --exit <gp> --window <h-h> --until <YYYY-MM-DD> --path <key>`.
        (TF1: a `--path` with no tripwire and no `--until` is REFUSED; `--no-tripwire` overrides.)
        **BT3:** the first watch pass on an UNDECLARED ≥10m-unit holding appends `· undeclared — node …
-       declare-thesis.mjs set …` to its note and brief line, once per episode; no abort is pre-filled.
+       declare-thesis.mjs set …` to its note and brief line, once per episode (never on a strategy lot); no abort is pre-filled.
        **Gate-2 `CUT` (PLAN-BIG-TICKET ruling 7, BT1):** an unexpired thesis above its tripwire covers
        it too — no headline, the frame shows `(machinery: CUT — 2h breakdown & underwater)`, the plan
        line `HOLD (overrode cut) … abort < X (machinery: CUT 2h-break)`. At/below the tripwire or past

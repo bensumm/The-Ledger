@@ -281,7 +281,7 @@ ok('VZ3: formatNote prepends the exact pre-VZ3 sigil per kind; a plain string pa
 });
 
 ok('VZ3: every note kind quote-items emits is registered in NOTE_KINDS (kinds-vs-registry)', () => {
-  const emitted = ['regime', 'guideAnchor', 'validator', 'staleExit', 'diurnal', 'forecast', 'windowClear', 'askHeadroom', 'asym', 'reachRelief', 'dwell'];
+  const emitted = ['regime', 'guideAnchor', 'validator', 'staleExit', 'diurnal', 'forecast', 'windowClear', 'askHeadroom', 'asym', 'reachRelief', 'dwell', 'lane'];
   for (const k of emitted) assert.ok(NOTE_KINDS[k], `NOTE_KINDS missing kind '${k}'`);
 });
 
