@@ -75,8 +75,8 @@ ok('reverseFlipPendingEntries folds an in-hand live mark + thin read; degrades w
   assert.equal(bow.thin, false, 'no row → not thin');
 });
 
-// DT3: the `driftNote` slot is now a GENERIC pre-rendered note slot and is unfed by every caller (the
-// hourlyDriftNote it used to carry was deleted with the slope). The slot itself still works — pinned here
+// DT3: the `driftNote` slot is now a GENERIC pre-rendered note slot (the hourlyDriftNote it used to carry was
+// deleted with the slope; CRD4 feeds it the rebuy card on quote --positions, pinned in entry-card.test.mjs). The slot itself still works — pinned here
 // with an ask-reach-decay-shaped string so the fixture stops naming a read that no longer exists.
 ok('reverseFlipCycleNotes: thin → strand; driftNote slot rides; stale cycle → nudge', () => {
   const hat = STORE[0];                         // 1 day pending → not stale

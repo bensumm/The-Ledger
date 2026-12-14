@@ -362,6 +362,17 @@
     ]
   },
   {
+    "id": "rebuy-card",
+    "decideBy": "2027-03-31",
+    "passTest": "EPL2c (join-reverse-placement.mjs, entry reverse-flip-gates) is the gate: its WIN keeps the Reverse entry card; a loss or null deletes it (reverseCard and reversePlans, watch's sold-keep section and note, the card in the RF4 positions block; the store-only RF4 line stays). If EPL2c has not reported by the date, merit decides: rebuys from 2026-12-14 that close a sold keep (fills.json buy against a declared cycle or a positions.json short), realised kept per unit (BE-rebuy − fill price) for rebuys placed at a card rung (within 0.1% of band low, typical low or buy now, recomputed at placement) no worse than for rebuys placed elsewhere; worse deletes the same. Too few rebuys: Ben decides. Date is a placeholder (matches held-exit-card)",
+    "files": [
+      "pipeline/lib/market/held-exit.mjs",
+      "pipeline/lib/thesis/plan-record.mjs",
+      "pipeline/commands/watch-positions.mjs",
+      "pipeline/commands/quote-items.mjs"
+    ]
+  },
+  {
     "id": "swing-lane",
     "decideBy": "2027-02-28",
     "passTest": "log-strategy-picks.mjs --score shows the shadow arm (lhz-blend-vol6-2026-12-13) or the exit-B arm (lhz-blend-vol6-h14-p85-2026-12-13) with at least 30 filled picks, a positive mean a trade and a forced share under 8%; an exit arm that fails alone loses its exit-card rung and its scan column; both failing deletes the scan block, the exit card's Swing rungs, the entry card's Swing rung and its bid notes, and strategy-lane.mjs",

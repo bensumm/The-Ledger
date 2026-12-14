@@ -54,8 +54,8 @@ import { stdCells, writeLastReport } from '../lib/render/cli.mjs';   // mdTable 
 import { resolve, loadPipelineConfig } from '../lib/market/compose.mjs';   // PC1 — the flag>config>default precedence resolver (routes --est-sell here)
 import { planLines, lotPrice } from '../lib/render/plan.mjs';
 import { positionsLane, laneWarningLines, laneEntryFor } from '../lib/market/strategy-lane.mjs';
-import { exitCard, formatExitCard, weekInputs, entryCard, entryCardFor, formatEntryCard, entryNote, loadScanDigest } from '../lib/market/held-exit.mjs';
-import { loadPlanRecords } from '../lib/thesis/plan-record.mjs';
+import { exitCard, formatExitCard, weekInputs, entryCard, entryCardFor, formatEntryCard, entryNote, loadScanDigest, reverseTag } from '../lib/market/held-exit.mjs';
+import { loadPlanRecords, reversePlans, loadBookLegs } from '../lib/thesis/plan-record.mjs';
 import { renderReport } from '../lib/render/render.mjs';   // VZ3 (PLAN-VIZ-LAYER) — the ONE render layer; both modes build a report object and print renderReport(buildQuoteReport(...)); the flat lines[] is now typed note items (the sigil moved from the push site into render.mjs's per-kind formatter)
 import { logSuggestions, suggestionEntry, classAndSource, asymShadow, windowExitShadow } from '../lib/render/suggestlog.mjs';   // SF-3 — classAndSource picks class + volSrc from a warm bulk map (or per-item fallback); RC-S2 — shared asym ledger-shadow reshaper; WC1 — windowExitShadow (the window-clear ask-rung forward record)
 import { runValidators, flags, leanValidators, durableFloorRead } from '../../js/validate.mjs';   // P2 — validator registry (reachValidator); quote NEVER hides a row, only annotates
@@ -72,7 +72,6 @@ import { zoneAt } from './build-price-card.mjs';
 import { verifyBlock } from './verify-pick.mjs';
 import { readCard } from '../lib/market/pricecard-cache.mjs';
 import { readIndex } from '../lib/market/classindex.mjs';
-import { loadReverseFlip, pruneReverseFlip } from '../lib/thesis/reverseflipstate.mjs';   // RF0 store — RF4 additive reverse-flip pending block (read-only)
 import { reverseFlipPendingEntries, reverseFlipCycleNotes } from '../../js/reverseflip.mjs';   // RF4 — shared pure cycle-surfacing core
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -82,7 +81,6 @@ const GUIDE_HISTORY = path.join(HERE, '..', '.guide-history.jsonl');   // YP1: w
 const WATCH_STATE = path.join(HERE, '..', '.cache', 'watch-state.json');   // P0: gitignored cross-pass state written by watch-positions.mjs (read-only here)
 const HOLD_THESIS_PATH = path.join(HERE, '..', '..', 'hold-thesis.json');   // P0: tracked declared-hold-thesis store (read-only here)
 const FILLS = path.join(HERE, '..', '..', 'fills.json');   // LM1: RuneLite-logged fills → per-item 4h buy-limit windows (no fetch)
-const REVERSE_FLIP = path.join(HERE, '..', '..', 'reverse-flip-state.json');   // RF0 declared-cycle store — RF4 additive pending block
 
 // Proposal C: the stale declared-exit read needs the 1h series, which this booked-lots view doesn't
 // otherwise fetch. The fetch is TARGETED (only lots with a declared numeric thesis exit — typically
@@ -261,25 +259,38 @@ function pushSoftBuy(notes, { ts1h = null, live = null, itemId = null, fc = null
 }
 
 // RF4 (PLAN-REVERSE-FLIP) — the additive reverse-flip PENDING block for the --positions surface, rendered
-// AFTER the normal held-lots table. PURE (reads the store array + an in-hand marks/infoById map the caller
-// built from what it already fetched — NO new fetch), reuses fmt/fmtP (no new formatting primitive). A
-// between-legs cycle owns no open FIFO lot, so it never appears in the held-lots table above — this block is
-// its only home on the positions surface. Returns [] on an EMPTY / all-holding store → NO section is added →
-// the positions report is byte-identical to pre-RF4. INFORM-ONLY, n≈0.
-export function reverseFlipPositionLines(state, { marks = new Map(), infoById = {}, now = Date.now() } = {}) {
-  const entries = reverseFlipPendingEntries(state, { marks, infoById, now });
+// AFTER the normal held-lots table. PURE over the sold keeps (plan-record reversePlans: declared cycles and
+// positions.json shorts; raw store entries also read) and an in-hand marks/infoById map. A sold keep owns no
+// open FIFO lot, so this block is its only home on the positions surface. Returns [] when none is pending → NO
+// section. CRD4: infoById[id].card (the Reverse entry card) rides the driftNote slot and carries the sale and
+// BE-rebuy, so the head line folds to tag + pending; an undeclared short gets no stale nudge (its settle date is
+// on the card). INFORM-ONLY, n≈0.
+export function reverseFlipPositionLines(plans, { marks = new Map(), infoById = {}, now = Date.now() } = {}) {
+  const entries = reverseFlipPendingEntries(plans, { marks, infoById, now });
   if (!entries.length) return [];
-  const lines = ['', 'Reverse-flip pending (declared in-flight cycles — sold a keep, rebuy at the dip; capital-free, no lot/slot; inform-only, n≈0):'];
+  const lines = ['', 'Reverse-flip pending (sold keeps awaiting rebuy; capital-free, no lot/slot; inform-only, n≈0):'];
   for (const e of entries) {
-    const sold = e.soldEach != null ? fmtP(e.soldEach) : '—';
-    const be = e.beRebuy != null ? fmtP(e.beRebuy) : '—';
-    const live = e.live != null ? fmtP(e.live) : '—';
+    const plan = (plans || []).find(k => k && k.id === e.id) || {}, card = infoById[e.id]?.card ?? null;
     const pend = e.daysPending != null ? `${e.daysPending.toFixed(1)}d` : '—';
-    lines.push(`  ${e.name} [${e.state}]: sold ${sold} · BE-rebuy <${be} · live ${live} · pending ${pend}`);
-    const notes = reverseFlipCycleNotes(e, { row: e.row, driftNote: (infoById[e.id] && infoById[e.id].driftNote) || null, now, fmt });
+    if (card) lines.push(`  ${e.name} [${reverseTag(plan)}] · pending ${pend}`);
+    else lines.push(`  ${e.name} [${reverseTag(plan)}]: sold ${e.soldEach != null ? fmtP(e.soldEach) : '—'} · BE-rebuy <${e.beRebuy != null ? fmtP(e.beRebuy) : '—'} · live ${e.live != null ? fmtP(e.live) : '—'} · pending ${pend}`);
+    const notes = reverseFlipCycleNotes(plan.source === 'inferred' ? {} : e, { row: e.row, driftNote: card ? formatEntryCard(card, fmtP).join('\n    ') : null, now, fmt });
     for (const n of notes) lines.push(`    ${n}`);
   }
   return lines;
+}
+
+/* CRD4: each sold keep's Reverse entry card into infoById[id].card, off a held item's in-hand row or else one quote row per
+ * sold keep (getRow -> { row, live, ts1h }); a resting buy on the item (offers.json) shows as "your bid". A failed read leaves
+ * the keep on its store-only line. */
+export async function soldKeepCards(plans, { infoById, marks, offers = [], getRow, nowMs = Date.now() }) {
+  for (const k of plans || []) {
+    if (!infoById[k.id]) {
+      try { infoById[k.id] = await getRow(k.id); marks.set(k.id, { mark: infoById[k.id].live ?? null }); } catch { continue; }
+    }
+    const info = infoById[k.id], bid = offers.find(o => o && o.side === 'buy' && o.itemId === k.id);
+    info.card = entryCard({ row: info.row || {}, ts1h: info.ts1h ?? null, reverse: k, bid: bid ? { price: bid.price } : null, nowMs });
+  }
 }
 
 export function buildQuoteReport({
@@ -360,6 +371,7 @@ async function runItems() {
   const nowMs = Date.now(), offersNow = readOffersSnapshot(OFFERS), priceCard = readCard({ now: nowMs });
   const entryCtx = { archive: archH, events: loadFillEvents(), records: loadPlanRecords(undefined, Math.floor(nowMs / 1000)), nowMs, scan: loadScanDigest() };
   const lane = positionsLane({ groups: [], bids: laneBids(offersNow, map).filter(b => resolved.some(r => r.id === b.itemId)), candidates: resolved.map(r => r.id), nowMs });
+  const legs = loadBookLegs(POSITIONS), soldKeeps = reversePlans(entryCtx.records, legs.shorts, { closed: legs.closed });   // CRD4: a quoted sold keep's entry card prices the rebuy
   const rows = [], notes = [], sugg = [], quotedPairs = [];
   for (const { id, name } of resolved) {
     // COD-4: BUDGETED ts1h fetch (1–2 items/invocation — cheap). Closes the A4 asymmetry: without a 1h
@@ -398,7 +410,7 @@ async function runItems() {
     { const s = staleLiveNote(name, id, row); if (s) notes.push(s); }
     const gl = guideAnchorLine(guideAnchorModel(guideUpdates(hist, id)), guide[id] ?? null);
     if (gl) notes.push({ kind: 'guideAnchor', itemId: id, text: gl });
-    { const myBids = offersNow.filter(o => o && o.side === 'buy' && o.itemId === id), it = { itemId: id, row, ts1h: inp.ts1h, ts5m: inp.ts5m, held: heldIds.has(id) };
+    { const myBids = offersNow.filter(o => o && o.side === 'buy' && o.itemId === id), it = { itemId: id, row, ts1h: inp.ts1h, ts5m: inp.ts5m, held: heldIds.has(id), reverse: soldKeeps.find(k => k.id === id) ?? null };
       const cards = myBids.length
         ? myBids.map(o => entryCardFor(entryCtx, { ...it, bid: { price: o.price, remaining: Math.max(0, (o.qty || 0) - (o.filled || 0)) }, swing: laneEntryFor(lane, id, o.price), zone: zoneAt(priceCard, 'buy', o.price, inp.ts5m, nowMs) }))
         : [entryCardFor(entryCtx, { ...it, limitLeft: limWin.remaining, swing: laneEntryFor(lane, id) })];
@@ -740,7 +752,7 @@ async function runPositions() {
   let ownEvents = [];
   try { ownEvents = JSON.parse(fs.readFileSync(FILLS, 'utf8')).events || []; } catch { ownEvents = []; }
   const rows = [], notes = [], sugg = [], staleRisk = [], convLines = [], softPairs = [];
-  const rfMarks = new Map(), rfInfoById = {};   // RF4: in-hand marks/rows for any reverse-flip item that overlaps the held set (no new fetch)
+  const rfMarks = new Map(), rfInfoById = {};   // RF4: in-hand marks/rows/ts1h for any sold keep that overlaps the held set (no new fetch)
   for (const { itemId, qty, cost, avgCost, buyTs, fillTs, episodeTs, lots } of groups) {
     const name = map.byId[itemId]?.name || ('#' + itemId);
     const inp = await getInputs(itemId);
@@ -769,9 +781,9 @@ async function runPositions() {
     const row = ctx.market.row;
     const be = ctx.position.be;
     // RF4: stash this held item's in-hand mark + row so a reverse-flip cycle on the SAME id renders its live
-    // price + thin read with zero new fetch (an RF item not held this pass simply degrades to store-only fields).
+    // price, thin read and rebuy card with zero new fetch (a sold keep not held this pass costs one row: soldKeepCards).
     rfMarks.set(itemId, { mark: row.quickSell ?? null });
-    rfInfoById[itemId] = { row, live: row.quickSell ?? null };
+    rfInfoById[itemId] = { row, live: row.quickSell ?? null, ts1h: inp.ts1h ?? null };
     const v = renderHeldVerdict(ctx, { mode: 'compact' });   // the shared held-verdict renderer (P0)
     {
       const P = ctx.position, dl = P.deltas, fresh = !dl || dl.firstSeen || dl.reset;
@@ -1012,11 +1024,17 @@ async function runPositions() {
   const lateNightLine = (isOvernightNow() && staleRisk.length)
     ? `ℹ Late-night: ${staleRisk.length} held position(s) may be stale/underwater by morning — re-verdict at the morning liquid window (${staleRisk.join(', ')}).`
     : null;
-  // RF4: the additive reverse-flip pending block (rendered after the held-lots table). Store loaded read-only;
-  // marks/infoById reuse the in-hand held rows above (no new fetch). Empty store → [] → no section added.
-  const reverseFlipLines = reverseFlipPositionLines(
-    pruneReverseFlip(loadReverseFlip(REVERSE_FLIP)),
-    { marks: rfMarks, infoById: rfInfoById, now: nowMs });
+  // RF4: the additive reverse-flip pending block (rendered after the held-lots table), stores read-only. CRD4: every sold
+  // keep carries its Reverse entry card; a keep not held this pass costs one quote row. None pending → no section.
+  const legs = loadBookLegs(POSITIONS), keeps = reversePlans(loadPlanRecords(undefined, Math.floor(nowMs / 1000)), legs.shorts, { nameOf: id => map.byId[id]?.name || ('#' + id), closed: legs.closed });
+  await soldKeepCards(keeps, { infoById: rfInfoById, marks: rfMarks, offers, nowMs, getRow: async id => {
+    const inp = await getInputs(id);
+    if (!inp.ts1h) { try { inp.ts1h = await fetchTsCached(id, '1h', TS_TTL_1H); } catch { inp.ts1h = null; } }
+    inp.vol24 = vol24FromInputs(inp).vol24;
+    const row = computeQuote({ ...inp, id, guide: guide[id] ?? null, limit: map.byId[id]?.limit ?? null, asked: true });
+    return { row, live: row.quickSell ?? null, ts1h: inp.ts1h };
+  } });
+  const reverseFlipLines = reverseFlipPositionLines(keeps, { marks: rfMarks, infoById: rfInfoById, now: nowMs });
   const report = buildQuoteReport({
     mode: 'positions',
     header: `# Open positions vs market (${groups.length} items, ${openLots} lots)\n`

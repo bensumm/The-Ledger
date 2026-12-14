@@ -664,8 +664,8 @@ enrichment on the top-X picks ONLY, after ranking — the 1h-series fetch is too
 `--mode reverse`'s thin big-ticket rows, and `watch-positions.mjs` (the held-lot `reachRead` line). INFORM-ONLY, n≈0 — it never gates, prices, ranks, or feeds a
 cut/alert input, and it no longer alters any displayed verdict. `/schedule`'s reverse-flip rows lost their
 drift note outright: that surface never had an ask level to score reach against, so the surviving read has
-nothing to say there (the generic pre-rendered note slot on `reverseFlipCycleNotes` remains, unfed, for a
-future BID-decay read). The rest of the RF4 reverse fold is unchanged — each declared in-flight cycle
+nothing to say there (the generic pre-rendered note slot on `reverseFlipCycleNotes` holds the rebuy card
+on `/positions`, CRD4). The rest of the RF4 reverse fold is unchanged — each declared in-flight cycle
 (`reverse-flip-state.json` `awaiting-rebuy`/`rebuy-armed`) is still surfaced INFORM-ONLY into `/schedule`
 (`reverseFlipRows`), `/book` (`book-model.mjs` `buildReverseFlipPending`), and `/positions`
 (`reverseFlipPositionLines`), carrying the thin-item rebuy-strand caution + a `REBUY_STALE_DAYS` nudge;

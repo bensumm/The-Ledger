@@ -453,7 +453,7 @@ The exact wording/derivation of every field (the pressure token's shortcomings, 
 the same path line read-only) lives in the `lib/emit.mjs` + `lib/item-context.mjs` + `lib/watchstate.mjs`
 headers — the authority; don't restate it here.
 
-Resting-bid and target rows keep their own single note line (buy-side; no held sell price). Content
+Bid, target and sold-keep rows: a note line, then the entry card; a sold keep also prints `▣`. Content
 of the numbered signals, in more detail:
 
 1. **DROP ALERTS** (held lots underwater, no-read, diurnal, shock, FADE), in the headline block; CUT,

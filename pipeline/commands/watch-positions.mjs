@@ -35,7 +35,7 @@
  *   - active offers = the live exchange log via offers.mjs (~0 lag): asks annotate their held row (listed
  *     n/m @ X, or NOT LISTED as an exit-discipline nudge); bids get their own section + verdicts (BID-OK /
  *     BID-BEHIND / CROSSING / CANCEL-BID — lines only; CANCEL-BID marks a bid filling into a 2h breakdown
- *     market is adverse selection, cancel it; bidShown shows PLAN for a declared BID-BEHIND); bids and targets carry the entry card.
+ *     market is adverse selection, cancel it; bidShown shows PLAN for a declared BID-BEHIND); bids, targets and sold keeps (CRD4, no lot or slot) carry the entry card.
  *   Noise guard: offers under NOISE_OFFER_GP total value collapse to one ignored line.
  *
  * Usage:
@@ -85,8 +85,9 @@ import { readCard } from '../lib/market/pricecard-cache.mjs';
 import { verifyBlock } from './verify-pick.mjs';
 import { readIndex } from '../lib/market/classindex.mjs';
 import { heldNoteBlock, heldListAt, frameListAt, formatReachMargin, floorCeilingNote } from '../lib/render/emit.mjs';
-import { exitCard, formatExitCard, weekInputs, entryCardFor, formatEntryCard, entryNote, loadScanDigest } from '../lib/market/held-exit.mjs';
-import { loadPlanRecords } from '../lib/thesis/plan-record.mjs';
+import { exitCard, formatExitCard, weekInputs, entryCardFor, formatEntryCard, entryNote, loadScanDigest, reverseTag } from '../lib/market/held-exit.mjs';
+import { loadPlanRecords, reversePlans, loadBookLegs } from '../lib/thesis/plan-record.mjs';
+import { daysPending } from '../../js/reverseflip.mjs';
 import { lotPrice } from '../lib/render/plan.mjs';   // V5 standardized per-held emit contract
 import { positionsLane, laneWarningLines, laneEntryFor } from '../lib/market/strategy-lane.mjs';
 import { askReachDecay, hoursUnderProfile, fadeMinGp, FADE_MIN_HOURS } from '../lib/market/hourly-lmh.mjs';   // HF2 (PLAN-HOLD-FADE-ALERT) — the hours-under-profile half of the FADE read
@@ -658,7 +659,10 @@ async function main() {
     bidSpecs.push({ id: b.item, name: map.byId[b.item]?.name || ('#' + b.item), offers: [b] });
   }
 
-  if (!heldSpecs.length && !targetSpecs.length && !bidSpecs.length && !asks.length) {
+  // CRD4 (backlog SM2): sold keeps awaiting rebuy (declared cycles and positions.json shorts) own no lot or slot; each gets the Reverse entry card.
+  const legs = TARGETS_ONLY ? null : loadBookLegs(POSITIONS);
+  const soldKeeps = TARGETS_ONLY ? [] : reversePlans(loadPlanRecords(), legs.shorts, { nameOf: id => map.byId[id]?.name || ('#' + id), closed: legs.closed });
+  if (!heldSpecs.length && !targetSpecs.length && !bidSpecs.length && !asks.length && !soldKeeps.length) {
     // TERMINAL-STATE EMISSION, same contract as quote-items.mjs's finishEarly (its header has the full
     // reasoning): bare console.log is stubbed under the quiet default, so returning here printed ZERO
     // BYTES and left last-report/watch.json holding an OLDER pass an agent reads as current.
@@ -717,12 +721,12 @@ async function main() {
   const events = () => (fillEvents ??= (() => { try { return JSON.parse(fs.readFileSync(FILLS, 'utf8')).events || []; } catch { return []; } })());
   const entryOf = (it, off) => {
     const lim = map.byId[it.id]?.limit ?? null;
-    const x = entryCardFor({ archive: arch5m, events: events(), records: planRecords, nowMs, scan: scanDigest }, { itemId: it.id, row: it.row, ts1h: it.ts1h, ts5m: it.ts5m, held: !!it.held,
+    const x = entryCardFor({ archive: arch5m, events: events(), records: planRecords, nowMs, scan: scanDigest }, { itemId: it.id, row: it.row, ts1h: it.ts1h, ts5m: it.ts5m, held: !!it.held, reverse: soldKeeps.find(k => k.id === it.id) ?? null,
       bid: off ? { price: off.offer, remaining: Math.max(0, (off.max || 0) - (off.qty || 0)) } : null,
       limitLeft: off || lim == null ? null : limitWindow({ buys: buysByItem(events()).get(it.id) || [], limit: lim, now: nowMs }).remaining,
       swing: laneEntryFor(lane, it.id, off ? off.offer : null), zone: off ? zoneAt(priceCard, 'buy', off.offer, it.ts5m, nowMs) : null });
-    const n = entryNote(it.name, x);
-    if (n) entryNotes.push(`  ▣ ${n}`);
+    const n = entryNote(it.name, x, fmtP);
+    if (n && !entryNotes.includes(`  ▣ ${n}`)) entryNotes.push(`  ▣ ${n}`);   // a sold keep's note once, however many bids carry its card
     return x;
   };
   const entryLines = x => formatEntryCard(x, fmtP).map(l => `    ${l}`);
@@ -883,9 +887,17 @@ async function main() {
     bidItems.push(it);
   }
 
+  // A sold keep with no bid or target card of its own gets its own read (the plan's one quote row per sold keep); a held one reuses its row.
+  const keepItems = [];
+  for (const k of soldKeeps) {
+    if (bidItems.some(it => it.id === k.id) || targets.some(it => it.id === k.id) || (bids.some(b => b.item === k.id) && held.some(it => it.id === k.id))) continue;
+    let it = held.find(h => h.id === k.id) ?? null;
+    if (!it) { try { it = await buildItem({ id: k.id, name: k.name }, map, guide, ownBook); } catch { it = { id: k.id, name: k.name, row: {}, ts1h: null, ts5m: null }; } }   // a failed read prints the store facts, "no live read"
+    keepItems.push({ keep: k, it });
+  }
   const all = [...held, ...targets, ...bidItems];
   logGuideChanges(all, guide); // pin guide-update timing/magnitude for watched items
-  const loopMin = Math.min(...all.map(it => it.meta.cadence));
+  const loopMin = all.length ? Math.min(...all.map(it => it.meta.cadence)) : null;
 
   // O1 suggestions ledger: log every held/target read at emit time, unconditionally. `class` is
   // watch's richer classify() taxonomy label; verdict is the concise action token for the read.
@@ -929,6 +941,7 @@ async function main() {
   if (bidCount) counts.push(`${bidCount} bid${bidCount > 1 ? 's' : ''}`);
   if (orphanAsks.length) counts.push(`${orphanAsks.length} unbooked ask${orphanAsks.length > 1 ? 's' : ''}`);
   if (targets.length) counts.push(`${targets.length} target${targets.length > 1 ? 's' : ''}`);
+  if (soldKeeps.length) counts.push(`${soldKeeps.length} sold keep${soldKeeps.length > 1 ? 's' : ''}`);
   // VZ1: the whole output pass is now collected into a report object (buildWatchReport) and printed
   // ONCE via renderReport at pass end — byte-identical to the prior console.log sequence. Each piece
   // below is COLLECTED into a local instead of printed inline; the report is assembled + rendered last.
@@ -1184,6 +1197,11 @@ async function main() {
     const own = bids.filter(b => b.item === it.id);   // a resting bid's card replaces the candidate card
     for (const x of own.length ? own.map(off => entryOf(it, off)) : [entryOf(it, null)]) notes.push(...entryLines(x));
     for (const l of staleBidNotes(it, own, { store: bidThesisStore, priorState, newState, nowMs })) notes.push(`    ${l}`);
+  }
+  for (const { keep, it } of keepItems) {
+    const d = daysPending(keep, nowMs);
+    notes.push(`- ${it.name}: sold keep [${reverseTag(keep)}], no lot or slot${d != null ? ` · pending ${d.toFixed(1)}d` : ''}`);
+    notes.push(...entryLines(entryOf(it, null)));
   }
 
   // --brief: the compact one-line-per-item book. Format is OWNED BY watchcore.briefLine (stable,

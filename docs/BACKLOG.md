@@ -28,7 +28,7 @@
 ## Chores
 
 - Owner-ruled, unbuilt (PIPELINE-SEPARATION): SEP16d watchlist roles.
-- SM2 surface `awaitingRebuy` on positions and schedule (the book has it); SM5 docs sweep.
+- SM2 surface `awaitingRebuy` on schedule (positions, watch: CRD4); SM5 docs sweep.
 - Owner-ruled 12-07, unbuilt: `add-manual-fill --type convert --to "<item>"` for an off-GE conversion (Bastion → Divine bastion potion(4)). The source lot closes as a tagged `converted → <item>` row; the new lot carries the source basis and a `converted from` tag on its lot and closed row. Read FILLS-PIPELINE §5.1 first. Interim: withdraw the source, bank the product at market (instasell) basis, which drops the conversion's value from realised P/L. Also many-to-one: a set pack (12-10 Inquisitor: three pieces → one set, basis their sum) took withdraw ×3, a set buy at the summed cost and the sell, all by hand.
 - SC5 delete `--admission legacy` (unified is the default).
 - Capital-conditioned fetch reserves (fixed slot counts bypass the capital-aware rank).

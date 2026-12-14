@@ -46,7 +46,8 @@ ok('fromBidThesis and fromReverseFlip: a bid is an override lapsing at its TTL; 
   assert.deepEqual(fromBidThesis({ id: 7, side: 'buy', note: 'deep', ts: NOW }),
     { id: 7, playbook: 'override', entry: null, exit: null, cutTs: NOW + 14 * DAY, abort: null, declaredTs: NOW, source: 'declared', side: 'buy' });
   assert.deepEqual(fromReverseFlip({ id: 8, name: 'X', state: 'rebuy-armed', soldQty: 1, soldEach: 57e6, soldTs: NOW - DAY, beRebuy: 55.86e6, targetQty: 1, rebuyBidPrice: 54.05e6, rebuyBidTs: NOW, declaredTs: NOW }),
-    { id: 8, playbook: 'reverse', entry: 54.05e6, exit: null, cutTs: NOW + 30 * DAY, abort: 55.86e6, declaredTs: NOW, source: 'declared', state: 'rebuy-armed' });
+    { id: 8, playbook: 'reverse', entry: 54.05e6, exit: null, cutTs: NOW + 30 * DAY, abort: 55.86e6, declaredTs: NOW, source: 'declared', state: 'rebuy-armed',
+      name: 'X', soldQty: 1, soldEach: 57e6, soldTs: NOW - DAY, beRebuy: 55.86e6, rebuyBidPrice: 54.05e6 });
 });
 
 ok('loadPlanRecords: maps all four stores, prunes stale entries in memory only; every file stays byte-identical (load never writes)', () => {

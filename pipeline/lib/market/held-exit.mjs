@@ -1,4 +1,4 @@
-/* held-exit.mjs — the card module (PLAN-CARDS): the entry card (CRD3, below) and the exit card (CRD2).
+/* held-exit.mjs — the card module (PLAN-CARDS): the entry card (CRD3, below; a sold keep's rebuy, CRD4) and the exit card (CRD2).
  * The exit card is the ONE sell card for a held lot on watch and `quote --positions`.
  * Who decides comes from the lot's plan record: a declared override in force (the frame's planInForce, in date), else a
  * Swing lot's record (swingRecord: exit A or B, declared or inferred), else TODAY (the Flip playbook). Rungs are grouped
@@ -13,6 +13,7 @@ import { breakEven, isBigTicketUnit } from '../../../js/quotecore.js';
 import { termStructure, basePosition } from '../../../js/termstructure.mjs';
 import { rollingBlocks, priceCardFor, levelDepth, recent5m, CARD_MIN_ROI, BAND_MIN_ROI_PCT } from './levelvol.mjs';
 import { fromHoldThesis, entryOverride } from '../thesis/plan-record.mjs';
+import { SHORT_MAX_AGE_DAYS } from '../reconstruct/reconstruct.mjs';
 import { zoneText } from '../signal/context-block.mjs';
 import { digestRowsOf, ageMin, STALE_MIN } from '../render/last-report-rows.mjs';
 import { readFileSync } from 'node:fs';
@@ -148,14 +149,16 @@ export function touchOn(days, p) {
 const midOf = xs => { const s = xs.filter(fin).sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
 const netAt = (p, x) => (fin(p) && fin(x) ? x - tax(x) - p : null);
 
-/** entryCard({ bid, row, ts1h, card, swing, override, depth, zone, nowMs })
+/** entryCard({ bid, row, ts1h, card, swing, override, depth, zone, reverse, nowMs })
  *  bid: the resting offer { price } or null (a candidate). card: { bid, ask, size, src: 'scan' (with ageMin) | 'limit' } or null.
  *  swing: strategy-lane's entry provider ({ swingBid, rung: { price, reach }, exits: { A, B }, note }) or null.
  *  override: a declared override record in force, or null. depth (big ticket only) and zone feed the override's lines.
- *  -> { inCharge: 'plan'|'today', playbook: 'override'|'swing'|'flip', plan, bid, rungs, swing, override, depth, zone } */
-export function entryCard({ bid = null, row = {}, ts1h = null, card = null, swing = null, override = null, depth = null, zone = null, nowMs = Date.now() } = {}) {
+ *  reverse: a sold keep's Reverse plan (plan-record reversePlans), or null; it decides ahead of everything else.
+ *  -> { inCharge: 'plan'|'today', playbook: 'reverse'|'override'|'swing'|'flip', plan, bid, rungs, swing, override, depth, zone } */
+export function entryCard({ bid = null, row = {}, ts1h = null, card = null, swing = null, override = null, depth = null, zone = null, reverse = null, nowMs = Date.now() } = {}) {
   const days = ts1h && ts1h.length ? rollingDays(ts1h, nowMs) : [];
   const own = bid && fin(bid.price) ? { price: bid.price } : null;
+  if (reverse) return reverseCard(reverse, own, row, days, nowMs);
   if (override) {
     const price = fin(override.entry) ? override.entry : own ? own.price : null;
     return { inCharge: 'plan', playbook: 'override', plan: { price, exit: fin(override.exit) ? override.exit : null }, bid: own, rungs: [], swing: null, override, depth, zone };
@@ -185,6 +188,28 @@ export function entryCard({ bid = null, row = {}, ts1h = null, card = null, swin
     bid: own, rungs, swing: sw, override: null, depth, zone };
 }
 
+/* CRD4: a sold keep's rebuy (plan-record reversePlans). Its plan is declared (a reverse-flip cycle, or a short a hold thesis
+ * marks) or inferred (an undeclared short, settling at break-even on settleTs). Rungs: band low, typical low, buy now, each
+ * with gp kept per unit = BE-rebuy − rung (⚠ over BE-rebuy when negative; a rebuy at BE-rebuy keeps 0 and loses nothing, and
+ * reconstruct closes a short at or below it). Inform-only: facts, no timing. Proof: pending EPL2c. The card also carries
+ * days pending and whether an inferred short's settle date has already passed (a REVIVEd or not-yet-synced short). */
+const REVERSE_PROOF = 'pending EPL2c';
+const keptAt = (be, p) => (fin(be) && fin(p) ? be - p : null);
+function reverseCard(reverse, own, row, days, nowMs) {
+  const be = reverse.beRebuy, rungs = [];
+  for (const c of [{ label: 'band low', price: row.optBuy }, { label: 'typical low', price: midOf(days.map(d => d.low)) }, { label: 'buy now', price: row.quickBuy }]) {
+    if (!fin(c.price)) continue;
+    const near = rungs.find(r => Math.abs(r.price - c.price) <= Math.max(1, c.price * 0.001));
+    if (near) { near.label += ` = ${c.label}`; continue; }
+    const kept = keptAt(be, c.price);
+    rungs.push({ ...c, reach: touchOn(days, c.price), kept, overBe: kept != null && kept < 0 });
+  }
+  const price = fin(reverse.rebuyBidPrice) ? reverse.rebuyBidPrice : null, since = reverse.soldTs ?? reverse.declaredTs ?? null;
+  return { inCharge: reverse.source === 'declared' ? 'plan' : 'today', playbook: 'reverse', plan: { price, kept: keptAt(be, price) },
+    bid: own && { ...own, kept: keptAt(be, own.price) }, rungs, reverse, swing: null, override: null, depth: null, zone: null,
+    pendingDays: since != null ? (nowMs / 1000 - since) / 86400 : null, settlePast: reverse.settleTs != null && reverse.settleTs <= nowMs / 1000 };
+}
+
 const pad2 = n => String(n).padStart(2, '0');
 const localDay = ts => { const d = new Date(ts * 1000); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
 const gpFull = n => Math.round(n).toLocaleString('en-US');
@@ -196,6 +221,14 @@ export function formatEntryCard(x, fmtP) {
   const reach = r => (r ? ` ${r.hit}/${r.n}d${r.last24 === true ? ' (last 24h ✓)' : ''}` : '');
   const yours = x.bid ? ` · your bid @ ${fmtP(x.bid.price)}` : '';
   const lines = [];
+  if (x.playbook === 'reverse') {
+    const r = x.reverse, kept = q => (r.realisedFlipTs != null ? '' : keptTxt(q.kept, fmtP));   // a flagged cycle's BE-rebuy is suspect: no kept figures
+    lines.push(`rebuy: ${x.inCharge === 'plan' ? 'PLAN decides (Reverse, declared)' : 'TODAY decides (undeclared sold keep)'} — ${reverseFacts(x, fmtP)}${otherLeg(r, fmtP)}${flipFlag(r)}`
+      + (r.source === 'declared' ? (fin(p.price) ? ` · declared rebuy bid @ ${fmtP(p.price)}${kept(p)}` : ' · no declared rebuy price') : '')
+      + (x.bid ? ` · your bid @ ${fmtP(x.bid.price)}${kept(x.bid)}` : ''));
+    lines.push(`  Reverse rungs (rolling days · 1h · ${REVERSE_PROOF}; ${r.realisedFlipTs != null ? 'kept withheld until the cycle is checked' : 'kept = BE-rebuy − rung'}): ${x.rungs.length ? x.rungs.map(q => `${q.label} ${fmtP(q.price)}${reach(q.reach)}${kept(q)}`).join(' · ') : 'no live read'}`);
+    return lines;
+  }
   if (x.playbook === 'override') {
     const o = x.override, t = [];
     if (o.cutTs != null) t.push(`until ${localDay(o.cutTs)}`);
@@ -228,15 +261,35 @@ export function formatEntryCard(x, fmtP) {
   return lines;
 }
 
-/** entryNote(name, x) -> the Swing rule's note on a resting Swing bid as one line (watch --brief and quiet, quote --positions), or null. */
-export const entryNote = (name, x) => (x?.swing?.swingBid && x.swing.note && x.bid ? `${name} bid @ ${gpFull(x.bid.price)}: ${x.swing.note}` : null);
+/** reverseTag(plan) -> a sold keep's bracket tag: the cycle state, or whether a positions.json short is declared. */
+export const reverseTag = k => (k?.short ? (k.source === 'inferred' ? 'undeclared short' : 'declared short') : k?.state ?? 'sold');
+const keptTxt = (k, fmtP) => (k != null ? ` ${k >= 0 ? '+' : '−'}${fmtP(Math.abs(Math.round(k)))}/u kept${k < 0 ? ' ⚠ over BE-rebuy' : ''}` : '');
+/* A sold keep's facts: qty and sale, BE-rebuy (soldOnly: the one-line note's part), then an inferred short's settle date, never a past one. */
+const soldFacts = r => fmtP => `sold ×${r.soldQty ?? '?'} @ ${fin(r.soldEach) ? fmtP(r.soldEach) : '—'} · BE-rebuy <${fin(r.beRebuy) ? fmtP(r.beRebuy) : '—'}`;
+const reverseFacts = (x, fmtP) => soldFacts(x.reverse)(fmtP)
+  + (x.reverse.settleTs == null ? '' : x.settlePast ? ` · past the ${SHORT_MAX_AGE_DAYS}d settle (revived or not yet synced)` : ` · settles at break-even ${localDay(x.reverse.settleTs)}`);
+/* The stale declared cycle a fresher short displaced (plan-record reversePlans), and the mis-declared-cycle flag. */
+const otherLeg = (r, fmtP) => (r.other ? ` · also a declared cycle sold ×${r.other.soldQty ?? '?'} @ ${fin(r.other.soldEach) ? fmtP(r.other.soldEach) : '—'}${r.other.soldTs != null ? ` on ${localDay(r.other.soldTs)}` : ''}` : '');
+const flipFlag = r => (r.realisedFlipTs != null ? ` · ⚠ sale already realised as a flip ${localDay(r.realisedFlipTs)}: check the cycle` : '');
+
+/** entryNote(name, x, fmtP) -> one line for watch --brief and quiet, or null: the Swing rule's note on a resting Swing bid
+ *  (quote --positions too), or a sold keep's facts (sale, BE-rebuy, days pending, the mis-declared flag): no rung, no kept
+ *  figure, since this line prints every loop pass and a pending cycle carries what it is, never a prompt. */
+export function entryNote(name, x, fmtP = gpFull) {
+  if (x?.playbook === 'reverse') {
+    return `${name} sold keep: ${soldFacts(x.reverse)(fmtP)}${x.pendingDays != null ? ` · pending ${x.pendingDays.toFixed(1)}d` : ''}${flipFlag(x.reverse)}`;
+  }
+  return x?.swing?.swingBid && x.swing.note && x.bid ? `${name} bid @ ${gpFull(x.bid.price)}: ${x.swing.note}` : null;
+}
 
 /** entryCardFor(ctx, it) -> the entry card for one offer or candidate, its inputs gathered the same way on watch and quote.
  *  ctx: { archive, events, records, nowMs }; it: { itemId, row, ts1h, ts5m, bid: { price, remaining } | null, limitLeft,
- *  held, swing (strategy-lane laneEntryFor), zone (zoneAt for the bid price) }; ctx.scan: loadScanDigest(). The card is
+ *  held, swing (strategy-lane laneEntryFor), zone (zoneAt for the bid price), reverse (the item's sold keep, which skips
+ *  the card and override reads) }; ctx.scan: loadScanDigest(). The card is
  *  the scan's own card row verbatim while the digest is at most STALE_MIN old; else priceCardFor sized to the bid's
  *  unfilled units or the limit left, ROI bar CARD_MIN_ROI for an item in the saved churn rows, else the band default. */
-export function entryCardFor({ archive = null, events = [], records = [], nowMs = Date.now(), scan = null }, { itemId, row = {}, ts1h = null, ts5m = null, bid = null, limitLeft = null, held = false, swing = null, zone = null }) {
+export function entryCardFor({ archive = null, events = [], records = [], nowMs = Date.now(), scan = null }, { itemId, row = {}, ts1h = null, ts5m = null, bid = null, limitLeft = null, held = false, swing = null, zone = null, reverse = null }) {
+  if (reverse) return entryCard({ bid: bid && { price: bid.price }, row, ts1h, reverse, nowMs });
   const endSec = Math.floor(nowMs / 300000) * 300;
   const override = entryOverride(records, itemId, { nowSec: nowMs / 1000, live: row.quickBuy ?? null, held });
   const price = bid?.price ?? override?.entry ?? null, ref = row.quickBuy ?? row.optBuy ?? price;

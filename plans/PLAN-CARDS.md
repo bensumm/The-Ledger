@@ -1,6 +1,6 @@
 # PLAN-CARDS — two cards (entry, exit), one plan record per position, playbooks as rung providers
 
-Status: **v3 (2026-12-14), approved to start; CRD1 built 12-14 (plan-record.mjs, declared Swing exit via `declare-thesis.mjs plan`); CRD2 built 12-14 (exit card on rolling days, Swing exits from the plan record; the interim Swing notes deleted); CRD3 built 12-14 (entry card on watch and quote, without the Reverse playbook; the interim bid duties are its Swing rung notes); CRD4 next.** Absorbs `PLAN-LONG-HORIZON` (folded 2026-12-14: its Swing
+Status: **v3 (2026-12-14), approved to start; CRD1 built 12-14 (plan-record.mjs, declared Swing exit via `declare-thesis.mjs plan`); CRD2 built 12-14 (exit card on rolling days, Swing exits from the plan record; the interim Swing notes deleted); CRD3 built 12-14 (entry card on watch and quote, without the Reverse playbook; the interim bid duties are its Swing rung notes); CRD4 built 12-14 (a sold keep's rebuy on the entry card, cycles and positions.json shorts; watch shows sold keeps; SM2 keeps only schedule); CRD5 next.** Absorbs `PLAN-LONG-HORIZON` (folded 2026-12-14: its Swing
 research is summarised under "Swing evidence"; full text `git show edca67c:plans/PLAN-LONG-HORIZON.md`) and
 the never-landed held-cards draft (its findings table is copied below). The interim Swing integration
 (`59ccc71`, provisional `swing-lane`): CRD2 absorbed its lot notes and plan routing, CRD3 its bid duties. Chunk prefix `CRD`.
@@ -31,7 +31,7 @@ Held-cards findings (12-13, still true; line numbers as of drafting):
 | Only the scan has a buy card; quote shows the 2h band bid and a calendar "touched N/14d"; watch bids get a verdict, no ladder | `verify-pick.mjs`, `quote-items.mjs`, `watch-positions.mjs` |
 | Any bid under the 2h band low reads **BID-BEHIND**, so a deliberate deep bid always looks wrong | `js/quotecore.js` `offerVerdict` |
 | A declared bid (`bid-thesis.json`) stores `{ id, side, note, ts }`: no price, no abort, 14-day TTL | `pipeline/lib/thesis/bidthesis.mjs` |
-| Reverse flips have no rebuy card; watch prints nothing for them; the `driftNote` slot is unfed | `quote-items.mjs`; `js/reverseflip.mjs` `reverseFlipCycleNotes` |
+| Reverse flips had no rebuy card, watch printed nothing for them, the `driftNote` slot was unfed (true at drafting; CRD4 built all three) | `quote-items.mjs`; `js/reverseflip.mjs` `reverseFlipCycleNotes` |
 | Watch's exit card gets no `basePos`/`ret30` (quote's does), so the week line differs by surface | `watch-positions.mjs` vs `quote-items.mjs` |
 
 ## Rulings

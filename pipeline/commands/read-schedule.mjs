@@ -378,8 +378,8 @@ export async function buildAgenda({ scope = ['c'], now = new Date(), repoRoot = 
     // DT3 (2026-08-09): the per-item drift note built here is GONE with the hourlyDrift slope it rendered.
     // Its replacement (askReachDecay) needs an ASK level to score reach against, and this call site never
     // had one — it passed no `ask` at all — so there is nothing here for the surviving read to say. The
-    // `driftNote` slot on reverseFlipCycleNotes stays (a generic pre-rendered note slot); it is simply
-    // unfed. See hourly-lmh.mjs's tombstone for why the slope went.
+    // `driftNote` slot on reverseFlipCycleNotes stays (a generic pre-rendered note slot); it is unfed
+    // here (quote --positions feeds it the CRD4 rebuy card). See hourly-lmh.mjs's tombstone for why the slope went.
     // KNOWN GAP (recorded 2026-08-09): these profiles come from `hourProfile`, whose return has NO `row`
     // key. `reverseFlipRows` reads `prof.row` to enable the thin big-ticket LIQUIDITY CAUTION, so on this
     // surface that caution can never fire — `isThinBigTicket(null)` short-circuits false at its first line.

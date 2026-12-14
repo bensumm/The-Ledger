@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { loadHoldThesis, pruneHoldThesis, parseHorizonDate } from './holdthesis.mjs';
 import { loadBidThesis, pruneBidThesis, BID_THESIS_TTL_DAYS } from './bidthesis.mjs';
 import { loadReverseFlip, pruneReverseFlip, REVERSE_FLIP_TTL_DAYS } from './reverseflipstate.mjs';
+import { SHORT_MAX_AGE_DAYS } from '../reconstruct/reconstruct.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..', '..', '..');
@@ -53,11 +54,62 @@ export const fromBidThesis = e => makeRecord({
   source: 'declared', side: e.side || 'buy',
 });
 
-/* A reverse-flip cycle: the rebuy is the entry, BE-rebuy the abort (a rebuy above it loses). PURE. */
+/* A reverse-flip cycle: the rebuy is the entry, BE-rebuy the abort (a rebuy above it loses); the sell leg rides along
+ * under the store's own field names, so the RF4 surfacing core reads a record like a store entry. PURE. */
 export const fromReverseFlip = e => makeRecord({
   id: e.id, playbook: 'reverse', entry: e.rebuyBidPrice, abort: e.beRebuy, declaredTs: e.declaredTs,
   cutTs: e.declaredTs != null ? e.declaredTs + REVERSE_FLIP_TTL_DAYS * DAY : null, source: 'declared', state: e.state ?? null,
+  name: e.name ?? null, soldQty: num(e.soldQty), soldEach: num(e.soldEach), soldTs: num(e.soldTs), beRebuy: num(e.beRebuy), rebuyBidPrice: num(e.rebuyBidPrice),
 });
+
+/* The sold keeps awaiting rebuy (CRD4), one Reverse plan per item: every declared cycle (reverse-flip-state, awaiting-rebuy
+ * or rebuy-armed), then each item's FIFO-first short in positions.json awaitingRebuy (qty summed over its shorts). A short
+ * on a cycle's item is that cycle's own sale when price and time match (ownSale, either order) or it sold before the
+ * cycle's soldTs; otherwise the fresh short leads and the
+ * stale cycle rides along as `other` (never swallowing the newer sale). A short is declared when a hold thesis marks the
+ * item reverseFlip (a hold-thesis record carries no `state` key; reconstruct's declared set), else inferred: it settles
+ * at break-even SHORT_MAX_AGE_DAYS after the sale (settleTs). A declared cycle whose sale is a closed flip's sell leg gets
+ * realisedFlipTs (cycleRealisedAsFlip). PURE. */
+export function reversePlans(records, shorts = [], { nameOf = () => null, closed = [] } = {}) {
+  const pending = s => s === 'awaiting-rebuy' || s === 'rebuy-armed';
+  const out = (records || []).filter(r => r && r.playbook === 'reverse' && r.source === 'declared' && pending(r.state))
+    .map(r => ({ ...r, settleTs: null, realisedFlipTs: cycleRealisedAsFlip(r, closed) }));
+  const marked = new Set((records || []).filter(r => r && r.playbook === 'reverse' && !('state' in r)).map(r => r.id));
+  for (const s of [...(shorts || [])].filter(x => x && x.itemId != null).sort((a, b) => (a.sellTs ?? 0) - (b.sellTs ?? 0))) {
+    const id = Number(s.itemId), at = out.findIndex(r => r.id === id), had = out[at];
+    if (had?.short) { had.soldQty += s.qty || 0; continue; }
+    if (had && (ownSale(had, s) || !(s.sellTs != null && had.soldTs != null && s.sellTs > had.soldTs))) continue;   // the cycle's own sale
+    const declared = marked.has(id);
+    const plan = makeRecord({ id, playbook: 'reverse', abort: s.beRebuy, source: declared ? 'declared' : 'inferred', state: 'awaiting-rebuy', short: true,
+      name: nameOf(id) ?? had?.name ?? null, soldQty: s.qty || 0, soldEach: num(s.sellEach), soldTs: num(s.sellTs), beRebuy: num(s.beRebuy), rebuyBidPrice: null,
+      settleTs: declared || s.sellTs == null ? null : s.sellTs + SHORT_MAX_AGE_DAYS * DAY,
+      other: had ? { soldQty: had.soldQty, soldEach: had.soldEach, soldTs: had.soldTs, state: had.state } : null });
+    if (had) out[at] = plan; else out.push(plan);
+  }
+  return out.filter(Boolean);
+}
+
+const ownSale = (cycle, s) => Number.isFinite(cycle.soldEach) && Number.isFinite(s.sellEach) && Number.isFinite(cycle.soldTs) && Number.isFinite(s.sellTs)
+  && Math.abs(s.sellEach - cycle.soldEach) <= cycle.soldEach * 0.001 && Math.abs(s.sellTs - cycle.soldTs) <= DAY;
+
+/* A declared cycle mis-filed as a keep sale: its soldEach and soldTs match the sell leg of a closed flip (not a
+ * keepRoundTrip) of the same item. Price within 0.1% (both come from the same logged fill; the slack covers a hand-typed
+ * "34.3m" and the gross rounding of a closed row); time: the closed row's sellTs is the offer's PLACEMENT time and the
+ * cycle's soldTs its fill, so the fill must land within 24h after placement (big-ticket sells can take most of a day; 10 min of slack before).
+ * Returns the closed row's sellTs, or null. PURE. */
+export function cycleRealisedAsFlip(cycle, closed = []) {
+  const { id, soldEach: p, soldTs: t } = cycle || {};
+  if (!Number.isFinite(p) || !Number.isFinite(t)) return null;
+  const hit = (closed || []).find(c => c && Number(c.itemId) === id && !c.keepRoundTrip && !c.withdrawn && Number.isFinite(c.sellEach) && Number.isFinite(c.sellTs)
+    && Math.abs(c.sellEach - p) <= p * 0.001 && t >= c.sellTs - 600 && t <= c.sellTs + DAY);
+  return hit ? hit.sellTs : null;
+}
+
+/* positions.json's awaitingRebuy and closed rows (read-only; [] each when unreadable). */
+export function loadBookLegs(p = path.join(ROOT, 'positions.json')) {
+  try { const o = JSON.parse(fs.readFileSync(p, 'utf8')); return { shorts: Array.isArray(o.awaitingRebuy) ? o.awaitingRebuy : [], closed: Array.isArray(o.closed) ? o.closed : [] }; }
+  catch { return { shorts: [], closed: [] }; }
+}
 
 /* A Swing lot's record from strategy-lane's lanePlan: declared when its exit came from a declaration. PURE. */
 export const swingRecord = (lot, plan) => makeRecord({

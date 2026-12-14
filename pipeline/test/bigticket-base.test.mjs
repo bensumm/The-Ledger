@@ -120,7 +120,7 @@ ok('the brief row keeps its dot and verdict: the suffix rides after the rendered
   assert.ok(src.includes("briefRows.push({ verdict: heldVer, name, position: heldPos, listAt: heldLa, breakEven: be, suffix: it._undeclared });"), 'the held call site passes the suffix apart from the verdict');
   assert.ok(src.includes("BRIEF ? [...briefRowLines(briefRows), ...swingDue, ...entryNotes, ...laneWarningLines(lane, '  ▣ ')]") && src.includes('notes.push(...withSuffix(heldNoteBlock({'), 'both render paths append after rendering; --brief (the loop) carries due Swing cuts and the Swing bid notes off the entry cards');
   assert.ok(src.includes("realLog(quietLine(headlineText, rel, alerts, [freedLine, blindLine, ...swingDue, ...entryNotes, ...laneWarningLines(lane, '  ▣ ')]))"), 'the quiet run carries them too');
-  assert.ok(src.includes('const n = entryNote(it.name, x);') && src.includes('if (n) entryNotes.push('), 'the Swing bid notes come from the entry card');
+  assert.ok(src.includes('const n = entryNote(it.name, x, fmtP);') && src.includes('if (n && !entryNotes.includes(`  ▣ ${n}`)) entryNotes.push('), 'the Swing bid and sold-keep notes come from the entry card, once each');
 });
 
 ok('the note block keeps its verdict line and only the header gains the suffix', () => {

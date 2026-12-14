@@ -1,11 +1,15 @@
 #!/usr/bin/env node
-/* entry-card.test.mjs — the entry card (PLAN-CARDS CRD3, pipeline/lib/market/held-exit.mjs): Flip rungs over rolling
+/* entry-card.test.mjs — the entry card (PLAN-CARDS CRD3 and CRD4, pipeline/lib/market/held-exit.mjs): Flip rungs over rolling
  * days with paired exits, the card (the scan's saved card while fresh, else limit-sized at the scan's ROI bar), a declared override as the plan
  * (no rungs, depth/zone/evidence lines), the override rule (plan-record entryOverride), and watch's bid verdict: PLAN
- * under a declared override, offerVerdict's own otherwise (byte-identical). Synthetic data, no archive. */
+ * under a declared override, offerVerdict's own otherwise (byte-identical); a sold keep's Reverse card (the CRD4 block below).
+ * Synthetic data, no archive. */
 import assert from 'node:assert/strict';
-import { entryCard, entryCardFor, formatEntryCard, touchOn, rollingDays, scanCardOf, OVERRIDE_EVIDENCE } from '../lib/market/held-exit.mjs';
-import { entryOverride, fromBidThesis, fromHoldThesis } from '../lib/thesis/plan-record.mjs';
+import fs from 'node:fs';
+import { entryCard, entryCardFor, formatEntryCard, touchOn, rollingDays, scanCardOf, OVERRIDE_EVIDENCE, entryNote, reverseTag } from '../lib/market/held-exit.mjs';
+import { entryOverride, fromBidThesis, fromHoldThesis, reversePlans, fromReverseFlip, cycleRealisedAsFlip } from '../lib/thesis/plan-record.mjs';
+import { SHORT_MAX_AGE_DAYS } from '../lib/reconstruct/reconstruct.mjs';
+import { reverseFlipPositionLines, soldKeepCards } from '../commands/quote-items.mjs';
 import { applyCard } from '../commands/screen-flip-niches.mjs';
 import { priceCardFor, CARD_MIN_ROI, BAND_MIN_ROI_PCT } from '../lib/market/levelvol.mjs';
 import { bidShown, bidAction } from '../commands/watch-positions.mjs';
@@ -132,5 +136,156 @@ ok('watch bid verdict: BID-BEHIND shows PLAN under a declared override; undeclar
   }
   assert.equal(breakEven(53_500_000) > 53_500_000, true);
 });
+
+// CRD4: a sold keep's Reverse entry card — plan-record reversePlans (declared cycles and positions.json shorts, one plan per
+// item), rungs with gp kept per unit = BE-rebuy − rung (⚠ at or over BE-rebuy), its one-line note for watch --brief and quiet,
+// the RF4 positions block folding the card into the driftNote slot, soldKeepCards' one row per sold keep, and watch's wiring.
+console.log('rebuy card (CRD4):');
+{
+  const okR = async (name, fn) => { await fn(); pass++; console.log('  ✓ ' + name); };
+  const HMS = 3600000, DAY = 86400, NOW = new Date(2026, 11, 14, 12).getTime(), nowSec = NOW / 1000;
+  const pt = (ms, lo, hi) => ({ timestamp: Math.floor(ms / 1000), avgLowPrice: lo, avgHighPrice: hi, lowPriceVolume: 1, highPriceVolume: 1 });
+  // seven rolling days on 1h: lows 33.0m … 33.6m (day k = oldest + k), highs 34.5m
+  const ts1h = [];
+  for (let h = 7 * 24; h >= 1; h--) { const k = 6 - Math.floor((h - 1) / 24); ts1h.push(pt(NOW - h * HMS, 33_000_000 + 100_000 * k, 34_500_000)); }
+  const row = { optBuy: 33_200_000, optSell: 34_400_000, quickBuy: 33_900_000, quickSell: 33_700_000 };
+  const CYCLE = { id: 11785, name: 'Armadyl crossbow', state: 'awaiting-rebuy', soldQty: 1, soldEach: 34_300_000, soldTs: nowSec - 95 * DAY,
+    beRebuy: 33_614_000, targetQty: 1, rebuyBidPrice: null, rebuyBidTs: null, declaredTs: nowSec - 20 * DAY };
+  const [PLAN] = reversePlans([fromReverseFlip(CYCLE)]);
+
+  await okR('reversePlans: a declared cycle is a declared plan; one plan per item from the FIFO-first short, qty summed; a hold-thesis reverseFlip marks a short declared; holding and other playbooks are not sold keeps', () => {
+    assert.deepEqual([PLAN.id, PLAN.playbook, PLAN.source, PLAN.state, PLAN.beRebuy, PLAN.abort, PLAN.soldEach, PLAN.settleTs], [11785, 'reverse', 'declared', 'awaiting-rebuy', 33_614_000, 33_614_000, 34_300_000, null]);
+    const shorts = [{ itemId: 5, qty: 2, sellEach: 1000, beRebuy: 980, sellTs: nowSec - 2 * DAY }, { itemId: 5, qty: 3, sellEach: 900, beRebuy: 882, sellTs: nowSec - 3 * DAY },
+      { itemId: 6, qty: 1, sellEach: 50, beRebuy: 49, sellTs: nowSec - DAY }, { itemId: 11785, qty: 1, sellEach: 1, beRebuy: 1, sellTs: CYCLE.soldTs - 600 }];   // the cycle's own sale: placed before its fill
+    const recs = [fromReverseFlip(CYCLE), fromReverseFlip({ ...CYCLE, id: 9, state: 'holding' }), fromHoldThesis({ id: 6, reverseFlip: true, ts: nowSec }), fromBidThesis({ id: 5, ts: nowSec })];
+    const out = reversePlans(recs, shorts, { nameOf: id => `#${id}` });
+    assert.deepEqual(out.map(k => k.id), [11785, 5, 6], 'a cycle\'s own short is not a second plan; holding is excluded');
+    const five = out[1], six = out[2];
+    assert.deepEqual([five.source, five.short, five.soldQty, five.soldEach, five.beRebuy, five.settleTs, five.name], ['inferred', true, 5, 900, 882, nowSec - 3 * DAY + SHORT_MAX_AGE_DAYS * DAY, '#5'], 'oldest short leads; settles SHORT_MAX_AGE_DAYS after its sale');
+    assert.deepEqual([six.source, six.settleTs], ['declared', null], 'a hold-thesis reverseFlip short has no deadline');
+    assert.deepEqual([reverseTag(PLAN), reverseTag(five), reverseTag(six)], ['awaiting-rebuy', 'undeclared short', 'declared short']);
+    assert.deepEqual(reversePlans([], []), []);
+  });
+
+  await okR('the card: band low, typical low, buy now, each with gp kept = BE-rebuy − rung and touch reach; ⚠ only under BE-rebuy (at it: +0, no ⚠); a declared plan decides, an inferred one is TODAY', () => {
+    const x = entryCard({ row, ts1h, reverse: PLAN, nowMs: NOW });
+    assert.deepEqual([x.inCharge, x.playbook, x.plan.price], ['plan', 'reverse', null]);
+    assert.deepEqual(x.rungs.map(r => [r.label, r.price, r.kept, r.overBe]), [
+      ['band low', 33_200_000, 414_000, false], ['typical low', 33_300_000, 314_000, false], ['buy now', 33_900_000, -286_000, true]]);
+    assert.deepEqual(x.rungs[0].reach, { hit: 3, n: 7, last24: false }, 'days whose low reached 33.2m');
+    const atBe = entryCard({ row: { quickBuy: 33_614_000 }, reverse: PLAN, nowMs: NOW });
+    assert.equal(atBe.rungs[0].overBe, false, 'a rebuy at BE-rebuy keeps 0 and loses nothing');
+    assert.match(formatEntryCard(atBe, fmtP)[1], /buy now 33\.61m \+0\/u kept$/);
+    const merged = entryCard({ row: { optBuy: 33_200_000, quickBuy: 33_210_000 }, reverse: PLAN, nowMs: NOW });
+    assert.deepEqual(merged.rungs.map(r => r.label), ['band low = buy now'], 'rungs within 0.1% merge');
+    assert.equal(entryCard({ row, reverse: { ...PLAN, source: 'inferred' }, nowMs: NOW }).inCharge, 'today');
+    const armed = entryCard({ row, reverse: { ...PLAN, rebuyBidPrice: 33_000_000 }, bid: { price: 33_500_000 }, nowMs: NOW });
+    assert.deepEqual([armed.plan.kept, armed.bid.kept], [614_000, 114_000], 'the declared rebuy price and your bid carry kept too');
+  });
+
+  await okR('a sold keep decides the entry card ahead of a declared override and a Swing bid, and entryCardFor reads no card or archive for it', () => {
+    const ov = fromHoldThesis({ id: 11785, exitPrice: 35e6, ts: nowSec });
+    const x = entryCard({ row, reverse: PLAN, override: ov, swing: { swingBid: true, rung: { price: 33e6 } }, nowMs: NOW });
+    assert.equal(x.playbook, 'reverse');
+    const y = entryCardFor({ archive: { get prepare() { throw new Error('archive read'); } }, records: [ov], nowMs: NOW, scan: null },
+      { itemId: 11785, row, ts1h, bid: { price: 33_500_000, remaining: 1 }, reverse: PLAN });
+    assert.deepEqual([y.playbook, y.bid.price], ['reverse', 33_500_000]);
+  });
+
+  await okR('formatEntryCard: the head carries the sale, BE-rebuy and who decides; the rung line names grain and proof; facts only, no imperative', () => {
+    const lines = formatEntryCard(entryCard({ row, ts1h, reverse: PLAN, bid: { price: 33_500_000 }, nowMs: NOW }), fmtP);
+    assert.deepEqual(lines, [
+      'rebuy: PLAN decides (Reverse, declared) — sold ×1 @ 34.30m · BE-rebuy <33.61m · no declared rebuy price · your bid @ 33.50m +114k/u kept',
+      '  Reverse rungs (rolling days · 1h · pending EPL2c; kept = BE-rebuy − rung): band low 33.20m 3/7d +414k/u kept · typical low 33.30m 4/7d +314k/u kept · buy now 33.90m 7/7d (last 24h ✓) −286k/u kept ⚠ over BE-rebuy']);
+    const inferred = formatEntryCard(entryCard({ row: {}, reverse: { ...PLAN, source: 'inferred', short: true, settleTs: nowSec + 3 * DAY }, nowMs: NOW }), fmtP);
+    assert.match(inferred[0], /^rebuy: TODAY decides \(undeclared sold keep\) — sold ×1 @ 34\.30m · BE-rebuy <33\.61m · settles at break-even 2026-12-17$/);
+    assert.match(inferred[1], /: no live read$/);
+    for (const l of [...lines, ...inferred]) assert.doesNotMatch(l, /rebuy (at|now)|\bplace\b|\bshould\b|revisit|consider|\bwait\b/i, l);
+  });
+
+  await okR('entryNote: a sold keep\'s facts only (sale, BE-rebuy, days pending; no rung, no kept figure, no prompt), once per item whatever the bid or market; the Swing note is unchanged', () => {
+    const x = entryCard({ row, ts1h, reverse: PLAN, bid: { price: 33_500_000 }, nowMs: NOW });
+    const note = entryNote('Armadyl crossbow', x, fmtP);
+    assert.equal(note, 'Armadyl crossbow sold keep: sold ×1 @ 34.30m · BE-rebuy <33.61m · pending 95.0d');
+    assert.doesNotMatch(note, /buy now|kept|band low|rebuy (at|now)|\bplace\b|\bshould\b|revisit|consider|\bwait\b|⚠ over/i);
+    assert.equal(entryNote('A', entryCard({ row, reverse: PLAN, bid: { price: 1 }, nowMs: NOW }), fmtP), entryNote('A', entryCard({ row: {}, reverse: PLAN, nowMs: NOW }), fmtP), 'the live market never changes the line');
+    assert.equal(entryNote('A', entryCard({ row, nowMs: NOW })), null, 'a Flip candidate has no note');
+  });
+
+  await okR('RF4 positions block: the card rides the driftNote slot and the head folds to tag + pending; without a card the store-only line stays; an undeclared short gets no stale nudge', () => {
+    const card = entryCard({ row, ts1h, reverse: PLAN, nowMs: NOW });
+    const lines = reverseFlipPositionLines([PLAN], { infoById: { 11785: { row, card } }, now: NOW });
+    assert.equal(lines[2], '  Armadyl crossbow [awaiting-rebuy] · pending 95.0d');
+    assert.equal(lines[3], `    ${formatEntryCard(card, fmtP).join('\n    ')}`);
+    assert.match(lines[4], /rebuy pending ~95\.0d/, 'the declared cycle keeps its existing stale line');
+    assert.equal(lines.filter(l => /sold ×1 @ 34\.30m/.test(l)).length, 1, 'the sale prints once');
+    const bare = reverseFlipPositionLines([PLAN], { now: NOW });
+    assert.equal(bare[2], '  Armadyl crossbow [awaiting-rebuy]: sold 34.30m · BE-rebuy <33.61m · live — · pending 95.0d');
+    const short = reversePlans([], [{ itemId: 7, qty: 1, sellEach: 1000, beRebuy: 980, sellTs: nowSec - 10 * DAY }], { nameOf: () => 'Short' });
+    const sl = reverseFlipPositionLines(short, { now: NOW });
+    assert.deepEqual(sl.slice(2), ['  Short [undeclared short]: sold 1,000 · BE-rebuy <980 · live — · pending 10.0d']);
+  });
+
+  await okR('soldKeepCards: a held keep reuses its in-hand row; any other costs one row; a failed read leaves the store-only line', async () => {
+    const calls = [], infoById = { 11785: { row, live: 1, ts1h } }, marks = new Map();
+    const other = { ...PLAN, id: 2 }, broken = { ...PLAN, id: 3 };
+    await soldKeepCards([PLAN, other, broken], { infoById, marks, nowMs: NOW, offers: [{ side: 'buy', itemId: 2, price: 33_000_000 }],
+      getRow: async id => { calls.push(id); if (id === 3) throw new Error('fetch'); return { row, live: 33_700_000, ts1h: null }; } });
+    assert.deepEqual(calls, [2, 3]);
+    assert.equal(infoById[11785].card.playbook, 'reverse');
+    assert.deepEqual([infoById[2].card.bid.price, marks.get(2).mark], [33_000_000, 33_700_000]);
+    assert.equal(infoById[3], undefined);
+  });
+
+  await okR('mis-declared cycle: a declared cycle whose sale is a closed flip\'s sell leg (same item, price within 0.1%, filled within 24h after the offer opened) is flagged on the head and the note, its kept figures withheld; a keep round trip, another price or a far time is not', () => {
+    // the real 12-14 book: closed flip bought 34.101m 09-09, sold 34.30m (offer opened 1789063288), −487k; the cycle's soldTs 1789063820
+    const real = { ...CYCLE, soldTs: 1789063820 }, row0 = { itemId: 11785, qty: 1, buyEach: 34_101_000, sellEach: 34_300_000, realised: -487_000, buyTs: 1788932350, sellTs: 1789063288 };
+    const keepSale = { itemId: 11785, qty: 1, sellEach: 37_749_000, beRebuy: 36_994_020, sellTs: 1785137400, settledTs: 1788242280, reason: 'aged-out' };
+    const [k] = reversePlans([fromReverseFlip(real)], [], { closed: [row0] });
+    assert.equal(k.realisedFlipTs, 1789063288);
+    assert.equal(cycleRealisedAsFlip(fromReverseFlip({ ...real, soldTs: 1789063288 + 23 * 3600 }), [row0]), 1789063288, 'a big-ticket sell can fill most of a day after it opened');
+    for (const c of [{ ...row0, keepRoundTrip: true }, { ...row0, sellEach: 34_400_000 }, { ...row0, sellTs: 1789063820 - 25 * 3600 }, { ...row0, itemId: 1 }, keepSale])
+      assert.equal(cycleRealisedAsFlip(fromReverseFlip(real), [c]), null, JSON.stringify(c));
+    const x = entryCard({ row, ts1h, reverse: k, nowMs: NOW });
+    const day = (() => { const d = new Date(1789063288 * 1000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+    assert.ok(formatEntryCard(x, fmtP)[0].includes(`· ⚠ sale already realised as a flip ${day}: check the cycle`));
+    assert.match(formatEntryCard(x, fmtP)[1], /kept withheld until the cycle is checked/);
+    assert.doesNotMatch(formatEntryCard(x, fmtP)[1], /\/u kept/, 'a flagged cycle prints no kept figures');
+    assert.match(entryNote('Armadyl crossbow', x, fmtP), new RegExp(`^Armadyl crossbow sold keep: sold ×1 @ 34\\.30m · BE-rebuy <33\\.61m · pending \\d+\\.\\dd · ⚠ sale already realised as a flip ${day}: check the cycle$`));
+    assert.doesNotMatch(entryNote('A', entryCard({ row, reverse: PLAN, nowMs: NOW }), fmtP), /realised/, 'no closed match, no flag');
+  });
+
+  await okR('the cycle\'s own sale stays the cycle even when its typed soldTs falls before the offer opened (price within 0.1%, within a day)', () => {
+    const own = { itemId: 11785, qty: 1, sellEach: CYCLE.soldEach, beRebuy: CYCLE.beRebuy, sellTs: CYCLE.soldTs + 1200 };
+    const [k] = reversePlans([fromReverseFlip(CYCLE)], [own]);
+    assert.equal(k.short, undefined, 'not a fresh short');
+    assert.equal(k.soldEach, CYCLE.soldEach);
+  });
+
+  await okR('settle date: an inferred short past its settle (revived, or not yet synced) never prints a past date', () => {
+    const [past] = reversePlans([], [{ itemId: 7, qty: 1, sellEach: 1000, beRebuy: 980, sellTs: nowSec - 20 * DAY }]);
+    const head = formatEntryCard(entryCard({ row: {}, reverse: past, nowMs: NOW }), fmtP)[0];
+    assert.match(head, new RegExp(`· past the ${SHORT_MAX_AGE_DAYS}d settle \\(revived or not yet synced\\)$`));
+    assert.doesNotMatch(head, /settles at/);
+  });
+
+  await okR('a fresh short newer than a declared cycle\'s sale leads and names the stale cycle; it is never swallowed', () => {
+    const fresh = { itemId: 11785, qty: 2, sellEach: 27_000_000, beRebuy: 26_460_000, sellTs: nowSec - DAY };
+    const out = reversePlans([fromReverseFlip(CYCLE)], [fresh], { nameOf: () => 'Armadyl crossbow' });
+    assert.equal(out.length, 1);
+    assert.deepEqual([out[0].short, out[0].soldQty, out[0].soldEach, out[0].source, out[0].other.soldEach], [true, 2, 27_000_000, 'inferred', 34_300_000]);
+    const head = formatEntryCard(entryCard({ row: {}, reverse: out[0], nowMs: NOW }), fmtP)[0];
+    assert.match(head, /^rebuy: TODAY decides \(undeclared sold keep\) — sold ×2 @ 27m · BE-rebuy <26\.46m · settles at break-even 2026-12-27 · also a declared cycle sold ×1 @ 34\.30m on 2026-09-1\d$/);
+  });
+
+  await okR('watch wiring: sold keeps are skipped under --targets-only, add a headline count only when present, and their note reaches --brief and quiet through entryNotes once', () => {
+    const src = fs.readFileSync(new URL('../commands/watch-positions.mjs', import.meta.url), 'utf8');
+    assert.ok(src.includes('const soldKeeps = TARGETS_ONLY ? [] : reversePlans(loadPlanRecords(), legs.shorts'));
+    assert.ok(src.includes("if (soldKeeps.length) counts.push("));
+    assert.ok(src.includes("if (n && !entryNotes.includes(`  ▣ ${n}`)) entryNotes.push(`  ▣ ${n}`);"));
+    assert.ok(src.includes("reverse: soldKeeps.find(k => k.id === it.id) ?? null"));
+    assert.equal(src.split('...entryNotes').length - 1, 2, 'entryNotes feed --brief and quiet, one each');
+  });
+}
 
 console.log(`\nAll ${pass} checks passed.`);

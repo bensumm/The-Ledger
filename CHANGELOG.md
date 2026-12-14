@@ -9,6 +9,38 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
 
+## 2026-12-14 — CRD4: a sold keep's rebuy on the entry card (pipeline-only, no APP_VERSION bump)
+PLAN-CARDS chunk CRD4 (Reverse as an entry-card plan). A keep sold and not yet rebought is now a Reverse plan, and the
+entry card prices its rebuy on watch and quote:
+- **Which sold keeps.** `plan-record.mjs reversePlans`: every declared cycle in `reverse-flip-state.json`
+  (awaiting-rebuy or rebuy-armed), then any other item's short in `positions.json` `awaitingRebuy` (one plan per item,
+  its oldest short leading, qty summed). A short a hold thesis marks `reverseFlip` is declared; any other short is
+  inferred and prints the date it settles at break-even (the sync's `SHORT_MAX_AGE_DAYS` rule), never a past date (a
+  REVIVEd or not-yet-synced short reads "past the settle"). A short sold after a declared cycle's sale leads and names
+  the stale cycle instead of being absorbed by it. A short matching the cycle's own sale (price within 0.1%, within a day,
+  either order) stays the cycle's.
+- **Mis-declared cycle flag.** A declared cycle whose sale is the sell leg of a closed flip in `positions.json` (same
+  item, price within 0.1%, filled within a day of that offer opening; not a keep round trip) prints `⚠ sale already
+  realised as a flip <date>: check the cycle` on the card and its note, and the card withholds its kept figures. The 12-14 Armadyl crossbow cycle trips it (its 09-10
+  sale closed a flip); the data is unchanged, Ben decides.
+- **The card.** `rebuy: PLAN decides (Reverse, declared)` or `TODAY decides (undeclared sold keep)`, the sale and
+  BE-rebuy, the declared rebuy bid if any, your resting bid if any; then `Reverse rungs` (band low, typical low, buy now
+  on 1h, touch reach over rolling days), each with gp kept per unit = BE-rebuy − rung and `⚠ over BE-rebuy` when it is
+  negative (at BE-rebuy: `+0`, no flag). Proof: pending EPL2c. Facts only: no rebuy price is proposed and nothing prompts timing. A sold
+  keep's card replaces the Flip, Swing or override card on a bid or candidate for the same item.
+- **Watch (backlog SM2, closed).** Sold keeps show with no lot or slot: the headline counts them, a `sold keep` line
+  and the card print under the targets (or under the item's resting bid), and a one-line `▣ <item> sold keep: …` note
+  (facts only: sale, BE-rebuy, days pending, the flag; no rung or kept figure, since it prints every loop pass) reaches
+  `--brief` and the quiet run once per item. A keep not otherwise read costs one quote
+  row. Books with no sold keep print byte-identical output (scratch-worktree A/B, `--brief` and verbose).
+- **Quote.** A named sold keep (`quote "<item>"`) prints the card instead of the Flip card. `quote --positions`: the
+  RF4 `Reverse-flip pending` block now lists every sold keep, each with its card in `reverseFlipCycleNotes`' `driftNote`
+  slot (unfed since DT3); with the card present the head line folds to the tag and days pending. A keep not held this
+  pass costs one quote row, so the live price now always shows. An undeclared short gets no `REBUY_STALE_DAYS` line.
+- Provisional: `rebuy-card` (decide-by 2027-03-31, a placeholder): EPL2c's verdict is the gate; unreported by the date,
+  realised kept at card-rung rebuys must be no worse than elsewhere; too few rebuys: Ben decides.
+
+
 ## 2026-12-14 — CRD3: the entry card, any playbook (pipeline-only, no APP_VERSION bump)
 PLAN-CARDS chunk CRD3 (the entry card). `held-exit.mjs` (the card module) now also builds the one buy card, for every
 resting bid and every candidate, the same way on watch (bids, bids on held or watched items, watched targets) and quote

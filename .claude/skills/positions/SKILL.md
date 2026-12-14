@@ -1,6 +1,6 @@
 ---
 name: positions
-version: 2.18
+version: 2.19
 description: Review Ben's held GE positions against the live market and produce a prioritized cut/list/hold action plan. Triggers — "how are my positions", "check the market against what I hold", "am I underwater", "should I cut/hold anything", "review my holds", "positions".
 ---
 
@@ -252,7 +252,7 @@ capital pause.
 
 ## Reverse-flip pending (RF4)
 
-`quote-items.mjs --positions --verbose` appends a `Reverse-flip pending` block when
-`reverse-flip-state.json` holds an open cycle. A sold-first cycle owns no lot, so this block is its
-only home here. Relay the facts and stop: no verdict, no rebuy nudge, no timing prompt. Ben
+`quote-items.mjs --positions --verbose` appends a `Reverse-flip pending` block per sold keep
+(a `reverse-flip-state.json` cycle or a `positions.json` short) with its rebuy card; watch too.
+Relay the facts and stop: no verdict, no rebuy nudge, no timing prompt. Ben
 surfaces the rebuy himself. Relay a sync `⚖ short SETTLED` line once.
