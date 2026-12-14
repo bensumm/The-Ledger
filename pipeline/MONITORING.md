@@ -157,7 +157,7 @@ Print-only — it never writes trade data. Each run emits:
      what the ledger logs; an escalated verdict or a print outside the band
      exits PARKED. Home: `heldDisplay` (`lib/item-context.mjs`), pinned in `verdictpersist.test.mjs`.
      A Swing strategy lot (`strategy-lane.mjs`, inform-only) prints `SWING <item> · list @ X (BE Y)`
-     following exit B (p85, day 14) by default with exit A (p75, day 7) beside it; a due cut prints
+     following exit B (p85, day 14) by default, or the exit declared with `declare-thesis.mjs plan`, the other exit beside it; a due cut prints
      `CUT (day-N)`; the machinery word stays beside it (a declared frame wins); `▣` lines repeat it and give Swing bids (near a shown bid) their duties (`re-set bid to X`, `bid past its 24h
      life`, `cancel: update stand-aside`).
 5. **Flag** if an item's total held qty exceeds its exposure cap, or if held inventory is

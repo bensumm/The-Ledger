@@ -9,6 +9,26 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
 
+## 2026-12-14 — CRD1: the plan record; a declared Swing exit (pipeline-only, no APP_VERSION bump)
+PLAN-CARDS chunk CRD1 (the plan record). `pipeline/lib/thesis/plan-record.mjs` gives every position one record,
+`{ id, playbook, entry, exit, cutTs, abort, declaredTs, source, exitPlan? }`, with playbook flip, swing, reverse or
+override. `loadPlanRecords` maps `hold-thesis.json` (an override; reverse when it carries the reverseFlip marker),
+`bid-thesis.json` (an override) and `reverse-flip-state.json` (reverse: the rebuy bid is the entry, BE-rebuy the abort)
+into records read-only, so those files stay exactly as they are and keep their own writers.
+- Price inference cannot tell a Swing lot's exit A from exit B when the two lists sit under 0.5% apart. So the exit
+  can now be declared:
+  `declare-thesis.mjs plan "<item>" --playbook swing --exit-plan A|B` (`plan-clear` undoes it). The declaration goes
+  to a new plan store, `pipeline/.plan-record.json` (gitignored, backed up), not to `hold-thesis.json`, because a
+  hold-thesis entry turns on watch's thesis frame, which replaces the Swing plan line. Each declare or clear also
+  appends a `kind: "plan"` line to `pipeline/.thesis-history.jsonl`.
+- `strategy-lane.mjs`: `lanePlan` follows a declared exit ahead of the default (B) and ahead of the resting-ask
+  inference. `positionsLane` reads the records and applies a declaration to a matched Swing lot bought before it or
+  within 24h after it (a Swing bid lives 24h), so an earlier holding's declaration does not carry over. The note
+  reads "following exit A (declared)". `positionsLane` also returns each Swing lot's record, which nothing prints
+  yet (the CRD2 exit card will). Its `io` option points the lane files, the archive and the stores at fixtures.
+- Inform-only like the Swing lane it steers, so it gets no new provisional entry: `swing-lane` already covers it,
+  and the plan record is deleted along with the cards if they fail (PLAN-CARDS "Decision it changes").
+
 ## 2026-12-14 — PLAN-CARDS opens; PLAN-LONG-HORIZON folds into it (docs-only)
 `plans/PLAN-CARDS.md` (two cards, entry and exit; one plan record per position; playbooks Flip, Swing, Reverse;
 a deliberate deep bid is a declared override, not a playbook) opens with CRD1 next. PLAN-LONG-HORIZON's Swing

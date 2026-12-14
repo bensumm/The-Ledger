@@ -22,6 +22,7 @@
    `--no-tripwire` overrides); `--until <YYYY-MM-DD>` → `horizon` (frame lapse; past it no Gate-2 CUT cover; beyond-TTL warns).
 
    FD4 — `bid`/`bid-clear` declare/clear a DEEP/LONG resting-bid intent into TRACKED root bid-thesis.json (bidthesis.mjs): silences watch's stale-bid flag until TTL, gates nothing else.
+   CRD1 — `plan`/`plan-clear` declare/clear a Swing exit (A|B) in the plan store (plan-record.mjs); a matched Swing lot follows it (COFFER_* env paths: test-only).
 
      node pipeline/commands/declare-thesis.mjs set "<item|id>" "<thesis>" [--tripwire "<level>"] [--exit "<gp>"] [--window "<h-h>"] [--until <YYYY-MM-DD>] [--path <key>] [--entered-under <key>] [--no-tripwire]
      node pipeline/commands/declare-thesis.mjs clear "<item|id>"
@@ -34,12 +35,15 @@ import { loadMapping } from '../lib/market/marketfetch.mjs';
 import { loadThesis, saveThesis, upsertThesis, clearThesis, pruneThesis, thesisLine } from '../lib/thesis/sessionthesis.mjs';
 import { loadHoldThesis, saveHoldThesis, pruneHoldThesis, thesisFor as holdThesisFor, upsertThesis as upsertHoldThesis, clearThesis as clearHoldThesis, logDeclaration, parseHorizonDate, HOLD_THESIS_TTL_DAYS } from '../lib/thesis/holdthesis.mjs';
 import { loadBidThesis, saveBidThesis, pruneBidThesis, upsertBidThesis, clearBidThesis, BID_THESIS_TTL_DAYS } from '../lib/thesis/bidthesis.mjs';   // FD4 — declared deep/long-bid store
+import { loadPlanStore, savePlanStore, prunePlanStore, upsertPlanRecord, clearPlanRecord, planDeclError, loadPlanRecords, PLAN_RECORD_PATH } from '../lib/thesis/plan-record.mjs';
+import { loadLaneConfig } from '../lib/market/strategy-lane.mjs';
 import { parseGp } from '../lib/render/cli.mjs';   // VN-2 — numeric tripwire/exit for the hold-thesis write
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const THESIS_PATH = path.join(HERE, '..', '.cache', 'session-thesis.json');
 const HOLD_THESIS_PATH = path.join(HERE, '..', '..', 'hold-thesis.json');   // TRACKED repo-root store (P4a path decl)
-const THESIS_HISTORY = path.join(HERE, '..', '.thesis-history.jsonl');
+const THESIS_HISTORY = process.env.COFFER_THESIS_HISTORY_PATH || path.join(HERE, '..', '.thesis-history.jsonl');
+const PLAN_PATH = process.env.COFFER_PLAN_RECORD_PATH || PLAN_RECORD_PATH;
 const BID_THESIS_PATH = path.join(HERE, '..', '..', 'bid-thesis.json');     // TRACKED repo-root store (FD4 bid decl)
 
 // BT3: refuse a placeholder or non-numeric value rather than silently keeping the old one. PURE; error text or null.
@@ -72,6 +76,8 @@ function usage() {
     '  node pipeline/commands/declare-thesis.mjs clear "<item|id>"\n' +
     '  node pipeline/commands/declare-thesis.mjs bid "<item|id>" ["<note>"] [--side buy|sell]\n' +
     '  node pipeline/commands/declare-thesis.mjs bid-clear "<item|id>" [--side buy|sell]\n' +
+    '  node pipeline/commands/declare-thesis.mjs plan "<item|id>" --playbook swing --exit-plan A|B\n' +
+    '  node pipeline/commands/declare-thesis.mjs plan-clear "<item|id>"\n' +
     '  node pipeline/commands/declare-thesis.mjs list');
 }
 
@@ -92,14 +98,16 @@ async function main() {
     const store = pruneThesis(loadThesis(THESIS_PATH));
     const ids = Object.keys(store);
     const bstore = pruneBidThesis(loadBidThesis(BID_THESIS_PATH));   // FD4: bid declarations list too
-    if (!ids.length && !bstore.length) { console.log('(no session theses or bid declarations recorded)'); return; }
+    const records = loadPlanRecords({ planPath: PLAN_PATH });
+    if (!ids.length && !bstore.length && !records.length) { console.log('(no session theses, bid declarations or plan records recorded)'); return; }
     const map = await loadMapping();
     for (const id of ids) console.log(`- ${map.byId[id]?.name || ('#' + id)} (${id}): ${thesisLine(store[id])}`);
     for (const e of bstore) console.log(`- ${map.byId[e.id]?.name || ('#' + e.id)} (${e.id}): declared ${e.side || 'buy'}-side deep/long bid${e.note ? ` — ${e.note}` : ''} (${(e.side || 'buy') === 'buy' ? 'stale-bid flag silent' : 'no consumer yet — stale flag is bid-only'}; TTL ${BID_THESIS_TTL_DAYS}d)`);
+    for (const r of records.filter(r => r.side == null)) console.log(`- ${map.byId[r.id]?.name || ('#' + r.id)} (${r.id}): plan record ${r.playbook}${r.exitPlan ? ` exit ${r.exitPlan}` : ''} (${r.source})`
+      + `${r.entry != null ? ` entry=${r.entry}` : ''}${r.exit != null ? ` exit=${r.exit}` : ''}${r.abort != null ? ` abort=${r.abort}` : ''}${r.cutTs != null ? ` until ${new Date(r.cutTs * 1000).toLocaleString()}` : ''}`);
     return;
   }
 
-  // split positionals from the --tripwire/--exit/--window/--path/--entered-under flags
   const flags = {}, pos = [];
   for (let i = 1; i < argv.length; i++) {
     const a = argv[i];
@@ -110,6 +118,8 @@ async function main() {
     else if (a === '--path') flags.path = argv[++i];
     else if (a === '--entered-under') flags.enteredUnder = argv[++i];
     else if (a === '--side') flags.side = argv[++i];
+    else if (a === '--playbook') flags.playbook = argv[++i];
+    else if (a === '--exit-plan') flags.exitPlan = argv[++i];
     else if (a === '--no-tripwire') flags.noTripwire = true;
     else pos.push(a);
   }
@@ -130,6 +140,27 @@ async function main() {
     console.log(`declared ${side}-side deep/long bid for ${name} (${id})${note ? `: ${note}` : ''} — ${side === 'buy'
       ? `stale-bid flag silent for ${BID_THESIS_TTL_DAYS}d`
       : 'stored, but NO consumer reads sell-side yet (the stale flag is bid-only) — nothing is silenced'} (bid-thesis.json).`);
+    return;
+  }
+
+  if (cmd === 'plan' || cmd === 'plan-clear') {
+    if (!pos.length) { usage(); process.exit(1); }
+    const bad = cmd === 'plan' ? planDeclError(flags) : null;
+    if (bad) { console.error(`! REFUSED — ${bad}`); process.exit(1); }
+    const { id, name } = await resolveId(pos[0]);
+    const store = prunePlanStore(loadPlanStore(PLAN_PATH));
+    if (cmd === 'plan-clear') {
+      if (!store.some(e => e && e.id === id && e.playbook === 'swing')) { console.log(`no Swing plan recorded for ${name} (${id}): nothing to clear.`); return; }
+      if (!savePlanStore(PLAN_PATH, clearPlanRecord(store, id, 'swing'))) { console.error(`! could not write ${PLAN_PATH}`); process.exit(1); }
+      logDeclaration(THESIS_HISTORY, { kind: 'plan', id, playbook: 'swing', cleared: true });
+      console.log(`cleared the Swing plan for ${name} (${id}): its lot follows the inferred exit again.`);
+      return;
+    }
+    if (!loadLaneConfig().universe.some(u => u.id === id)) { console.error(`! REFUSED — ${name} (${id}) is not in the Swing universe: no Swing lot of it can exist.`); process.exit(1); }
+    const next = upsertPlanRecord(store, { id, playbook: flags.playbook, exitPlan: flags.exitPlan });
+    if (!savePlanStore(PLAN_PATH, next)) { console.error(`! could not write ${PLAN_PATH}`); process.exit(1); }
+    logDeclaration(THESIS_HISTORY, { kind: 'plan', ...next[next.length - 1] });
+    console.log(`declared Swing exit ${flags.exitPlan} for ${name} (${id}): a Swing lot of it bought before now or within the next 24h follows exit ${flags.exitPlan} (plan record).`);
     return;
   }
 

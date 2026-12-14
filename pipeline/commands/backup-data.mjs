@@ -44,12 +44,10 @@ function put(dest, buf) {
 export function runBackup({ root = ROOT, dest, logDir = path.join(os.homedir(), '.runelite', 'exchange-logger'), now = new Date() }) {
   const small = [];
   for (const f of fs.readdirSync(root)) if (DATA_RE.test(f) && !ROOT_SKIP.has(f)) small.push([path.join(root, f), f]);
-  const guide = path.join(root, 'pipeline', '.guide-history.jsonl');
-  if (fs.existsSync(guide)) small.push([guide, 'guide-history.jsonl']);
-  const theses = path.join(root, 'pipeline', '.thesis-history.jsonl');
-  if (fs.existsSync(theses)) small.push([theses, 'thesis-history.jsonl']);
-  const forward = path.join(root, 'pipeline', '.strategy-forward.jsonl');
-  if (fs.existsSync(forward)) small.push([forward, 'strategy-forward.jsonl']);
+  for (const f of ['.guide-history.jsonl', '.thesis-history.jsonl', '.strategy-forward.jsonl', '.plan-record.json']) {
+    const src = path.join(root, 'pipeline', f);
+    if (fs.existsSync(src)) small.push([src, f.slice(1)]);
+  }
   if (fs.existsSync(logDir)) for (const f of fs.readdirSync(logDir)) if (fs.statSync(path.join(logDir, f)).isFile()) small.push([path.join(logDir, f), path.join('exchange-logger', f)]);
 
   const weekly = path.join(dest, 'weekly', mondayKey(now));

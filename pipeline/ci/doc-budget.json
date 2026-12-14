@@ -2,7 +2,7 @@
   "plans": 5,
   "docs": {
     "CLAUDE.md": 20281,
-    "README.md": 84871,
+    "README.md": 85151,
     "PLAN.md": 4022,
     "pipeline/MONITORING.md": 63928,
     "pipeline/FILLS-PIPELINE.md": 74685,
@@ -19,7 +19,7 @@
     ".claude/skills/cleanup/SKILL.md": 12095,
     ".claude/skills/morning/SKILL.md": 15535,
     ".claude/skills/overnight/SKILL.md": 16166,
-    ".claude/skills/positions/SKILL.md": 19695,
+    ".claude/skills/positions/SKILL.md": 19739,
     ".claude/skills/scan/SKILL.md": 29228,
     ".claude/skills/schedule/SKILL.md": 8030,
     ".claude/skills/ship/SKILL.md": 11550,
@@ -703,6 +703,20 @@
       "from": 16664,
       "to": 17246,
       "reason": "Swing variants do-not-rebuild line from the PLAN-LONG-HORIZON fold; owner-approved 2026-12-14",
+      "date": "2026-12-14"
+    },
+    {
+      "file": "README.md",
+      "from": 84871,
+      "to": 85151,
+      "reason": "CRD1 plan record registry entries (owner-approved 2026-12-14)",
+      "date": "2026-12-14"
+    },
+    {
+      "file": ".claude/skills/positions/SKILL.md",
+      "from": 19695,
+      "to": 19739,
+      "reason": "CRD1 declare-thesis plan pointer on the Swing relay line (owner-approved 2026-12-14)",
       "date": "2026-12-14"
     }
   ]

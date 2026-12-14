@@ -118,6 +118,7 @@ These are different things at different levels — kept as two words on purpose.
   reach, durable-floor, trajectory, buy-limit, dip-direction.
 - **thesis** — a declared plan for a held lot (tripwire / exit / window), so verdicts frame against the
   plan instead of re-litigating band-flip churn every pass.
+- **plan record** — one per position (`plan-record.mjs`): **playbook** (flip/swing/reverse/override), entry, exit, cut, abort.
 
 ### Data & retro
 - **suggestions ledger** (`suggestions.jsonl`) — every recommendation the scripts emit, for the retro.

@@ -10,6 +10,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { open } from './archive.mjs';
 import { breakEven } from '../../../js/quotecore.js';
+import { loadPlanRecords, declaredSwingExit, swingRecord } from '../thesis/plan-record.mjs';
 import { dailyStats, eventTimes, inStandAside, levelsAt, levelSeries, marginOf, rankBlend, rankPicks, scanScore, shadowSize, simulateOneUnit, trailingScore } from './strategy-sim.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -123,10 +124,10 @@ export function matchStrategyLots(lots, refs) {
   return out;
 }
 
-/* Both exit plans for one lot. Exit B is the default (it won every paired backtest); a resting ask picks A only when
- * the lists are > 0.5% apart and the ask sits under B's; an ask under A's list is flagged. listAt never lowers his ask.
- * asks = { askA, askB } (24h p75 / p85). PURE. */
-export function lanePlan(lot, asks, cfg, nowSec, ownAsk = null) {
+/* Both exit plans for one lot. A declared exit (plan-record.mjs declaredSwingExit) wins; else exit B is the default (it
+ * won every paired backtest) and a resting ask picks A only when the lists are > 0.5% apart and the ask sits under B's.
+ * An ask under A's list is flagged. listAt never lowers his ask. asks = { askA, askB } (24h p75 / p85). PURE. */
+export function lanePlan(lot, asks, cfg, nowSec, ownAsk = null, declared = null) {
   const be = breakEven(lot.buyEach);
   const exit = (which, ask) => {
     const days = exitRule(cfg, which).holdDays, cutTs = (lot.fillTs ?? lot.buyTs) + days * DAY;   // the backtest holds from the fill
@@ -135,15 +136,17 @@ export function lanePlan(lot, asks, cfg, nowSec, ownAsk = null) {
   const A = exit('A', asks?.askA), B = exit('B', asks?.askB);
   const apart = A.listAt < B.listAt * (1 - BID_DRIFT);
   const under = ownAsk != null && ownAsk < A.listAt * (1 - BID_DRIFT);
-  const chosen = ownAsk != null && !under && apart && ownAsk < B.listAt * (1 - BID_DRIFT) ? 'A' : 'B';
+  const chosen = declared?.exitPlan ?? (ownAsk != null && !under && apart && ownAsk < B.listAt * (1 - BID_DRIFT) ? 'A' : 'B');
   const E = chosen === 'A' ? A : B;
-  return { be, A, B, chosen, ownAsk, under, listAt: ownAsk != null && !under ? Math.max(ownAsk, E.listAt) : E.listAt };
+  return { be, A, B, chosen, ownAsk, under, declared: !!declared, declaredTs: declared?.declaredTs ?? null,
+    listAt: ownAsk != null && !under ? Math.max(ownAsk, E.listAt) : E.listAt };
 }
 
 /* The ▣ note and the plan.mjs `lane` ({ word, listAt, due, detail }) for one lanePlan. PURE. */
 export function laneView(p) {
   const head = `${LANE_TITLE} lot (unproven)`, be = `(BE ${gp(p.be)})`, E = p[p.chosen], O = p.chosen === 'A' ? p.B : p.A;
-  const why = p.ownAsk == null ? `following exit ${E.which} (default)` : p.under ? `following exit ${E.which} (your ask @ ${gp(p.ownAsk)} is under both exits)` : `following exit ${E.which} (your ask @ ${gp(p.ownAsk)})`;
+  const src = p.declared ? 'declared' : null, ask = p.ownAsk == null ? null : `your ask @ ${gp(p.ownAsk)}${p.under ? ' is under both exits' : ''}`;
+  const why = `following exit ${E.which} (${[src, ask].filter(Boolean).join('; ') || 'default'})`;
   const alt = O.which === 'A' && O.due ? `exit A's day-${O.days} cut is due if you follow A` : `or exit ${O.which}: list @ ${gp(O.listAt)} · cut ${O.cutLabel}`;
   if (E.due) return { note: `${head} · ${why}: day-${E.days} cut due: sell at market ${be}`, lane: { word: `CUT (day-${E.days})`, listAt: p.listAt, due: true, detail: `exit ${E.which}: day-${E.days} cut due: sell at market` } };
   return { note: `${head} · ${why}: list @ ${gp(p.listAt)} · cut ${E.cutLabel} · ${alt} ${be}`, lane: { word: 'SWING', listAt: p.listAt, due: false, detail: `exit ${E.which} · cut ${E.cutLabel} · ${alt}` } };
@@ -221,21 +224,22 @@ export function scanLaneLines({ held = new Set(), offers = [], limitOf = () => n
 /* The positions surfaces' Swing lines: lot notes, then bid duties. PURE. */
 export const positionsLaneLines = (lane, prefix = '') => [...lane.notes.map(n => n.text), ...lane.duties].map(l => prefix + l);
 
-/* Positions surfaces: strategy-lot plans and bid check duties. groups: [{ itemId, name, lots:[{ buyTs, buyEach, qty }] }];
- * bids: [{ itemId, name, price, placedMs }]; asks: [{ itemId, price }] (resting sells pick the exit). Opens the archive
- * only when a lot or bid touches the lane. */
-export function positionsLane({ groups, bids, asks = [], nowMs = Date.now() }) {
-  try { return positionsLaneOf(groups, bids, asks, nowMs); }
-  catch (e) { return { plans: new Map(), notes: [], duties: [`${LANE_TITLE}: unavailable (${(e && e.message || 'error').split('\n')[0]})`] }; }
+/* Positions surfaces: strategy-lot plans, plan records and bid check duties. groups: [{ itemId, name, lots:[{ buyTs, buyEach,
+ * qty }] }]; bids: [{ itemId, name, price, placedMs }]; asks: [{ itemId, price }] (resting sells pick the exit unless a
+ * Swing exit is declared). io overrides the lane files, the archive and loadPlanRecords' paths (tests). Opens the
+ * archive only when a lot or bid touches the lane. */
+export function positionsLane({ groups, bids, asks = [], nowMs = Date.now(), io = {} }) {
+  try { return positionsLaneOf(groups, bids, asks, nowMs, io); }
+  catch (e) { return { plans: new Map(), records: [], notes: [], duties: [`${LANE_TITLE}: unavailable (${(e && e.message || 'error').split('\n')[0]})`] }; }
 }
 
-function positionsLaneOf(groups, bids, asks, nowMs) {
-  const cfg = loadLaneConfig(), log = readLaneLog(), nowSec = nowMs / 1000;
+function positionsLaneOf(groups, bids, asks, nowMs, io) {
+  const cfg = loadLaneConfig(io.configPath), log = readLaneLog(io.logPath), nowSec = nowMs / 1000;
   const universe = new Set(cfg.universe.map(u => u.id));
-  const refs = pickRefs(log, readShown());
+  const refs = pickRefs(log, readShown(io.shownPath));
   const lots = matchStrategyLots(groups.flatMap(g => g.lots.map(l => ({ ...l, itemId: g.itemId, name: g.name }))), refs);
   const laneBids = bids.filter(b => universe.has(b.itemId) && isSwingBid(b, refs, nowMs));
-  const empty = { plans: new Map(), notes: [], duties: [] };
+  const empty = { plans: new Map(), records: [], notes: [], duties: [] };
   if (!lots.length && !laneBids.length) return empty;
   const res = withArchive(({ db, newest, asOf, ageSec }) => {
     const levelsOf = new Map();
@@ -246,12 +250,13 @@ function positionsLaneOf(groups, bids, asks, nowMs) {
       }
       return levelsOf.get(id);
     };
-    const plans = new Map(), notes = [];
+    const plans = new Map(), notes = [], records = [], declared = lots.length ? loadPlanRecords(io.plans, Math.floor(nowSec)) : [];
     const lotCount = new Map(groups.map(g => [g.itemId, g.lots.length])), matched = new Map();
     for (const l of lots) matched.set(l.itemId, (matched.get(l.itemId) || 0) + 1);
     for (const l of [...lots].sort((x, y) => x.buyTs - y.buyTs)) {
       const L = lv(l.itemId), ownAsk = asks.find(a => a.itemId === l.itemId)?.price ?? null;
-      const v = laneView(lanePlan(l, L && { askA: L.ask, askB: L.askB }, cfg, nowSec, ownAsk));
+      const plan = lanePlan(l, L && { askA: L.ask, askB: L.askB }, cfg, nowSec, ownAsk, declaredSwingExit(declared, l.itemId, l.buyTs)), v = laneView(plan);
+      records.push(swingRecord(l, plan));
       const whole = matched.get(l.itemId) === lotCount.get(l.itemId);   // the plan line covers the whole holding only then
       if (whole && !plans.has(l.itemId)) plans.set(l.itemId, v.lane);
       const body = whole ? v.note : `${v.note} · covers ${l.qty} of the held units; the plan line stays on the machinery`;
@@ -262,10 +267,10 @@ function positionsLaneOf(groups, bids, asks, nowMs) {
       const cal = laneCalendar(cfg, nowSec);
       const advised = [];
       duties = checkDuties(laneBids, { refs, lowOf: id => lv(id)?.bid ?? null, ...cal, nowMs, onAdvice: (itemId, bid) => advised.push({ itemId, bid, src: 'duty' }) });
-      if (advised.length && ageSec <= STALE_SEC) recordShown(advised, nowSec);
+      if (advised.length && ageSec <= STALE_SEC) recordShown(advised, nowSec, io.shownPath);
     }
     if (ageSec > STALE_SEC && (notes.length || duties.length)) duties.push(`⚠ ${LANE_TITLE} levels are from an archive ${Math.round(ageSec / 3600)}h stale`);
-    return { plans, notes, duties };
-  }, nowSec);
+    return { plans, records, notes, duties };
+  }, nowSec, io.dbPath);
   return res.reason ? { ...empty, duties: [`${LANE_TITLE}: ${res.reason}`] } : res;
 }

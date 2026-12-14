@@ -59,8 +59,10 @@ ok('backup: copies data, gzips archives once, refuses a torn JSON over a good co
   fs.writeFileSync(path.join(root, 'manifest.json'), '{}');
   fs.writeFileSync(path.join(logDir, 'x.log'), 'row');
   fs.writeFileSync(path.join(root, 'pipeline', 'suggestions-archive', 's.jsonl'), 'hello');
+  fs.writeFileSync(path.join(root, 'pipeline', '.plan-record.json'), '[]\n');
   const one = runBackup({ root, dest, logDir });
-  assert.deepEqual([one.copied, one.archived, one.firstThisWeek], [2, 1, true]);
+  assert.deepEqual([one.copied, one.archived, one.firstThisWeek], [3, 1, true]);
+  assert.equal(fs.readFileSync(path.join(dest, 'latest', 'plan-record.json'), 'utf8'), '[]\n', 'the plan store is backed up');
   assert.equal(zlib.gunzipSync(fs.readFileSync(path.join(dest, 'archive', 's.jsonl.gz'))).toString(), 'hello');
   fs.writeFileSync(path.join(root, 'fills.json'), '{"a":');
   const two = runBackup({ root, dest, logDir });

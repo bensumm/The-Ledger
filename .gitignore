@@ -33,3 +33,6 @@ pipeline/.thesis-history.jsonl
 
 # PLAN-LONG-HORIZON forward log (log-strategy-picks.mjs): desk-side record, backed up, never committed.
 pipeline/.strategy-forward.jsonl
+
+# CRD1 plan store (plan-record.mjs: declared Swing exits): desk-side, backed up, never committed.
+pipeline/.plan-record.json
