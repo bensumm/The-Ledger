@@ -48,6 +48,22 @@
   "postForcedPct": 2.3,
   "neverFilledPct": 43
  },
+ "shadow": {
+  "version": "lhz-blend-vol6-2026-12-13",
+  "note": "blend rank (trailing + scan positions), lots capped at 6% of 14d thin-side daily volume within a 150m slot",
+  "dayOffsetSec": 28800,
+  "scanDays": 14,
+  "scanMinDays": 8,
+  "slotBudgetGp": 150000000,
+  "volCapFrac": 0.06,
+  "volCapDays": 14,
+  "volCapMinDays": 8,
+  "backtest": {
+   "note": "8-slot portfolio, realistic fills, 1.2b, six subsets, in-sample",
+   "returnPct": 12.3,
+   "perTradePct": 0.77
+  }
+ },
  "universe": [
   {"id": 2577, "name": "Ranger boots"},
   {"id": 11785, "name": "Armadyl crossbow"},

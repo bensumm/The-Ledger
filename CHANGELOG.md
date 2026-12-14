@@ -9,6 +9,13 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
 
+## 2026-12-13 — Forward log shadow arm: blend rank, volume-capped size (pipeline-only, no APP_VERSION bump)
+The blend rank (summed positions on the trailing score and a scan score: margin × how often the 24h low filled) and a
+lot cap of 6% of the item's thin-side daily volume within a 150m slot were chosen on the backtest data
+(PLAN-LONG-HORIZON, realistic fills). `log-strategy-picks.mjs` now logs them as a second version beside the frozen
+trailing rank, each pick with its size, and `--score` reads each version separately (the shadow arm also as gp at
+the logged size), so the forward record decides between them.
+
 ## 2026-12-13 — Forward log for the long-horizon strategy (pipeline-only, no APP_VERSION bump)
 The long-horizon day rule (PLAN-LONG-HORIZON: bid the 24h low, ask the 24h p75, 7-day forced exit, stand aside around
 game updates, rank by the last 14 days' one-unit results) passed its backtest in-sample only. This starts the

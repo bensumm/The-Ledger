@@ -1,4 +1,4 @@
-/* strategy-sim.mjs — the PLAN-LONG-HORIZON day rule (LHZ2 + LHZ11 stand-aside, LHZ13 trailing rank). PURE.
+/* strategy-sim.mjs — the PLAN-LONG-HORIZON day rule (LHZ2 + LHZ11 stand-aside, LHZ13 trailing rank; blend + volume-cap shadow arm). PURE.
  * Rows are archive 5m rows ascending by ts (seconds): { ts, avgLowPrice, avgHighPrice, lowPriceVolume,
  * highPriceVolume }. Levels at row i read only rows before i. One unit, one position at a time per item. */
 import { tax } from '../../../js/money-math.js';
@@ -79,4 +79,56 @@ export function rankPicks(candidates, { rule, standAside = false }) {
     .sort((a, b) => b.score - a.score || String(a.name).localeCompare(String(b.name)))
     .slice(0, rule.slots)
     .map((c, k) => ({ ...c, rank: k + 1 }));
+}
+
+/* Shadow arm (blend rank + volume-capped size). Day keys are floor((ts - dayOffsetSec) / DAY), as the prototype. */
+export const dayKey = (ts, shadow) => Math.floor((ts - shadow.dayOffsetSec) / DAY);
+
+/* rows → Map(dayKey → { min, lv, hv }): the day's lowest avgLow and its low/high traded volume. */
+export function dailyStats(rows, shadow) {
+  const out = new Map();
+  for (const x of rows) {
+    const k = dayKey(x.ts, shadow);
+    const d = out.get(k) || { min: Infinity, lv: 0, hv: 0 };
+    if (x.avgLowPrice) d.min = Math.min(d.min, x.avgLowPrice);
+    d.lv += x.lowPriceVolume || 0; d.hv += x.highPriceVolume || 0;
+    out.set(k, d);
+  }
+  return out;
+}
+
+/* Margin fraction × share of prior days whose low reached the day before's low (a 24h-low bid filling). */
+export function scanScore(days, levels, ts, shadow) {
+  if (!levels || marginOf(levels) <= 0) return 0;
+  const k = dayKey(ts, shadow);
+  let hit = 0, n = 0;
+  for (let j = 1; j <= shadow.scanDays; j++) {
+    const a = days.get(k - j), b = days.get(k - j - 1);
+    if (a && b && a.min < Infinity && b.min < Infinity) { n++; if (a.min <= b.min) hit++; }
+  }
+  return n >= shadow.scanMinDays ? (marginOf(levels) / levels.bid) * hit / n : 0;
+}
+
+/* Units: the slot budget, capped at volCapFrac of the mean thin-side daily volume over prior days; at least 1. */
+export function shadowSize(days, levels, ts, shadow) {
+  const byBudget = Math.floor(shadow.slotBudgetGp / levels.bid);
+  const k = dayKey(ts, shadow), v = [];
+  for (let j = 1; j <= shadow.volCapDays; j++) { const d = days.get(k - j); if (d) v.push(Math.min(d.lv, d.hv)); }
+  if (v.length < shadow.volCapMinDays) return Math.max(1, byBudget);
+  const cap = Math.max(1, Math.floor(shadow.volCapFrac * v.reduce((a, b) => a + b, 0) / v.length));
+  return Math.max(1, Math.min(byBudget, cap));
+}
+
+/* candidates: [{ name, levels, score, scan }] → top rule.slots by summed rank position on trailing score and scan
+ * score, among items with positive margin and either score positive. */
+export function rankBlend(candidates, { rule, standAside = false }) {
+  if (standAside) return [];
+  const z = candidates.filter(c => marginOf(c.levels) > 0 && (c.score > 0 || c.scan > 0));
+  const byName = (a, b) => String(a.name).localeCompare(String(b.name));
+  const pos = key => new Map([...z].sort((a, b) => b[key] - a[key] || byName(a, b)).map((c, i) => [c, i]));
+  const rt = pos('score'), rs = pos('scan');
+  return z.map(c => ({ c, m: rt.get(c) + rs.get(c) }))
+    .sort((a, b) => a.m - b.m || byName(a.c, b.c))
+    .slice(0, rule.slots)
+    .map(({ c }, k) => ({ ...c, rank: k + 1 }));
 }

@@ -237,7 +237,8 @@ candidate, and only a forward record can validate it. The 160 remaining forced e
 **LHZ10: combine survivors, forward record.** Only strategies that passed the battery. Combined portfolio under the
 8-slot and capital limits; then a forward log of the live picks from the date it starts, read later against the
 backtest. Opens only if at least one strategy validates. Forward log live from 12-13: `log-strategy-picks.mjs`
-(daily chore; `--score` reads it), frozen inputs in `pipeline/lib/config/strategy-forward.json`.
+(daily chore; `--score` reads it), frozen inputs in `pipeline/lib/config/strategy-forward.json`. Shadow arm from
+12-13: blend rank, lots ≤ 6% of 14d thin-side volume within 150m, logged as its own version beside the trailing rank.
 Prototype read (12-12, the 1d rule + stand-aside, 71 items, 8 slots, slot budget = capital/8, 4h buy limits,
 fills capped at a share of each 5m bucket, bids repriced hourly and dropped after 24h, 7d forced exit): 1.2b ends at
 1.26b over 168 days (+5.0%; realised 81m: 0.27m/day before Fractured Archive, 0.93m/day after). Capacity-bound, not
