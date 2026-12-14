@@ -1,15 +1,24 @@
-/* held-exit.mjs — the exit card (PLAN-CARDS CRD2), the ONE sell card for a held lot on watch and `quote --positions`.
+/* held-exit.mjs — the card module (PLAN-CARDS): the entry card (CRD3, below) and the exit card (CRD2).
+ * The exit card is the ONE sell card for a held lot on watch and `quote --positions`.
  * Who decides comes from the lot's plan record: a declared override in force (the frame's planInForce, in date), else a
  * Swing lot's record (swingRecord: exit A or B, declared or inferred), else TODAY (the Flip playbook). Rungs are grouped
  * by playbook, each group naming its grain and proof; reach is N of 7 ROLLING 24h days, the last ending now (Ben
  * 2026-12-11: "today" means the last 24 hours, not the calendar day). Swing rungs come from strategy-lane.mjs on 5m;
  * Flip rungs from the 1h series. Week context is description only: multi-day reads have not predicted direction
- * (docs/BACKLOG.md), so the card never turns a red ladder green on its own. PURE.
+ * (docs/BACKLOG.md), so the card never turns a red ladder green on its own. PURE, apart from entryCardFor (reads the
+ * archive handle it is given) and loadScanDigest (reads the saved scan report).
  */
 import { tax } from '../../../js/money-math.js';
+import { breakEven, isBigTicketUnit } from '../../../js/quotecore.js';
 import { termStructure, basePosition } from '../../../js/termstructure.mjs';
-import { rollingBlocks } from './levelvol.mjs';
-import { fromHoldThesis } from '../thesis/plan-record.mjs';
+import { rollingBlocks, priceCardFor, levelDepth, recent5m, CARD_MIN_ROI, BAND_MIN_ROI_PCT } from './levelvol.mjs';
+import { fromHoldThesis, entryOverride } from '../thesis/plan-record.mjs';
+import { zoneText } from '../signal/context-block.mjs';
+import { digestRowsOf, ageMin, STALE_MIN } from '../render/last-report-rows.mjs';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const SCAN_REPORT = fileURLToPath(new URL('../../.cache/last-report/screen.json', import.meta.url));
 
 export const REACH_DAYS = 7;
 const SWING_PROOF = 'in-sample · forward log pending';
@@ -119,4 +128,142 @@ export function formatExitCard(x, fmtP, tail = null) {
   if (fin(w.ret30)) bits.push(`30d ${w.ret30 >= 0 ? '+' : ''}${(w.ret30 * 100).toFixed(1)}% (30d moves partly revert)`);
   if (bits.length) lines.push(`  week: ${bits.join(' · ')} (context, not a forecast)`);
   return lines;
+}
+
+/* ---- Entry card (CRD3): the ONE buy card for a candidate or a resting bid on watch and quote. Who decides: a declared
+ * override in force (plan-record entryOverride) prints its price as the plan with no rungs (a deep bid is a declaration,
+ * never a rung: OVERRIDE_EVIDENCE); a Swing bid follows the Swing rule (24h low on 5m, exit B by default) and carries the
+ * rule's note (re-set, past 24h life, stand-aside cancel); otherwise TODAY decides at the first Flip rung. Flip rungs:
+ * card (the scan's saved card while fresh, else a limit-sized priceCardFor), band low, typical low (median rolling-day low), buy now; each
+ * with its paired exit, net per unit there and its touch reach (N of 7 rolling days whose low reached it). PURE. A resting
+ * bid's own touch count is the window line's, not repeated here. */
+export const OVERRIDE_EVIDENCE = 'measured worse: deep bids completed 31% vs 58% in the band; wider anchors (7d low, 21d hold) failed the null; deeper entries than the 24h low earned less; the band rest-day pair lost to Swing 17 of 18; single-item stacks past ~150m unrepeatable';
+
+/** touchOn(days, p) -> { hit, n, last24 }: rolling days whose low reached p, of the days with a print; null when none. */
+export function touchOn(days, p) {
+  const seen = (days || []).filter(d => d.low != null), last = days?.at(-1);
+  return seen.length && fin(p) ? { hit: seen.filter(d => d.low <= p).length, n: seen.length, last24: last && last.low != null ? last.low <= p : null } : null;
+}
+
+const midOf = xs => { const s = xs.filter(fin).sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
+const netAt = (p, x) => (fin(p) && fin(x) ? x - tax(x) - p : null);
+
+/** entryCard({ bid, row, ts1h, card, swing, override, depth, zone, nowMs })
+ *  bid: the resting offer { price } or null (a candidate). card: { bid, ask, size, src: 'scan' (with ageMin) | 'limit' } or null.
+ *  swing: strategy-lane's entry provider ({ swingBid, rung: { price, reach }, exits: { A, B }, note }) or null.
+ *  override: a declared override record in force, or null. depth (big ticket only) and zone feed the override's lines.
+ *  -> { inCharge: 'plan'|'today', playbook: 'override'|'swing'|'flip', plan, bid, rungs, swing, override, depth, zone } */
+export function entryCard({ bid = null, row = {}, ts1h = null, card = null, swing = null, override = null, depth = null, zone = null, nowMs = Date.now() } = {}) {
+  const days = ts1h && ts1h.length ? rollingDays(ts1h, nowMs) : [];
+  const own = bid && fin(bid.price) ? { price: bid.price } : null;
+  if (override) {
+    const price = fin(override.entry) ? override.entry : own ? own.price : null;
+    return { inCharge: 'plan', playbook: 'override', plan: { price, exit: fin(override.exit) ? override.exit : null }, bid: own, rungs: [], swing: null, override, depth, zone };
+  }
+  const bandTop = fin(row.optSell) ? row.optSell : null;
+  const cand = [
+    card && fin(card.bid) ? { label: card.src === 'scan' ? `the scan's card (${card.ageMin}m ago)` : 'limit-sized card', src: card.src === 'scan' ? 'scan' : 'limit', price: card.bid, exit: card.ask, exitLabel: 'card ask', size: card.size } : null,
+    { label: 'band low', price: row.optBuy, exit: bandTop, exitLabel: 'band top' },
+    { label: 'typical low', price: midOf(days.map(d => d.low)), exit: midOf(days.map(d => d.hi)), exitLabel: 'typical high' },
+    { label: 'buy now', price: row.quickBuy, exit: bandTop, exitLabel: 'band top' },
+  ].filter(c => c && fin(c.price));
+  const rungs = [];
+  for (const c of cand) {
+    const near = rungs.find(r => Math.abs(r.price - c.price) <= Math.max(1, c.price * 0.001));
+    if (near) { near.label += ` = ${c.label}`; continue; }
+    const net = netAt(c.price, c.exit);
+    rungs.push({ ...c, exit: fin(c.exit) ? c.exit : null, reach: touchOn(days, c.price), net, underBe: net != null && net <= 0 });
+  }
+  const low = swing?.rung && fin(swing.rung.price) ? swing.rung.price : null;
+  const sw = swing ? { ...swing, exitRungs: low == null ? [] : ['B', 'A'].map(w => swing.exits?.[w]).filter(E => E && fin(E.listAt))
+    .map(E => ({ which: E.which, listAt: E.listAt, net: netAt(low, E.listAt) })) } : null;
+  if (sw?.swingBid) {
+    return { inCharge: 'plan', playbook: 'swing', plan: { price: low, exit: sw.exitRungs.find(e => e.which === 'B')?.listAt ?? null }, bid: own, rungs, swing: sw, override: null, depth, zone };
+  }
+  const first = rungs[0] ?? null;
+  return { inCharge: 'today', playbook: 'flip', plan: first && { price: first.price, exit: first.exit, label: first.label, size: first.size ?? null, net: first.net },
+    bid: own, rungs, swing: sw, override: null, depth, zone };
+}
+
+const pad2 = n => String(n).padStart(2, '0');
+const localDay = ts => { const d = new Date(ts * 1000); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+const gpFull = n => Math.round(n).toLocaleString('en-US');
+
+/** formatEntryCard(x, fmtP) -> lines (no leading indent) */
+export function formatEntryCard(x, fmtP) {
+  const sg = v => (v >= 0 ? '+' : '−') + fmtP(Math.abs(Math.round(v)));
+  const p = x.plan, be = v => (fin(v) ? ` (BE ${fmtP(breakEven(v))})` : '');
+  const reach = r => (r ? ` ${r.hit}/${r.n}d${r.last24 === true ? ' (last 24h ✓)' : ''}` : '');
+  const yours = x.bid ? ` · your bid @ ${fmtP(x.bid.price)}` : '';
+  const lines = [];
+  if (x.playbook === 'override') {
+    const o = x.override, t = [];
+    if (o.cutTs != null) t.push(`until ${localDay(o.cutTs)}`);
+    if (fin(o.abort)) t.push(`abort < ${fmtP(o.abort)}`);
+    lines.push(`entry: PLAN decides (declared override) — bid @ ${fin(p.price) ? fmtP(p.price) + be(p.price) : '— (no resting bid)'}`
+      + (p.exit != null ? ` → list @ ${fmtP(p.exit)}${fin(p.price) ? ` ${sg(netAt(p.price, p.exit))}/u` : ''}` : ' → exit: the exit card decides on fill')
+      + (t.length ? ` · ${t.join(' · ')}` : '') + ' · no rungs (a declared price is not a rung)');
+    if (x.depth?.perDay) lines.push(`  depth (5m, big ticket): units at or under ${fmtP(p.price)} per rolling day ${x.depth.perDay.map(v => (v == null ? '—' : gpFull(v))).join('→')}${x.depth.fading ? ' (fading)' : ''}`);
+    if (x.zone) lines.push(`  ${zoneText(x.zone)}`);
+    lines.push(`  evidence: ${OVERRIDE_EVIDENCE}`);
+    return lines;
+  }
+  if (x.playbook === 'swing') {
+    lines.push(`entry: PLAN decides (Swing bid) — ${fin(p.price) ? `24h low @ ${fmtP(p.price)}${be(p.price)}${p.exit != null ? ` → exit B list @ ${fmtP(p.exit)}` : ''}` : 'no 24h low read'}${yours}`);
+  } else if (p) {
+    lines.push(`entry: TODAY decides — ${p.label}${p.size ? ` ×${p.size}` : ''} @ ${fmtP(p.price)}${be(p.price)}${p.exit != null ? ` → list @ ${fmtP(p.exit)} ${sg(p.net)}/u` : ''}${yours}`);
+  } else lines.push(`entry: TODAY decides — no priceable rung${yours}`);
+  const s = x.swing;
+  if (s && (s.exitRungs.length || s.note)) {
+    const parts = s.exitRungs.length ? [`24h low ${fmtP(s.rung.price)}${reach(s.rung.reach)} → ${s.exitRungs.map(e => `exit ${e.which}${e.which === 'B' ? ' (default)' : ''} ${fmtP(e.listAt)} ${sg(e.net)}/u${e.net <= 0 ? ' ⚠ no margin' : ''}`).join(' · ')}`] : [];
+    if (s.note) parts.push(`${s.swingBid ? 'your bid: ' : ''}${s.note}`);
+    lines.push(`  Swing rung (rolling days · 5m · ${SWING_PROOF}): ${parts.join(' · ')}`);
+  }
+  if (x.rungs.length) {
+    const rung = q => `${q.label}${q.size ? ` ×${q.size}` : ''} ${fmtP(q.price)}${reach(q.reach)}${q.exit != null ? ` → ${q.exitLabel} ${fmtP(q.exit)} ${sg(q.net)}/u` : ''}${q.underBe ? ' ⚠ no margin' : ''}`;
+    const src = x.rungs.find(q => q.src)?.src;
+    const why = src === 'scan' ? "; the scan's card: its saved digest, verbatim" : src === 'limit' ? "; limit-sized card: the scan's rule on 5m, sized to the units left, not capital" : '';
+    lines.push(`  ${x.playbook === 'flip' ? 'Flip rungs' : "today's Flip rungs"} (rolling days · 1h · live record${why}): ${x.rungs.map(rung).join(' · ')}`);
+  }
+  return lines;
+}
+
+/** entryNote(name, x) -> the Swing rule's note on a resting Swing bid as one line (watch --brief and quiet, quote --positions), or null. */
+export const entryNote = (name, x) => (x?.swing?.swingBid && x.swing.note && x.bid ? `${name} bid @ ${gpFull(x.bid.price)}: ${x.swing.note}` : null);
+
+/** entryCardFor(ctx, it) -> the entry card for one offer or candidate, its inputs gathered the same way on watch and quote.
+ *  ctx: { archive, events, records, nowMs }; it: { itemId, row, ts1h, ts5m, bid: { price, remaining } | null, limitLeft,
+ *  held, swing (strategy-lane laneEntryFor), zone (zoneAt for the bid price) }; ctx.scan: loadScanDigest(). The card is
+ *  the scan's own card row verbatim while the digest is at most STALE_MIN old; else priceCardFor sized to the bid's
+ *  unfilled units or the limit left, ROI bar CARD_MIN_ROI for an item in the saved churn rows, else the band default. */
+export function entryCardFor({ archive = null, events = [], records = [], nowMs = Date.now(), scan = null }, { itemId, row = {}, ts1h = null, ts5m = null, bid = null, limitLeft = null, held = false, swing = null, zone = null }) {
+  const endSec = Math.floor(nowMs / 300000) * 300;
+  const override = entryOverride(records, itemId, { nowSec: nowMs / 1000, live: row.quickBuy ?? null, held });
+  const price = bid?.price ?? override?.entry ?? null, ref = row.quickBuy ?? row.optBuy ?? price;
+  const sc = scanCardOf(scan, itemId, nowMs);
+  let card = null;
+  if (!override && fin(ref)) {
+    if (sc.card && !sc.card.stale) card = { ...sc.card, src: 'scan' };
+    else {
+      const c = priceCardFor({ archive, live5m: ts5m ?? [], events, itemId, endSec, capUnits: bid ? bid.remaining : limitLeft,
+        minRoi: sc.churn ? CARD_MIN_ROI : BAND_MIN_ROI_PCT / 100 }).card;
+      card = c && { bid: c.bid, ask: c.ask, size: c.size, src: 'limit' };
+    }
+  }
+  const depth = override && fin(price) && isBigTicketUnit(price) ? levelDepth(recent5m(archive, itemId, ts5m, { nowMs }), { side: 'bid', level: price, endSec }) : null;
+  return entryCard({ bid: bid && { price: bid.price }, row, ts1h, card, swing, override, depth, zone: override ? zone : null, nowMs });
+}
+
+/** loadScanDigest(file) -> { generatedAt, rows } from the saved scan report (read-only), or null. */
+export function loadScanDigest(file = SCAN_REPORT) {
+  try { const p = JSON.parse(readFileSync(file, 'utf8')), rows = digestRowsOf(p); return rows ? { generatedAt: p.generatedAt, rows } : null; } catch { return null; }
+}
+
+/** scanCardOf(digest, itemId, nowMs) -> { churn, card: { bid, ask, size, ageMin, stale } | null }: the item's saved verify-PASS card row
+ *  (stale past STALE_MIN, read-rows' rule) and whether the scan rated it in churn. */
+export function scanCardOf(digest, itemId, nowMs = Date.now()) {
+  const rows = (digest?.rows || []).filter(r => r && r.itemId === itemId);
+  const r = rows.find(x => x.verify === 'PASS' && x.card && x.card !== 'none' && fin(x.bid) && fin(x.ask) && fin(x.cardSize)), age = ageMin(digest?.generatedAt, nowMs);
+  return { churn: rows.some(x => x.mode === 'churn'),
+    card: r ? { bid: r.bid, ask: r.ask, size: r.cardSize, ageMin: age, stale: age == null || age > STALE_MIN } : null };
 }

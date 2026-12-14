@@ -9,6 +9,32 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
 
+## 2026-12-14 — CRD3: the entry card, any playbook (pipeline-only, no APP_VERSION bump)
+PLAN-CARDS chunk CRD3 (the entry card). `held-exit.mjs` (the card module) now also builds the one buy card, for every
+resting bid and every candidate, the same way on watch (bids, bids on held or watched items, watched targets) and quote
+(named items: each resting bid in `offers.json`, else the item as a candidate):
+- **Who decides.** A declared override in force (`plan-record.mjs entryOverride`: a `declare-thesis.mjs bid`
+  declaration, or a hold plan on an item not held; in date, abort unbroken) prints its price as the plan with no rungs,
+  the 5m depth line on a big ticket, the price-card zone rate and the evidence line (deep bids measured worse). A Swing
+  bid follows the Swing rule (`PLAN decides (Swing bid)`: the 24h low, exit B). Otherwise `TODAY decides` at the first
+  Flip rung.
+- **Rungs.** Flip: the card, band low, typical low (median rolling-day low), buy now; each with its paired exit, net per unit there, touch reach
+  over 7 rolling days and `⚠ no margin` when the exit does not clear its BE. Swing (universe items): the 24h low on 5m
+  with both exits listed from it. The card is the saved scan's own card row verbatim (`the scan's card (Nm ago)`)
+  while the report is at most 30m old (read-rows' STALE rule); otherwise a `limit-sized card`: `levelvol.priceCardFor`
+  (now the one computation behind the scan's card too) sized to the bid's unfilled units or the buy limit left, at the
+  band ROI bar unless the saved scan rated the item churn. Never sized by price class or labelled the scan's when
+  recomputed. A resting bid's own touch count stays on the window line, not repeated on the card.
+- **BID-BEHIND under a declared override** shows `PLAN` on the watch table and `--brief`, its band-low fact kept as a
+  line note; the ledger still logs the raw verdict. Every other bid verdict is unchanged.
+- **Deleted, not kept beside the card:** the `▣` Swing bid duties (`checkDuties`). Re-set to the 24h low, past 24h
+  life and stand-aside cancel are now the Swing rung's note on the bid's entry card; `--brief`, the quiet run and
+  `quote --positions` print that note as the same one-line `▣` text, taken from the card.
+- Not in this chunk: the Reverse playbook (a sold keep's rebuy card) is CRD4.
+- Provisional: `entry-card` (decide-by 2027-03-31, a placeholder matching `held-exit-card`); `swing-lane` names the
+  entry card's Swing rung in place of the check duties.
+
+
 ## 2026-12-14 — CRD2: the exit card on rolling days, any playbook (pipeline-only, no APP_VERSION bump)
 PLAN-CARDS chunk CRD2 (the exit card). `held-exit.mjs` now builds the one sell card for a held lot from the lot's plan
 record (`plan-record.mjs`), the same way on watch and `quote --positions`:

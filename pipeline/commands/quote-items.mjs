@@ -53,8 +53,9 @@ import { readOffersSnapshot, askFromSnapshot, bidFromSnapshot, readOwnBook } fro
 import { stdCells, writeLastReport } from '../lib/render/cli.mjs';   // mdTable is no longer called here — the table now renders via render.mjs's `table` section (VZ3); writeLastReport — AO1 agent-readable dump
 import { resolve, loadPipelineConfig } from '../lib/market/compose.mjs';   // PC1 — the flag>config>default precedence resolver (routes --est-sell here)
 import { planLines, lotPrice } from '../lib/render/plan.mjs';
-import { positionsLane, positionsLaneLines } from '../lib/market/strategy-lane.mjs';
-import { exitCard, formatExitCard, weekInputs } from '../lib/market/held-exit.mjs';
+import { positionsLane, laneWarningLines, laneEntryFor } from '../lib/market/strategy-lane.mjs';
+import { exitCard, formatExitCard, weekInputs, entryCard, entryCardFor, formatEntryCard, entryNote, loadScanDigest } from '../lib/market/held-exit.mjs';
+import { loadPlanRecords } from '../lib/thesis/plan-record.mjs';
 import { renderReport } from '../lib/render/render.mjs';   // VZ3 (PLAN-VIZ-LAYER) — the ONE render layer; both modes build a report object and print renderReport(buildQuoteReport(...)); the flat lines[] is now typed note items (the sigil moved from the push site into render.mjs's per-kind formatter)
 import { logSuggestions, suggestionEntry, classAndSource, asymShadow, windowExitShadow } from '../lib/render/suggestlog.mjs';   // SF-3 — classAndSource picks class + volSrc from a warm bulk map (or per-item fallback); RC-S2 — shared asym ledger-shadow reshaper; WC1 — windowExitShadow (the window-clear ask-rung forward record)
 import { runValidators, flags, leanValidators, durableFloorRead } from '../../js/validate.mjs';   // P2 — validator registry (reachValidator); quote NEVER hides a row, only annotates
@@ -130,6 +131,10 @@ const realLog = console.log;
 
 // LM1: per-item 4h buy-limit windows, built ONCE per run from the repo-root fills.json (local file, no
 // fetch). Empty map (absent/unreadable) ⇒ every item has zero in-window buys ⇒ byte-identical output.
+function loadFillEvents() {
+  try { return JSON.parse(fs.readFileSync(FILLS, 'utf8')).events || []; }
+  catch { return []; }
+}
 function loadBuysByItem() {
   try { return buysByItem(JSON.parse(fs.readFileSync(FILLS, 'utf8')).events || []); }
   catch { return new Map(); }
@@ -351,6 +356,10 @@ async function runItems() {
   const warm24h = loadAll24hWarm();
   let archH = null;
   try { archH = openArchive(undefined, { readonly: true }); } catch { archH = null; }
+  // CRD3: the entry card per item, for each resting bid on it (offers.json) or as a candidate; zero new fetch.
+  const nowMs = Date.now(), offersNow = readOffersSnapshot(OFFERS), priceCard = readCard({ now: nowMs });
+  const entryCtx = { archive: archH, events: loadFillEvents(), records: loadPlanRecords(undefined, Math.floor(nowMs / 1000)), nowMs, scan: loadScanDigest() };
+  const lane = positionsLane({ groups: [], bids: laneBids(offersNow, map).filter(b => resolved.some(r => r.id === b.itemId)), candidates: resolved.map(r => r.id), nowMs });
   const rows = [], notes = [], sugg = [], quotedPairs = [];
   for (const { id, name } of resolved) {
     // COD-4: BUDGETED ts1h fetch (1–2 items/invocation — cheap). Closes the A4 asymmetry: without a 1h
@@ -389,6 +398,11 @@ async function runItems() {
     { const s = staleLiveNote(name, id, row); if (s) notes.push(s); }
     const gl = guideAnchorLine(guideAnchorModel(guideUpdates(hist, id)), guide[id] ?? null);
     if (gl) notes.push({ kind: 'guideAnchor', itemId: id, text: gl });
+    { const myBids = offersNow.filter(o => o && o.side === 'buy' && o.itemId === id), it = { itemId: id, row, ts1h: inp.ts1h, ts5m: inp.ts5m, held: heldIds.has(id) };
+      const cards = myBids.length
+        ? myBids.map(o => entryCardFor(entryCtx, { ...it, bid: { price: o.price, remaining: Math.max(0, (o.qty || 0) - (o.filled || 0)) }, swing: laneEntryFor(lane, id, o.price), zone: zoneAt(priceCard, 'buy', o.price, inp.ts5m, nowMs) }))
+        : [entryCardFor(entryCtx, { ...it, limitLeft: limWin.remaining, swing: laneEntryFor(lane, id) })];
+      for (const x of cards) notes.push({ kind: 'entry', itemId: id, text: `${name}: ${formatEntryCard(x, fmtP).join('\n    ')}` }); }
     // P2/P3 validators. reachValidator scores the patient ask (optSell) against the reach window — NOW it
     // FIRES because ts1h is fetched above (COD-4). P3's floorValidator scores the patient BUY (optBuy) —
     // a per-item quote IS a buy-interest read — against the durable multi-week floor from the read-only
@@ -629,6 +643,7 @@ async function runItems() {
       asym: asymShadow(ae) }));  // per-item read has no verdict; PLAN-OUTPUT-TABLE shadow pair + PLAN-WINDOW-CLEAR winClear + RC-S2 asym ride the row
   }
   if (archH) { try { archH.close?.(); } catch {} }
+  for (const w of laneWarningLines(lane)) notes.push({ kind: 'lane', text: w });
   // O1 suggestions ledger: log every emitted read at emit time, unconditionally (analytics only).
   logSuggestions('quote', { mode: null, params: { positions: false } }, sugg);
   if (!rows.length) process.exit(1);
@@ -679,7 +694,7 @@ async function runPositions() {
     console.log(renderReport(report));            // no-op unless --verbose, exactly like the main path
     const rel = writeLastReport('quote', report); // AO1: refresh the dump so no agent reads a stale prior run
     realLog(planLines([]).join('\n'));
-    const ln = positionsLaneLines(positionsLane({ groups: [], bids: laneBids(readOffersSnapshot(OFFERS)) }));
+    const offs = readOffersSnapshot(OFFERS), ln = swingBidLines(positionsLane({ groups: [], bids: laneBids(offs) }), offs).lines;
     if (ln.length) realLog(ln.join('\n'));
     if (!VERBOSE) realLog(`${msg} → ${rel}`);
   };
@@ -986,7 +1001,8 @@ async function runPositions() {
     if (row.reliable && ((row.quickSell != null && row.quickSell < be) || row.mom === 'breakdown')) staleRisk.push(name);
   }
   // O1 suggestions ledger: log the position verdicts at emit time, unconditionally.
-  for (const d of lane.duties) notes.push({ kind: 'lane', text: d });
+  const swingBids = swingBidLines(lane, offers, map);
+  notes.push(...swingBids.notes);
   logSuggestions('quote', { mode: null, params: { positions: true } }, sugg);
   if (snap) { try { snap.archive.close(); } catch {} }   // P0: loadSnapshot leaves the archive open when it owns it
   // VZ3: build the report + render it ONCE (byte-identical to the prior console.log sequence). The
@@ -1016,13 +1032,29 @@ async function runPositions() {
   console.log(renderReport(report));   // no-op unless --verbose
   const rel = writeLastReport('quote', report);   // AO1: always dump the report object for an agent read
   realLog(planLines(planLots).join('\n'));
-  { const ln = positionsLaneLines(lane); if (ln.length) realLog(ln.join('\n')); }
+  if (swingBids.lines.length) realLog(swingBids.lines.join('\n'));
   if (!VERBOSE) realLog(`# positions (quiet default; --verbose for the table) — ${groups.length} item(s), ${openLots} lot(s) → ${rel}`);
 }
 
 /* The exit card for one held lot on this surface; watch-positions.mjs watchExitCard is its twin (same card, same lot). */
 export const positionExitCard = ({ avgCost, be, row, display, thesisEntry, ts1h, daily, swing, verdictListAt, nowMs }) =>
   exitCard({ avgCost, be, row, verdictListAt, thesis: thesisEntry, planInForce: !!(display && display.frame), swing, ts1h, ...weekInputs(daily), nowMs });
+
+/* A Swing bid's entry card on the held-lot view (archive levels only, zero fetch): the card as notes, and its rule note plus
+ * the lane warnings as the plain lines quiet prints. */
+function swingBidLines(lane, offers, map) {
+  const notes = [], lines = [];
+  for (const b of laneBids(offers, map)) {
+    const e = laneEntryFor(lane, b.itemId, b.price);
+    if (!e?.swingBid) continue;
+    const x = entryCard({ bid: { price: b.price }, swing: e });
+    notes.push({ kind: 'entry', itemId: b.itemId, text: `${b.name}: ${formatEntryCard(x, fmtP).join('\n    ')}` });
+    const n = entryNote(b.name, x);
+    if (n) lines.push(n);
+  }
+  for (const w of laneWarningLines(lane)) { notes.push({ kind: 'lane', text: w }); lines.push(w); }
+  return { notes, lines };
+}
 
 const laneBids = (offers, map) => offers.filter(o => o && o.side === 'buy')
   .map(o => ({ itemId: o.itemId, name: map?.byId[o.itemId]?.name || o.item || ('#' + o.itemId), price: o.price, placedMs: o.placedTs ?? null }));

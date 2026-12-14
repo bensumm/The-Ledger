@@ -126,6 +126,20 @@ const MARK_TEXT = {
   over: '(under 100k, picks pitched this far above usual reached their ask less often and earned more)',
 };
 
+/* A zoneRead as text: the owner's 24h completion rate for first offers placed in the zone (also the entry card's
+ * declared-override line). */
+export function zoneText(zone) {
+  const what = zone.side === 'buy' ? 'bids' : 'asks', p = g => `${Math.round(g.rate * 100)}%`;
+  let t = `zone ${zone.zone}`;
+  if (zone.unavailable) t += ' (card unavailable)';
+  else if (zone.cell && zone.cell.base) {
+    t += `: ${p(zone.cell.base)} of your ${zone.cell.base.n} first ${what} placed there completed in 24h before ${SPLIT}`;
+    if (zone.cell.recent) t += ` (${p(zone.cell.recent)} of ${zone.cell.recent.n} since)`;
+    if (zone.shallower && zone.shallower.base) t += ` · ${zone.shallower.zone} ${p(zone.shallower.base)}`;
+  }
+  return t;
+}
+
 /* → one line, or null when no part has a read. */
 export function formatContextBlock(block, { fmt = v => String(Math.round(v)) } = {}) {
   if (!block) return null;
@@ -141,17 +155,7 @@ export function formatContextBlock(block, { fmt = v => String(Math.round(v)) } =
     if (everyUnder) t += `; the level six of those days reached, ${fmt(everyUnder.most)}, is at or under break-even ${fmt(everyUnder.be)}`;
     bits.push(t);
   }
-  if (zone) {
-    const what = zone.side === 'buy' ? 'bids' : 'asks', p = g => `${Math.round(g.rate * 100)}%`;
-    let t = `zone ${zone.zone}`;
-    if (zone.unavailable) t += ' (card unavailable)';
-    else if (zone.cell && zone.cell.base) {
-      t += `: ${p(zone.cell.base)} of your ${zone.cell.base.n} first ${what} placed there completed in 24h before ${SPLIT}`;
-      if (zone.cell.recent) t += ` (${p(zone.cell.recent)} of ${zone.cell.recent.n} since)`;
-      if (zone.shallower && zone.shallower.base) t += ` · ${zone.shallower.zone} ${p(zone.shallower.base)}`;
-    }
-    bits.push(t);
-  }
+  if (zone) bits.push(zoneText(zone));
   if (run) bits.push(`run-up ${pct(run.change)} over two days${run.net ? ' net of its class' : ' (raw: no class index)'}, past the ${Math.round(run.line * 100)}% line: since 9-30 such moves gave back about a tenth to a sixth over the next three days`);
   if (weekday) bits.push(`${DAY_NAME[weekday.day]}: items from 10m sat ${weekday.dir} their week's level on ${weekday.hit} of ${weekday.n} ${DAY_PLURAL[weekday.day]} since 9-30`);
   return bits.length ? `context: ${bits.join(' · ')}` : null;

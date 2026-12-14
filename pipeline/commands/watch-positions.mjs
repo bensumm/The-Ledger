@@ -35,7 +35,7 @@
  *   - active offers = the live exchange log via offers.mjs (~0 lag): asks annotate their held row (listed
  *     n/m @ X, or NOT LISTED as an exit-discipline nudge); bids get their own section + verdicts (BID-OK /
  *     BID-BEHIND / CROSSING / CANCEL-BID — lines only; CANCEL-BID marks a bid filling into a 2h breakdown
- *     market is adverse selection, cancel it).
+ *     market is adverse selection, cancel it; bidShown shows PLAN for a declared BID-BEHIND); bids and targets carry the entry card.
  *   Noise guard: offers under NOISE_OFFER_GP total value collapse to one ignored line.
  *
  * Usage:
@@ -85,9 +85,10 @@ import { readCard } from '../lib/market/pricecard-cache.mjs';
 import { verifyBlock } from './verify-pick.mjs';
 import { readIndex } from '../lib/market/classindex.mjs';
 import { heldNoteBlock, heldListAt, frameListAt, formatReachMargin, floorCeilingNote } from '../lib/render/emit.mjs';
-import { exitCard, formatExitCard, weekInputs } from '../lib/market/held-exit.mjs';
+import { exitCard, formatExitCard, weekInputs, entryCardFor, formatEntryCard, entryNote, loadScanDigest } from '../lib/market/held-exit.mjs';
+import { loadPlanRecords } from '../lib/thesis/plan-record.mjs';
 import { lotPrice } from '../lib/render/plan.mjs';   // V5 standardized per-held emit contract
-import { positionsLane, positionsLaneLines } from '../lib/market/strategy-lane.mjs';
+import { positionsLane, laneWarningLines, laneEntryFor } from '../lib/market/strategy-lane.mjs';
 import { askReachDecay, hoursUnderProfile, fadeMinGp, FADE_MIN_HOURS } from '../lib/market/hourly-lmh.mjs';   // HF2 (PLAN-HOLD-FADE-ALERT) — the hours-under-profile half of the FADE read
 import { recoveryRead, recoveryLine, recoveryTrigger } from '../lib/signal/recovery.mjs';   // V6 advisory recover-vs-drop forecast
 import { freedCapital } from '../lib/capital/freed-capital.mjs';   // V6 companion — freed-capital redeploy prompt
@@ -382,6 +383,14 @@ export function bidAction(row, off, pathCtx) {
     default:
       return `BID-OK (${filled}) — resting inside the band (${fmtP(row.optBuy)} band low · ${fmtP(row.quickBuy)} live)${row.mom === 'breakup' ? '; note mom ↑ — fills get less likely as it runs' : ''}. Patience is the plan.`;
   }
+}
+
+// CRD3: the bid's shown verdict and action. Under a declared override (the entry card's plan) BID-BEHIND is a line note,
+// shown as PLAN; every other verdict, and every bid without one, is offerVerdict's own. raw is what the ledger logs.
+export function bidShown(row, off, pathCtx, ec) {
+  const raw = offerVerdict(row, off.offer, pathCtx);
+  if (raw !== 'BID-BEHIND' || ec?.playbook !== 'override') return { raw, verdict: raw, action: bidAction(row, off, pathCtx) };
+  return { raw, verdict: 'PLAN', action: `PLAN decides (declared override) — bid ${fmtP(off.offer)} is below the 2h band low ${fmtP(row.optBuy)} (a line note under the plan, not a verdict).` };
 }
 
 async function buildItem({ id, name, qty, avgCost, buyTs, fillTs = null, episodeTs, lots = null }, map, guide, ownBook = null) {
@@ -700,8 +709,23 @@ async function main() {
   const newState = {};
   const lane = positionsLane({ groups: heldSpecs.map(s => ({ itemId: s.id, name: s.name, lots: s.lots })),
     bids: bids.map(b => ({ itemId: b.item, name: map.byId[b.item]?.name || ('#' + b.item), price: b.offer, placedMs: b.placedTs ?? null })),
-    asks: [...asks, ...suspectAsks].map(a => ({ itemId: a.item, price: a.offer })), nowMs });
+    asks: [...asks, ...suspectAsks].map(a => ({ itemId: a.item, price: a.offer })), candidates: [...bidSpecs, ...targetSpecs].map(s => s.id), nowMs });
   for (const it of held) it._swing = lane.swing.get(it.id) ?? null;
+  // CRD3: the entry card per resting bid and watched target; a Swing bid's rule note also reaches --brief (the loop) and quiet.
+  const planRecords = loadPlanRecords(undefined, Math.floor(nowMs / 1000)), entryNotes = [], scanDigest = loadScanDigest();
+  let fillEvents = null;
+  const events = () => (fillEvents ??= (() => { try { return JSON.parse(fs.readFileSync(FILLS, 'utf8')).events || []; } catch { return []; } })());
+  const entryOf = (it, off) => {
+    const lim = map.byId[it.id]?.limit ?? null;
+    const x = entryCardFor({ archive: arch5m, events: events(), records: planRecords, nowMs, scan: scanDigest }, { itemId: it.id, row: it.row, ts1h: it.ts1h, ts5m: it.ts5m, held: !!it.held,
+      bid: off ? { price: off.offer, remaining: Math.max(0, (off.max || 0) - (off.qty || 0)) } : null,
+      limitLeft: off || lim == null ? null : limitWindow({ buys: buysByItem(events()).get(it.id) || [], limit: lim, now: nowMs }).remaining,
+      swing: laneEntryFor(lane, it.id, off ? off.offer : null), zone: off ? zoneAt(priceCard, 'buy', off.offer, it.ts5m, nowMs) : null });
+    const n = entryNote(it.name, x);
+    if (n) entryNotes.push(`  ▣ ${n}`);
+    return x;
+  };
+  const entryLines = x => formatEntryCard(x, fmtP).map(l => `    ${l}`);
   let daily = {};
   if (held.length) try { ({ series: daily } = await loadDaily(35, 6, { db: arch5m ?? undefined, noFetch: true })); } catch { daily = {}; }
   const wlWindow = loadWatchlistIds({ map, tolerant: true });   // WC1: big-ticket force-include (mirrors the incidental filter's watchlist test) for the window-clear rung shadow
@@ -1072,6 +1096,7 @@ async function main() {
     if (CYCLE && it._cycle) for (const l of cycleNoteLines(name, it._cycle)) notes.push(l);
     // FD4: bidSpecs skips held/target ids, so a held item's own still-open bid (accumulate-while-holding) is stale-checked here
     for (const l of staleBidNotes(it, bids.filter(b => b.item === it.id), { store: bidThesisStore, priorState, newState, nowMs })) notes.push(`    ${l}`);
+    for (const off of bids.filter(b => b.item === it.id)) notes.push(...entryLines(entryOf(it, off)));
   }
 
   // asks with no booked lot yet (fresh buy still inside the sync window) — honest gap, no fake basis
@@ -1086,7 +1111,8 @@ async function main() {
   for (const it of bidItems) {
     const { row, name } = it;
     for (const off of it.bids) {
-      const bidVer = offerVerdict(row, off.offer, it._bidPathCtx);   // P5 path-aware
+      const ec = entryOf(it, off);
+      const { raw: rawVer, verdict: bidVer, action } = bidShown(row, off, it._bidPathCtx, ec);   // P5 path-aware; the ledger logs raw
       const bidPos = `bid ${off.qty}/${fmt(off.max)} @ ${fmtP(off.offer)}`;
       const bidBe = row.quickBuy != null ? breakEven(off.offer) : null;
       // intended sell if the bid fills: the band top, floored at the fill's own break-even (state-sell-price-in-loop)
@@ -1099,10 +1125,11 @@ async function main() {
       const wl = windowLine(it.ts1h, { bid: off.offer, compact: true });
       const bidPress = pressureText(row.pressure, { compact: true });
       const rest = restingAge(off.placedTs, nowMs);
-      notes.push(`- ${name} bid @ ${fmtP(off.offer)}: ${firstSentence(bidAction(row, off, it._bidPathCtx))}${rest ? ` · resting ${rest}` : ''}${wl ? ` · window ${wl}` : ''}${bidPress ? ` · pressure ${bidPress}` : ''}${row.reliable ? '' : ` · ⚠ ${row.reliableReason}`}`);
+      notes.push(`- ${name} bid @ ${fmtP(off.offer)}: ${firstSentence(action)}${rest ? ` · resting ${rest}` : ''}${wl ? ` · window ${wl}` : ''}${bidPress ? ` · pressure ${bidPress}` : ''}${row.reliable ? '' : ` · ⚠ ${row.reliableReason}`}`);
       { const cx = formatContextBlock(contextBlock({ side: 'buy', price: off.offer, index: classIndex, zone: zoneAt(priceCard, 'buy', off.offer, it.ts5m, nowMs), series1h: it.ts1h, live: row.quickSell ?? null, liveAgeMin: row.quoteAgeMin?.sell ?? null,
           noRead: row.reliable ? null : row.reliableReason || 'unreliable quote', now: new Date(nowMs) }), { fmt: fmtP });
         if (cx) notes.push(`    ${cx}`); }
+      notes.push(...entryLines(ec));
       { const of = ownFillNote(row); if (of) notes.push(`    ${of}`); }
       notes.push(...ownNotes(it));
       // FD4: ONE inform-only stale-bid line on an UNDECLARED bid, V1-state-deduped; a declaration silences it
@@ -1110,7 +1137,7 @@ async function main() {
       // V6 recovery-read on a resting bid — surfaced only when the fill hinges on direction
       // (BID-BEHIND: fills only if the price drops to it). ADVISORY context, no verdict input.
       try {
-        const bidDirectional = offerVerdict(row, off.offer, it._bidPathCtx) === 'BID-BEHIND';
+        const bidDirectional = rawVer === 'BID-BEHIND';
         if (recoveryTrigger({ kind: 'bid', bidDirectional }).surface) {
           const line = recoveryLine(recoveryReadFor(it));
           if (line) notes.push(`    ${line}`);
@@ -1127,7 +1154,7 @@ async function main() {
       } catch { /* observability only — never block a watch pass */ }
     }
   }
-  for (const l of lane.duties) notes.push(`- ▣ ${l}`);
+  for (const l of laneWarningLines(lane)) notes.push(`- ▣ ${l}`);
   const fillLines = [], compLines = [];   // finding B and HX8: in the summary, so --brief keeps them
   { const byId = new Map([...held, ...bidItems, ...targets].map(x => [x.id, x]));   // an offer on an item none of these hold is not read
     let bought = null;
@@ -1154,13 +1181,15 @@ async function main() {
     briefRows.push({ verdict: tgtVer, name, position: 'watched', listAt: row.optSell ?? null, breakEven: be ?? null });
     const tgtPress = pressureText(row.pressure, { compact: true });
     notes.push(`- ${name}: ${firstSentence(targetAction(row, cls, be))}${tgtPress ? ` · pressure ${tgtPress}` : ''}`);
-    for (const l of staleBidNotes(it, bids.filter(b => b.item === it.id), { store: bidThesisStore, priorState, newState, nowMs })) notes.push(`    ${l}`);
+    const own = bids.filter(b => b.item === it.id);   // a resting bid's card replaces the candidate card
+    for (const x of own.length ? own.map(off => entryOf(it, off)) : [entryOf(it, null)]) notes.push(...entryLines(x));
+    for (const l of staleBidNotes(it, own, { store: bidThesisStore, priorState, newState, nowMs })) notes.push(`    ${l}`);
   }
 
   // --brief: the compact one-line-per-item book. Format is OWNED BY watchcore.briefLine (stable,
   // fixture-pinned) — the agent relays this verbatim and only ADDS judgment notes. Headline
   // (alerts) above and SUMMARY below still render; the verbose table + per-item notes are skipped.
-  const briefLines = BRIEF ? [...briefRowLines(briefRows), ...swingDue, ...positionsLaneLines(lane, '  ▣ ')] : [];   // the loop runs --brief: due Swing cuts and bid duties must reach it
+  const briefLines = BRIEF ? [...briefRowLines(briefRows), ...swingDue, ...entryNotes, ...laneWarningLines(lane, '  ▣ ')] : [];   // the loop runs --brief: due Swing cuts and Swing bid notes must reach it
 
   // V1: persist THIS pass's state (rebuilt fresh from current items) for the next pass's deltas.
   // Guarded — a save failure is silent; it must never break the pass output. (VZ1: no output ordering
@@ -1254,7 +1283,7 @@ async function main() {
   try { arch5m?.close(); } catch { /* best-effort */ }
   console.log(renderReport(report));   // no-op unless --verbose
   const rel = writeLastReport('watch', report, paceBlock(all, held.length, alerts.length, loopMin, alerts.map(a => a.key)));   // AO1: always dump the report object for an agent read
-  if (!VERBOSE) realLog(quietLine(headlineText, rel, alerts, [freedLine, blindLine, ...swingDue, ...positionsLaneLines(lane, '  ▣ ')]));
+  if (!VERBOSE) realLog(quietLine(headlineText, rel, alerts, [freedLine, blindLine, ...swingDue, ...entryNotes, ...laneWarningLines(lane, '  ▣ ')]));
 }
 
 // Entrypoint guard (matches screen-flip-niches.mjs / quote-items.mjs): importing this module for a

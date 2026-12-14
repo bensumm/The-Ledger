@@ -74,6 +74,16 @@ export function declaredSwingExit(records, itemId, buyTs) {
   return hit ? { exitPlan: hit.exitPlan, declaredTs: hit.declaredTs } : null;
 }
 
+/* The declared override that decides an item's entry card (CRD3): the newest override for the item still in date with its
+ * abort unbroken (live at or above it). A bid declaration (bid-thesis, side buy) always counts; a hold thesis only while
+ * nothing is held, since on a held item it is the exit's plan. PURE. */
+export function entryOverride(records, itemId, { nowSec, live = null, held = false } = {}) {
+  return (records || []).filter(r => r && r.id === itemId && r.playbook === 'override' && r.source === 'declared'
+    && (r.side == null ? !held : r.side === 'buy') && (r.cutTs == null || nowSec < r.cutTs)
+    && !(Number.isFinite(r.abort) && Number.isFinite(live) && live < r.abort))
+    .sort((a, b) => (b.declaredTs ?? 0) - (a.declaredTs ?? 0))[0] ?? null;
+}
+
 /* Plan store (declarations only). Degrades to [] like the other stores; writes pretty with a trailing newline. */
 export function loadPlanStore(p = PLAN_RECORD_PATH) {
   try { const o = JSON.parse(fs.readFileSync(p, 'utf8')); return Array.isArray(o) ? o.map(r => (r && typeof r === 'object' ? makeRecord(r) : null)).filter(Boolean) : []; }

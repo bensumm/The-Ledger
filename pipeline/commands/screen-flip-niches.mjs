@@ -72,7 +72,7 @@ import { askReachDecay, fadeEntryRead } from '../lib/market/hourly-lmh.mjs';   /
 import { estimateRank, rankScore, ESTIMATORS, estSampleN, asymEstimate, estimatePair, estPairCells, estConfLean, EST_HEADERS, dayHighFrom5m, SELL_TOP_MODELS, MIRAGE_PLACEMENT, DEADBID_PFILL_FLOOR, reachFraction } from '../lib/signal/estimators.mjs';   // reachFraction (RB-5, PLAN-RECENCY-BASIS) = the ONE recency-basis rule; MIRAGE_PLACEMENT (EF1, PLAN-ESTIMATOR-FIDELITY) also bounds the churn ask-reach exemption; DEADBID_PFILL_FLOOR = the dead-bid reprice trigger the ↻ note names; dayHighFrom5m (PLAN-LIQUIDITY-REACH) = the observed 24h high off the in-hand 5m series; SELL_TOP_MODELS (PC3) = the named sell-top registry (--est-sell).
 import { loadMapping, loadGuide, loadAll24h, loadAll24hRolling, rolling24FromTs1h, loadAllLatest, loadBands, loadDaily, loadDailyRangeBulk, fetchTsCached, TS_TTL_1H, pruneCache, tsDepthShortCount } from '../lib/market/marketfetch.mjs';   // loadDailyRangeBulk (PLAN-LANE-ADMISSION Chunk A) — zero-fetch per-item daily intraday range powering Path-A's console sort. No `sleep` import (SP1): the two worker-pool bounds ARE the throttle.
 import { verifyRows, digestVerify, readLog } from './verify-pick.mjs';
-import { itemBlocks, cardSize, BLOCKS, FILL_K, CARD_MIN_ROI } from '../lib/market/levelvol.mjs';
+import { priceCardFor, CARD_MIN_ROI, BAND_MIN_ROI_PCT } from '../lib/market/levelvol.mjs';
 import { parseArgs, parseGp, mdTable, stdCells, writeLastReport, RANK_TABLE_HEADERS } from '../lib/render/cli.mjs';   // writeLastReport — AO1 agent-readable dump
 import { resolve, loadPipelineConfig, refusePublishIfNonNeutral, shadowModelsOf } from '../lib/market/compose.mjs';   // PC1 — the flag>config>default precedence resolver + the ONE publish-refusal guard; PC3 — shadowModelsOf pools the default-shadow sell models
 import { archiveFirstFor } from '../lib/market/marketfetch.mjs';
@@ -148,7 +148,7 @@ const rawMode = resolve('mode', { flag: A.mode != null && A.mode !== true ? Stri
 const MODE = MODE_ALIASES[rawMode] || rawMode;
 if (MODE !== 'all' && !MODES.includes(MODE)) { console.error(`! unknown --mode "${A.mode}". Use one of: ${MODES.join(', ')}, invest, all (or omit for band).`); process.exit(1); }
 const FLOOR = A.floor != null ? +A.floor : 3500;   // PLAN-VOL24 step 2: recalibrated 50 → 3500 against the CORRECTED rolling-24h volume distribution (COUNT-MATCHED to the old 50/legacy selectivity — that empirical match is what anchors 3500; the 2026-07 "~18× too loose" rationale rested on a ~10–27× /24h under-report that no longer holds, see the marketfetch.mjs loadAll24hRolling header). Band `thin` (limitVol < FLOOR) auto-follows.
-const MIN_ROI = A['min-roi'] != null ? +A['min-roi'] : 1.5;
+const MIN_ROI = A['min-roi'] != null ? +A['min-roi'] : BAND_MIN_ROI_PCT;
 const MIN_PRICE = A['min-price'] != null ? parseGp(A['min-price']) : 0;
 const MAX_PRICE_EXPLICIT = A['max-price'] != null;
 // MAX_PRICE is no longer a literal — it DERIVES from liquid capital. Declared after VALUE_CAPITAL resolves
@@ -2102,17 +2102,13 @@ let WF_ARCHIVE_H = null, WF_ARCHIVE_TRIED = false;
 // 4h buy window, the ask it covered over 24h (each read against the last 4h: liveRead), at the size making the most gp per flip inside the limit/capital units,
 // netting the band ROI gate (churn: CARD_MIN_ROI). No card = no pick: the digest drops the row. With no capital free (units 0)
 // the card still sets the pair, sized at the limit left (cardSize), and the size line keeps 0u capital.
-const CARD_BUY_WINDOW_S = 4 * 3600;   // the GE buy-limit window
 export function applyCard(rows, { archive, live5m, events, vol24Of, limitLeftOf = () => null, nowMs = Date.now() }) {
   const endSec = Math.floor(nowMs / 300000) * 300;
   for (const r of rows) {
     if (!(r.bid > 0)) continue;
     const broke = r.units === 0, left = broke ? limitLeftOf(r) : r.units;
     if (left === 0) { Object.assign(r, { card: 'spent', units: null, gp: null, windows: null, dayShare: null }); continue; }
-    const arch5m = archive ? archiveSeries(archive, r.itemId, '5m', { from: endSec - (BLOCKS + 1) * 86400, to: endSec }) : [];
-    const blocks = span => itemBlocks({ arch5m, live5m: live5m(r.itemId) ?? [], events, itemId: r.itemId, endSec, span }).blocks;
-    const day = blocks(86400), short = day.filter(b => b.rows.length).length < FILL_K;
-    const c = short ? null : cardSize(blocks(CARD_BUY_WINDOW_S), day, left, r.mode === 'churn' ? CARD_MIN_ROI : MIN_ROI / 100);
+    const { short, card: c } = priceCardFor({ archive, live5m: live5m(r.itemId) ?? [], events, itemId: r.itemId, endSec, capUnits: left, minRoi: r.mode === 'churn' ? CARD_MIN_ROI : MIN_ROI / 100 });
     r.screenPair = { bid: r.bid, ask: r.ask };
     if (!c) { Object.assign(r, { card: short ? 'short' : 'none', units: null, gp: null, windows: null, dayShare: null }); continue; }
     const v24 = vol24Of(r.itemId);

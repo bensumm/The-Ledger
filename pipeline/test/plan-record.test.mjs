@@ -12,8 +12,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { makeRecord, fromHoldThesis, fromBidThesis, fromReverseFlip, swingRecord, declaredSwingExit, planDeclError, loadPlanRecords,
   loadPlanStore, savePlanStore, upsertPlanRecord, clearPlanRecord, prunePlanStore, PLAYBOOKS, PLAN_RECORD_TTL_DAYS } from '../lib/thesis/plan-record.mjs';
-import { lanePlan, swingExits, positionsLane, loadLaneConfig } from '../lib/market/strategy-lane.mjs';
-import { exitCard, formatExitCard } from '../lib/market/held-exit.mjs';
+import { lanePlan, swingExits, positionsLane, loadLaneConfig, laneEntryFor, readShown } from '../lib/market/strategy-lane.mjs';
+import { exitCard, formatExitCard, entryCard, entryNote } from '../lib/market/held-exit.mjs';
 import { fmtP } from '../../js/money-format.js';
 import { open } from '../lib/market/archive.mjs';
 
@@ -131,14 +131,14 @@ function fixture() {
   const nowMs = (newest + 300) * 1000, buyTs = newest - 8 * H;
   const io = { configPath: f('cfg.json'), logPath: f('log.jsonl'), shownPath: f('shown.jsonl'), dbPath: f('a.sqlite'),
     plans: { holdPath: f('none'), bidPath: f('none'), reversePath: f('none'), planPath: f('plan.json') } };
-  const run = (asks = []) => positionsLane({ groups: [{ itemId: 101, name: 'Alpha', lots: [{ buyTs, buyEach: 10_010_000, qty: 2 }] }], bids: [], asks, nowMs, io });
-  return { d, f, run, buyTs, nowSec: newest + 300 };
+  const run = (asks = [], bids = [], candidates = []) => positionsLane({ groups: [{ itemId: 101, name: 'Alpha', lots: [{ buyTs, buyEach: 10_010_000, qty: 2 }] }], bids, asks, candidates, nowMs, io });
+  return { d, f, run, buyTs, nowMs, nowSec: newest + 300 };
 }
 
 ok('positionsLane end to end: B by default; a stored declaration of A flips the card, its plan price and the record; an old one does not', () => {
   const { d, f, run, buyTs } = fixture();
   const inf = run();
-  assert.deepEqual(inf.duties, []);
+  assert.deepEqual([inf.warnings, inf.entries.size], [[], 0]);
   const card = r => exitCard({ be: 10_100_000, swing: r.swing.get(101), nowMs: (buyTs + 8 * H) * 1000 });
   assert.equal(inf.swing.get(101).whole, true);
   assert.match(formatExitCard(card(inf), fmtP)[0], /^exit: PLAN decides \(Swing exit B, default\) — list @ /);
@@ -152,6 +152,21 @@ ok('positionsLane end to end: B by default; a stored declaration of A flips the 
   assert.deepEqual([dec.records[0].exitPlan, dec.records[0].source, dec.records[0].declaredTs], ['A', 'declared', buyTs + H]);
   savePlanStore(f('plan.json'), upsertPlanRecord([], { id: 101, playbook: 'swing', exitPlan: 'A' }, buyTs - 2 * DAY));
   assert.equal(card(run()).record.exitPlan, 'B', 'a declaration from before the entry window is ignored');
+  fs.rmSync(d, { recursive: true, force: true });
+});
+
+ok('positionsLane entries (CRD3): a Swing bid off its 24h low gets the re-set note on its entry card (and a shown ref); a non-Swing bid or a candidate gets the rung without one', () => {
+  const { d, f, run, nowMs } = fixture();
+  const placedMs = nowMs - 9 * H * 1000;
+  const lane = run([], [{ itemId: 101, name: 'Alpha', price: 10_040_000, placedMs }, { itemId: 101, name: 'Alpha', price: 9_000_000, placedMs }], [101]);
+  const sw = laneEntryFor(lane, 101, 10_040_000), other = laneEntryFor(lane, 101, 9_000_000);
+  assert.deepEqual([sw.swingBid, sw.rung.price, sw.note], [true, 9_990_000, '24h low rolled down: Swing rule re-sets to 9,990,000']);
+  assert.ok(sw.exits.B.listAt >= sw.exits.A.listAt && sw.rung.reach.n >= 2, 'both exits from the low, 5m reach over the fixture days');
+  assert.deepEqual([other.swingBid, other.note, other.rung.price], [false, null, 9_990_000], 'a bid far from every ref is no Swing bid: the candidate rung');
+  assert.equal(entryNote('Alpha', entryCard({ bid: { price: 10_040_000 }, swing: sw })), 'Alpha bid @ 10,040,000: 24h low rolled down: Swing rule re-sets to 9,990,000');
+  assert.deepEqual(readShown(f('shown.jsonl')).map(r => [r.itemId, r.bid, r.src]), [[101, 9_990_000, 'duty']], 'the re-set level becomes a ref');
+  assert.deepEqual(lane.warnings, []);
+  assert.equal(laneEntryFor(run([], [], [202]), 202), null, 'outside the universe: no Swing rung');
   fs.rmSync(d, { recursive: true, force: true });
 });
 

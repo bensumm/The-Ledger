@@ -158,7 +158,7 @@ Print-only — it never writes trade data. Each run emits:
      exits PARKED. Home: `heldDisplay` (`lib/item-context.mjs`), pinned in `verdictpersist.test.mjs`.
      A Swing strategy lot (`strategy-lane.mjs`, inform-only): quote's plan line: `SWING <item> · list @ X (BE Y)` from
      its exit card (field 5), `CUT (day-N)` when due; watch quiet/`--brief` adds `▣ … cut due` (declared frame wins). `▣` lines give
-     Swing bids (near a shown bid) their duties (`re-set bid to X`, `bid past its 24h life`, `cancel: update stand-aside`).
+     Swing bids (near a shown bid) their card note (`re-sets to X`, `past its 24h life`, `cancel`).
 5. **Flag** if an item's total held qty exceeds its exposure cap, or if held inventory is
    **UNLISTED** (bought but not in a sell offer).
 6. Keep each report tight — one line if nothing changed. Only re-run a full multi-day trend
@@ -241,7 +241,7 @@ The default run reads the live exchange log via `offers.mjs` (~0 lag) alongside
   FILLS-PIPELINE.md) prints with an honest "break-even unknown, run sync-fills.mjs" note,
   never a fabricated basis.
 - **Bids** get their own section + verdict vocabulary: `BID-OK` (resting inside the band),
-  `BID-BEHIND` (market moved away; name the next dip window, never chase),
+  `BID-BEHIND` (market moved away; name the next dip window, never chase; `PLAN` if declared),
   `CROSSING` (at/above live instasell — fills imminent, have the exit priced), and
   **`CANCEL-BID`** (item in a *reliable* 2h breakdown — a fill would be adverse
   selection: the market dropped to meet you). No bid verdict is a headline alert;
@@ -310,7 +310,7 @@ is still the source of truth.
 **The in-app Watch tab (0.49.0, `js/watch.js`) is the at-a-glance DESK surface, not a second
 authority.** It renders the same decisions this console produces — held verdicts from the shared
 `momVerdict()` and offer verdicts from the shared `offerVerdict()` (both in `js/quotecore.js`, so a
-bid reads BID-OK/BID-BEHIND/CROSSING/CANCEL-BID identically in the terminal and the browser) — but
+bid reads BID-OK/BID-BEHIND/CROSSING/CANCEL-BID alike, bar the terminal's declared `PLAN`) — but
 against `positions.json`/`offers.json`, so **offers are only as fresh as the last sync** and are
 honestly stamped/bannered as such (held quotes are live via the market API). What the tab adds over
 this console is a persisted **session-context note** per held item (entry thesis + tripwire), so a

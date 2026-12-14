@@ -118,7 +118,9 @@ ok('the brief row keeps its dot and verdict: the suffix rides after the rendered
   assert.deepEqual(briefRowLines([row]), [briefLine(row)], 'no suffix → unchanged');
   const src = readFileSync(new URL('../commands/watch-positions.mjs', import.meta.url), 'utf8');
   assert.ok(src.includes("briefRows.push({ verdict: heldVer, name, position: heldPos, listAt: heldLa, breakEven: be, suffix: it._undeclared });"), 'the held call site passes the suffix apart from the verdict');
-  assert.ok(src.includes("BRIEF ? [...briefRowLines(briefRows), ...swingDue, ...positionsLaneLines(lane, '  ▣ ')]") && src.includes('notes.push(...withSuffix(heldNoteBlock({'), 'both render paths append after rendering; --brief (the loop) carries due Swing cuts and bid duties');
+  assert.ok(src.includes("BRIEF ? [...briefRowLines(briefRows), ...swingDue, ...entryNotes, ...laneWarningLines(lane, '  ▣ ')]") && src.includes('notes.push(...withSuffix(heldNoteBlock({'), 'both render paths append after rendering; --brief (the loop) carries due Swing cuts and the Swing bid notes off the entry cards');
+  assert.ok(src.includes("realLog(quietLine(headlineText, rel, alerts, [freedLine, blindLine, ...swingDue, ...entryNotes, ...laneWarningLines(lane, '  ▣ ')]))"), 'the quiet run carries them too');
+  assert.ok(src.includes('const n = entryNote(it.name, x);') && src.includes('if (n) entryNotes.push('), 'the Swing bid notes come from the entry card');
 });
 
 ok('the note block keeps its verdict line and only the header gains the suffix', () => {

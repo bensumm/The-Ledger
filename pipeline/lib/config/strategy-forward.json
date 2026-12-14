@@ -75,7 +75,7 @@
   }
  },
  "lane": {
-  "note": "live Swing surfaces (scan block, positions check duties): slots shown; display only, never a pick input",
+  "note": "live Swing surfaces (scan block, the entry card's Swing bid notes): slots shown; display only, never a pick input",
   "slots": 4
  },
  "universe": [

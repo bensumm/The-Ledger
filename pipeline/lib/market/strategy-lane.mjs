@@ -2,8 +2,8 @@
  * Impure: reads the archive, pipeline/lib/config/strategy-forward.json, the forward log, the score cache and the
  * shown-bid log (written by the scan block and re-set duties, so a lot is recognised by item, bid price and time).
  * computeLane is the one pick computation (log-strategy-picks.mjs, the scan block).
- * Pure pieces (exitRule, scorePick, cacheKey, pickRefs, matchStrategyLots, isSwingBid, lanePlan, swingExits, checkDuties,
- * laneBlockLines) are tested. */
+ * Pure pieces (exitRule, scorePick, cacheKey, pickRefs, matchStrategyLots, isSwingBid, lanePlan, swingExits, swingEntry,
+ * swingBidNote, laneBlockLines) are tested. */
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { open } from './archive.mjs';
 import { breakEven } from '../../../js/quotecore.js';
 import { loadPlanRecords, declaredSwingExit, swingRecord, EXIT_PLANS } from '../thesis/plan-record.mjs';
-import { rollingDays, reachOn, REACH_DAYS } from './held-exit.mjs';
+import { rollingDays, reachOn, touchOn, REACH_DAYS } from './held-exit.mjs';
 import { dailyStats, eventTimes, inStandAside, levelsAt, levelSeries, marginOf, rankBlend, rankPicks, scanScore, shadowSize, simulateOneUnit, trailingScore } from './strategy-sim.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -99,7 +99,7 @@ const pad = n => String(n).padStart(2, '0');
 export const localStamp = ts => { const d = new Date(ts * 1000); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const gp = n => Math.round(n).toLocaleString('en-US');
 
-/* Shown bids: every bid the scan block (src 'scan') or a duty (src 'duty') showed, { ts, itemId, bid, src }; pruned to
+/* Shown bids: every bid the scan block (src 'scan') or an entry card's re-set note (src 'duty') showed, { ts, itemId, bid, src }; pruned to
  * 3 days on write; written to a temp file and renamed. */
 export const readShown = (p = SHOWN_LOG) => readLaneLog(p);
 export function recordShown(rows, nowSec, p = SHOWN_LOG) {
@@ -151,31 +151,37 @@ export function swingExits(plan, record, days5m, { covered, total, whole }) {
   return { record, exits, ownAsk: plan.ownAsk, under: plan.under, whole, covered, total };
 }
 
-/* Resting-bid duties for Swing bids: a bid within 0.5% of a ref bid of its item, placed within 24h after that ref
- * (unknown placement: a ref in the last 24h). bids: [{ itemId, name, price, placedMs }]; lowOf(id) → 24h low or null;
- * Re-place / re-set is offered only while a scan or log ref of the item is under 24h old (the backtest enters only in
- * the 24h after a pick); otherwise "drop". onAdvice(itemId, price) sees each advised level so it becomes a ref.
- * PURE apart from onAdvice. */
+/* A Swing bid: within 0.5% of a ref bid of its item, placed within 24h after that ref (unknown placement: a ref in the
+ * last 24h). b: { itemId, price, placedMs }. PURE. */
 export const isSwingBid = (b, refs, nowMs) => {
   const at = Number.isFinite(b.placedMs) ? b.placedMs / 1000 : nowMs / 1000;
   return refs.some(r => r.itemId === b.itemId && nearBid(b.price, r.bid) && r.ts <= at + 300 && at - r.ts <= DAY);
 };
-export function checkDuties(bids, { refs, lowOf, standAside = false, event = null, nowMs, onAdvice = () => {} }) {
-  const out = [];
-  for (const b of bids) {
-    if (!isSwingBid(b, refs, nowMs)) continue;
-    const head = `${b.name} bid @ ${gp(b.price)}`;
-    if (standAside) { out.push(`${head}: cancel: update stand-aside (${event ? `${event.name}, ${event.date}` : 'game update'})`); continue; }
-    const low = lowOf(b.itemId);
-    if (low == null) continue;
-    const live = refs.some(r => r.itemId === b.itemId && r.src !== 'duty' && nowMs / 1000 - r.ts <= DAY);
-    const old = Number.isFinite(b.placedMs) && nowMs - b.placedMs >= DAY * 1000;
-    if (!live) { if (old || !nearBid(b.price, low)) out.push(`${head}: no longer a fresh Swing pick: drop`); continue; }
-    if (old) { out.push(`${head}: bid past its 24h life: drop or re-place at ${gp(low)}`); onAdvice(b.itemId, low); }
-    else if (!nearBid(b.price, low)) { out.push(`${head}: 24h low rolled ${low > b.price ? 'up' : 'down'}: Swing rule re-sets to ${gp(low)}`); onAdvice(b.itemId, low); }
-  }
-  return out;
+
+/* The entry card's Swing rung for one item: the rolling 24h low (5m), its 5m touch reach and both exits listed from it
+ * (24h p75 / p85, each at least the low's BE). L: positionsLane's levels ({ bid, ask, askB, days }). PURE. */
+export function swingEntry(L) {
+  if (!L || !Number.isFinite(L.bid)) return { rung: null, exits: {} };
+  const be = breakEven(L.bid), at = ask => (Number.isFinite(ask) ? Math.max(ask, be) : be);
+  return { rung: { price: L.bid, reach: touchOn(L.days, L.bid) }, exits: { A: { which: 'A', listAt: at(L.ask) }, B: { which: 'B', listAt: at(L.askB) } } };
 }
+
+/* The Swing rule's note on a Swing bid (the entry card prints it on the Swing rung): cancel in a stand-aside; with a
+ * scan or log ref of the item under 24h old (the backtest enters only in the 24h after a pick), past 24h → drop or
+ * re-place at the low, > 0.5% off the low → re-set; with none, drop. advise = the level offered (it becomes a ref).
+ * low null: no note. -> { note, advise }. PURE. */
+export function swingBidNote(b, { refs, low, standAside = false, event = null, nowMs }) {
+  if (standAside) return { note: `cancel: update stand-aside (${event ? `${event.name}, ${event.date}` : 'game update'})`, advise: null };
+  if (low == null) return { note: null, advise: null };
+  const live = refs.some(r => r.itemId === b.itemId && r.src !== 'duty' && nowMs / 1000 - r.ts <= DAY);
+  const old = Number.isFinite(b.placedMs) && nowMs - b.placedMs >= DAY * 1000;
+  if (!live) return { note: old || !nearBid(b.price, low) ? 'no longer a fresh Swing pick: drop' : null, advise: null };
+  if (old) return { note: `bid past its 24h life: drop or re-place at ${gp(low)}`, advise: low };
+  if (!nearBid(b.price, low)) return { note: `24h low rolled ${low > b.price ? 'up' : 'down'}: Swing rule re-sets to ${gp(low)}`, advise: low };
+  return { note: null, advise: null };
+}
+
+export const entryKey = (itemId, price = null) => (price == null ? `${itemId}` : `${itemId}@${Math.round(price)}`);
 
 /* The scan block. lane = computeLane's result (or { reason }); book = { held:Set, bids:Set, asks:Set }. PURE. */
 export function laneBlockLines(lane, { cfg, slots, asOf, ageSec, limitOf = () => null, book = {} }) {
@@ -220,26 +226,30 @@ export function scanLaneLines({ held = new Set(), offers = [], limitOf = () => n
   } catch (e) { return [`${LANE_TITLE}: unavailable (${(e && e.message || 'error').split('\n')[0]})`]; }
 }
 
-/* The positions surfaces' Swing lines: the bid check duties (a Swing lot prints on its exit card). PURE. */
-export const positionsLaneLines = (lane, prefix = '') => lane.duties.map(l => prefix + l);
+/* The positions surfaces' lane warnings (stale archive, lane unavailable): a Swing lot prints on its exit card, a bid's
+ * Swing rung on its entry card. PURE. */
+export const laneWarningLines = (lane, prefix = '') => lane.warnings.map(l => prefix + l);
 
-/* Positions surfaces: the exit card's Swing provider per item, plan records and bid check duties. groups: [{ itemId, name,
- * lots:[{ buyTs, buyEach, qty }] }]; bids: [{ itemId, name, price, placedMs }]; asks: [{ itemId, price }] (resting sells pick
- * the exit unless a Swing exit is declared). io overrides the lane files, the archive and loadPlanRecords' paths (tests).
- * Opens the archive only when a lot or bid touches the lane. */
-export function positionsLane({ groups, bids, asks = [], nowMs = Date.now(), io = {} }) {
-  try { return positionsLaneOf(groups, bids, asks, nowMs, io); }
-  catch (e) { return { swing: new Map(), records: [], duties: [`${LANE_TITLE}: unavailable (${(e && e.message || 'error').split('\n')[0]})`] }; }
+/* Positions surfaces: the exit card's Swing provider per item, plan records, and the entry card's Swing rung per bid
+ * (entries, keyed entryKey(itemId, price): Swing bids carry swingBid and the rule's note) and per candidate universe item
+ * (keyed entryKey(itemId)). groups: [{ itemId, name, lots:[{ buyTs, buyEach, qty }] }]; bids: [{ itemId, name, price,
+ * placedMs }]; asks: [{ itemId, price }] (resting sells pick the exit unless a Swing exit is declared); candidates: item ids
+ * whose entry card wants a Swing rung (outside the universe: none). io overrides the lane files, the archive and
+ * loadPlanRecords' paths (tests). Opens the archive only when a lot, bid or candidate touches the lane. */
+export function positionsLane({ groups, bids, asks = [], candidates = [], nowMs = Date.now(), io = {} }) {
+  try { return positionsLaneOf(groups, bids, asks, candidates, nowMs, io); }
+  catch (e) { return { swing: new Map(), records: [], entries: new Map(), warnings: [`${LANE_TITLE}: unavailable (${(e && e.message || 'error').split('\n')[0]})`] }; }
 }
 
-function positionsLaneOf(groups, bids, asks, nowMs, io) {
+function positionsLaneOf(groups, bids, asks, candidates, nowMs, io) {
   const cfg = loadLaneConfig(io.configPath), log = readLaneLog(io.logPath), nowSec = nowMs / 1000;
   const universe = new Set(cfg.universe.map(u => u.id));
   const refs = pickRefs(log, readShown(io.shownPath));
   const lots = matchStrategyLots(groups.flatMap(g => g.lots.map(l => ({ ...l, itemId: g.itemId, name: g.name }))), refs);
   const laneBids = bids.filter(b => universe.has(b.itemId) && isSwingBid(b, refs, nowMs));
-  const empty = { swing: new Map(), records: [], duties: [] };
-  if (!lots.length && !laneBids.length) return empty;
+  const candIds = [...new Set(candidates)].filter(id => universe.has(id));
+  const empty = { swing: new Map(), records: [], entries: new Map(), warnings: [] };
+  if (!lots.length && !laneBids.length && !candIds.length) return empty;
   const res = withArchive(({ db, newest, asOf, ageSec }) => {
     const levelsOf = new Map();
     const lv = id => {
@@ -262,15 +272,20 @@ function positionsLaneOf(groups, bids, asks, nowMs, io) {
       const all = byItem.get(l.itemId) || [], mine = matched.get(l.itemId);
       swing.set(l.itemId, swingExits(plan, rec, L?.days ?? [], { whole: mine.length === all.length, covered: units(mine), total: units(all) }));
     }
-    let duties = [];
-    if (laneBids.length) {
-      const cal = laneCalendar(cfg, nowSec);
-      const advised = [];
-      duties = checkDuties(laneBids, { refs, lowOf: id => lv(id)?.bid ?? null, ...cal, nowMs, onAdvice: (itemId, bid) => advised.push({ itemId, bid, src: 'duty' }) });
-      if (advised.length && ageSec <= STALE_SEC) recordShown(advised, nowSec, io.shownPath);
+    const entries = new Map(), cal = laneCalendar(cfg, nowSec), advised = [];
+    for (const b of laneBids) {
+      const n = swingBidNote(b, { refs, low: lv(b.itemId)?.bid ?? null, ...cal, nowMs });
+      if (n.advise != null) advised.push({ itemId: b.itemId, bid: n.advise, src: 'duty' });
+      entries.set(entryKey(b.itemId, b.price), { swingBid: true, ...swingEntry(lv(b.itemId)), note: n.note });
     }
-    if (ageSec > STALE_SEC && (swing.size || duties.length)) duties.push(`⚠ ${LANE_TITLE} levels are from an archive ${Math.round(ageSec / 3600)}h stale`);
-    return { swing, records, duties };
+    for (const id of candIds) entries.set(entryKey(id), { swingBid: false, ...swingEntry(lv(id)),
+      note: cal.standAside ? `stand-aside: no new Swing entries (${cal.event ? `${cal.event.name}, ${cal.event.date}` : 'game update'})` : null });
+    if (advised.length && ageSec <= STALE_SEC) recordShown(advised, nowSec, io.shownPath);
+    const warnings = ageSec > STALE_SEC && (swing.size || entries.size) ? [`⚠ ${LANE_TITLE} levels are from an archive ${Math.round(ageSec / 3600)}h stale`] : [];
+    return { swing, records, entries, warnings };
   }, nowSec, io.dbPath);
-  return res.reason ? { ...empty, duties: [`${LANE_TITLE}: ${res.reason}`] } : res;
+  return res.reason ? { ...empty, warnings: [`${LANE_TITLE}: ${res.reason}`] } : res;
 }
+
+/* The entry card's Swing provider for one offer or candidate: the bid's own entry, else the item's candidate entry. PURE. */
+export const laneEntryFor = (lane, itemId, price = null) => (price != null ? lane.entries.get(entryKey(itemId, price)) : null) ?? lane.entries.get(entryKey(itemId)) ?? null;

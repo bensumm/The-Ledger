@@ -352,9 +352,19 @@
     ]
   },
   {
+    "id": "entry-card",
+    "decideBy": "2027-03-31",
+    "passTest": "first bids (fills.json) placed from 2026-12-14 (CRD3) at an entry-card rung (within 0.1% of the card bid, band low, typical low or buy now, recomputed at placement from the archive: priceCardFor and the nearest ledger row) complete within 24h no less often, and net per unit no worse, than bids placed elsewhere; otherwise the Flip rungs and paired exits are deleted and quote/watch keep the band bid. The declared-override head and the BID-BEHIND demotion stay while the plan record stays; Swing rungs are scored by swing-lane. Date is a placeholder (matches held-exit-card); too few bids: Ben decides",
+    "files": [
+      "pipeline/lib/market/held-exit.mjs",
+      "pipeline/commands/watch-positions.mjs",
+      "pipeline/commands/quote-items.mjs"
+    ]
+  },
+  {
     "id": "swing-lane",
     "decideBy": "2027-02-28",
-    "passTest": "log-strategy-picks.mjs --score shows the shadow arm (lhz-blend-vol6-2026-12-13) or the exit-B arm (lhz-blend-vol6-h14-p85-2026-12-13) with at least 30 filled picks, a positive mean a trade and a forced share under 8%; an exit arm that fails alone loses its exit-card rung and its scan column; both failing deletes the scan block, the exit card's Swing rungs and check duties, and strategy-lane.mjs",
+    "passTest": "log-strategy-picks.mjs --score shows the shadow arm (lhz-blend-vol6-2026-12-13) or the exit-B arm (lhz-blend-vol6-h14-p85-2026-12-13) with at least 30 filled picks, a positive mean a trade and a forced share under 8%; an exit arm that fails alone loses its exit-card rung and its scan column; both failing deletes the scan block, the exit card's Swing rungs, the entry card's Swing rung and its bid notes, and strategy-lane.mjs",
     "files": [
       "pipeline/lib/market/strategy-lane.mjs",
       "pipeline/lib/market/held-exit.mjs"

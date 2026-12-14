@@ -162,6 +162,17 @@ export function cardSize(bidBlocks, askBlocks, capUnits, minRoi = CARD_MIN_ROI) 
   return best;
 }
 
+// The scan's price card for one item (applyCard) and the entry card's card bid (PLAN-CARDS CRD3): one computation, so the
+// two surfaces agree on the same inputs. short = under FILL_K of the 8 rolling days printed (no card). The band ROI bar is
+// the scan's --min-roi default; churn rows take CARD_MIN_ROI.
+export const BAND_MIN_ROI_PCT = 1.5, CARD_BUY_WINDOW_S = 4 * H;   // the GE buy-limit window
+export function priceCardFor({ archive, live5m = [], events, itemId, endSec, capUnits, minRoi }) {
+  const arch5m = archive ? archiveSeries(archive, itemId, '5m', { from: endSec - (BLOCKS + 1) * DAY, to: endSec }) : [];
+  const blocks = span => itemBlocks({ arch5m, live5m, events, itemId, endSec, span }).blocks;
+  const day = blocks(DAY), short = day.filter(b => b.rows.length).length < FILL_K;
+  return { short, card: short ? null : cardSize(blocks(CARD_BUY_WINDOW_S), day, capUnits, minRoi) };
+}
+
 // A held lot's exit: the highest ask whose qty traded at or above it in the last 24h and on ≥ k of n blocks, own fills out;
 // drift = the last 6h's median high against the last 24h's.
 export function askFrontierRead({ arch5m, live5m, events, itemId, qty, endSec, k = FILL_K, n = BLOCKS }) {

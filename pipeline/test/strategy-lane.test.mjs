@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /* strategy-lane.test.mjs — pins pipeline/lib/market/strategy-lane.mjs: cache keying and cache-hit equivalence, the
- * calendar read, exit-B scoring, strategy-lot matching, both exit plans and the ask that picks one, bid check duties,
+ * calendar read, exit-B scoring, strategy-lot matching, both exit plans and the ask that picks one, the Swing bid notes and rung,
  * the scan block, the exit card a Swing lot prints (held-exit.mjs) and its plan line (pipeline/lib/render/plan.mjs). Synthetic data, no archive. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { breakEven } from '../../js/quotecore.js';
-import { cacheKey, computeLane, withArchive, laneCalendar, pickRefs, matchStrategyLots, isSwingBid, recordShown, readShown, lanePlan, swingExits, checkDuties, laneBlockLines, exitRule, scoreRuleFor, scorePick } from '../lib/market/strategy-lane.mjs';
+import { cacheKey, computeLane, withArchive, laneCalendar, pickRefs, matchStrategyLots, isSwingBid, recordShown, readShown, lanePlan, swingExits, swingBidNote, swingEntry, laneBlockLines, exitRule, scoreRuleFor, scorePick } from '../lib/market/strategy-lane.mjs';
 import { planLines, lotPrice } from '../lib/render/plan.mjs';
-import { exitCard, formatExitCard } from '../lib/market/held-exit.mjs';
+import { exitCard, formatExitCard, entryCard, formatEntryCard, entryNote } from '../lib/market/held-exit.mjs';
 import { swingRecord } from '../lib/thesis/plan-record.mjs';
 import { fmtP } from '../../js/money-format.js';
 
@@ -117,22 +117,36 @@ ok('lanePlan + the exit card: exit B by default; an ask picks A only when the li
   assert.deepEqual([d14.plan.word, d14.plan.due], ['CUT (day-14)', true]);
 });
 
-ok('checkDuties: only Swing bids (near a ref bid, placed within 24h after it); stand-aside cancels; ≥ 24h drops or re-places; > 0.5% off the low re-sets', () => {
-  const now = 2_000_000_000_000, nowS = now / 1000, low = () => 10_000_000;
+ok('swingBidNote: only Swing bids (near a ref bid, placed within 24h after it); stand-aside cancels; ≥ 24h drops or re-places; > 0.5% off the low re-sets', () => {
+  const now = 2_000_000_000_000, nowS = now / 1000, low = 10_000_000;
   const bid = (itemId, price, ageH) => ({ itemId, name: 'X' + itemId, price, placedMs: now - ageH * H * 1000 });
   const ref = (itemId, b, ageH, src = 'scan') => ({ itemId, bid: b, ts: nowS - ageH * H, src });
   const refs = [ref(1, 10_040_000, 3), ref(2, 9_900_000, 3), ref(3, 10_000_000, 25), ref(3, 10_000_000, 2), ref(4, 10_000_000, 1), ref(5, 9_000_000, 3), ref(6, 9_000_000, 3, 'duty'), ref(6, 9_000_000, 30)];
   assert.equal(isSwingBid(bid(5, 10_000_000, 2), refs, now), false, 'an ordinary bid far from the shown bid');
   assert.equal(isSwingBid(bid(1, 10_040_000, 4), refs, now), false, 'placed before the bid was shown');
-  const seen = [];
-  const lines = checkDuties([bid(1, 10_040_000, 2), bid(2, 9_900_000, 2), bid(3, 10_000_000, 24), bid(5, 10_000_000, 2), { ...bid(4, 10_000_000, 0), placedMs: null }, bid(6, 9_000_000, 2)],
-    { refs, lowOf: low, nowMs: now, onAdvice: (id, b) => seen.push([id, b]) });
-  assert.deepEqual(lines, ['X2 bid @ 9,900,000: 24h low rolled up: Swing rule re-sets to 10,000,000', 'X3 bid @ 10,000,000: bid past its 24h life: drop or re-place at 10,000,000',
-    'X6 bid @ 9,000,000: no longer a fresh Swing pick: drop']);
-  assert.deepEqual(seen, [[2, 10_000_000], [3, 10_000_000]], 'a duty-only ref keeps a bid recognised but never re-offers it');
-  const sa = checkDuties([bid(1, 10_040_000, 1)], { refs, lowOf: low, nowMs: now, standAside: true, event: { name: 'Big update', date: '2027-01-20' } });
-  assert.deepEqual(sa, ['X1 bid @ 10,040,000: cancel: update stand-aside (Big update, 2027-01-20)']);
-  assert.deepEqual(checkDuties([bid(1, 10_040_000, 1)], { refs, lowOf: () => null, nowMs: now }), []);
+  const swingBids = [bid(1, 10_040_000, 2), bid(2, 9_900_000, 2), bid(3, 10_000_000, 24), bid(5, 10_000_000, 2), { ...bid(4, 10_000_000, 0), placedMs: null }, bid(6, 9_000_000, 2)].filter(b => isSwingBid(b, refs, now));
+  const notes = swingBids.map(b => [b.name, swingBidNote(b, { refs, low, nowMs: now })]).filter(([, n]) => n.note);
+  assert.deepEqual(notes.map(([n, x]) => `${n}: ${x.note}`), ['X2: 24h low rolled up: Swing rule re-sets to 10,000,000', 'X3: bid past its 24h life: drop or re-place at 10,000,000',
+    'X6: no longer a fresh Swing pick: drop']);
+  assert.deepEqual(notes.map(([, x]) => x.advise), [10_000_000, 10_000_000, null], 'a duty-only ref keeps a bid recognised but never re-offers it');
+  const sa = swingBidNote(bid(1, 10_040_000, 1), { refs, low, nowMs: now, standAside: true, event: { name: 'Big update', date: '2027-01-20' } });
+  assert.deepEqual(sa, { note: 'cancel: update stand-aside (Big update, 2027-01-20)', advise: null });
+  assert.deepEqual(swingBidNote(bid(1, 10_040_000, 1), { refs, low: null, nowMs: now }), { note: null, advise: null });
+});
+
+ok('swingEntry + entryCard: the 24h low with both exits listed from it (≥ its BE); a Swing bid follows the rule and carries its note to the card and the brief line', () => {
+  const L = { bid: 10_000_000, ask: 10_150_000, askB: 10_600_000, days: [{ low: 9_900_000, hi: 10_700_000 }, { low: 10_050_000, hi: 10_500_000 }] };
+  const e = swingEntry(L);
+  assert.deepEqual([e.rung.price, e.rung.reach.hit, e.rung.reach.n, e.exits.A.listAt, e.exits.B.listAt], [10_000_000, 1, 2, breakEven(10_000_000), 10_600_000], 'exit A under BE is raised to BE');
+  assert.deepEqual(swingEntry(null), { rung: null, exits: {} });
+  const x = entryCard({ bid: { price: 9_900_000 }, swing: { swingBid: true, ...e, note: '24h low rolled up: Swing rule re-sets to 10,000,000' } });
+  assert.deepEqual([x.inCharge, x.playbook, x.plan.price, x.plan.exit], ['plan', 'swing', 10_000_000, 10_600_000]);
+  const lines = formatEntryCard(x, fmtP);
+  assert.match(lines[0], /^entry: PLAN decides \(Swing bid\) — 24h low @ 10m \(BE .*\) → exit B list @ 10\.60m · your bid @ 9\.90m$/);
+  assert.equal(lines[1], '  Swing rung (rolling days · 5m · in-sample · forward log pending): 24h low 10m 1/2d → exit B (default) 10.60m +388k/u · exit A 10.20m +1/u · your bid: 24h low rolled up: Swing rule re-sets to 10,000,000');
+  assert.equal(lines.length, 2, 'no row: no Flip rungs line');
+  assert.equal(entryNote('X2', x), 'X2 bid @ 9,900,000: 24h low rolled up: Swing rule re-sets to 10,000,000', 'the brief line keeps the old duty wording');
+  assert.equal(entryNote('X2', entryCard({ bid: { price: 9_900_000 }, swing: { swingBid: false, ...e, note: 'stand-aside: no new Swing entries (U, 2027-01-20)' } })), null, 'a candidate rung never prints as a bid note');
 });
 
 const lanePick = (id, name, bid, ask, qty) => ({ id, name, levels: { bid, ask }, askB: ask * 1.02, qty });
