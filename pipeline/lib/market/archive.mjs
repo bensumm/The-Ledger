@@ -1,8 +1,8 @@
 /* archive.mjs — the Tier-1 SQLite market archive (Pipeline v2, chunk D0).
    A thin, DOM-free wrapper over node:sqlite (`DatabaseSync`, verified on Node v22.16). It is the
    home (ARCHIVE_RETAIN_DAYS kept) for the RAW bulk bucketed market snapshots — the broad intraday history that
-   the wiki API only serves ~30h/item live (so accrual is the ONLY route to it) and that P3's term
-   structure + P6's walk-forward backtests read.
+   the wiki's per-item series serves only ~30h of (older windows: one bulk `?timestamp=` request each) and that
+   P3's term structure + P6's walk-forward backtests read.
 
    ── DON'T-REBUILD INVARIANTS (load-bearing; the "no duplicates / no blowup by construction" rules) ──
    1. Archive ONLY bucketed endpoints — /1h and /5m — keyed by the API-SUPPLIED bucket `timestamp`
@@ -41,7 +41,7 @@ const HERE = pathMod.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_DB = pathMod.join(HERE, '..', '..', '.market-archive.sqlite');
 
 export const GRAINS = new Set(['1h', '5m']);   // the ONLY endpoints we archive (bucketed; never /latest)
-export const ARCHIVE_RETAIN_DAYS = 365;   // owner ruling: twelve months of 1h and 5m
+export const ARCHIVE_RETAIN_DAYS = 730;   // owner ruling: two years of 1h and 5m
 const PRUNE_SLICE_S = 6 * 3600;
 const RAW_FIELDS = ['avgHighPrice', 'avgLowPrice', 'highPriceVolume', 'lowPriceVolume'];
 
@@ -251,13 +251,12 @@ export function open(dbPath = DEFAULT_DB, { readonly = false } = {}) {
          · /1h            ~2,982 rows/bucket × 24/day  =  72k rows/day = 3.1 MB/day = 1.1 GB/yr
          · /5m            ~1,580 rows/bucket × 288/day = 455k rows/day = 19.7 MB/day = 7.0 GB/yr @100%
          · TOTAL          4.0 GB/yr at OBSERVED coverage · 8.1 GB/yr at 100% coverage
-       /5m is ~86% of the growth (288 buckets/day vs 24); twelve months of both is about 4–8 GB at steady state.
+       /5m is ~86% of the growth (288 buckets/day vs 24); two years of both is about 8–16 GB at steady state.
 
        BEFORE PRUNING ANY /5m HISTORY, note it IS read — this is not a write-only grain. Beyond
        loadBands' trailing 2h window, three surfaces read historical 5m via `seriesFor(id,'5m')`:
        `analyze-fill-placement.mjs` (per-lot placement windows, AC1/AC2), `quote-items.mjs`, and
-       `read-window-range.mjs`. Their longest production lookback is 120d, inside the cap; the 400d
-       experiment read truncates to it. */
+       `read-window-range.mjs`. Their longest production lookback is 120d, inside the cap. */
     pruneBefore(ts) {
       const t = Number(ts);
       let obsN = 0;

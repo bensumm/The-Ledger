@@ -9,6 +9,11 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
 
+## 2026-12-24 — Market archive keeps two years (pipeline-only, no APP_VERSION bump)
+`ARCHIVE_RETAIN_DAYS` 365 → 730 (owner ruling). Older `/5m` history back to 2025-11-01 is being fetched for research,
+and the daily prune would have deleted its first weeks. The bulk `/5m?timestamp=` endpoint answered single-date probes back to
+2021-04, so accrual is not the only route to old windows; the archive header and README said it was.
+
 ## 2026-12-14 — CRD4: a sold keep's rebuy on the entry card (pipeline-only, no APP_VERSION bump)
 PLAN-CARDS chunk CRD4 (Reverse as an entry-card plan). A keep sold and not yet rebought is now a Reverse plan, and the
 entry card prices its rebuy on watch and quote:

@@ -539,7 +539,7 @@ function newestBucketAgeHours(grain, { db, now }) {
    45-70% of a whole `/scan` pass's wall time once the cache grew past a couple weeks (359MB / 17
    files at the time of the fix), and only getting worse as it accreted toward the 90d cap. The
    SQLite archive already indexes by (grain, ts) — `marketAt('5m', w)` reads exactly the requested
-   window, no linear scan, no retention pruning needed here (archive.mjs `pruneBefore` keeps twelve months; its header lists
+   window, no linear scan, no retention pruning needed here (archive.mjs `pruneBefore` keeps two years; its header lists
    the surfaces that read historical 5m). `loadHistBands` (below) is a SEPARATE
    function with its own per-item reduced cache (.cache/outcomes-bands/) for the outcome-join's
    past-window reconstruction — untouched by this change, do not conflate the two.
