@@ -250,7 +250,7 @@ One line per file; `git ls-files` is the truth, this is the purpose index. A mod
 - `pipeline/lib/live/holdings.mjs` — LS5: open lots vs the account (exports, GE slots, sets); watch footer gap lines, `declare-owned list`
 - `pipeline/lib/market/competition.mjs` — HX8: 5m windows traded past each resting offer
 - `pipeline/lib/live/slotmerge.mjs` — LS3: each GE slot from the newer of the log and the slot file
-- `pipeline/lib/live/printfill.mjs` — finding B: `watch-positions` notes `likely filled` when the market trades past a resting offer the log shows unfilled
+- `pipeline/lib/live/printfill.mjs` — finding B: watch and `read-book` note `likely filled` when the market trades past a resting offer the log shows unfilled
 - `pipeline/lib/live/runelite-state.mjs` — the ONE reader of RuneLite's state files (`profiles2/$rsprofile--1.properties` offer slots and trade history; `Data Exports/container_*.json`); pure parsers plus `readLiveState(dir)`, every value with its file mtime; never writes, never returns the account id
 - `pipeline/lib/loop/pace.mjs` — pure `pace(bookState)` (no imports) over the ACTIVE/GLANCE/DEEP/DRY/IDLE ladder, plus `loopPresumedDead`; `startable` gates auto-start
 - `pipeline/lib/loop/tick.mjs` — pace glue: `watchPaceBlock` (watch.json's `pace` block), `paceTick` (the `# pace:` line), `muteState`, `loopStatus`

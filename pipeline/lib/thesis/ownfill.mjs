@@ -8,6 +8,7 @@
  * a breakdown, CUT or CANCEL-BID; an ask flag skips weak-ask reads. Residual risk: logger lag can leave a stale "rest". */
 import { FRESH_HOURS } from '../../../js/quotecore.js';
 
+export const OWN_BID_BLIND = 'no drop can print under it while it rests with units and buy limit left: stop on units bought or the instabuy, never a lower instasell';
 const FRESH_MS = FRESH_HOURS * 3600 * 1000;
 
 export function ownFillRow(row, lots, nowMs = Date.now()) {
@@ -43,7 +44,7 @@ export function ownOfferPrint(itemId, live, book, nowMs = Date.now()) {
     const fillBacked = fillSet.has(px);
     if (!resting) return null;
     const why = `own ${word} ${px.toLocaleString('en-US')}, ${fillBacked ? 'fill-backed' : 'no own fill'}`;
-    return { price: px, resting, fillBacked, text: `own offer at live, not scored (${why})`, fit: `own offer at the ${fit} (${why})` };
+    return { price: px, resting, fillBacked, text: `own offer at live, not scored (${why})`, fit: `own offer at the ${fit} (${why})${offerSide === 'buy' ? ` · ${OWN_BID_BLIND}` : ''}` };
   };
   const bid = side(live.low, 'buy', fills.buy, 'bid', 'low'), ask = side(live.high, 'sell', fills.sell, 'ask', 'high');
   return bid || ask ? { bid, ask } : null;

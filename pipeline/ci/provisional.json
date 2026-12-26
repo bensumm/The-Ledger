@@ -303,7 +303,7 @@
   {
     "id": "print-fill",
     "decideBy": "2027-01-31",
-    "passTest": "a 'likely filled/filling' note in watch-positions is confirmed by a fill Ben collects, with no note he rejects as false on an ordinary logged-in session; a rejected note, or none confirmed by the date, deletes printfill.mjs and its watch-positions call",
+    "passTest": "a 'likely filled/filling' note in watch-positions or read-book is confirmed by a fill Ben collects, with no note he rejects as false on an ordinary logged-in session; a rejected note, or none confirmed by the date, deletes printfill.mjs and its watch-positions and read-book calls",
     "files": [
       "pipeline/lib/live/printfill.mjs"
     ]
@@ -379,6 +379,14 @@
     "files": [
       "pipeline/lib/market/strategy-lane.mjs",
       "pipeline/lib/market/held-exit.mjs"
+    ]
+  },
+  {
+    "id": "buyers-under-be", "warnRules": ["buyersUnderBreakEven"],
+    "decideBy": "2027-02-28",
+    "passTest": "Re-run the 2026-12-26 replay on days after 12-26: bulk items (4h limit >= 1000, a placeholder bar), an entry at the last hour's median instasell every 3h, ask 3.57% above it, 48h, forced out at the instasell, each trade net of its own item's mean. Entries whose last-hour median instabuy sat under break-even must still return at least 0.5pp less, the day-block bootstrap CI excluding zero; otherwise delete buyersUnderBreakEven and hourInstabuy. First sample (11 items, 58 days, in-sample): about -0.6% against +0.7%, difference CI about -1.6 to -0.9pp",
+    "files": [
+      "pipeline/commands/verify-pick.mjs"
     ]
   }
 ]

@@ -101,7 +101,7 @@ import { buysByItem, limitWindow } from '../lib/capital/limits.mjs';
 import { loadDerivedCash } from '../lib/capital/derive-cash-tiers.mjs';    // total-capital: DERIVED idle-cash denominator (derive-cash.mjs anchor + log flow)
 import { loadThesis, pruneThesis, thesisLine } from '../lib/thesis/sessionthesis.mjs';   // YT1 (#4) — read-only session-thesis reminder
 import { loadHoldThesis, pruneHoldThesis, thesisFor, episodeThesis } from '../lib/thesis/holdthesis.mjs';   // TG1 — read-only declared-hold-thesis store (gates the expected-underwater headline)
-import { ownFillRow, ownFillNote, ownOfferPrint, ownPaceSkip } from '../lib/thesis/ownfill.mjs';   // BT18, BT22
+import { ownFillRow, ownFillNote, ownOfferPrint, ownPaceSkip, OWN_BID_BLIND } from '../lib/thesis/ownfill.mjs';   // BT18, BT22
 import { loadBidThesis, pruneBidThesis } from '../lib/thesis/bidthesis.mjs';
 import { staleBidNotes } from '../lib/signal/stalebid.mjs';
 import { watchPaceBlock } from '../lib/loop/tick.mjs';
@@ -446,7 +446,7 @@ export function heldAlert(it) {
   return a ? { level: a.level, cause: a.cause, msg: `${a.msg} · cause: ${a.cause}` } : null;
 }
 
-const ownNotes = it => ['bid', 'ask'].filter(s => it.own && it.own[s]).map(s => `    ⚠ ${it.own[s].text}`);
+const ownNotes = it => ['bid', 'ask'].filter(s => it.own && it.own[s]).map(s => `    ⚠ ${it.own[s].text}${s === 'bid' ? ` · ${OWN_BID_BLIND}` : ''}`);
 
 function heldAlertCore(it) {
   const { row, be, lotValue, ts5m, name, gate } = it;

@@ -38,10 +38,11 @@ import { loadMapping, loadGuide, fetchItemInputs, vol24FromInputs } from '../lib
 import { computeQuote, breakEven, QUICK_FRESH_MIN } from '../../js/quotecore.js';
 import { liveAgeTag } from '../../js/windowread.mjs';   // 2026-08-09: the ONE live-print age suffix (always renders the age; ⚠ escalation past QUICK_FRESH_MIN)
 import { readOpenPositions } from '../lib/reconstruct/positions.mjs';
-import { readOffersSnapshot, readSlotsTaken, loadSuspectBidEscrow, suspectBidNote } from '../lib/reconstruct/offers.mjs';
+import { readOffersSnapshot, readSlotsTaken, readExchangeLog, loadSuspectBidEscrow, suspectBidNote } from '../lib/reconstruct/offers.mjs';
 import { loadDerivedCash } from '../lib/capital/derive-cash-tiers.mjs';
 import { buysByItem, limitWindow } from '../lib/capital/limits.mjs';
 import { buildBook, buildReverseFlipPending, buildLotsView, CLEARABILITY_FRAC } from '../lib/capital/book-model.mjs';
+import { printAtOffer, printAtOfferNote } from '../lib/live/printfill.mjs';
 import { parseGp } from '../lib/render/cli.mjs';
 import { loadReverseFlip, pruneReverseFlip } from '../lib/thesis/reverseflipstate.mjs';   // RF0 store — RF4 "Reverse-flip pending" section
 import { fmt, fmtP } from '../../js/money-format.js';
@@ -173,6 +174,16 @@ async function main() {
     };
   }
 
+  let logLastMs = Infinity;
+  try { logLastMs = readExchangeLog().lastLog; } catch { /* no local log: only slot-file offers are read */ }
+  const buys = buysByItem(events), printNotes = new Map();
+  for (const o of offers) {
+    const inp = inputsById.get(o.itemId), limit = map.byId[o.itemId]?.limit ?? null;
+    const limitLeft = o.side === 'buy' && limit != null ? Math.min(limit - (o.filled || 0), limitWindow({ buys: buys.get(o.itemId) || [], limit, now }).remaining) : null;
+    const hit = inp && printAtOffer({ side: o.side, price: o.price, sinceMs: o.lastUpdateTs }, inp.ts5m, inp.latest, { nowMs: now, logLastMs: o.source ? -Infinity : logLastMs, limitLeft });
+    if (hit) printNotes.set(o.slot, printAtOfferNote(hit, { side: o.side, price: o.price, filled: o.filled, max: o.qty, blind: !!o.source }, fmtP));
+  }
+
   const book = buildBook({ groups: openGroups, offers, taken: readSlotsTaken(OFFERS), cash, marks, sizer, now });
 
   // RF4 — the "Reverse-flip pending" section. Loaded/built here (impure shell), rendered off the PURE
@@ -188,7 +199,7 @@ async function main() {
   // offers.json, so it's never subtracted). Read off the LOCAL log; off-machine → { n:0 } → no note.
   const suspectEsc = loadSuspectBidEscrow();
 
-  render(book, { cash, capitalSource: (capitalOverride != null ? 'override' : 'deployablePool'), reverseFlip, suspectEsc });
+  render(book, { cash, capitalSource: (capitalOverride != null ? 'override' : 'deployablePool'), reverseFlip, suspectEsc, printNotes });
 }
 
 function renderLots() {
@@ -204,7 +215,7 @@ function renderLots() {
   console.log(lines.length ? lines.join('\n') : `no lots${itemToken != null ? ` match "${itemToken}"` : ''}`);
 }
 
-function render(book, { cash, capitalSource, reverseFlip = [], suspectEsc = null }) {
+function render(book, { cash, capitalSource, reverseFlip = [], suspectEsc = null, printNotes = new Map() }) {
   const out = [];
 
   // === SLOTS ===
@@ -213,6 +224,7 @@ function render(book, { cash, capitalSource, reverseFlip = [], suspectEsc = null
   for (const o of book.slots.occupants.sort((a, b) => a.slot - b.slot)) {
     const fillTxt = o.filled != null && o.qty != null ? ` (${o.filled}/${o.qty} filled)` : '';
     out.push(`  · slot ${o.slot}: ${o.side.toUpperCase()} ${o.name} @ ${fmtP(o.price)}${fillTxt}${o.collect ? ' · finished, collect' : ''}`);
+    if (!o.collect && printNotes.has(o.slot)) out.push(`    ⚠ ${printNotes.get(o.slot)}`);
   }
   const unlisted = book.slots.occupied - book.slots.occupants.length;
   if (unlisted > 0) out.push(`  · ${unlisted} more slot${unlisted > 1 ? 's' : ''} held by quarantined items (ignored-items.json)`);

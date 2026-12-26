@@ -188,6 +188,8 @@ ok('a fresh own fill backs the flag; past FRESH_HOURS it does not; a fill below 
   const f = ownOfferPrint(VIAL, { low: 7_505, high: 7_600 }, book, NOW);
   assert.deepEqual([f.bid.resting, f.bid.fillBacked], [true, true]);
   assert.match(f.bid.text, /own bid 7,505, fill-backed\)$/);
+  assert.match(f.bid.fit, /never a lower instasell$/, 'a resting own bid names the stop that still works');
+  assert.doesNotMatch(ownOfferPrint(VIAL, { low: 7_500, high: 7_620 }, ask(7_620), NOW).ask.fit, /instasell/, 'the ask side hides no drop');
   const late = NOW + FRESH_HOURS * 3600 * 1000;
   assert.equal(ownOfferPrint(VIAL, { low: 7_505, high: 7_600 }, book, late).bid.fillBacked, false);
   assert.equal(ownOfferPrint(VIAL, { low: 7_505, high: 7_600 }, { ...book, offers: [] }, late), null, 'filled, gone, and stale → no flag');

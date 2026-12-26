@@ -9,6 +9,18 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
 
+## 2026-12-26 — Own-bid stop note, buyers-under-break-even warning, phone fills in the book (pipeline-only, no APP_VERSION bump)
+A resting own bid floors the instasell, so a stop set on a lower instasell never triggers until the whole bid has filled. That stop was
+suggested twice (Vial of blood, Hydra bones) with the BT22 note already on screen. The bid side of the note
+(`OWN_BID_BLIND`, `lib/thesis/ownfill.mjs`) now says so on verify-pick `--why`, read-window-range, quote and watch. No verdict
+changes: declared abort levels on held lots already compare against the instabuy.
+- **`buyersUnderBreakEven` (verify-pick, a warning, provisional `buyers-under-be`).** Warns when a bulk item (4h limit of 1,000 or more) had a
+  last-hour median instabuy under the bid's break-even. Replay: 11 bulk items, 58 days, each trade against its own item's mean: about −0.6% under
+  break-even, +0.7% at or over it (day-block CI of the gap about −1.6 to −0.9pp; reruns move it by 0.1 to 0.2pp), the same sign in both halves. In-sample, so it never gates. It fired on half the replayed
+  entries: a verify-outcomes read that uses clean passes as its reference group splits at 2026-12-26.
+- **`read-book` prints the `likely filled` note under a slot** (`printfill.mjs`, finding B), as watch does: a phone fill was missed on the book
+  read alone. Same limit as on watch: once any slot logs again, a slot whose own row is older stays unflagged.
+
 ## 2026-12-24 — Market archive keeps two years (pipeline-only, no APP_VERSION bump)
 `ARCHIVE_RETAIN_DAYS` 365 → 730 (owner ruling). Older `/5m` history back to 2025-11-01 is being fetched for research,
 and the daily prune would have deleted its first weeks. The bulk `/5m?timestamp=` endpoint answered single-date probes back to

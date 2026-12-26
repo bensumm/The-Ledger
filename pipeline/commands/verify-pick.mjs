@@ -69,6 +69,18 @@ export function foldUnderBreakEven(f) {
   return fold && fin(fold.estSell) ? {} : { unknown: 'no fold read' };
 }
 
+export const BULK_MIN_LIMIT = 1000;
+export function hourInstabuy(m5, nowSec) {
+  const px = (m5 || []).filter(b => b.timestamp >= nowSec - 3600 && b.timestamp <= nowSec && b.avgHighPrice > 0 && b.highPriceVolume > 0).map(b => b.avgHighPrice).sort((a, b) => a - b);
+  return px.length ? px[px.length >> 1] : null;
+}
+export function buyersUnderBreakEven(f) {
+  if (f.limit?.limit != null && f.limit.limit < BULK_MIN_LIMIT) return {};
+  if (!f.limit || f.limit.limit == null) return { unknown: 'buy limit unknown: bulk or not' };
+  if (!fin(f.be) || !fin(f.hourBuy)) return { unknown: 'no instabuy in the last hour' };
+  return f.hourBuy < f.be ? { fail: `buyers under BE: the last hour's median instabuy ${fmt(Math.round(f.hourBuy))} is under BE ${fmt(f.be)} (in a replay, bulk entries like this did about 1% worse)` } : {};
+}
+
 export function bidAboveFrontier(f) {
   const s = f.trailSized;
   if (!s || !fin(s.bid)) return { unknown: 'no size frontier read' };
@@ -134,10 +146,10 @@ export function noListedLimit(f) { return f.limit && f.limit.limit == null ? { f
 export const RULE_META = {
   noLivePrint: { side: 'data', gate: true }, noMarginAfterTax: { side: 'margin', gate: true }, buyLimitSpent: { side: 'entry', gate: true },
   staleLivePrint: { side: 'data' }, foldUnderBreakEven: { side: 'margin' }, askNeverReached: { side: 'exit' }, askReachFading: { side: 'exit' },
-  spikeGivingBack: { side: 'entry' }, bidAboveFrontier: { side: 'entry' }, bidNotTouched: { side: 'entry' }, noListedLimit: { side: 'data' }, reachUnscored: { side: 'data' },
+  spikeGivingBack: { side: 'entry' }, buyersUnderBreakEven: { side: 'margin' }, bidAboveFrontier: { side: 'entry' }, bidNotTouched: { side: 'entry' }, noListedLimit: { side: 'data' }, reachUnscored: { side: 'data' },
 };
 export const RULES = [noLivePrint, staleLivePrint, foldUnderBreakEven, askNeverReached, askReachFading, spikeGivingBack,
-  noMarginAfterTax, bidAboveFrontier, bidNotTouched, buyLimitSpent, noListedLimit, reachUnscored];
+  noMarginAfterTax, buyersUnderBreakEven, bidAboveFrontier, bidNotTouched, buyLimitSpent, noListedLimit, reachUnscored];
 export const isGate = r => RULE_META[r.name]?.gate === true;
 export const sideOf = r => RULE_META[r.name]?.side;
 export function judge(f) {
@@ -236,7 +248,7 @@ export function verifyEntry(f, j, { ownOffers = null } = {}) {
     decay: f.decay ? { fracs: f.decay.perDay.map(d => fin(d.frac) ? Math.round(d.frac * 1000) / 1000 : null), decaying: f.decay.decaying } : null,
     fade: f.fade ? { trigger: f.fade.trigger, hours: f.fade.hours } : null,
     depth: f.depth ?? null,
-    giveback: f.giveback ?? null,
+    giveback: f.giveback ?? null, hourBuy: f.hourBuy ?? null,
     ...(f.ctx ? { ctx: ctxRow(f.ctx) } : {}),
     ...(ownOffers ? { ownOffers } : {}),
     ...(f.own ? { ownPrint: ownSides(f.own) } : {}),
@@ -278,6 +290,7 @@ export function fieldsFrom({ itemId = null, name, bid, ask, niche = null, trio, 
     atCard,
     giveback: series?.length ? spikeGiveback(series, Math.floor(+now / 3600000) * 3600) : null,
     depth: m5?.length ? levelDepth(m5, { side: 'ask', level: ask, endSec: Math.floor(+now / 300000) * 300 }) : null,
+    hourBuy: hourInstabuy(m5, +now / 1000),
     askPrinted24h: m5?.length ? m5.some(p => p.timestamp >= +now / 1000 - 86400 && p.avgHighPrice >= ask) : null,
     track: st ? formatFloorCeiling(floorCeilingTrack(st.days, { forming: st.forming }), fmt) : null,
     day: st && { bid: dayLeg('bid', bid), ask: dayLeg('ask', ask), todayLow: st.forming?.low ?? null },

@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { subtractOwn } from '../lib/market/levelvol.mjs';
 import { trailLow24, trailFrontier, bidOrders, parsePick, judge, formatLine, formatWhy, fieldsFrom, RULES, RULE_META, isGate, sideOf, noLivePrint, bidAboveFrontier, askNeverReached, staleLivePrint, foldUnderBreakEven,
-  askReachFading, spikeGivingBack, noMarginAfterTax, bidNotTouched, buyLimitSpent, noListedLimit, reachUnscored, trioArgs, dumpRefusal, scanCandidates, scanReport, mapLimit, verifyEntry, ownOffersOn } from '../commands/verify-pick.mjs';
+  askReachFading, spikeGivingBack, buyersUnderBreakEven, hourInstabuy, BULK_MIN_LIMIT, noMarginAfterTax, bidNotTouched, buyLimitSpent, noListedLimit, reachUnscored, trioArgs, dumpRefusal, scanCandidates, scanReport, mapLimit, verifyEntry, ownOffersOn } from '../commands/verify-pick.mjs';
 import { digestVerify, contextLine, pickLines, SHOWN } from '../commands/verify-pick.mjs';
 import { breakEven, maxBuyForExit, QUICK_FRESH_MIN } from '../../js/quotecore.js';
 import { netMargin } from '../../js/money-math.js';
@@ -23,7 +23,7 @@ const base = (o = {}) => ({
   peak: { resolved: true, window: { start: 18, end: 22 }, bid: leg(), ask: leg(), rarelyPrints: false, gap: -5, level: 1105 },
   fold: { estSell: 1080, estSellForward: 1085.4, confidence: { beFloored: false } },
   limit: { limit: 10000, boughtInWindow: 0, remaining: 10000 },
-  giveback: { flag: false, peak: 1000, base: 1000, now: 1000 },
+  giveback: { flag: false, peak: 1000, base: 1000, now: 1000 }, hourBuy: 1090,
   ...o,
 });
 const day = o => ({ ...base().day, ...o });
@@ -55,6 +55,18 @@ ok('askReachFading: a 13+/14 ask warns on a units fade only; under 13 or not fad
   const j = judge({ ...near(), depth: fade });
   assert.equal(j.status, 'PASS'); assert.equal(j.warns.length, 1);
 });
+ok('buyersUnderBreakEven: bulk only, equal to BE is clean, never a gate; the hour read is a median of traded windows', () => {
+  const low = o => base({ hourBuy: 1000, ...o }), lim = n => ({ limit: { limit: n, boughtInWindow: 0, remaining: n } });
+  assert.deepEqual(buyersUnderBreakEven(low(lim(BULK_MIN_LIMIT - 1))), {});
+  assert.ok(buyersUnderBreakEven(low(lim(BULK_MIN_LIMIT))).fail);
+  assert.deepEqual(buyersUnderBreakEven(base({ hourBuy: breakEven(1000) })), {});
+  assert.ok(buyersUnderBreakEven(low({ limit: { limit: null } })).unknown);
+  assert.equal(judge(low()).status, 'PASS');
+  const w = (ago, px, v) => ({ timestamp: 10_000 - ago, avgHighPrice: px, highPriceVolume: v });
+  assert.equal(hourInstabuy([w(3700, 1, 9), w(3000, 7_803, 5), w(2000, 7_700, 5), w(900, 7_749, 5), w(600, 1, 0), w(300, null, 0)], 10_000), 7_749);
+  assert.equal(hourInstabuy([w(3700, 7_800, 9)], 10_000), null);
+  assert.equal(hourInstabuy(null, 10_000), null);
+});
 ok('every warning names its side', () => {
   assert.match(judge(base({ limit: { limit: null, boughtInWindow: 0, remaining: null } })).warns[0], /^data: no buy limit listed/);
   assert.match(judge(base({ fold: { estSell: 1000, estSellForward: 1085, confidence: {} } })).warns[0], /^margin: reach-fold 1,000 under BE/);
@@ -75,6 +87,7 @@ const cases = [
   [askReachFading, 'units fade on a 14/14 ask', { day: day({ ask: leg({ hit: 14, n: 14 }) }), depth: { perDay: [9, 9, 9, 9, 3, 3, 3], fading: true } }, /14\/14 days but fading/, { day: day({ ask: leg({ n: 9 }) }) }],
   [spikeGivingBack, 'the low gives back a spike', { giveback: { flag: true, peak: 4508.5, base: 4100, now: 4253.5 } }, /giving back a spike: the low peaked 4,509 over a base of 4,100, now 4,254/, { giveback: null }],
   [askNeverReached, 'ask printed on 1 of 14 finished days', { day: day({ ask: leg({ hit: 1, n: 14 }) }), askPrinted24h: false }, /ask reached on only 1\/14 finished days/, { day: day({ ask: leg({ n: 9 }) }) }],
+  [buyersUnderBreakEven, 'the last hour paid under break-even', { hourBuy: 1019.6 }, /median instabuy 1,020 is under BE 1,021/, { hourBuy: null }],
   [noMarginAfterTax, 'no net after tax', { net: 0 }, /no margin after tax/, { net: null }],
   [noMarginAfterTax, 'ask under break-even', { ask: 1020, net: -1 }, /ask 1,020 vs BE 1,021/, { be: null }],
   [noMarginAfterTax, 'bid above the back-solved buy', { maxBuy: 999 }, /bid 1,000 above max profitable buy 999/, { net: null }],
