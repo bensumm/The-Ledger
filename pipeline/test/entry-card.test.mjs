@@ -85,7 +85,7 @@ ok('entryOverride: newest in-date override for the item; abort broken, out of da
 
 ok("with no scan card the limit-sized card is the scan's rule: applyCard and entryCardFor agree on the same 5m inputs", () => {
   const endSec = Math.floor(NOW / 300000) * 300, m5 = [];
-  for (let t = endSec - 9 * 86400; t < endSec; t += 300) { const w = Math.sin(t / 7200); m5.push(pt(t * 1000, 1_000_000 + Math.round(8_000 * w), 1_052_000 + Math.round(8_000 * w), 6)); }
+  for (let t = endSec - 9 * 86400; t < endSec; t += 300) { const w = Math.sin((t - endSec) / 7200 + 1.5); m5.push(pt(t * 1000, 1_000_000 + Math.round(8_000 * w), 1_052_000 + Math.round(8_000 * w), 6)); }
   const [r] = applyCard([{ itemId: 77, name: 'Fixture', bid: 1_000_000, ask: 1_050_000, units: 300, mode: 'band' }], { archive: null, live5m: () => m5, events: [], vol24Of: () => 5_000, nowMs: NOW });
   assert.equal(r.card, 'frontier', 'the fixture yields a card');
   const x = entryCardFor({ archive: null, events: [], records: [], nowMs: NOW }, { itemId: 77, row: { quickBuy: 1_004_000, optBuy: 993_000, optSell: 1_058_000 }, ts5m: m5, limitLeft: 300 });
@@ -98,7 +98,7 @@ ok("with no scan card the limit-sized card is the scan's rule: applyCard and ent
 ok("the scan's card: printed verbatim with its age while fresh; stale or absent, a limit-sized card at the band bar unless the scan rated the item churn", () => {
   const endSec = Math.floor(NOW / 300000) * 300, m5 = [];
   // a 2.8% spread: the churn bar (0.5%) and the band bar (1.5%) price different cards
-  for (let t = endSec - 9 * 86400; t < endSec; t += 300) { const w = Math.sin(t / 7200); m5.push(pt(t * 1000, 1_000_000 + Math.round(8_000 * w), 1_028_000 + Math.round(8_000 * w), 6)); }
+  for (let t = endSec - 9 * 86400; t < endSec; t += 300) { const w = Math.sin((t - endSec) / 7200 + 1.5); m5.push(pt(t * 1000, 1_000_000 + Math.round(8_000 * w), 1_028_000 + Math.round(8_000 * w), 6)); }
   const bar = minRoi => priceCardFor({ archive: null, live5m: m5, events: [], itemId: 77, endSec, capUnits: 300, minRoi }).card;
   const churnC = bar(CARD_MIN_ROI), bandC = bar(BAND_MIN_ROI_PCT / 100);
   assert.notEqual(churnC.bid, bandC.bid, 'the fixture separates the two bars');
