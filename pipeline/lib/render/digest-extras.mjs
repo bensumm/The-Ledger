@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync, renameSync, appendFileSync, statSync } from 'node:fs';
 import { sizeTranche } from '../capital/book-model.mjs';
 import { fmtP } from '../../../js/money-format.js';
-import { expectedNet, EXPECT_MIN_ROI, EXPECT_BIG_NET } from '../market/levelvol.mjs';
+import { expectedNet, EXPECT_BANDS } from '../market/levelvol.mjs';
 
 const num = x => (typeof x === 'number' && Number.isFinite(x)) ? x : null;
 
@@ -56,7 +56,7 @@ export function expectLaneRows(rows, carded) {
 }
 export function expectLine(carded) {
   const n = k => carded.filter(r => r.card === k).length;
-  return carded.length ? `expected profit: at the price buyers usually pay (the lower of the 24h median and the last 5 readings), ${n('frontier')} of ${carded.length} rated rows make ${EXPECT_MIN_ROI * 100}%+ (5m+ items also ${fmtP(EXPECT_BIG_NET)}+) and could be picks; ${n('thin')} fell short, ${n('none') + n('short')} had no price card, ${n('spent')} had no buy limit left` : null;
+  return carded.length ? `expected profit: at the price buyers usually pay (the lower of the 24h median and the last 5 readings), ${n('frontier')} of ${carded.length} rated rows meet the minimum (${EXPECT_BANDS.map(b => b.label).join(', ')}) and could be picks; ${n('thin')} fell short, ${n('none') + n('short')} had no price card, ${n('spent')} had no buy limit left` : null;
 }
 export function writeExpectLog(file, carded, now = Date.now()) {
   const rows = carded.filter(r => num(r.askNet) != null).map(r => [r.itemId, r.mode, r.bid, r.ask, r.cardSize, r.buyer, r.askNet, r.netEach, r.card === 'frontier' ? 1 : 0]);

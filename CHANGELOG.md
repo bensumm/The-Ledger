@@ -9,6 +9,13 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
 
+## 2026-12-28 — Expected-profit minimum by price (pipeline-only)
+`EXPECT_BANDS`: 2% under 100k, 1% from 100k to 5m, 0.5% and 200k per item from 5m (was 0.5% everywhere and 100k from 5m). Whole-package replay with
+a fair half share of each 5m bar, calm weeks, k gp per slot-day, slow to fast sales: at 100k–5m the stricter bar beat the old one, also around updates; 2% under
+100k is the best estimate but borderline; 200k against 100k from 5m is not separated, it frees slots. On their own the new bars do not clearly beat
+the old ones in a 215m, 8-slot account. A higher percentage at 5–100m earned less. A bar on estimated profit per slot-day did no better in the account.
+Correction: the entry below used replays that rounded our share of a bar up, so every one-unit trade was ours. Its figures run high.
+
 ## 2026-12-28 — The scan's expected profit reads at the price buyers usually pay (pipeline-only)
 The scan took a pick's profit at the price card's ask, a level near the top of the day's range. Over 14 months that sat 2.5–2.7% from what buyers paid
 over the next 24h, and 4.7% above it after a fall. `buyerPrice` is the lower of the last 24h's median instabuy and the median of the last 5

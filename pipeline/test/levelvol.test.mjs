@@ -159,12 +159,15 @@ ok('buyerPrice: the lower of the 24h median and the last 5 readings; a spike nev
   assert.equal(buyerPrice([...day, row(-1, 1), row(0.2, 1, 0)], END), 1000, 'the future and rows without buyers are left out');
   assert.equal(buyerPrice([], END), null);
 });
-ok('expectedNet: 0.5% of the bid, plus 100k on 5m+ items; never above what the ask pays', () => {
-  assert.equal(expectedNet(1000, 1025).ok, true);           // 1025 - 20 - 1000 = 5
-  assert.equal(expectedNet(1000, 1024).ok, false);
+ok('expectedNet: 2% under 100k, 1% to 5m, 0.5% and 200k from 5m; never above what the ask pays', () => {
+  assert.equal(expectedNet(1000, 1040).ok, true);           // 1040 - 20 - 1000 = 20
+  assert.equal(expectedNet(1000, 1039).ok, false);
+  // the least buyer price that passes, either side of each band edge
+  const least = bid => { let p = bid; while (!expectedNet(bid, p).ok) p += Math.max(1, Math.floor(bid / 1e5)); return expectedNet(bid, p).net; };
+  for (const [bid, need] of [[99_999, 2000], [100_000, 1000], [4_999_999, 50_000], [5_000_000, 200_000], [60_000_000, 300_000]]) { const n = least(bid); assert.ok(n >= need && n < need * 1.01, `${bid}: ${n}`); }
   assert.equal(expectedNet(1000, 1100, 1030).net, 10);
-  assert.equal(expectedNet(10_000_000, 10_300_000).ok, false, '94k: past 0.5% but under 100k');
-  assert.equal(expectedNet(10_000_000, 10_310_000).ok, true);
+  assert.equal(expectedNet(10_000_000, 10_400_000).ok, false, '192k: past 0.5% but under 200k');
+  assert.equal(expectedNet(10_000_000, 10_410_000).ok, true);
   assert.equal(expectedNet(1000, null), null);
 });
 console.log(`levelvol: ${pass} passed`);

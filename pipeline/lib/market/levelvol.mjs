@@ -164,7 +164,14 @@ export function cardSize(bidBlocks, askBlocks, capUnits, minRoi = CARD_MIN_ROI) 
 
 // The price buyers usually pay: the lower of the last 24h's median instabuy and the median of the last 5 readings (5m rows
 // with buyer trades). It drops with a falling market at the item's own pace and a brief spike cannot raise it.
-export const BUYER_READINGS = 5, EXPECT_MIN_ROI = 0.005, EXPECT_BIG_UNIT = 5_000_000, EXPECT_BIG_NET = 100_000;
+export const BUYER_READINGS = 5;
+// The least expected profit worth a slot, by bid: a share of the bid and gp per item. First row the bid is under.
+export const EXPECT_BANDS = [
+  { under: 100_000, roi: 0.02, net: 0, label: '2% under 100k' },
+  { under: 5_000_000, roi: 0.01, net: 0, label: '1% to 5m' },
+  { under: Infinity, roi: 0.005, net: 200_000, label: '0.5% and 200k at 5m+' },
+];
+export const expectBand = bid => EXPECT_BANDS.find(b => bid < b.under);
 export function buyerPrice(m5, endSec) {
   const rows = (m5 || []).filter(b => b.timestamp < endSec && vol(b, 'ask') > 0 && b.avgHighPrice > 0).sort((a, b) => a.timestamp - b.timestamp);
   const mid = r => r.map(b => b.avgHighPrice).sort((a, b) => a - b)[r.length >> 1];
@@ -172,12 +179,13 @@ export function buyerPrice(m5, endSec) {
   const day = rows.filter(b => b.timestamp >= endSec - DAY), last = mid(rows.slice(-BUYER_READINGS));
   return day.length ? Math.min(mid(day), last) : last;
 }
-// Expected profit per item at that price (never more than the pair's own ask pays), and whether the pick is worth a slot: EXPECT_MIN_ROI of the bid, plus
-// EXPECT_BIG_NET on a big-ticket item. No gp-per-order bar: on bulk a higher one earned less.
+// Expected profit per item at that price (never more than the pair's own ask pays), and whether it meets the bid's band.
+// No gp-per-order bar: on bulk a higher one earned less.
 export function expectedNet(bid, buyer, ask = null) {
   if (!(bid > 0) || !fin(buyer)) return null;
   const net = netMargin(bid, fin(ask) ? Math.min(ask, buyer) : buyer);
-  return { buyer, net, roi: net / bid, ok: net >= EXPECT_MIN_ROI * bid && (bid < EXPECT_BIG_UNIT || net >= EXPECT_BIG_NET) };
+  const band = expectBand(bid);
+  return { buyer, net, roi: net / bid, ok: net >= band.roi * bid && net >= band.net };
 }
 
 // The scan's price card for one item (applyCard) and the entry card's card bid (PLAN-CARDS CRD3): one computation, so the

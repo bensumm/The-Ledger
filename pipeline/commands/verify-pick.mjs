@@ -25,7 +25,7 @@ import { netMargin, isBond } from '../../js/money-math.js';
 import { MODE_KEYS } from '../../js/flip-niches.mjs';
 import { open as openArchive } from '../lib/market/archive.mjs';
 import { history1h, deepRange, archiveSeries } from '../lib/market/archive-series.mjs';
-import { ownFillDeltas, subtractOwn, rollingBlocks, sizeLevel, frontier, mergeM5, liveRead, lastHours, levelDepth, spikeGiveback, recent5m, buyerPrice, expectedNet, BLOCKS, FILL_K } from '../lib/market/levelvol.mjs';
+import { ownFillDeltas, subtractOwn, rollingBlocks, sizeLevel, frontier, mergeM5, liveRead, lastHours, levelDepth, spikeGiveback, recent5m, buyerPrice, expectedNet, expectBand, BLOCKS, FILL_K } from '../lib/market/levelvol.mjs';
 import { contextBlock, formatContextBlock } from '../lib/signal/context-block.mjs';
 import { readCard } from '../lib/market/pricecard-cache.mjs';
 import { readIndex } from '../lib/market/classindex.mjs';
@@ -83,7 +83,7 @@ export function buyersUnderBreakEven(f) {
 
 export function expectedUnderMinimum(f) {
   if (!f.expect) return { unknown: 'no buyer price' };
-  return f.expect.ok ? {} : { fail: `expected ${signed(f.expect.net)} at the price buyers usually pay, ${fmt(f.expect.buyer)}, is under the scan's minimum (0.5%, and 100k on 5m+ items)` };
+  return f.expect.ok ? {} : { fail: `expected ${signed(f.expect.net)} at the price buyers usually pay, ${fmt(f.expect.buyer)}, is under the scan's minimum (${expectBand(f.bid).label})` };
 }
 
 export function bidAboveFrontier(f) {

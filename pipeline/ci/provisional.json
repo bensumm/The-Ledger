@@ -403,7 +403,7 @@
       "expectedUnderMinimum"
     ],
     "decideBy": "2027-04-15",
-    "passTest": "replay the picks in pipeline/.expect-log.jsonl from 2026-12-28 on archived 5m prices with the exit.mjs rules (coffer-reports 2026-12-24-ranking-validation), at least 300 picks a group: those past the minimum must earn more gp per slot-day than those under it, pooled and in at least two of the three price groups (under 100k, 100k-5m, 5m+), and the buyer price must rank picks no worse than the ask profit; otherwise the digest goes back to the ask profit and the card alone (delete expectedNet's bar)",
+    "passTest": "replay the picks in pipeline/.expect-log.jsonl from 2026-12-28 on archived 5m prices with the exit.mjs rules (coffer-reports 2026-12-24-ranking-validation), at least 300 picks a group: with an odd unit in a 5m bar ours half the time and never rounded up, those past the minimum of their price band (EXPECT_BANDS) must earn more gp per slot-day than those under it, pooled and in at least two of the three price groups (under 100k, 100k-5m, 5m+), and the buyer price must rank picks no worse than the ask profit; otherwise the digest goes back to the ask profit and the card alone (delete expectedNet's bar)",
     "files": [
       "pipeline/lib/market/levelvol.mjs",
       "pipeline/lib/render/digest-extras.mjs",
