@@ -72,7 +72,7 @@ import { askReachDecay, fadeEntryRead } from '../lib/market/hourly-lmh.mjs';   /
 import { estimateRank, rankScore, ESTIMATORS, estSampleN, asymEstimate, estimatePair, estPairCells, estConfLean, EST_HEADERS, dayHighFrom5m, SELL_TOP_MODELS, MIRAGE_PLACEMENT, DEADBID_PFILL_FLOOR, reachFraction } from '../lib/signal/estimators.mjs';   // reachFraction (RB-5, PLAN-RECENCY-BASIS) = the ONE recency-basis rule; MIRAGE_PLACEMENT (EF1, PLAN-ESTIMATOR-FIDELITY) also bounds the churn ask-reach exemption; DEADBID_PFILL_FLOOR = the dead-bid reprice trigger the ↻ note names; dayHighFrom5m (PLAN-LIQUIDITY-REACH) = the observed 24h high off the in-hand 5m series; SELL_TOP_MODELS (PC3) = the named sell-top registry (--est-sell).
 import { loadMapping, loadGuide, loadAll24h, loadAll24hRolling, rolling24FromTs1h, loadAllLatest, loadBands, loadDaily, loadDailyRangeBulk, fetchTsCached, TS_TTL_1H, pruneCache, tsDepthShortCount } from '../lib/market/marketfetch.mjs';   // loadDailyRangeBulk (PLAN-LANE-ADMISSION Chunk A) — zero-fetch per-item daily intraday range powering Path-A's console sort. No `sleep` import (SP1): the two worker-pool bounds ARE the throttle.
 import { verifyRows, digestVerify, readLog } from './verify-pick.mjs';
-import { priceCardFor, CARD_MIN_ROI, BAND_MIN_ROI_PCT } from '../lib/market/levelvol.mjs';
+import { priceCardFor, expectedNet, CARD_MIN_ROI, BAND_MIN_ROI_PCT } from '../lib/market/levelvol.mjs';
 import { parseArgs, parseGp, mdTable, stdCells, writeLastReport, RANK_TABLE_HEADERS } from '../lib/render/cli.mjs';   // writeLastReport — AO1 agent-readable dump
 import { resolve, loadPipelineConfig, refusePublishIfNonNeutral, shadowModelsOf } from '../lib/market/compose.mjs';   // PC1 — the flag>config>default precedence resolver + the ONE publish-refusal guard; PC3 — shadowModelsOf pools the default-shadow sell models
 import { archiveFirstFor } from '../lib/market/marketfetch.mjs';
@@ -605,7 +605,7 @@ const LAPS_PER_DAY_CEIL = REFILL_WINDOWS_PER_DAY;   // the 4h buy-limit refill c
 // MIRAGE_PLACEMENT (the "mirage top" ask-side placement bar, PLACEHOLDER n≈0) MOVED to
 // js/estimators/families.mjs (EF1(b), PLAN-ESTIMATOR-FIDELITY) — it now also bounds the churn
 // ask-reach exemption there, so the digest rule and the rank/fold bound share ONE constant (imported above).
-import { buildDigestRows, buildLaneRows, sizeDigestRow, sizeLine, digestDiffLine, readDigestPrev, writeDigestPrev, nicheLine, coverageLine } from '../lib/render/digest-extras.mjs';
+import { buildDigestRows, buildLaneRows, CARD_WHY, expectLine, expectLaneRows, writeExpectLog, sizeDigestRow, sizeLine, digestDiffLine, readDigestPrev, writeDigestPrev, nicheLine, coverageLine } from '../lib/render/digest-extras.mjs';
 import { MIRAGE_REACH_FRAC, digestReachAndPlacement } from '../lib/signal/digest.mjs';
 
 // roiPct(er): after-tax per-TURN ROI% off the rank estimate — er.net (per-unit tax-net) ÷ er.pair.bid.
@@ -2100,25 +2100,29 @@ function renderValueMode({ cand, survivors }, qcache, map, series6h, series1h, g
 let WF_ARCHIVE_H = null, WF_ARCHIVE_TRIED = false;
 // The price card sets each digest row's pair and size before verify (cardSize): the bid the market's volume covered in the
 // 4h buy window, the ask it covered over 24h (each read against the last 4h: liveRead), at the size making the most gp per flip inside the limit/capital units,
-// netting the band ROI gate (churn: CARD_MIN_ROI). No card = no pick: the digest drops the row. With no capital free (units 0)
+// netting the band ROI gate (churn: CARD_MIN_ROI). netEach is then the expected profit at the price buyers usually pay, askNet the
+// profit at the card ask. No card, or an expected profit under the minimum (card 'thin') = no pick. With no capital free (units 0)
 // the card still sets the pair, sized at the limit left (cardSize), and the size line keeps 0u capital.
 export function applyCard(rows, { archive, live5m, events, vol24Of, limitLeftOf = () => null, nowMs = Date.now() }) {
   const endSec = Math.floor(nowMs / 300000) * 300;
   for (const r of rows) {
     if (!(r.bid > 0)) continue;
     const broke = r.units === 0, left = broke ? limitLeftOf(r) : r.units;
+    const { short, buyer, card: c } = priceCardFor({ archive, live5m: live5m(r.itemId) ?? [], events, itemId: r.itemId, endSec, capUnits: left === 0 ? 1 : left, minRoi: r.mode === 'churn' ? CARD_MIN_ROI : MIN_ROI / 100 });
+    r.buyer = buyer;
     if (left === 0) { Object.assign(r, { card: 'spent', units: null, gp: null, windows: null, dayShare: null }); continue; }
-    const { short, card: c } = priceCardFor({ archive, live5m: live5m(r.itemId) ?? [], events, itemId: r.itemId, endSec, capUnits: left, minRoi: r.mode === 'churn' ? CARD_MIN_ROI : MIN_ROI / 100 });
     r.screenPair = { bid: r.bid, ask: r.ask };
     if (!c) { Object.assign(r, { card: short ? 'short' : 'none', units: null, gp: null, windows: null, dayShare: null }); continue; }
-    const v24 = vol24Of(r.itemId);
-    Object.assign(r, { bid: c.bid, ask: c.ask, netEach: Math.round(c.net), be: breakEven(c.bid), roi: Math.round(c.net / c.bid * 10000) / 100,
+    const v24 = vol24Of(r.itemId), exp = expectedNet(c.bid, buyer, c.ask), net = exp ? exp.net : c.net;
+    Object.assign(r, { bid: c.bid, ask: c.ask, netEach: Math.round(net), askNet: Math.round(c.net), be: breakEven(c.bid), roi: Math.round(net / c.bid * 10000) / 100,
       cardSize: c.size, card: 'frontier', cardFrontier: c.frontier, cardLive: [c.live.bid.token, c.live.ask.token].filter(Boolean).join(' · ') || null, ...(broke ? {} : { units: c.size, gp: Math.round(c.size * c.bid), dayShare: v24 > 0 ? c.size / v24 : null,
       ...(c.capped ? {} : { bound: 'volume', windows: null }) }) });
+    if (!exp?.ok) r.card = 'thin';
   }
   return rows;
 }
 
+const logExpected = rows => writeExpectLog(join(REPO_ROOT, 'pipeline', '.expect-log.jsonl'), rows);
 function wfArchive() {
   if (WF_ARCHIVE_TRIED) return WF_ARCHIVE_H;
   WF_ARCHIVE_TRIED = true;
@@ -2592,7 +2596,7 @@ async function main() {
   // during the niche renders above (the watchClosely precedent). --digest-gated + printed via `realLog` so it
   // appears even under the AO1 quiet default (console.log is a no-op there) — its own gate, independent of
   // --verbose. It DOES ride the last-report dump; the scope lock it stays behind is screen.json / the app.
-  let digestRows = null, diffLine = null, partial = [];
+  let digestRows = null, carded = [], diffLine = null, partial = [];
   const since = Math.floor(Date.now() / 1000) - 86400;
   const vol24Of = id => { const m = series5m.get(id); return m?.length ? m.filter(b => b.timestamp >= since).reduce((s, b) => s + (b.lowPriceVolume || 0) + (b.highPriceVolume || 0), 0) : null; };
   const sizeOf = r => sizeDigestRow(r, { capital: VALUE_CAPITAL, bought: limitWindow({ buys: BUYS_BY_ITEM.get(r.id), limit: r.limit }).boughtInWindow, vol24: vol24Of(r.id) });
@@ -2600,14 +2604,15 @@ async function main() {
     const wfHd = wfArchive();
     const dislocFn = wfHd ? ((id, name) => formatDislocation(
       dislocationRead({ series1h: archiveSeries(wfHd, id, '1h', { days: 120 }), name, limit: map.byId[id]?.limit ?? null }), { fmt: fmtP })) : null;
-    const sel = selectDigestRows(DIGEST_ROWS);
     const prevScan = readDigestPrev(digestPrevPath(), digestScope());
-    digestRows = buildDigestRows([...sel.main, ...sel.bigExtra], {
-      prevOf: id => prevScan?.rows[id]?.verdict ?? null,
-      sizeOf,
-    });
-    applyCard(digestRows, { archive: wfHd, live5m: id => series5m.get(id), events: readLog().events ?? null, vol24Of,
+    // Every rated row is priced first, so the digest's slots go to rows whose expected profit is worth one.
+    carded = buildDigestRows(DIGEST_ROWS, { prevOf: id => prevScan?.rows[id]?.verdict ?? null, sizeOf });
+    applyCard(carded, { archive: wfHd, live5m: id => series5m.get(id), events: readLog().events ?? null, vol24Of,
       limitLeftOf: r => limitWindow({ buys: BUYS_BY_ITEM.get(r.itemId), limit: r.limit }).remaining });
+    const cardOf = new Map(carded.map(r => [r.itemId + ':' + r.mode, r])), cardFor = r => cardOf.get(r.id + ':' + (r.nicheKey ?? null));
+    const sel = selectDigestRows(DIGEST_ROWS.filter(r => cardFor(r)?.card === 'frontier'));
+    digestRows = [...sel.main, ...sel.bigExtra].map(cardFor);
+    if (MODE === "all") logExpected(carded);
     const bandWins = bands ? Object.values(bands).reduce((m, b) => Math.max(m, b.tradedWin), 0) : N_WIN;
     partial = [
       !digestRows.length ? 'digest empty' : null,
@@ -2617,7 +2622,8 @@ async function main() {
     ].filter(Boolean);
     diffLine = digestDiffLine(prevScan, digestRows, { partial, goneWhy: (id, p) => {
       if (HELD_IDS.has(id)) return 'now held';
-      if (DIGEST_ROWS.some(r => r.id === id)) return 'ranked out';
+      const c = carded.find(r => r.itemId === id);
+      if (c) return CARD_WHY[c.card];
       const g = gated[p.mode], why = DROP_WHY.get(p.mode + ':' + id);
       if (why) return why;
       const ex = g?.excluded.find(e => e.id === id);
@@ -2625,7 +2631,7 @@ async function main() {
       return g && !g.cand.some(c => c.id === id) ? 'off the ' + p.mode + ' gate' : null;
     } });
     // Every digest row is verified at its screen pair before it prints; an unverified row prints no pick.
-    const priced = digestRows.filter(r => r.bid > 0 && r.ask > 0 && !r.card?.match(/^(none|short|spent)$/)), t0 = Date.now();
+    const priced = digestRows.filter(r => r.bid > 0 && r.ask > 0), t0 = Date.now();
     let checked = null;
     try { checked = priced.length ? await verifyRows(priced, { scan: true, inScan: true }) : []; } catch { checked = null; }
     const dv = digestVerify(digestRows, checked);
@@ -2669,7 +2675,7 @@ async function main() {
     ])];
   };
   if (digestRows) {
-    const under = [sizeLine(digestRows.filter(r => r.verify !== 'UNKNOWN'), { placeholderCapital: !VALUE_CAPITAL_EXPLICIT && !VALUE_CAPITAL_DERIVED }), diffLine, ...nicheCoverage()].filter(Boolean);
+    const under = [sizeLine(digestRows.filter(r => r.verify !== 'UNKNOWN'), { placeholderCapital: !VALUE_CAPITAL_EXPLICIT && !VALUE_CAPITAL_DERIVED }), expectLine(carded), diffLine, ...nicheCoverage()].filter(Boolean);
     if (under.length) {
       REPORTS.push({ kind: 'screen', generatedAt: null, sections: [{ type: 'lines', lines: under, blank: false }] });
       realLog(under.join('\n') + '\n');
@@ -2724,7 +2730,7 @@ async function main() {
   }
   // AO1: always write the pass's report objects to the last-report dump (one file per invocation), then
   // unless --verbose surface the ONE summary line + path in place of the suppressed markdown.
-  const rel = writeLastReport('screen', REPORTS, { ...(digestRows ? { digestRows } : {}), laneRows: buildLaneRows(LANE_ROWS, { sizeOf }).map(r => { const d = digestRows?.find(x => x.itemId === r.itemId && x.mode === r.mode); return d?.verify ? { ...r, verify: d.verify, verifyNote: d.verifyNote } : r; }) });
+  const rel = writeLastReport('screen', REPORTS, { ...(digestRows ? { digestRows } : {}), laneRows: expectLaneRows(buildLaneRows(LANE_ROWS, { sizeOf }), carded).map(r => { const d = digestRows?.find(x => x.itemId === r.itemId && x.mode === r.mode); return d?.verify ? { ...r, verify: d.verify, verifyNote: d.verifyNote } : r; }) });
   if (digestRows) writeDigestPrev(digestPrevPath(), digestScope(), digestRows, { partial });
   if (!VERBOSE) realLog(`# screen (quiet default; --verbose for the table) — mode ${MODE}: ${RUN_MODES.map(m => `${m} ${Array.isArray(niches[m]) ? niches[m].length : 0}`).join(', ')} → ${rel} (value stays out of screen.json — the app — but rides the dump)`);
 }

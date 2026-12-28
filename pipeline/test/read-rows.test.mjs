@@ -78,6 +78,7 @@ ok('markdown tables in lines sections are indexed and notes follow the item', ()
 ok('drops --item names the rejected item with its reason', () => {
   const p2 = { reports: [{ sections: [{ type: 'lines', lines: ['## BAND — x'] }], drops: { reject: 1, rejected: [{ itemId: 1, name: 'Coal', reason: 'too thin' }] } }] };
   assert.deepEqual(dropLines(p2, { items: ['coal'] }), ['band: Coal REJECTED - too thin']);
+  assert.deepEqual(dropLines({ reports: [], digestRows: [{ itemId: 2, mode: 'band' }], laneRows: [{ itemId: 1, mode: 'band', name: 'Coal', cardWhy: 'ranked out' }, { itemId: 2, mode: 'band', name: 'Coal bag', cardWhy: 'ranked out' }] }, { items: ['coal'] }), ['band: Coal not in the digest - ranked out']);
   assert.match(dropLines(p2, { items: ['zzz'] })[0], /no drop record names "zzz"/);
 });
 ok('the command prints age first, exits 1 on no match and on a missing report', () => {

@@ -25,7 +25,7 @@ import { netMargin, isBond } from '../../js/money-math.js';
 import { MODE_KEYS } from '../../js/flip-niches.mjs';
 import { open as openArchive } from '../lib/market/archive.mjs';
 import { history1h, deepRange, archiveSeries } from '../lib/market/archive-series.mjs';
-import { ownFillDeltas, subtractOwn, rollingBlocks, sizeLevel, frontier, mergeM5, liveRead, lastHours, levelDepth, spikeGiveback, recent5m, BLOCKS, FILL_K } from '../lib/market/levelvol.mjs';
+import { ownFillDeltas, subtractOwn, rollingBlocks, sizeLevel, frontier, mergeM5, liveRead, lastHours, levelDepth, spikeGiveback, recent5m, buyerPrice, expectedNet, BLOCKS, FILL_K } from '../lib/market/levelvol.mjs';
 import { contextBlock, formatContextBlock } from '../lib/signal/context-block.mjs';
 import { readCard } from '../lib/market/pricecard-cache.mjs';
 import { readIndex } from '../lib/market/classindex.mjs';
@@ -79,6 +79,11 @@ export function buyersUnderBreakEven(f) {
   if (!f.limit || f.limit.limit == null) return { unknown: 'buy limit unknown: bulk or not' };
   if (!fin(f.be) || !fin(f.hourBuy)) return { unknown: 'no instabuy in the last hour' };
   return f.hourBuy < f.be ? { fail: `buyers under BE: the last hour's median instabuy ${fmt(Math.round(f.hourBuy))} is under BE ${fmt(f.be)} (in a replay, bulk entries like this did about 1% worse)` } : {};
+}
+
+export function expectedUnderMinimum(f) {
+  if (!f.expect) return { unknown: 'no buyer price' };
+  return f.expect.ok ? {} : { fail: `expected ${signed(f.expect.net)} at the price buyers usually pay, ${fmt(f.expect.buyer)}, is under the scan's minimum (0.5%, and 100k on 5m+ items)` };
 }
 
 export function bidAboveFrontier(f) {
@@ -146,10 +151,10 @@ export function noListedLimit(f) { return f.limit && f.limit.limit == null ? { f
 export const RULE_META = {
   noLivePrint: { side: 'data', gate: true }, noMarginAfterTax: { side: 'margin', gate: true }, buyLimitSpent: { side: 'entry', gate: true },
   staleLivePrint: { side: 'data' }, foldUnderBreakEven: { side: 'margin' }, askNeverReached: { side: 'exit' }, askReachFading: { side: 'exit' },
-  spikeGivingBack: { side: 'entry' }, buyersUnderBreakEven: { side: 'margin' }, bidAboveFrontier: { side: 'entry' }, bidNotTouched: { side: 'entry' }, noListedLimit: { side: 'data' }, reachUnscored: { side: 'data' },
+  spikeGivingBack: { side: 'entry' }, buyersUnderBreakEven: { side: 'margin' }, expectedUnderMinimum: { side: 'margin' }, bidAboveFrontier: { side: 'entry' }, bidNotTouched: { side: 'entry' }, noListedLimit: { side: 'data' }, reachUnscored: { side: 'data' },
 };
 export const RULES = [noLivePrint, staleLivePrint, foldUnderBreakEven, askNeverReached, askReachFading, spikeGivingBack,
-  noMarginAfterTax, buyersUnderBreakEven, bidAboveFrontier, bidNotTouched, buyLimitSpent, noListedLimit, reachUnscored];
+  noMarginAfterTax, buyersUnderBreakEven, expectedUnderMinimum, bidAboveFrontier, bidNotTouched, buyLimitSpent, noListedLimit, reachUnscored];
 export const isGate = r => RULE_META[r.name]?.gate === true;
 export const sideOf = r => RULE_META[r.name]?.side;
 export function judge(f) {
@@ -204,7 +209,7 @@ const trailToken = f => {
 };
 export function formatLine(f, j) {
   const left = fin(f.limit?.remaining) ? `${fmt(f.limit.remaining)} left` : 'limit left —';
-  return [`${SHOWN[j.status] ?? j.status} ${f.name} ${fmt(f.bid)}→${fmt(f.ask)} ${signed(f.net)} BE ${fmt(f.be)}`, ...trailToken(f),
+  return [`${SHOWN[j.status] ?? j.status} ${f.name} ${fmt(f.bid)}→${fmt(f.ask)} ${f.expect && f.expect.net < f.net ? `expected ${signed(f.expect.net)} at buyers' ${fmt(f.expect.buyer)}, ${signed(f.net)} at the ask` : signed(f.net)} BE ${fmt(f.be)}`, ...trailToken(f),
     `reach bid ${reach(f.day?.bid)} ask ${reach(f.day?.ask)} (peak ask ${reach(f.peak?.ask)})`, left, ...baseToken(f.base), ...(f.seriesCachedAgeMs == null ? [] : [cachedAgeToken(f.seriesCachedAgeMs)]),
     ...j.fails, ...(j.warns.length ? ['warn: ' + j.warns.join('; ')] : []), ...(j.unknowns.length ? ['unknown: ' + j.unknowns.join('; ')] : [])].join(' · ');
 }
@@ -248,7 +253,7 @@ export function verifyEntry(f, j, { ownOffers = null } = {}) {
     decay: f.decay ? { fracs: f.decay.perDay.map(d => fin(d.frac) ? Math.round(d.frac * 1000) / 1000 : null), decaying: f.decay.decaying } : null,
     fade: f.fade ? { trigger: f.fade.trigger, hours: f.fade.hours } : null,
     depth: f.depth ?? null,
-    giveback: f.giveback ?? null, hourBuy: f.hourBuy ?? null,
+    giveback: f.giveback ?? null, hourBuy: f.hourBuy ?? null, expect: f.expect ? { buyer: f.expect.buyer, net: Math.round(f.expect.net) } : null,
     ...(f.ctx ? { ctx: ctxRow(f.ctx) } : {}),
     ...(ownOffers ? { ownOffers } : {}),
     ...(f.own ? { ownPrint: ownSides(f.own) } : {}),
@@ -282,15 +287,15 @@ export function fieldsFrom({ itemId = null, name, bid, ask, niche = null, trio, 
     return { hit: recency.fullHit, n: recency.fullN, recency, rm: reachMargin(st.days, side, level, { profile, live: pace, now }) };
   };
   const trioLeg = (l, hit) => l ? { hit, n: l.nDays, recency: l.recency, rm: l.reachMargin } : null;
-  const pk = trio?.windowScored?.peak;
+  const pk = trio?.windowScored?.peak, own = ownEvents ?? book?.events, clean = m5?.length ? subtractOwn(m5, { buy: ownFillDeltas(itemId, own), sell: ownFillDeltas(itemId, own, 'sell') }) : m5;
   return {
     itemId, name, bid, ask, niche, bond, own: latest && book ? ownOfferPrint(itemId, { low: latest.low, high: latest.high }, book, +now) : null, base: isBigTicketUnit(bid) ? baseRange(deep, latest) : null, be: breakEven(bid), net: netMargin(bid, ask), maxBuy: trio?.exit?.maxBuy, live, fold: trio?.fold ?? null, limit, seriesCachedAgeMs: trio?.seriesCachedAgeMs ?? null,
     trail24: series?.length ? trailLow24(series, now) : null,
-    trailSized: series?.length ? atBand(trailFrontier(subtractOwn(m5, { buy: ownFillDeltas(itemId, ownEvents ?? book?.events), sell: ownFillDeltas(itemId, ownEvents ?? book?.events, 'sell') }), { trail: trailLow24(series, now), size: trailSize ?? limit?.remaining, endSec: Math.floor(+now / 300000) * 300, ask }), bid, trailLow24(series, now)) : null,
+    trailSized: series?.length ? atBand(trailFrontier(clean, { trail: trailLow24(series, now), size: trailSize ?? limit?.remaining, endSec: Math.floor(+now / 300000) * 300, ask }), bid, trailLow24(series, now)) : null,
     atCard,
     giveback: series?.length ? spikeGiveback(series, Math.floor(+now / 3600000) * 3600) : null,
     depth: m5?.length ? levelDepth(m5, { side: 'ask', level: ask, endSec: Math.floor(+now / 300000) * 300 }) : null,
-    hourBuy: hourInstabuy(m5, +now / 1000),
+    hourBuy: hourInstabuy(m5, +now / 1000), expect: expectedNet(bid, buyerPrice(clean, +now / 1000), ask),
     askPrinted24h: m5?.length ? m5.some(p => p.timestamp >= +now / 1000 - 86400 && p.avgHighPrice >= ask) : null,
     track: st ? formatFloorCeiling(floorCeilingTrack(st.days, { forming: st.forming }), fmt) : null,
     day: st && { bid: dayLeg('bid', bid), ask: dayLeg('ask', ask), todayLow: st.forming?.low ?? null },
@@ -351,9 +356,9 @@ export function scanCandidates({ laneRows = [], digestRows = [] }, n = SCAN_BAND
   const seen = new Map();
   for (const r of [...digestRows, ...of('churn'), ...band]) if (!seen.has(r.itemId + ':' + r.mode)) seen.set(r.itemId + ':' + r.mode, r);
   const priced = r => r.bid > 0 && r.ask > 0;
-  const rows = [...seen.values()], trade = rows.filter(r => !isBond(r.itemId));
+  const rows = [...seen.values()], trade = rows.filter(r => !isBond(r.itemId) && r.expectOk !== false);
   return {
-    picks: trade.filter(priced), digest: digestRows.length, bandTotal: of('band').length, bonds: rows.length - trade.length, unpriced: trade.filter(r => !priced(r)).length,
+    picks: trade.filter(priced), digest: digestRows.length, bandTotal: of('band').length, bonds: rows.filter(r => isBond(r.itemId)).length, thin: rows.filter(r => !isBond(r.itemId) && r.expectOk === false).length, unpriced: trade.filter(r => !priced(r)).length,
   };
 }
 
@@ -418,13 +423,12 @@ export async function verifyBlock(pairs, params, opts) {
     ...pairs.flatMap(p => { const x = by.get(p); return (x && shown(x)) || [`${SHOWN.UNKNOWN} ${p.name}: not checked`]; })];
 }
 
-const CARD_WHY = { none: 'no card: the 6/8 bid→ask spread misses the ROI floor at every size', short: 'no card: under 6 days of 5m history', spent: 'no card: buy limit spent this window' };
 export function digestVerify(rows, results) {
   const by = new Map((results || []).map(x => [x.row.itemId + ':' + x.row.mode, x]));
   const marks = new Map(), lines = [], unverified = [];
   for (const r of rows) {
     const x = by.get(r.itemId + ':' + r.mode), status = x ? x.j.status : 'UNKNOWN';
-    const why = !x && CARD_WHY[r.card] || 'not checked';
+    const why = 'not checked';
     marks.set(r.itemId + ':' + r.mode, { status, shown: SHOWN[status], note: x ? [...x.j.fails, ...x.j.unknowns, ...x.j.warns.map(w => 'warn: ' + w)].join('; ') || null : why });
     if (status === 'UNKNOWN') unverified.push(x ? `${r.name} (${x.j.unknowns.join('; ') || 'no read'})` : `${r.name} (${why})`);
     else lines.push(...pickLines(x.f, x.j));
@@ -439,7 +443,7 @@ async function runScan(n, opts) {
   const refusal = dumpRefusal(payload);
   if (refusal) { console.error(refusal); process.exit(1); }
   const c = scanCandidates(payload, n);
-  const skipped = [c.bonds && `${c.bonds} bond skipped`, c.unpriced && `${c.unpriced} unpriced skipped`].filter(Boolean).join(', ');
+  const skipped = [c.bonds && `${c.bonds} bond skipped`, c.thin && `${c.thin} under the expected-profit minimum skipped`, c.unpriced && `${c.unpriced} unpriced skipped`].filter(Boolean).join(', ');
   console.log(`scan dump ${ageMin(payload.generatedAt)}m old: checking ${c.picks.length} (${c.digest} digest + churn + top ${Math.min(n, c.bandTotal)} of ${c.bandTotal} band)${skipped ? ', ' + skipped : ''}`);
   console.log(scanReport(await verifyRows(c.picks), opts).join('\n'));
 }

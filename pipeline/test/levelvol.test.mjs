@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { mergeM5, ownFillDeltas, subtractOwn, askFrontierRead, cardSize, rollingBlocks, liveRead, lastHours, frontier, levelDepth, spikeGiveback } from '../lib/market/levelvol.mjs';
+import { mergeM5, ownFillDeltas, subtractOwn, askFrontierRead, cardSize, rollingBlocks, liveRead, lastHours, frontier, levelDepth, spikeGiveback, buyerPrice, expectedNet } from '../lib/market/levelvol.mjs';
 
 let pass = 0;
 const ok = (name, fn) => { fn(); pass++; console.log('  ✓ ' + name); };
@@ -148,5 +148,23 @@ ok('liveRead on the 12-10 cases (archive fixture): helm through, plateskirt away
   assert.equal(read("Inquisitor's hauberk").bid.state, 'in');
   const frost = read('Frost dragon bones');
   assert.deepEqual([frost.fr.bid, frost.bid.state, frost.bid.price], [6365, 'in', 6365], 'Frost: the frontier stands, so a 6,400 hand bid still warns');
+});
+ok('buyerPrice: the lower of the 24h median and the last 5 readings; a spike never raises it; quiet items reach back', () => {
+  const END = 1_800_000_000, row = (hAgo, p, v = 1) => ({ timestamp: END - hAgo * 3600, avgHighPrice: p, highPriceVolume: v });
+  const day = Array.from({ length: 20 }, (_, i) => row(23 - i, 1000));
+  assert.equal(buyerPrice(day, END), 1000);
+  assert.equal(buyerPrice([...day, ...[2.5, 2, 1.5, 1, 0.5].map(h => row(h, 900))], END), 900, 'a fall shows at once');
+  assert.equal(buyerPrice([...day, ...[2.5, 2, 1.5, 1, 0.5].map(h => row(h, 1200))], END), 1000, 'a spike does not');
+  assert.equal(buyerPrice([row(60, 700), row(50, 710), row(40, 720)], END), 710, 'no print in 24h: the last readings');
+  assert.equal(buyerPrice([...day, row(-1, 1), row(0.2, 1, 0)], END), 1000, 'the future and rows without buyers are left out');
+  assert.equal(buyerPrice([], END), null);
+});
+ok('expectedNet: 0.5% of the bid, plus 100k on 5m+ items; never above what the ask pays', () => {
+  assert.equal(expectedNet(1000, 1025).ok, true);           // 1025 - 20 - 1000 = 5
+  assert.equal(expectedNet(1000, 1024).ok, false);
+  assert.equal(expectedNet(1000, 1100, 1030).net, 10);
+  assert.equal(expectedNet(10_000_000, 10_300_000).ok, false, '94k: past 0.5% but under 100k');
+  assert.equal(expectedNet(10_000_000, 10_310_000).ok, true);
+  assert.equal(expectedNet(1000, null), null);
 });
 console.log(`levelvol: ${pass} passed`);

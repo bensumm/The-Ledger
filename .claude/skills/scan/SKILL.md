@@ -1,6 +1,6 @@
 ---
 name: scan
-version: 4.26
+version: 4.27
 description: Screen the GE market for flip opportunities and apply Ben's judgment layer over the rated output. Triggers — "find me flips", "any opportunities", "what should I buy", "screen the market", "anything in <flip-niche>", "scan".
 ---
 
@@ -54,7 +54,8 @@ node pipeline/commands/screen-flip-niches.mjs --digest --mode all [--capital <gp
 | `soft-buy` | Buy-side clock. `@floor` / `+X%` = where live sits against the dip floor, **not an instruction to delay**: a resting bid goes in at the floor level now; dip hours are for an attended take. `▲ favorable` is a prompt. Any `▽ caution` on an `@floor` row means it is not a discount until you have read why (floor breaking = knife; exit side fading = floor of a fading day). |
 | `verdict` | A triage word (`fill-now`, `mirage top`, `weak deploy`, `starter / hold-to-next-peak`, `low-conviction`), never an order and never a verification. |
 | `per-item notes` | `↕` ask-reach decay, `◇` dislocation. Relay an item's notes with its row. A `◇` measured-yield line stands even on a falling-labelled item. `◇ elevated` is a caution, never a credit. |
-| `size per 4h window` | The price card: pair and size for ONE window from the market's volume (`cardSize`), read against the last 4h (`[…]` = moved or ⚠), what binds (`volume` / `limit` / `capital`). Quote this pair and size. `0u capital (card N @ pair)`: the pair stands. `no card` = not a pick at size. A ceiling (front of queue). `xNw` windows to fill the deploy column, `% of 24h vol` = lower fills faster (an ordering, not a time). `limit unknown` and `PLACEHOLDER capital` are printed when true: say so. |
+| `size per 4h window` | The price card: pair and size for ONE window from the market's volume (`cardSize`), read against the last 4h (`[…]` = moved or ⚠), what binds (`volume` / `limit` / `capital`). Quote this pair and size. `expected at buyers' P`: quote that profit, not the ask's. `0u capital (card N @ pair)`: the pair stands. A ceiling (front of queue). `xNw` windows to fill the deploy column, `% of 24h vol` = lower fills faster (an ordering, not a time). `limit unknown` and `PLACEHOLDER capital` are printed when true: say so. |
+| `expected profit:` | Rated rows past the minimum at that price. The rest are not picks. |
 | `<lane>: N shown · N rejected · N crowded out` | A `⚠ X beats digest row Y (… never fetched)` tail is a real edge that lost its fetch slot: name X on that lane's line and quote it if capital needs a home. |
 | `Δ vs Nm ago` | Change against the last same-scope scan. `no change` on a looped scan: say so and skip the digest. |
 | `coverage:` | Every lane has a slot (`NOT RUN` if it did not run). Source for the per-lane lines in §4. |
@@ -145,8 +146,6 @@ estimate that passed may be pitched as it stands, labelled `(screen est.)` with 
 - **Band is the edge.** _(judgment: pricing call)_ On a liquid item with a stable regime and a wide
   intraday band, ladder buys at band lows and sell band tops (crystal teleport seed, ~4:1 over
   mid-spread flips). Never list below break-even. Never chase a softening item's buy.
-- **Tax dominates thin flips.** _(judgment: the after-tax bar)_ Under roughly 0.5% after tax is not
-  worth a slot. Stable and tight is not profitable.
 - **A flagged level travels with its clause.** _(judgment: relay discipline; renderer is `realityClause` in `js/windowread.mjs`)_
   `⚠ spike-top` / `⚠ stale` never reprice the level. Quote the typical level it names, or carry the
   clause beside the number.

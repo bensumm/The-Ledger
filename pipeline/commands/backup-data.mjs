@@ -44,7 +44,7 @@ function put(dest, buf) {
 export function runBackup({ root = ROOT, dest, logDir = path.join(os.homedir(), '.runelite', 'exchange-logger'), now = new Date() }) {
   const small = [];
   for (const f of fs.readdirSync(root)) if (DATA_RE.test(f) && !ROOT_SKIP.has(f)) small.push([path.join(root, f), f]);
-  for (const f of ['.guide-history.jsonl', '.thesis-history.jsonl', '.strategy-forward.jsonl', '.plan-record.json']) {
+  for (const f of ['.guide-history.jsonl', '.thesis-history.jsonl', '.strategy-forward.jsonl', '.expect-log.jsonl', '.plan-record.json']) {
     const src = path.join(root, 'pipeline', f);
     if (fs.existsSync(src)) small.push([src, f.slice(1)]);
   }

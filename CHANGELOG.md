@@ -9,6 +9,26 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
 
+## 2026-12-28 — The scan's expected profit reads at the price buyers usually pay (pipeline-only)
+The scan took a pick's profit at the price card's ask, a level near the top of the day's range. Over 14 months that sat 2.5–2.7% from what buyers paid
+over the next 24h, and 4.7% above it after a fall. `buyerPrice` is the lower of the last 24h's median instabuy and the median of the last 5
+readings (5m rows with buyer trades), so it falls at the item's own pace and a spike cannot raise it. Price-card picks, calm weeks, k gp per slot-day after
+tax, slow to fast sale rule:
+
+| Item price | No minimum | 0.5% at the 24h median | 0.5% at `buyerPrice` |
+| --- | --- | --- | --- |
+| 5–100m | 21–66 | 42–91 | 54–100 |
+| 100k–5m | −8–7 | 7–25 | 33–52 |
+| under 100k | −24 to −9 | −21 to −1 | 1–25 |
+
+- **Minimum (provisional `expected-profit-minimum`).** 0.5% of the bid, plus 100k per item at 5m and up. Rows under it are not picks. Eighteen price
+  definitions on already-searched months, so expect less. The table is the 0.5% part alone; with the 100k part 5–100m reads 63–113 on fewer picks.
+  Around major updates picks past the minimum did not beat the rest at 100k–5m (−95 to −84 against −74 to −65, inside the noise). Churn rows under 1.5%
+  at the ask and items over 100m were not in the replay. A gp-per-order minimum made bulk worse. Not built.
+- The digest prices every rated row before choosing its rows, so a failed row no longer uses a slot. `verify-pick --scan` applies the minimum at each row's own
+  screen pair, so the two can differ, and a hand pair gets a warning. `read-rows screen --drops --item` says why a rated row is not in the digest. Expected profit never exceeds what the pair's own ask pays. Rank order is unchanged (net × P(fill) ÷ TTF).
+- `pipeline/.expect-log.jsonl` keeps both profits for the rows with a price card, passed or not, from one full (`--mode all`) scan per 4h, for the forward check.
+
 ## 2026-12-27 — v0.77.0: an underwater 5–100m item is waited out for two weeks, not cut
 `momVerdict` told a held lot to sell on a 2h breakdown (CUT) and after an hour under break-even through a busy window (CUT-CANDIDATE).
 Replayed on 5m data, 2025-11 to 2026-12, 5–100m items, gp per slot-day after tax against "break-even ask from day 7, then wait". Every sale is an

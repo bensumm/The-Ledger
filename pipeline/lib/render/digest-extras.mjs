@@ -1,7 +1,8 @@
 // The numeric rows behind the scan's decision digest and the lines printed under it. Pure except digest-prev.json.
-import { readFileSync, writeFileSync, renameSync } from 'node:fs';
+import { readFileSync, writeFileSync, renameSync, appendFileSync, statSync } from 'node:fs';
 import { sizeTranche } from '../capital/book-model.mjs';
 import { fmtP } from '../../../js/money-format.js';
+import { expectedNet, EXPECT_MIN_ROI, EXPECT_BIG_NET } from '../market/levelvol.mjs';
 
 const num = x => (typeof x === 'number' && Number.isFinite(x)) ? x : null;
 
@@ -45,6 +46,24 @@ export function sizeDigestRow(r, { capital = null, bought = 0, vol24 = null } = 
   return { units: now.units, gp: now.units == null ? null : Math.round(now.units * r.bid), windows, bound: now.bound, dayShare: now.units > 0 && vol24 > 0 ? now.units / vol24 : null };
 }
 
+export const CARD_WHY = { frontier: 'ranked out', thin: 'expected profit under the minimum', none: 'no price card: the 6/8 bid→ask spread misses the ROI floor at every size', short: 'no price card: under 6 days of 5m history', spent: 'buy limit spent this window' };
+export function expectLaneRows(rows, carded) {
+  const by = new Map(carded.map(r => [r.itemId, r]));
+  return rows.map(row => {
+    const c = by.get(row.itemId), r = c ? { ...row, cardWhy: CARD_WHY[c.card] ?? null } : row, e = expectedNet(r.bid, c?.buyer, r.ask);
+    return e ? { ...r, netEach: Math.round(e.net), askNet: r.netEach, buyer: e.buyer, expectOk: e.ok, gpPerWindow: r.units == null ? null : Math.round(e.net * r.units) } : r;
+  });
+}
+export function expectLine(carded) {
+  const n = k => carded.filter(r => r.card === k).length;
+  return carded.length ? `expected profit: at the price buyers usually pay (the lower of the 24h median and the last 5 readings), ${n('frontier')} of ${carded.length} rated rows make ${EXPECT_MIN_ROI * 100}%+ (5m+ items also ${fmtP(EXPECT_BIG_NET)}+) and could be picks; ${n('thin')} fell short, ${n('none') + n('short')} had no price card, ${n('spent')} had no buy limit left` : null;
+}
+export function writeExpectLog(file, carded, now = Date.now()) {
+  const rows = carded.filter(r => num(r.askNet) != null).map(r => [r.itemId, r.mode, r.bid, r.ask, r.cardSize, r.buyer, r.askNet, r.netEach, r.card === 'frontier' ? 1 : 0]);
+  try { if (now - statSync(file).mtimeMs < 4 * 3600e3) return false; } catch { /* first run */ }
+  try { if (rows.length) appendFileSync(file, JSON.stringify({ ts: Math.floor(now / 1000), rows }) + '\n'); return rows.length > 0; } catch { return false; }
+}
+
 const BOUND_WORD = { 'buy-limit': 'limit', capital: 'capital', volume: 'volume' };
 export const dayShareText = x => (x == null ? '' : ` ${x < 0.001 ? '<0.1' : x < 0.01 ? (x * 100).toFixed(1) : Math.round(x * 100)}% of 24h vol`);
 export function sizeLine(digestRows, { placeholderCapital = false } = {}) {
@@ -52,7 +71,7 @@ export function sizeLine(digestRows, { placeholderCapital = false } = {}) {
   const cell = d => {
     const why = [BOUND_WORD[d.bound], d.limit == null ? 'limit unknown' : null].filter(Boolean).join(', ');
     if (d.units == null) return `${d.name} ?${why ? ' ' + why : ''}`;
-    const pair = d.card === 'frontier' ? ` @ ${d.bid.toLocaleString('en-US')}→${d.ask.toLocaleString('en-US')} +${d.netEach.toLocaleString('en-US')}/u${d.cardLive ? ` [${d.cardLive}]` : ''}` : '';
+    const pair = d.card === 'frontier' ? ` @ ${d.bid.toLocaleString('en-US')}→${d.ask.toLocaleString('en-US')} ${d.netEach < 0 ? '' : '+'}${d.netEach.toLocaleString('en-US')}/u${d.askNet > d.netEach ? ` expected at buyers' ${d.buyer.toLocaleString('en-US')} (+${d.askNet.toLocaleString('en-US')} at the ask)` : ''}${d.cardLive ? ` [${d.cardLive}]` : ''}` : '';
     if (d.units === 0) return `${d.name} 0u ${why}${d.card === 'frontier' ? ` (card ${d.cardSize.toLocaleString('en-US')}u${pair})` : ''}${dayShareText(d.dayShare)}`;
     return `${d.name} ${d.units.toLocaleString('en-US')}u ${fmtP(d.gp)}${pair}${d.windows ? ` x${d.windows}w` : ''} ${why}${dayShareText(d.dayShare)}`;
   };

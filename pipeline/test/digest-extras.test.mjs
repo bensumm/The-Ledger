@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildDigestRows, buildLaneRows, sizeDigestRow, sizeLine, digestDiffLine, readDigestPrev, writeDigestPrev, nicheLine, coverageLine, dayShareText } from '../lib/render/digest-extras.mjs';
-import { selectDigestRows, buildDigestBlock } from '../commands/screen-flip-niches.mjs';
+import { buildDigestRows, buildLaneRows, sizeDigestRow, sizeLine, digestDiffLine, readDigestPrev, writeDigestPrev, nicheLine, coverageLine, dayShareText, expectLaneRows, writeExpectLog } from '../lib/render/digest-extras.mjs';
+import { selectDigestRows, buildDigestBlock, applyCard } from '../commands/screen-flip-niches.mjs';
 import { digestReachAndPlacement } from '../lib/signal/digest.mjs';
 
 const R = { id: 1, name: 'X', nicheKey: 'band', grade: 'A', verdict: 'fill-now', bid: 1000, ask: 1100, netEach: 78, be: 1021,
@@ -140,3 +140,31 @@ test('dayShareText: under 0.1% says so instead of a false 0.0%', () => {
 });
 
 
+
+test('expected profit: a lane row reads at the buyer price, an unpriced row is unchanged, the log writes once per 4h', () => {
+  const lane = [{ itemId: 1, bid: 1000, ask: 1100, netEach: 78, units: 10 }, { itemId: 2, bid: 5, ask: 9, netEach: 4, units: 1 }];
+  const [a, b] = expectLaneRows(lane, [{ itemId: 1, buyer: 1022 }]);
+  assert.deepEqual([a.netEach, a.askNet, a.expectOk, a.gpPerWindow], [2, 78, false, 20]);
+  assert.equal(b, lane[1]);
+  const [nc] = expectLaneRows(lane, [{ itemId: 1, card: 'none', buyer: 1022 }]);
+  assert.deepEqual([nc.expectOk, nc.netEach, /no price card/.test(nc.cardWhy)], [false, 2, true], 'no card still reads at the buyer price');
+  const dir = mkdtempSync(join(tmpdir(), 'exp-')), f = join(dir, 'e.jsonl'), rows = [{ itemId: 1, mode: 'band', bid: 1000, ask: 1100, cardSize: 3, buyer: 1022, askNet: 78, netEach: 2, card: 'thin' }, { itemId: 2, card: 'none' }];
+  assert.equal(writeExpectLog(f, rows), true);
+  assert.equal(writeExpectLog(f, rows), false, 'under 4h');
+  assert.deepEqual(JSON.parse(readFileSync(f, 'utf8')).rows, [[1, 'band', 1000, 1100, 3, 1022, 78, 2, 0]]);
+  rmSync(dir, { recursive: true });
+});
+test('applyCard: a row with no card or no limit left keeps its buyer price', () => {
+  const t0 = Math.floor(Date.now() / 300000) * 300, m5 = Array.from({ length: 100 }, (_, i) => ({ timestamp: t0 - 300 * (i + 1), avgLowPrice: 1000, avgHighPrice: 1010, lowPriceVolume: 5, highPriceVolume: 5 }));
+  const run = (units, left) => applyCard([{ itemId: 7, bid: 1000, ask: 1060, units, mode: 'band' }], { archive: null, live5m: () => m5, events: [], vol24Of: () => 9000, limitLeftOf: () => left })[0];
+  assert.deepEqual([run(100).card, run(100).buyer], ['short', 1010]);
+  assert.deepEqual([run(0, 0).card, run(0, 0).buyer], ['spent', 1010]);
+});
+test('applyCard: a card whose buyers usually pay too little is thin, with both profits kept', () => {
+  const endSec = Math.floor(Date.now() / 300000) * 300, m5 = [];
+  // the ask is reached for two hours a day; most buyers pay under break-even
+  for (let t = endSec - 9 * 86400; t < endSec; t += 300) { const h = Math.floor((endSec - t) / 3600) % 24; m5.push({ timestamp: t, avgLowPrice: 1000, avgHighPrice: h >= 6 && h < 8 ? 1060 : 1010, lowPriceVolume: 50, highPriceVolume: 50 }); }
+  const [r] = applyCard([{ itemId: 7, bid: 1000, ask: 1060, units: 100, mode: 'band' }], { archive: null, live5m: () => m5, events: [], vol24Of: () => 9000 });
+  assert.equal(r.card, 'thin');
+  assert.ok(r.askNet > 0 && r.netEach < 0 && r.buyer === 1010, JSON.stringify(r));
+});

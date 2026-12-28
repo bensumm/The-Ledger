@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { subtractOwn } from '../lib/market/levelvol.mjs';
 import { trailLow24, trailFrontier, bidOrders, parsePick, judge, formatLine, formatWhy, fieldsFrom, RULES, RULE_META, isGate, sideOf, noLivePrint, bidAboveFrontier, askNeverReached, staleLivePrint, foldUnderBreakEven,
-  askReachFading, spikeGivingBack, buyersUnderBreakEven, hourInstabuy, BULK_MIN_LIMIT, noMarginAfterTax, bidNotTouched, buyLimitSpent, noListedLimit, reachUnscored, trioArgs, dumpRefusal, scanCandidates, scanReport, mapLimit, verifyEntry, ownOffersOn } from '../commands/verify-pick.mjs';
+  askReachFading, spikeGivingBack, buyersUnderBreakEven, expectedUnderMinimum, hourInstabuy, BULK_MIN_LIMIT, noMarginAfterTax, bidNotTouched, buyLimitSpent, noListedLimit, reachUnscored, trioArgs, dumpRefusal, scanCandidates, scanReport, mapLimit, verifyEntry, ownOffersOn } from '../commands/verify-pick.mjs';
 import { digestVerify, contextLine, pickLines, SHOWN } from '../commands/verify-pick.mjs';
 import { breakEven, maxBuyForExit, QUICK_FRESH_MIN } from '../../js/quotecore.js';
 import { netMargin } from '../../js/money-math.js';
@@ -23,7 +23,7 @@ const base = (o = {}) => ({
   peak: { resolved: true, window: { start: 18, end: 22 }, bid: leg(), ask: leg(), rarelyPrints: false, gap: -5, level: 1105 },
   fold: { estSell: 1080, estSellForward: 1085.4, confidence: { beFloored: false } },
   limit: { limit: 10000, boughtInWindow: 0, remaining: 10000 },
-  giveback: { flag: false, peak: 1000, base: 1000, now: 1000 }, hourBuy: 1090,
+  giveback: { flag: false, peak: 1000, base: 1000, now: 1000 }, expect: { buyer: 1100, net: 78, ok: true }, hourBuy: 1090,
   ...o,
 });
 const day = o => ({ ...base().day, ...o });
@@ -88,6 +88,7 @@ const cases = [
   [spikeGivingBack, 'the low gives back a spike', { giveback: { flag: true, peak: 4508.5, base: 4100, now: 4253.5 } }, /giving back a spike: the low peaked 4,509 over a base of 4,100, now 4,254/, { giveback: null }],
   [askNeverReached, 'ask printed on 1 of 14 finished days', { day: day({ ask: leg({ hit: 1, n: 14 }) }), askPrinted24h: false }, /ask reached on only 1\/14 finished days/, { day: day({ ask: leg({ n: 9 }) }) }],
   [buyersUnderBreakEven, 'the last hour paid under break-even', { hourBuy: 1019.6 }, /median instabuy 1,020 is under BE 1,021/, { hourBuy: null }],
+  [expectedUnderMinimum, 'buyers pay too little', { expect: { buyer: 1022, net: 2, ok: false } }, /expected \+2 at the price buyers usually pay, 1,022/, { expect: null }],
   [noMarginAfterTax, 'no net after tax', { net: 0 }, /no margin after tax/, { net: null }],
   [noMarginAfterTax, 'ask under break-even', { ask: 1020, net: -1 }, /ask 1,020 vs BE 1,021/, { be: null }],
   [noMarginAfterTax, 'bid above the back-solved buy', { maxBuy: 999 }, /bid 1,000 above max profitable buy 999/, { net: null }],
@@ -265,6 +266,7 @@ ok('--scan candidates: digest, all churn, top N band by net × units, one per it
   assert.deepEqual([c.bonds, c.unpriced, c.bandTotal], [0, 0, 3]);
 });
 ok('--scan counts bonds and unpriced rows instead of checking them; no size keeps table order', () => {
+  assert.deepEqual((({ picks, thin }) => [picks.map(r => r.itemId), thin])(scanCandidates({ laneRows: [L(1, 'band'), L(2, 'band', { expectOk: false })] })), [[1], 1]);
   const c = scanCandidates({ laneRows: [L(13190, 'band'), L(2, 'churn', { ask: null }), L(3, 'band', { bid: 0 })] });
   assert.deepEqual([c.picks.length, c.bonds, c.unpriced], [0, 1, 2]);
   assert.deepEqual(scanCandidates({ laneRows: [L(1, 'band', { units: null }), L(2, 'band', { units: 0, netEach: 9 })] }, 1).picks.map(r => r.itemId), [1]);
@@ -290,7 +292,7 @@ ok('the scan\'s digest: a status per row; UNKNOWN, an unchecked row and a check 
   assert.equal(none.unverified.length, 4); assert.equal(none.lines.length, 2);
   assert.ok([...none.marks.values()].every(m => m.status === 'UNKNOWN'));
   const nc = digestVerify([{ ...D(5, 'N'), card: 'none' }, { ...D(6, 'S'), card: 'short' }], []);
-  assert.ok(nc.lines.at(-1).includes('N (no card: the 6/8 bid→ask spread misses the ROI floor at every size), S (no card: under 6 days'));
+  assert.ok(nc.lines.at(-1).includes('N (not checked), S (not checked'));
 });
 ok('a hand bid above the 24h size frontier warns (the Frost 6,400 vs 6,365 overpay); a card pick, the band, or at/under it is silent', () => {
   const t = (x, o = {}) => base({ bid: 6400, trailSized: x, ...o });

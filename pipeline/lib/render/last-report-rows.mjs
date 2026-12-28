@@ -146,6 +146,8 @@ export function dropLines(payload, { items = [] } = {}) {
       for (const w of d.winnersFiltered || []) if (matches(w.name, items)) out.push(`${m}: ${w.name} filtered (shown net ${w.net})`);
       for (const n of d.skippedUnprofitable || []) if (matches(n, items)) out.push(`${m}: ${n} skipped unprofitable at the shown pair`);
     }
+    const picked = new Set((digestRowsOf(payload) || []).map(r => r.itemId + ':' + r.mode));
+    for (const r of payload.laneRows || []) if (r.cardWhy && !picked.has(r.itemId + ':' + r.mode) && matches(r.name ?? '', items)) out.push(`${r.mode}: ${r.name} not in the digest - ${r.cardWhy}`);
     if (!out.length) out.push(`no drop record names ${items.map(s => `"${s}"`).join(' / ')} (reject names are kept per niche, capped at 100, in dumps written after they landed; crowded-out candidates are count-only)`);
     return out;
   }

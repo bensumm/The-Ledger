@@ -162,15 +162,33 @@ export function cardSize(bidBlocks, askBlocks, capUnits, minRoi = CARD_MIN_ROI) 
   return best;
 }
 
+// The price buyers usually pay: the lower of the last 24h's median instabuy and the median of the last 5 readings (5m rows
+// with buyer trades). It drops with a falling market at the item's own pace and a brief spike cannot raise it.
+export const BUYER_READINGS = 5, EXPECT_MIN_ROI = 0.005, EXPECT_BIG_UNIT = 5_000_000, EXPECT_BIG_NET = 100_000;
+export function buyerPrice(m5, endSec) {
+  const rows = (m5 || []).filter(b => b.timestamp < endSec && vol(b, 'ask') > 0 && b.avgHighPrice > 0).sort((a, b) => a.timestamp - b.timestamp);
+  const mid = r => r.map(b => b.avgHighPrice).sort((a, b) => a - b)[r.length >> 1];
+  if (!rows.length) return null;
+  const day = rows.filter(b => b.timestamp >= endSec - DAY), last = mid(rows.slice(-BUYER_READINGS));
+  return day.length ? Math.min(mid(day), last) : last;
+}
+// Expected profit per item at that price (never more than the pair's own ask pays), and whether the pick is worth a slot: EXPECT_MIN_ROI of the bid, plus
+// EXPECT_BIG_NET on a big-ticket item. No gp-per-order bar: on bulk a higher one earned less.
+export function expectedNet(bid, buyer, ask = null) {
+  if (!(bid > 0) || !fin(buyer)) return null;
+  const net = netMargin(bid, fin(ask) ? Math.min(ask, buyer) : buyer);
+  return { buyer, net, roi: net / bid, ok: net >= EXPECT_MIN_ROI * bid && (bid < EXPECT_BIG_UNIT || net >= EXPECT_BIG_NET) };
+}
+
 // The scan's price card for one item (applyCard) and the entry card's card bid (PLAN-CARDS CRD3): one computation, so the
 // two surfaces agree on the same inputs. short = under FILL_K of the 8 rolling days printed (no card). The band ROI bar is
 // the scan's --min-roi default; churn rows take CARD_MIN_ROI.
 export const BAND_MIN_ROI_PCT = 1.5, CARD_BUY_WINDOW_S = 4 * H;   // the GE buy-limit window
 export function priceCardFor({ archive, live5m = [], events, itemId, endSec, capUnits, minRoi }) {
   const arch5m = archive ? archiveSeries(archive, itemId, '5m', { from: endSec - (BLOCKS + 1) * DAY, to: endSec }) : [];
-  const blocks = span => itemBlocks({ arch5m, live5m, events, itemId, endSec, span }).blocks;
-  const day = blocks(DAY), short = day.filter(b => b.rows.length).length < FILL_K;
-  return { short, card: short ? null : cardSize(blocks(CARD_BUY_WINDOW_S), day, capUnits, minRoi) };
+  const blocks = span => itemBlocks({ arch5m, live5m, events, itemId, endSec, span });
+  const { m5, blocks: day } = blocks(DAY), short = day.filter(b => b.rows.length).length < FILL_K;
+  return { short, buyer: buyerPrice(m5, endSec), card: short ? null : cardSize(blocks(CARD_BUY_WINDOW_S).blocks, day, capUnits, minRoi) };
 }
 
 // A held lot's exit: the highest ask whose qty traded at or above it in the last 24h and on ≥ k of n blocks, own fills out;
