@@ -388,5 +388,13 @@
     "files": [
       "pipeline/commands/verify-pick.mjs"
     ]
+  },
+  {
+    "id": "cooling-ask",
+    "decideBy": "2027-04-15",
+    "passTest": "Replay 5m archive days after 2026-12-27 on 5-100m items (at least 25 two-sided trades a day, bonds excluded), checked every 6h, both bid depths (halfway to the 14-day low, and the scan card pair), sales asked at the instabuy. (a) Lowering the ask to the 24h instabuy 85th percentile while cooling and under break-even must shorten the average hold by at least 1 day, earn no less gp per slot-day than never lowering (pooled point estimate), and beat the control that lowers whenever under break-even; tying the control deletes isCooling, COOLING_RATIO and row.cooling and lowers always; losing to never lowering deletes the branch. (b) The day-14 sale of a lot still under break-even must earn no less than holding on outside major-update windows; otherwise delete the sell-option phase",
+    "files": [
+      "js/quotecore.js"
+    ]
   }
 ]

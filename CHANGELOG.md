@@ -9,6 +9,30 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
 
+## 2026-12-27 — v0.77.0: an underwater 5–100m item is waited out for two weeks, not cut
+`momVerdict` told a held lot to sell on a 2h breakdown (CUT) and after an hour under break-even through a busy window (CUT-CANDIDATE).
+Replayed on 5m data, 2025-11 to 2026-12, 5–100m items, gp per slot-day after tax against "break-even ask from day 7, then wait". Every sale is an
+ask at the instabuy, stepped down hourly, as the tool lists it. (A first run sold at the instasell and overstated the loss from cutting; review caught it.)
+
+| Rule, calm weeks | Halfway bids | Scan-card bids |
+| --- | --- | --- |
+| 2h break → sell | −13k (−25 to −2) | −67k (−83 to −52) |
+| Persistence → sell | −47k (−62 to −32) | −422k (−456 to −390) |
+| Sell on day 14 if still under | +5k (1 to 9) | +9k (2 to 16) |
+| Cooling ask cut while under | +4k (−2 to 10) | −2k (−7 to 3) |
+| Cooling ask cut and day-14 sale | +10k (4 to 17) | +8k (1 to 15) |
+
+Around major updates the cuts lost too (the breakdown cut on halfway bids within noise) and the day-14 sale showed no gain. Seventeen rules on the same
+months, so the small gains are leads.
+- **`waitRead` (js/quotecore.js) → `HOLD — wait`.** Unit cost 5–100m, at least 10 trades in the last day on the thinner side (the replay needed 25 a day over 14 days), not a bond, under break-even. Keep the
+  listed ask in week one, break-even from day 7, then `WATCH — sell or hold` from day 14. A declared abort level puts the cut matrix back, also after the plan lapses.
+  Lots outside the band and breakdowns in profit are unchanged: not measured.
+- **Cooling (provisional `cooling-ask`).** Last 12h mid more than 1% under the prior 48h: lower the ask to the 24h instabuy 85th percentile, never under break-even, never
+  raised. Slot-days per filled bid (unfilled bid days included, so not a hold time) 9.0 → 6.6 and 6.1 → 3.8. The control that lowers it whenever the lot is under break-even did about as well (+3k, −4k; 6.4 and 3.5 days),
+  so the gain may be the lower ask and not the cooling signal; the pass test compares them. A quiet trigger (12h buyer volume under half of normal) fired on
+  1–2% of checks and moved nothing. Not built.
+- The app does not read declared plans, so its cards cannot apply the abort level. A declared Swing plan keeps its own day-7 or day-14 exit.
+
 ## 2026-12-26 — Own-bid stop note, buyers-under-break-even warning, phone fills in the book (pipeline-only, no APP_VERSION bump)
 A resting own bid floors the instasell, so a stop set on a lower instasell never triggers until the whole bid has filled. That stop was
 suggested twice (Vial of blood, Hydra bones) with the BT22 note already on screen. The bid side of the note

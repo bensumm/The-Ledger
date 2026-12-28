@@ -57,7 +57,7 @@ import { computeQuote, breakEven, momVerdict, offerVerdict, isBigTicketUnit, isB
   quoteCells as canonicalQuoteCells, cellText, FRESH_HOURS } from '../../js/quotecore.js';   // VZ2b — the ONE canonical table-v2 cell format for the watch Quick/Optimistic cells
 import { fmtP, fmt } from '../../js/money-format.js';
 import { briefLine } from '../../js/watchcore.js';   // --brief compact book: format owned by the script
-import { renderHeldVerdict, pathsStage, renderPathLine, rawHeldToken, heldDisplay, staleBookBanner, heldCause, thesisDiurnalExit } from '../lib/market/item-context.mjs';   // P0 — the ONE shared held-verdict renderer (verbose mode = this surface); P4b — path stage + shared dominant-path line; VN-1 — persistence-gated display layer
+import { renderHeldVerdict, pathsStage, renderPathLine, rawHeldToken, heldDisplay, staleBookBanner, heldCause, abortOf, thesisDiurnalExit } from '../lib/market/item-context.mjs';   // P0 — the ONE shared held-verdict renderer (verbose mode = this surface); P4b — path stage + shared dominant-path line; VN-1 — persistence-gated display layer
 import { loadIgnored } from '../lib/ignored.mjs';   // MERCH-book quarantine (farming/loot) for the live-offer view
 import { loadWatchlistIds } from '../lib/config/watchlist.mjs';
 import { loadMapping, loadGuide, fetchItemInputs, loadSnapshot, vol24FromInputs, loadDaily } from '../lib/market/marketfetch.mjs';   // vol24FromInputs (PLAN-VOL24) — corrected per-item rolling-24h volume off the in-hand ts1h
@@ -418,7 +418,7 @@ async function buildItem({ id, name, qty, avgCost, buyTs, fillTs = null, episode
 
 // V3 lot-context for momVerdict's Gate-D softening — { buyTs, askFilling } off a built held item.
 // Pure read; every held momVerdict call routes through this so the app/console share one lotCtx.
-const lotCtxOf = it => ({ buyTs: it.fillTs ?? it.buyTs, askFilling: it.askFilling });   // momVerdict's FRESH_HOURS reads the fill time
+const lotCtxOf = it => ({ buyTs: it.fillTs ?? it.buyTs, askFilling: it.askFilling, askPrice: it.askPrice ?? null, abort: it._abort ?? null });   // momVerdict's FRESH_HOURS reads the fill time
 
 // A held item is an ALERT on a confirmed CLEAR, a NO-READ / DIURNAL / SHOCK verdict, or underwater
 // (instabuy < break-even); CUT is a line verdict, never an alert. Reuses momVerdict. BT1: every alert ends `· cause: <gate>`, its one firing gate; the support level is the
@@ -455,7 +455,7 @@ function heldAlertCore(it) {
   const cause = heldCause(mv);
   if (mv) {
     // CUT and LIST-TO-CLEAR are verdicts on the lot's line, never headlines (unmeasured or null as alerts).
-    if (mv.action === 'CUT') return null;
+    if (mv.action === 'CUT' || mv.action === 'HOLD_WAIT') return null;
     {
       if (mv.action === 'NO_READ') {
         // VN-1 (RC3): a NO-READ against an established display incumbent is a feed artifact, not
@@ -690,6 +690,7 @@ async function main() {
   // softening: an ask filling above the clear beats repricing down.
   for (const it of held) {
     const ask = asks.find(a => a.item === it.id);
+    it.askPrice = ask ? ask.offer : null;
     it.askFilling = !!(ask && ask.qty > 0 && it.row.quickSell != null && ask.offer > it.row.quickSell);
   }
   if (!TARGETS_ONLY) appendPaceLedger(paceRows({ held, offers: [...asks, ...bids, ...noise] }));   // PX5: inputs only, nothing printed
@@ -707,7 +708,7 @@ async function main() {
   const cyclePrior = CYCLE ? loadState(CYCLE_WATCH) : {};
   const newCycleState = {};
   const thesisStore = pruneThesis(loadThesis(THESIS_PATH));   // YT1 (#4) read-only: the agent's recorded intent per lane
-  const holdThesisStore = pruneHoldThesis(loadHoldThesis(HOLD_THESIS_PATH));   // TG1 read-only: agent-declared hold plans (gate the expected-underwater headline)
+  const allPlans = loadHoldThesis(HOLD_THESIS_PATH), holdThesisStore = pruneHoldThesis(allPlans);   // TG1 read-only: agent-declared hold plans (gate the expected-underwater headline)
   const bidThesisStore = pruneBidThesis(loadBidThesis(BID_THESIS_PATH));
   const guideHist = loadGuideHistory(GUIDE_HISTORY);          // YP1 (#2) advisory: guide re-anchor history (gated → silent until it accrues)
   const newState = {};
@@ -803,6 +804,7 @@ async function main() {
         }
       }
     } catch { /* inform-only — never block a pass */ }
+    it._abort = abortOf(episodeThesis(allPlans, it.id, it.episodeTs));
     try {
       const key = 'held:' + it.id;
       const support = structuralSupport(dayLowsFrom(it.ts1h));
@@ -847,7 +849,7 @@ async function main() {
       it._pathCtx = pathsStage({
         market: { row: it.row },
         history: { phase: it.ts6h ? phase(it.ts6h) : null, termStructure: null },
-        position: { held: true, be: it.be, deltas: d, thesis: it._thesis, newStateEntry: newState[key] },
+        position: { held: true, be: it.be, mv, deltas: d, thesis: it._thesis, newStateEntry: newState[key] },
       }, { watchStatePrior: priorState[key], nowMs, fresh: d.firstSeen || d.reset });
     } catch { /* gating/state are observability-adjacent — degrade to no-escalation, never break a pass */ }
     // PLAN-OSCILLATION-CYCLE Chunk 4 — the adaptive cycle-expectation tick (opt-in, --cycle). Builds

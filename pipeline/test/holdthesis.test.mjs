@@ -23,7 +23,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { logDeclaration,
-  loadHoldThesis, saveHoldThesis, thesisFor, upsertThesis, clearThesis, pruneHoldThesis,
+  loadHoldThesis, saveHoldThesis, thesisFor, upsertThesis, clearThesis, pruneHoldThesis, keepAborts,
   HOLD_THESIS_TTL_DAYS,
 } from '../lib/thesis/holdthesis.mjs';
 
@@ -144,6 +144,10 @@ ok('clearThesis removes every entry for an id and is PURE', () => {
 });
 
 /* --- prune ---------------------------------------------------------------------------------- */
+ok('keepAborts: a save keeps a lapsed abort level, drops a lapsed plan without one', () => {
+  const old = NOW - 30 * 86400;
+  assert.deepEqual(keepAborts([{ id: 1, ts: old, tripwire: 5 }, { id: 2, ts: old, tripwire: null }, { id: 3, ts: NOW }], NOW).map(e => e.id), [1, 3]);
+});
 ok('pruneHoldThesis drops entries older than the TTL and malformed rows', () => {
   const store = [
     { id: 1, tripwire: 100, ts: NOW },                                  // fresh — kept

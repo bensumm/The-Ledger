@@ -81,6 +81,7 @@ export const SCALP_MIN_BAND_PCT      = 0.03;  // band width ≥ this fraction �
 // hold-recovery) take this penalty so an exit-family path (cut, on the falling tape a scalp lives on)
 // dominates. PLACEHOLDER magnitude (n≈0), large enough to sink both holds below the exit family.
 export const SCALP_NO_HOLD_PENALTY   = 0.40;
+export const WAIT_BAND_CUT_PENALTY   = 0.40;   // sinks both sell-at-market paths under the holds
 
 const clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
 const num = x => (typeof x === 'number' && Number.isFinite(x)) ? x : null;
@@ -156,6 +157,7 @@ function scorePath(key, ctx) {
   const breakdown = ctx.mom === 'breakdown';
   const haveRegime = regime != null && regime !== 'unknown';
   const havePhase  = phase != null && phase !== 'unknown';
+  const waitBand = ctx.waitBand === true;   // quotecore waitRead governs: selling at a loss lost to waiting
   const scalpEntry = ctx.enteredUnder === PATH_KEYS.SCALP;   // P5: a lot entered as a scalp is flip-only/no-hold
 
   switch (key) {
@@ -184,12 +186,14 @@ function scorePath(key, ctx) {
       break;
     }
     case PATH_KEYS.LIST_TO_CLEAR: {
+      if (waitBand) { add(-WAIT_BAND_CUT_PENALTY, 'wait-band', '5-100m item under break-even — clearing at market is a cut'); break; }
       if (decay) add(+DECAY_EXIT_BONUS, 'decay', 'decay phase — bank it before it bleeds further');
       if (breakdown) add(+BREAKDOWN_EXIT_BONUS, 'breakdown', 'live 2h breakdown adds urgency to clear');
       if (!haveRegime && !havePhase) nodata('no regime/phase read — clear-at-market stays a neutral fallback');
       break;
     }
     case PATH_KEYS.CUT: {
+      if (waitBand) { add(-WAIT_BAND_CUT_PENALTY, 'wait-band', '5-100m item under break-even — waiting beat cutting'); break; }
       if (decay) add(+DECAY_EXIT_BONUS, 'decay', 'decay phase — the knife is still falling');
       if (breakdown) add(+BREAKDOWN_EXIT_BONUS, 'breakdown', 'live 2h breakdown confirms the cut');
       if (underwater) add(+UNDERWATER_ESCAPE_BONUS, 'underwater', 'already underwater — cutting caps the loss');

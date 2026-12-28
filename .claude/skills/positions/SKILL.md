@@ -1,6 +1,6 @@
 ---
 name: positions
-version: 2.19
+version: 2.20
 description: Review Ben's held GE positions against the live market and produce a prioritized cut/list/hold action plan. Triggers — "how are my positions", "check the market against what I hold", "am I underwater", "should I cut/hold anything", "review my holds", "positions".
 ---
 
@@ -73,15 +73,15 @@ one line, `overriding: <script's> → <yours> — <rule>`, then how the plan pla
 - **Override discipline.** _(judgment: the override rule)_ This binds undeclared lots. A declared
   lot above its tripwire follows its plan line; a covered CUT shows only in its `machinery:` parens.
   An alert's `cause:` is its one firing gate and outranks the `⇅ floor/ceiling` read; the
-  support note is context. CUT is a line verdict, not an alert (hold and cut measured even); on a lot
-  ≥10m the override is a declared thesis with an abort level. Name a concrete level in the
+  support note is context. CUT is a line verdict, not an alert; on a lot ≥10m
+  the override is a declared thesis with an abort level. Name a concrete level in the
   override line; it breaks on a print ~0.5% through it or one that persists, not a graze.
   While overriding, watch the clear price: if it decays, step the ask down, not all-or-nothing.
-- **Fresh entry.** `WATCH — fresh entry` prints while a lot is under `FRESH_HOURS` old
-  (`js/quotecore.js`, CUT-CANDIDATE only). A bare `UNDERWATER` on a just-filled patient buy is
-  normal, not a cut signal. A CUT-CANDIDATE past that age is the gate working: overriding it is
-  your judgment and is labelled as one. A Gate-2 CUT under 1h old: say fresh, state the entry
-  floor; it still stands (BT6, BACKLOG).
+- **`HOLD — wait`** _(judgment: measured, 14 months; `waitRead` in `js/quotecore.js`)_ replaces every cut on
+  an underwater 5–100m item: relay it. `market cooling` means lower the ask today, for a
+  faster slot. `WATCH — sell or hold` (day 14 on) is Ben's call. A declared abort wins.
+- **Fresh entry.** _(judgment: spread and tax)_ `WATCH — fresh entry` prints under `FRESH_HOURS` old. A bare
+  `UNDERWATER` on a new buy is normal.
 - **Filling ask.** `HOLD — ask filling` prints when the lot's own ask is transacting above the
   clear price (`js/quotecore.js`). Apply the same to a shallow `UNDERWATER`: an ask showing
   `listed n/m` progress above the clear beats repricing down.
@@ -136,7 +136,7 @@ one line, `overriding: <script's> → <yours> — <rule>`, then how the plan pla
 ### Exit pricing
 
 - **Break-even is the floor.** Never list below the printed BE (`breakEven()` in
-  `js/quotecore.js`). Only a CUT-family plan line may carry a lower price.
+  `js/quotecore.js`) except on a CUT-family line or a day-14 `sell or hold`.
 - **Every price states its basis and its target.** _(judgment: Ben-ruled)_ Write `X (fill-now)` or
   `X (rest-day)`, then the window or mechanism expected to fill it. Fill-now is the table's Quick sell;
   rest-day is the lot's `⇄ dwell (sell): REST-DAY @…` line; never recompute them. A price whose window has
@@ -167,7 +167,7 @@ one line, `overriding: <script's> → <yours> — <rule>`, then how the plan pla
   both nets. Mid-band, flat or rising, the every-day rung earns less: quote a higher one.
 - **An elective small-loss exit is laddered.** _(judgment: godsword retro)_ A cooling lot with no
   confirmed CUT and no tripwire through: one unit near BE and one a rung higher, never the
-  instabuy. A single unit takes the near-BE level. A confirmed CUT follows its plan line.
+  instabuy before day 14. A single unit takes the near-BE level. A confirmed CUT follows its line.
 - **Placement tells how greedy a level is.** _(judgment: reading the `↗ window-clear` line)_ p50
   and up is the top of the recent range: fine on an extending peak, wrong on a fader. p15 and
   under clears nearly every day. `recent 0/3` beside a high full count is a stale level. `typical

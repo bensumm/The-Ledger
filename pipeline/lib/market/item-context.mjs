@@ -140,6 +140,9 @@ export function thesisUntil(thesis, nowMs = Date.now()) {
   return { until, expired, dayBit, untilBit: ` · until ${wd} ${mmdd}`, mmdd };
 }
 
+// abortOf — a lot's declared abort level; pass it the UNPRUNED store's entry, since a lapsed plan's level still binds.
+export const abortOf = thesis => (thesis && thesis.tripwire != null) ? thesis.tripwire : null;
+
 /* heldCause — the ONE firing-gate token for a fired verdict (PLAN-BIG-TICKET BT1); null for the
    HOLD family. Callers with no mv name their own gate (underwater). */
 export function heldCause(mv) {
@@ -155,7 +158,7 @@ export function heldCause(mv) {
 /* machineryShort — the frame's `(machinery: …)` clause; null on agreement (HOLD-family) AND on a
    bare mv-null UNDERWATER (underwater IS the plan); fired verdicts always show. */
 export function machineryShort(row, be, mv) {
-  const HOLD_FAMILY = new Set(['HOLD_STRONG', 'HOLD_WATCH', 'HOLD_FILLING', 'HOLD_FRESH']);
+  const HOLD_FAMILY = new Set(['HOLD_STRONG', 'HOLD_WATCH', 'HOLD_FILLING', 'HOLD_FRESH', 'HOLD_WAIT']);
   if (mv) {
     if (HOLD_FAMILY.has(mv.action)) return null;
     const why = mv.action === 'NO_READ'       ? 'unreliable read'
@@ -263,7 +266,8 @@ export function heldDisplay({ row = null, be = null, mv = null, prior = null,
   }
   // VN-3 (F2): PARKED dead-band — only reachable on a clean mv-null read (never masks an
   // escalated/softened verdict) and only when no thesis frame governs.
-  const deadband = (!frameActive && !immediate && mv == null) ? parkedDeadband(row, be) : null;
+  const quietWait = mv == null || (mv.action === 'HOLD_WAIT' && mv.gate === 'D' && (mv.phase === 'early' || mv.phase === 'break-even'));
+  const deadband = (!frameActive && !immediate && quietWait) ? parkedDeadband(row, be) : null;
   const parkedActive = deadband != null;
   const candidate = frameActive ? 'HOLD — per thesis' : parkedActive ? 'PARKED' : raw;
   const vp = verdictPersistence(prior, { candidate, immediate, now: nowMs, persistMs });
@@ -313,7 +317,7 @@ export function heldDisplay({ row = null, be = null, mv = null, prior = null,
 export function positionStage(ctx, {
   held = false, qty = null, avgCost = null, buyTs = null,
   ask = null, bid = null,
-  watchStatePrior = null, nowMs = Date.now(), thesisEntry = null, diurnalAsk = null,
+  watchStatePrior = null, nowMs = Date.now(), thesisEntry = null, abort = null, diurnalAsk = null,
   peakReality = null, ownLots = null, ownBook = null,
 } = {}) {
   // BT18: the lot's own fill print is not a 2h break (one home: ownFillRow; watch applies it at build).
@@ -327,7 +331,7 @@ export function positionStage(ctx, {
     : (row && row.quickBuy != null ? breakEven(row.quickBuy) : null);
   const lotValue = (held && qty != null && avgCost != null) ? qty * avgCost : null;
   const askFilling = askIsFilling(row, ask);
-  const lotCtx = { buyTs: buyTs ?? null, askFilling };
+  const lotCtx = { buyTs: buyTs ?? null, askFilling, askPrice: ask ? ask.price ?? null : null, abort: abort ?? abortOf(thesisEntry) };
   // The ONE momVerdict both surfaces render — computed once, off the full lotCtx (the fork's cure).
   const mv = held ? momVerdict(row, be, lotValue, ts5m, undefined, lotCtx) : null;
 
@@ -422,6 +426,7 @@ export function pathsStage(ctx, { watchStatePrior = null, nowMs = Date.now(), fr
     reliable: row ? row.reliable : undefined,
     bandWidthPct: (row && row.optBuy > 0 && row.optSell != null) ? (row.optSell - row.optBuy) / row.optBuy : null,
     enteredUnder,
+    waitBand: !!(p.mv && p.mv.action === 'HOLD_WAIT' && p.mv.phase !== 'sell-option'),
   };
   const weighedRes = weighPaths(enumeratePaths(derived), derived);   // {dominant, weighed, enteredUnder, migration(RAW)}
   // Persistence: seed the incumbent from the DECLARED path when no persisted currentPath exists yet.
@@ -487,6 +492,7 @@ function heldVerdictCompact(row, be, mv, thesis = null) {
               : mv.action === 'DIURNAL_WATCH' ? ' (quiet-hour trough; dipped+recovered yesterday — hold ≥ break-even, re-check at a liquid hour)'
               : mv.action === 'SHOCK_WATCH'   ? ' (one-off shock not a bleed — hold one more cycle; cut on a fresh low)'
               : mv.action === 'HOLD_FRESH'    ? ` (under ${FRESH_HOURS}h old — hold the ask ≥ break-even)`
+              : mv.action === 'HOLD_WAIT'     ? ` (${mv.tag})`
               : mv.action === 'HOLD_FILLING'  ? ' (own ask filling above the clear — let it fill)'
               : mv.action === 'CUT' && mv.gate === 'D' ? ' (underwater through a liquid window — persistence, not the clock)'
               : mv.action === 'CUT'           ? ' (2h breakdown & underwater — free capital)'
@@ -521,6 +527,8 @@ function heldActionVerbose(row, be, lotValue, ts5m, mv, thesis = null) {
       return wrap(`SHOCK-WATCH @ ${fmtP(mv.listAt)} — a one-off volume-spike shock that stabilized, not a bleed, on a small lot with an intact regime (Gate 2). Hold one more cycle; a fresh low next tick = bleed → cut.`);
     if (mv.action === 'HOLD_FILLING')
       return wrap(`HOLD — ask filling @ ${fmtP(mv.listAt)} — your own ask is filling above the clear price (Gate D, V3); an ask transacting above the clear beats repricing down. Hold it; let it keep filling.`);
+    if (mv.action === 'HOLD_WAIT')
+      return wrap(`${mv.verdict} @ ${fmtP(mv.listAt)} (${mv.tag}). ${mv.why}`);
     if (mv.action === 'HOLD_FRESH')
       return wrap(`WATCH — fresh entry @ ${fmtP(mv.listAt)} — a fresh (<${FRESH_HOURS}h) patient fill is definitionally underwater on the instant read (Gate D, V3). Hold the ask ≥ break-even and give the thesis its window; don't cut a brand-new lot.`);
     if (mv.action === 'CUT')

@@ -1,6 +1,6 @@
 import { Z_BAND, ARCHIVE_MIN_GAP, STATE, sGet, sSet, logEvent } from './state.js';
 import { fetchTs } from './marketfetch.js';
-import { tax, netMargin, netMarginQty, now, clamp } from './money-math.js';
+import { tax, netMargin, netMarginQty, now, clamp, isBond } from './money-math.js';
 import { fmt, fmtP, pad2, fmtHour, sgn } from './money-format.js';
 import { svgLine, svgBars } from './charts-static.js';
 import { createChart } from './charts-interactive.js';                                  // CL: interactive chart (diurnal viz)
@@ -11,7 +11,7 @@ import { diurnalForecast, fmtEta } from './forecast.mjs';                    // 
 import { fetchGuideSeries, resolveItem, resolveId, searchCatalog, rebuildDatalist, coarseTrend, refineTrend, vol24Of } from './market.js';   // vol24Of (0.74.2) — the ONE home for STATE.VOL24 → daily volume, so the head can't fork the absent-means-zero rule
 import { toggleWatch } from './ui.js';
 import { switchTab } from './main.js';
-import { regimeDrift, regimeLabel, momVerdict, momCell, breakEven, phase } from './quotecore.js';   // shared impls (regime + regimeLabel classification mapping + cut-trigger + T2 momentum token + tax-capped break-even) so quotes/positions/Trends reuse them; phase — the spike/decay shape the forecast refuses to project through (renderForecast; was read off the nonexistent qrow.phase)
+import { regimeDrift, regimeLabel, momVerdict, momCell, breakEven, phase, isWaitUnit } from './quotecore.js';   // shared impls (regime + regimeLabel classification mapping + cut-trigger + T2 momentum token + tax-capped break-even) so quotes/positions/Trends reuse them; phase — the spike/decay shape the forecast refuses to project through (renderForecast; was read off the nonexistent qrow.phase)
 import { fetchQuote, quoteTableHtml } from './quote.js';
 // TC1: the pure DOM-free analytics moved to js/trendcore.js (node-importable + fixture-tested in
 // pipeline/test/trendcore.test.mjs). trends.js re-imports what runTrends/renderPositionCard
@@ -172,13 +172,14 @@ export function renderPositionCard(t, it, s5m, s6h, gser, qrow){
   // so the app inherits the entry-age softening — a fresh (<FRESH_HOURS) underwater lot shows
   // WATCH — fresh entry, not CUT-CANDIDATE. askFilling is undefined here (no live offer view in
   // this card), so momVerdict degrades to entry-age only. Absent t.opened → undefined → unchanged.
-  const mv=qrow?momVerdict(qrow, breakeven, lotValue, s5m, undefined, {buyTs:t.opened}):null;
+  const ownAsk=(STATE.offers||[]).find(o=>o.side==='sell' && o.itemId===t.itemId);
+  const mv=qrow?momVerdict(qrow, breakeven, lotValue, s5m, undefined, {buyTs:t.opened, askPrice:ownAsk?ownAsk.price:null}):null;
   if(mv){
     verdict=mv.verdict; cls=mv.cls; why=mv.why;
     // NO-READ / HOLD_WATCH carry no reprice (listAt null): NO-READ keeps the ask at break-even
     // (no price action off an unreliable quote); HOLD_WATCH keeps the patient/BE ask.
     listAt = mv.listAt!=null ? mv.listAt : (mv.action==='NO_READ' ? breakeven : (canBE?patientSell:breakeven));
-  } else if(tr.falling){
+  } else if(tr.falling && (canBE || !isWaitUnit(buy) || isBond(t.itemId))){   // a 5-100m item under break-even is waited out, any volume here (quotecore waitRead)
     // Falling: price to clear at the instabuy regardless of profit. Never list above a dropping
     // market — the recent highs are stale, and every hour spent above the bid the range steps
     // down toward you anyway. In profit → take it; underwater → take the small loss now.
@@ -188,7 +189,7 @@ export function renderPositionCard(t, it, s5m, s6h, gser, qrow){
   } else if(canBE){
     verdict='HOLD'; cls='gain'; listAt=patientSell; why='In profit and steady — list at the patient target to capture more; fills near the top of the recent 2h range.';
   } else {
-    verdict='HOLD'; cls='gold'; listAt=breakeven; why='Underwater but flat — list at break-even and wait for the normal wobble up; no reason to realise a loss yet.';
+    verdict='HOLD'; cls='gold'; listAt=breakeven; why='Underwater — list at break-even and wait for the normal wobble up; no reason to realise a loss yet.';
   }
   const profAt=netMarginQty(buy,listAt,qty);
   const fill=listAt<=sellNow?'fills ~instantly':(listAt<=hiMax?'within the recent 2h range — fills with patience':'above the recent 2h high — may sit');

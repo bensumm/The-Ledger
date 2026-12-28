@@ -53,10 +53,10 @@ function heldGroups() {
 }
 // the V3 lot context every heldVerdict call passes: entry age (heldGroups already tracks the oldest
 // lot's buyTs) + whether this item's own resting ask is filling above the clear price.
-const lotCtxFor = (g, row) => ({
-  buyTs: g.buyTs || null,
-  askFilling: askIsFilling(row, (STATE.offers || []).find(o => o.side === 'sell' && o.itemId === g.itemId) || null),
-});
+const lotCtxFor = (g, row) => {
+  const ask = (STATE.offers || []).find(o => o.side === 'sell' && o.itemId === g.itemId) || null;
+  return { buyTs: g.buyTs || null, askFilling: askIsFilling(row, ask), askPrice: ask ? ask.price : null };
+};
 // closed flips whose SELL landed today (local) — drives the Day P/L cell.
 const closedToday = () => STATE.trades
   .filter(t => t.sell !== null && !t.withdrawn && isSameLocalDay(t.closed, Date.now()))
@@ -229,6 +229,7 @@ function actionText(verdict, mv, row, be, listAt) {
       case 'HOLD_STRONG': return B('List @ ' + at, 'band top — don’t sell into strength.');
       case 'HOLD_WATCH': return B('Hold', 'a lone 2h dip vs a rising regime — usually noise.');
       case 'HOLD_FILLING': return B('Hold @ ' + at, 'your own ask is filling above the clear price — an ask transacting above the clear beats repricing down. Let it fill.');
+      case 'HOLD_WAIT': return B('Hold @ ' + at, mv.tag + '.');
       case 'HOLD_FRESH': return B('Hold @ ' + at, 'a fresh (&lt;1h) patient fill is definitionally underwater on the instant read — give the thesis its window; don’t cut a brand-new lot.');
     }
   }

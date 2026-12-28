@@ -33,7 +33,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadMapping } from '../lib/market/marketfetch.mjs';
 import { loadThesis, saveThesis, upsertThesis, clearThesis, pruneThesis, thesisLine } from '../lib/thesis/sessionthesis.mjs';
-import { loadHoldThesis, saveHoldThesis, pruneHoldThesis, thesisFor as holdThesisFor, upsertThesis as upsertHoldThesis, clearThesis as clearHoldThesis, logDeclaration, parseHorizonDate, HOLD_THESIS_TTL_DAYS } from '../lib/thesis/holdthesis.mjs';
+import { loadHoldThesis, saveHoldThesis, pruneHoldThesis, keepAborts, thesisFor as holdThesisFor, upsertThesis as upsertHoldThesis, clearThesis as clearHoldThesis, logDeclaration, parseHorizonDate, HOLD_THESIS_TTL_DAYS } from '../lib/thesis/holdthesis.mjs';
 import { loadBidThesis, saveBidThesis, pruneBidThesis, upsertBidThesis, clearBidThesis, BID_THESIS_TTL_DAYS } from '../lib/thesis/bidthesis.mjs';   // FD4 — declared deep/long-bid store
 import { loadPlanStore, savePlanStore, prunePlanStore, upsertPlanRecord, clearPlanRecord, planDeclError, loadPlanRecords, PLAN_RECORD_PATH } from '../lib/thesis/plan-record.mjs';
 import { loadLaneConfig } from '../lib/market/strategy-lane.mjs';
@@ -169,7 +169,7 @@ async function main() {
     const { id, name } = await resolveId(pos[0]);
     // clear BOTH stores (FIX 2 — a cleared plan must not leave a gating exit/tripwire behind)
     saveThesis(THESIS_PATH, clearThesis(pruneThesis(loadThesis(THESIS_PATH)), id));
-    const hstore = pruneHoldThesis(loadHoldThesis(HOLD_THESIS_PATH));
+    const hstore = loadHoldThesis(HOLD_THESIS_PATH);
     const hadHold = holdThesisFor(hstore, id) != null;
     if (hadHold) saveHoldThesis(HOLD_THESIS_PATH, clearHoldThesis(hstore, id));
     console.log(`cleared thesis for ${name} (${id}) — session-thesis.json`
@@ -202,7 +202,7 @@ async function main() {
       // TF1: refuse a declared-but-non-gating entry (no tripwire, no date, no explicit override).
       const gate = pathDeclGate({ tripwire: trip, horizon, noTripwire: !!flags.noTripwire });
       if (!gate.ok) { console.error(`! REFUSED — ${gate.reason}`); process.exit(1); }
-      hold = { hstore, enteredUnder, trip, exit, win, horizon };
+      hold = { hstore: keepAborts(loadHoldThesis(HOLD_THESIS_PATH)), enteredUnder, trip, exit, win, horizon };
     } else if (flags.until != null) {
       console.log(`⚠ --until is IGNORED without --path — a date only rides a hold-thesis declaration. Re-run with --path to declare the plan.`);
     }

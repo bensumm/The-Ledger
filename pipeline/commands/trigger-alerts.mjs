@@ -45,6 +45,8 @@ import { loadMapping, loadGuide, fetchLatest, fetchItemInputs, sleep } from '../
 import { readOpenPositions } from '../lib/reconstruct/positions.mjs';
 import { readExchangeLog } from '../lib/reconstruct/offers.mjs';
 import { ownFillRow } from '../lib/thesis/ownfill.mjs';
+import { loadHoldThesis, episodeThesis } from '../lib/thesis/holdthesis.mjs';
+import { abortOf } from '../lib/market/item-context.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const POSITIONS = path.join(HERE, '..', '..', 'positions.json');
@@ -130,13 +132,14 @@ async function runPositions(st) {
   const guide = await loadGuide();
   const quiet = isOvernightNow();
   const seen = new Set();
-  for (const { itemId, qty, cost, avgCost, buyTs, fillTs, lots } of groups) {
+  const plans = loadHoldThesis(path.join(path.dirname(POSITIONS), 'hold-thesis.json'));
+  for (const { itemId, qty, cost, avgCost, buyTs, fillTs, episodeTs, lots } of groups) {
     seen.add(String(itemId));
     const name = map.byId[itemId]?.name || ('#' + itemId);
     const be = breakEven(avgCost);
     const inp = await fetchItemInputs(itemId);
     const row = ownFillRow(computeQuote({ ...inp, guide: guide[itemId] ?? null, limit: map.byId[itemId]?.limit ?? null, held: true, asked: true }), lots);
-    const s = positionSignal(row, be, cost, inp.ts5m, { buyTs: fillTs ?? buyTs ?? null, askFilling: false });
+    const s = positionSignal(row, be, cost, inp.ts5m, { buyTs: fillTs ?? buyTs ?? null, askFilling: false, abort: abortOf(episodeThesis(plans, itemId, episodeTs)) });
     const prev = st.held[String(itemId)] || null;
     if (!s) { st.held[String(itemId)] = { sig: null }; continue; }   // no longer alerting → clear baseline
     const transitioned = !prev || prev.sig !== s.sig;

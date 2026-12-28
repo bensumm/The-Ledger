@@ -62,7 +62,7 @@ import { runValidators, flags, leanValidators, durableFloorRead } from '../../js
 import { buysByItem, limitWindow } from '../lib/capital/limits.mjs';   // LM1 — per-item 4h buy-limit window (regime-line + limitValidator)
 import { termStructure } from '../../js/termstructure.mjs';   // P3 — term structure / durable floor for floorValidator
 import { loadGuideHistory, guideUpdates, guideAnchorModel, guideAnchorLine } from '../lib/market/guideanchor.mjs';   // YP1 advisory
-import { buildItemContext, renderHeldVerdict, staleBookBanner } from '../lib/market/item-context.mjs';   // P0 — the shared context chain + held-verdict renderer; COD-4 — the shared positions.json-age banner
+import { buildItemContext, renderHeldVerdict, staleBookBanner, abortOf } from '../lib/market/item-context.mjs';   // P0 — the shared context chain + held-verdict renderer; COD-4 — the shared positions.json-age banner
 import { formatTimedLap, formatAsymFill, asymClassRateNote, dwellSellClassRateNote, formatReachMargin, formatDwell, formatWindowExit, heldListAt, askFrontierNote, floorCeilingNote } from '../lib/render/emit.mjs';   // PLAN-DIURNAL-TIMING DT3 — the ONE shared diurnalTimedLap renderer (also DT2's screen call site); formatAsymFill — the shared ◆ asym fill clause pair (screen emits the same line)
 import { loadState, ALERT_PERSIST_MS } from '../lib/thesis/watchstate.mjs';   // P0 — READ the watch loop's cross-pass state (conviction timers; quote never writes it)
 import { loadHoldThesis, pruneHoldThesis, episodeThesis } from '../lib/thesis/holdthesis.mjs';   // P0 — declared-hold-thesis (silences expected-underwater), READ-ONLY
@@ -743,7 +743,7 @@ async function runPositions() {
   const ownBook = readOwnBook(path.join(HERE, '..', '..'));
   const nowMs = Date.now(), priceCard = readCard({ now: nowMs }), classIndex = readIndex({ now: nowMs });
   const priorState = loadState(WATCH_STATE);   // READ-ONLY: quote never persists (only the watch loop owns the write)
-  const holdThesisStore = pruneHoldThesis(loadHoldThesis(HOLD_THESIS_PATH));
+  const allPlans = loadHoldThesis(HOLD_THESIS_PATH), holdThesisStore = pruneHoldThesis(allPlans);
   const headers = [...QUOTE_HEADERS, 'Held@', 'Break-even', 'Verdict'];
   const hist = loadGuideHistory(GUIDE_HISTORY);   // YP1 advisory (gated → silent until history accrues)
   const buysByItemMap = loadBuysByItem();   // LM1: per-item 4h buy-limit windows (regime-line + limitValidator — accumulation awareness on a held lot)
@@ -775,7 +775,7 @@ async function runPositions() {
         held: true, qty, avgCost, buyTs: fillTs ?? buyTs,
         ask: askFromSnapshot(offers, itemId), bid: bidFromSnapshot(offers, itemId),
         // conviction covers underwater/breakdown/thesis persistence off the shared state.
-        watchStatePrior: priorState['held:' + itemId] || null, nowMs, thesisEntry, ownLots: lots, ownBook,
+        watchStatePrior: priorState['held:' + itemId] || null, nowMs, thesisEntry, abort: abortOf(episodeThesis(allPlans, itemId, episodeTs)), ownLots: lots, ownBook,
       },
     });
     const row = ctx.market.row;

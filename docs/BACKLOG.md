@@ -87,7 +87,7 @@ FIFO pairs by offer PLACEMENT time (FILLS-PIPELINE §5.1). A true fill clock was
 - TOP 40→90: band +37 rows, churn S+ 2→10, not the thin big-tickets once named. `--max-price 90m` added 10 rows and displaced 9; `--gear-reserve 10` was worse. Churn's 12% yield is mostly the band partition.
 - N-day lows: best +0.26%/7d after tax. Range persistence adds nothing for commodities; big-ticket unmeasured. WK2's first-run 193 periods were an instrument artifact (rerun 0 of 2,516).
 - 2h-breakdown size does not predict a further drop (133 dates, 14,483 breaks; pct, band and swing scales): no noise cutoff on `mom`. Unsupported, not impossible; `break-size-study.mjs` header.
-- Hold vs cut on a fresh ≥10m Gate-2 CUT: touch-as-fill ≈ 0 (BT6, pre era); the expected-fill edge was the model's one-sided reach credit. Cut-trigger breach: no continued fall.
+- Cutting an underwater 5–100m lot in week one (2h break, persistence): waiting won over 14 months. A quiet-market ask cut: no gain. Cut-trigger breach: no continued fall.
 - Digest reach filter (DS4): a 0/3 recent-reach ask still printed within 24h more often than not; a tilt, never a gate.
 - Guide steps since 2026-09-30: direction predictable, price barely moves.
 - Crash entry (one-item dumps): no rule beats no buy.

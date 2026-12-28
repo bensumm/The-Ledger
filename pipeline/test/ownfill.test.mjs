@@ -24,7 +24,7 @@ const lots = [{ qty: 2, buyEach: 16_030_000, buyTs: FILL_TS - 240 }, { qty: 1, b
 const avgCost = (2 * 16_030_000 + 16_006_000) / 3, BE = breakEven(avgCost);
 const row = q => ({ quickBuy: q, quickSell: q + 40_000, optBuy: q, optSell: q + 300_000, rawBandLo: 16_100_000, rawBandHi: 16_500_000,
   reliable: true, ordered: true, mom: 'breakdown', momPct: 0.005, falling: false, rising: false, regime: { ok: true } });
-const verdict = r => momVerdict(r, BE, 3 * avgCost, null, undefined, { buyTs: lots[0].buyTs, askFilling: false });
+const verdict = r => momVerdict(r, BE, 3 * avgCost, null, undefined, { buyTs: lots[0].buyTs, askFilling: false, abort: 1e9 });   // under its abort: the cut matrix, not the 5-100m wait
 
 console.log('BT18 own fill print:');
 
@@ -64,9 +64,9 @@ ok('positionStage (quote) applies it from ownLots, so quote and watch agree', ()
     return ctx;
   };
   const a = stage(lots), b = stage(null);
-  assert.notEqual(a.position.mv?.action, 'CUT');
+  assert.notEqual(a.position.mv?.gate, 2);
   assert.equal(a.market.row.mom, 'clean');
-  assert.equal(b.position.mv.action, 'CUT');
+  assert.equal(b.position.mv.gate, 2);
 });
 
 ok('readOpenPositions carries each group\'s open lots; watch and trigger-alerts wrap computeQuote with ownFillRow', () => {
@@ -112,7 +112,7 @@ ok('Gate-D fresh entry reads the fill time on every pipeline caller (momVerdict 
   const src = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
   assert.ok(src('../commands/watch-positions.mjs').includes('const lotCtxOf = it => ({ buyTs: it.fillTs ?? it.buyTs,'));
   assert.ok(src('../commands/quote-items.mjs').includes('held: true, qty, avgCost, buyTs: fillTs ?? buyTs,'));
-  assert.ok(src('../commands/trigger-alerts.mjs').includes('{ buyTs: fillTs ?? buyTs ?? null, askFilling: false }'));
+  assert.ok(src('../commands/trigger-alerts.mjs').includes('{ buyTs: fillTs ?? buyTs ?? null, askFilling: false, abort: '));
 });
 
 ok('the ledger keeps the RAW mom and marks the suppression with ownFill', () => {
@@ -199,13 +199,13 @@ ok('a fresh own fill backs the flag; past FRESH_HOURS it does not; a fill below 
   assert.equal(ownOfferPrint(VIAL, { low: 7_500, high: 7_600 }, { offers: [], events: improved }, NOW), null, 'an aggressor buy printed the instabuy');
 });
 
-ok('DIRECTION: a bid flag never clears a breakdown — the Gate-2 CUT still fires through positionStage', () => {
+ok('DIRECTION: a bid flag never clears a breakdown — Gate 2 still answers through positionStage', () => {
   const ctx = { identity: { id: 13239 }, market: { row: row(16_006_000) }, intraday: { ts5m: null } };
   positionStage(ctx, { held: true, qty: 3, avgCost, buyTs: lots[0].buyTs - 10 * 3600, nowMs: NOW,
     ownBook: { offers: [{ side: 'buy', itemId: 13239, price: 16_006_000 }], events: [] } });
   assert.equal(ctx.position.ownPrint.bid.price, 16_006_000);
   assert.equal(ctx.market.row.mom, 'breakdown');
-  assert.equal(ctx.position.mv.action, 'CUT');
+  assert.equal(ctx.position.mv.gate, 2);   // the break still reaches Gate 2 (a 5-100m lot waits there)
   assert.deepEqual(suggestionEntry(ctx.market.row, { itemId: 13239 }).ownOffer, { bid: { price: 16_006_000, resting: true, fillBacked: false }, ask: null });
 });
 

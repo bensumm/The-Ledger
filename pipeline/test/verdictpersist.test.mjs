@@ -49,6 +49,18 @@ const rowOf = (o = {}) => ({
  * 0. verdictPersistence — the pure gate
  * ============================================================================================= */
 
+ok('day-14 option reads the same word in the compact and verbose renders', () => {
+  const mv = { action: 'HOLD_WAIT', verdict: 'WATCH — sell or hold', phase: 'sell-option', gate: 'D', listAt: 20_408_164, tag: 't', why: 'w' };
+  for (const mode of ['compact', 'verbose'])
+    assert.match(renderHeldVerdict({ market: { row: { quickSell: 19e6 } }, position: { be: 20_408_164, mv } }, { mode }), /^WATCH — sell or hold @/);
+});
+ok('PARKED wins over HOLD — wait inside the break-even dead-band, never over the day-14 option or a 2h break', () => {
+  const be = 20_408_164, row = { quickSell: be - 20_000, quickBuy: be - 60_000, rawBandHi: be + 50_000, rawBandLo: be - 90_000, reliable: true, mom: 'clean' };
+  const at = (phase, gate, r = row) => heldDisplay({ row: r, be, nowMs: 1e12, mv: { action: 'HOLD_WAIT', verdict: phase === 'sell-option' ? 'WATCH — sell or hold' : 'HOLD — wait', phase, gate, listAt: be } });
+  assert.equal(at('early', 'D').parked, true); assert.equal(at('break-even', 'D').parked, true);
+  assert.equal(at('sell-option', 'D').parked, false); assert.equal(at('early', 2).parked, false);
+  assert.equal(at('early', 'D', { ...row, quickSell: be * 0.97 }).parked, false);
+});
 ok('severity rank: CUT=3, CUT-CANDIDATE/LIST-TO-CLEAR=2, everything else 0', () => {
   assert.equal(verdictSeverity('CUT'), 3);
   assert.equal(verdictSeverity('CUT-CANDIDATE'), 2);

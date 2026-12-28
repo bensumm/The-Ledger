@@ -21,7 +21,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { computeQuote, momVerdict, quoteOrdered, diurnalRead, moveShape, breakEven, maxBuyForExit, BIG_TICKET_GP, isBigTicketUnit, isBigTicketLot, FRESH_HOURS } from '../../js/quotecore.js';
+import { computeQuote, momVerdict, quoteOrdered, diurnalRead, moveShape, breakEven, maxBuyForExit, BIG_TICKET_GP, isBigTicketUnit, isBigTicketLot, FRESH_HOURS, isWaitUnit, isCooling } from '../../js/quotecore.js';
 import { isOvernightNow, overnightStaleRisk, OVERNIGHT_START_HOUR, OVERNIGHT_END_HOUR } from '../../js/quotecore.js';   // S2 posture helpers
 import { regimeLabel, regimeCellText, momCell, MOM_STRONG_PCT } from '../../js/quotecore.js';   // TD3 derivation/display helpers
 import { phase, regimeDrift } from '../../js/quotecore.js';   // trajectory-phase classifier + regime regression guard
@@ -348,6 +348,69 @@ ok('V3: lotCtx does not leak into Gate 0 (stale → NO-READ regardless of lotCtx
   const be = breakEven(1200);
   const mv = momVerdict(row, be, 5000, ts5m, NOW_MS, { buyTs: FRESH_BUY, askFilling: true });
   assert.equal(mv.action, 'NO_READ');   // Gate 0 fires first; lotCtx never consulted
+});
+
+// WAIT BAND — a 5-100m item under break-even is waited out; outside the band the cut matrix is unchanged.
+const WAIT_COST = 20_000_000;
+const waitSeries = (drop) => mk5m((ha, i) => {
+  const base = WAIT_COST * 0.985;
+  if (!drop || ha >= 2) return { low: base * 0.99, high: base, vol: 500 };
+  const low = base * 0.99 - (23 - i) * base * 0.0009;
+  return { low, high: low * 1.002, vol: 500 };
+});
+const waitRow = (drop, { ts6h = [], live = null } = {}) => {
+  const ts5m = waitSeries(drop), hi = live ?? (drop ? WAIT_COST * 0.945 : WAIT_COST * 0.985);
+  const row = rowOf({ low: drop ? hi * 0.995 : WAIT_COST * 0.976, high: hi, lowTime: FRESH, highTime: FRESH }, ts5m, { ts6h });
+  return { row, ts5m, be: breakEven(WAIT_COST) };
+};
+const cool6h = r => Array.from({ length: 12 }, (_, i) => { const k = i >= 10 ? r : 1; return { timestamp: NOW_SEC - (12 - i) * 21600, avgLowPrice: 100 * k, avgHighPrice: 102 * k }; });
+const ago = d => NOW_SEC - d * 86400;
+ok('WAIT: a 2h breakdown under break-even on a 20m item holds, never CUT; a 105k item still cuts', () => {
+  const { row, ts5m, be } = waitRow(true);
+  assert.equal(row.mom, 'breakdown');
+  const mv = momVerdict(row, be, WAIT_COST, ts5m, NOW_MS, { buyTs: ago(2) });
+  assert.equal(mv.action, 'HOLD_WAIT'); assert.equal(mv.verdict, 'HOLD — wait'); assert.equal(mv.gate, 2);
+  assert.ok(mv.listAt >= be);
+});
+ok('WAIT: persistence under break-even holds; day 7 asks break-even; unknown age reads early', () => {
+  const { row, ts5m, be } = waitRow(false);
+  assert.equal(row.mom, 'clean');
+  const at = d => momVerdict(row, be, WAIT_COST, ts5m, NOW_MS, { buyTs: d == null ? null : ago(d) });
+  assert.equal(at(2).phase, 'early'); assert.equal(at(null).phase, 'early');
+  assert.equal(at(6.99).phase, 'early'); assert.equal(at(7).phase, 'break-even'); assert.equal(at(7).listAt, be);
+  const ask = p => momVerdict(row, be, WAIT_COST, ts5m, NOW_MS, { buyTs: ago(2), askPrice: p }).listAt;
+  assert.equal(ask(be + 900_000), be + 900_000, 'keeps the listed ask'); assert.ok(ask(be - 1) >= be);
+  assert.equal(at(13.9).phase, 'break-even');
+});
+ok('WAIT: from day 14 the sale is an option at any depth, still listed at break-even', () => {
+  const { row, ts5m, be } = waitRow(false);
+  const mv = momVerdict(row, be, WAIT_COST, ts5m, NOW_MS, { buyTs: ago(14) });
+  assert.equal(mv.phase, 'sell-option'); assert.equal(mv.verdict, 'WATCH — sell or hold'); assert.equal(mv.listAt, be);
+});
+ok('WAIT: cooling lowers the ask to the 24h 85th percentile, floored at break-even', () => {
+  assert.equal(isCooling(cool6h(0.98)), true); assert.equal(isCooling(cool6h(0.995)), false); assert.equal(isCooling([]), null);
+  const { row, be } = waitRow(false, { ts6h: cool6h(0.98) });
+  assert.equal(row.cooling, true);
+  const rich = mk5m(() => ({ low: WAIT_COST, high: be + 500_000, vol: 500 }));
+  const mv = momVerdict(row, be, WAIT_COST, rich, NOW_MS, { buyTs: ago(2) });
+  assert.equal(mv.phase, 'cooling'); assert.equal(mv.listAt, be + 500_000);
+  const own = p => momVerdict(row, be, WAIT_COST, rich, NOW_MS, { buyTs: ago(2), askPrice: p }).listAt;
+  assert.equal(own(be + 900_000), be + 500_000, 'lowered'); assert.equal(own(be + 100_000), be + 100_000, 'never raised');
+  assert.equal(momVerdict(row, be, WAIT_COST, waitSeries(false), NOW_MS, { buyTs: ago(2) }).listAt, be, 'never under break-even');
+});
+ok('WAIT: gives way at the declared abort, on a bond, outside 5-100m, and to a fresh or filling lot', () => {
+  const { row, ts5m, be } = waitRow(true);
+  const act = (r, b, ctx) => momVerdict(r, b, WAIT_COST, ts5m, NOW_MS, ctx).action;
+  assert.equal(act(row, be, { buyTs: ago(2), abort: row.quickSell }), 'CUT');
+  assert.equal(act(row, be, { buyTs: ago(2), abort: row.quickSell - 1 }), 'HOLD_WAIT');
+  assert.equal(act({ ...row, volDay: 9 }, be, { buyTs: ago(2) }), 'CUT'); assert.equal(act({ ...row, volDay: 10 }, be, { buyTs: ago(2) }), 'HOLD_WAIT');
+  assert.equal(act({ ...row, bond: true }, be, { buyTs: ago(2) }), 'CUT');
+  assert.equal(act(row, breakEven(101_000_000), { buyTs: ago(2) }), 'CUT');
+  assert.equal(isWaitUnit(4_999_999), false); assert.equal(isWaitUnit(5_000_000), true);
+  assert.equal(act(row, breakEven(100_000_000), { buyTs: ago(2) }), 'HOLD_WAIT');
+  const c = waitRow(false);
+  assert.equal(momVerdict(c.row, c.be, WAIT_COST, c.ts5m, NOW_MS, { buyTs: FRESH_BUY }).action, 'HOLD_FRESH');
+  assert.equal(momVerdict(c.row, c.be, WAIT_COST, c.ts5m, NOW_MS, { buyTs: ago(2), askFilling: true }).action, 'HOLD_FILLING');
 });
 
 // ============================================================================================

@@ -90,7 +90,7 @@ Print-only — it never writes trade data. Each run emits:
    `momVerdict()` gate tree in `js/quotecore.js` (identical in `watch-positions.mjs`,
    `quote-items.mjs --positions`, and the app's position review — the tooling emits it, you don't
    hand-run it). Each gate defers **only on positive evidence**; ambiguity always falls
-   through to the cut discipline, so a genuine breakdown still cuts exactly as before.
+   through to the cut discipline. **Not on an underwater 5–100m item:** see WAIT below.
    - **GATE 0 — is this reading even a price?** A **stale** (`/latest` aged past a
      print-interval-scaled threshold), **inverted** (a crossed feed — live instasell above the
      live instabuy, so `quoteOrdered()` fails; Q1), **one-sided**, or **too-sparse** quote →
@@ -108,7 +108,7 @@ Print-only — it never writes trade data. Each run emits:
      or an ambiguous shape → the existing **CUT / LIST-TO-CLEAR** matrix. **CUT** = clear now at
      the instabuy: **controlled loss-taking** to free the capital, never "staying ahead of the
      drop" (the sell-side framing below).
-     **LIST-TO-CLEAR** = list at the instabuy to clear (a softer clear when the book can absorb it).
+     **LIST-TO-CLEAR** = list at the instabuy to clear.
      A Gate-2 breakdown **CUT** on a lot whose declared thesis is still ABOVE its tripwire renders as the
      plan with the CUT in its machinery parens, no headline (PLAN-BIG-TICKET ruling 7; thesis block below).
    - **D-escalation — persistence.** Clean `mom` but the band has printed below break-even
@@ -121,12 +121,14 @@ Print-only — it never writes trade data. Each run emits:
      **bought under `FRESH_HOURS` (1h, placeholder) ago** → **WATCH — fresh entry** (a fresh
      patient fill is definitionally underwater on the instant-clear price and hasn't had its
      thesis window). Both hold the ask ≥ break-even; neither is an alert. A fresh lot that
-     *genuinely breaks down* still CUTs immediately (Gate 2 is untouched). **P0 closed the source
-     gap that made the "identical on both surfaces" claim above aspirational for this one verdict:**
-     the lot context (askFilling) + the verdict rendering now live in the shared `lib/item-context.mjs`
-     chain — `watch-positions.mjs` sources the ask from the live exchange log, `quote-items.mjs --positions` from the
-     root `offers.json` — so **`HOLD — ask filling` prints on BOTH** (previously only watch could, as
-     quote-items.mjs had no offer read). Both surfaces render via the one `renderHeldVerdict`.
+     *genuinely breaks down* still CUTs outside the WAIT band. Watch
+     reads the ask from the live exchange log, quote from the root `offers.json`; both render via the one
+     `renderHeldVerdict`, so the verdict reads the same on each.
+   - **WAIT — a 5–100m item under break-even** (`waitRead`, by unit cost; not bonds) → **HOLD — wait** in place of
+     SHOCK-WATCH, CUT and CUT-CANDIDATE. Keep the ask in week one; break-even from day 7; from day 14
+     **WATCH — sell or hold**. While the last 12h trade over 1% under the 48h before, lower the ask to the
+     24h high end, never under break-even (provisional `cooling-ask`). A declared abort level overrides it, lapsed or
+     not. Under 10 trades a day on the thinner side the cut rules stay.
    - **regime falling** with no live break prints no verdict of its own (RL2): the lot reads HOLD or
      UNDERWATER like any other, and the label stays in the Regime cell.
    - **24h-cycle guard (unchanged) — input vs. decision.** The guard still governs its own
@@ -148,7 +150,7 @@ Print-only — it never writes trade data. Each run emits:
    - **Display-layer tokens (VN-2/VN-3 — rendered states, not momVerdict outputs).** The console
      surfaces can additionally render two persistence-layer states in the Verdict cell:
      **`PARKED — at break-even (±X)`** — live sits inside a dead-band of break-even on a clean
-     (mv-null) read, so the per-print HOLD↔UNDERWATER coin-flip is noise; the ungated
+     (mv-null, or `HOLD — wait` before day 14) read, so the per-print HOLD↔UNDERWATER coin-flip is noise; the ungated
      UNDERWATER headline is suppressed inside the band (dead-band = half the 2h raw band width,
      floored at ±0.5% of BE — `BE_DEADBAND_BAND_FRAC`/`BE_DEADBAND_MIN_PCT`, PLACEHOLDERS, n=1) —
      and **`PLAN <path> · day k/n · exit … · abort < … · until <date>`** (the VN-2 declared-plan
@@ -458,10 +460,9 @@ of the numbered signals, in more detail:
 
 1. **DROP ALERTS** (held lots underwater, no-read, diurnal, shock, FADE), in the headline block; CUT,
    LIST-TO-CLEAR and CANCEL-BID are line verdicts. No UNDERWATER headline within `FRESH_HOURS` of a fill.
-   Escalation reuses the shared `momVerdict()` gate tree: a **2h breakdown on a held
-   lot escalates to CUT before the lagging multi-day regime confirms** (the bludgeon-exit
-   lesson). An item also alerts if it's simply UNDERWATER (`instabuy < break-even`).
-   **CUT is a line verdict, never a headline** (2026-12-11: holding and cutting measured about even).
+   Escalation reuses the shared `momVerdict()` gate tree: a **2h breakdown on a held lot
+   outside the WAIT band reads CUT before the multi-day regime confirms**. A lot outside it also alerts when UNDERWATER (`instabuy < break-even`).
+   **CUT and HOLD — wait are line verdicts, never headlines.**
    **`cause:` (BT1):** every held-verdict alert (not FADE/bids) ends `· cause: <gate>` — `2h-break`,
    `underwater`, `no-read`, `diurnal`, `shock` — its one
    firing gate (`heldCause`, item-context.mjs). The support level never raises or suffixes an alert: it is the
@@ -641,9 +642,8 @@ on a resting bid — `state-sell-price-in-loop` enforced mechanically) → the S
 factual line (dot from the raw verdict, numbers, list-at/BE) is the script's; the agent no
 longer formats it. What the agent still owns is the DECISION — where its call disagrees with
 the script's verdict (fresh-entry noise, window-not-open, a named override), it says so in a
-short note under the line ("script says CUT-CANDIDATE; holding — noise, tripwire 34.4m"). This
-resolves the old "two verdicts" failure mode without hand-layout: the `--brief` line is the raw
-read, the agent's note is the operative call, cleanly separated. The per-item notes (recovery-read, deltas, tripwire) are
+short note under the line ("script says CUT-CANDIDATE; holding — noise, tripwire 34.4m"). The
+`--brief` line is the raw read, the agent's note is the operative call. The per-item notes (recovery-read, deltas, tripwire) are
 not printed under `--brief` but are always saved in `last-report/watch.json` (`read-rows.mjs watch --notes`).
 
 The dot palette is emitted by `briefDot` and is the fixed contract below. The verbose
@@ -679,8 +679,8 @@ next armed decision trigger>
 
 **Fixed verdict→dot palette (same verdict = same color, always; the dot reflects the
 CORRECTED verdict):** 🔴 CUT / CUT-CANDIDATE / CANCEL-BID (act now) · 🟠 LIST-TO-CLEAR /
-UNDERWATER (decision pending) · 🟡 SHOCK-WATCH / DIURNAL-WATCH / WATCH — fresh entry /
-BID-BEHIND / CROSSING (watch) · 🟢 HOLD / HOLD—list high / HOLD — ask filling / BID-OK
+UNDERWATER (decision pending) · 🟡 SHOCK-WATCH / DIURNAL-WATCH / WATCH — fresh entry / sell or hold /
+BID-BEHIND / CROSSING (watch) · 🟢 every HOLD — … / BID-OK
 (working as planned) · ⚪ NO-READ / watched.
 Markdown has no text color — the dots ARE the palette; don't improvise others.
 
@@ -704,10 +704,8 @@ of exactly two things, and the tool says which:
 ### Exit discipline (memory `opportunity-cost-can-beat-patient-hold`)
 
 Set the exit **at entry** (the SCALP-BUY line prints the paired sell target), don't leave a
-**stranded ask** if the band shifts, and **cut on breakdown rather than hoping** — a lagging
-multi-day regime floor can't protect a same-day softening call. On a thin/softening book, the
-flat patient premium/unit rarely beats freeing the locked capital; clear at the instabuy and
-redeploy.
+**stranded ask** if the band shifts, and outside the WAIT band **cut on breakdown rather than hoping**: a
+lagging multi-day floor can't protect a same-day softening call.
 
 ---
 

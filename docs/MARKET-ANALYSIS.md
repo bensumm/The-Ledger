@@ -47,7 +47,7 @@ Every read is ONE table, the **table v2** column set:
   rejecting, and which ~16% of a live snapshot carries. Code that assumes the order must stay total on it. On consistent bases a break is a real **momentum
   tell** (the live price left its own 2h band), surfaced as the **Momentum** column off the
   *pre-clamp* comparison: `quickBuy < optBuy` = breaking down / active pullback (don't buy in; on a
-  held big-ticket it's a CUT trigger that fires before the multi-day regime confirms); `quickSell >
+  held lot outside the 5–100m wait band it's a CUT trigger); `quickSell >
   optSell` = breaking up / fresh high; in-band = ranging. Strength-graded `–` · `↑/↓` · `↑↑/↓↓`
   (≥ `MOM_STRONG_PCT`). Drives `momVerdict`; NOT wired into the bulk
   Finder rating.
