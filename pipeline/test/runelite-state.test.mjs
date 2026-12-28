@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseProperties, parseProfile, parseContainer, coinsIn, readLiveState, PROFILE_FILE, EXPORT_DIR } from '../lib/live/runelite-state.mjs';
+import { parseProperties, parseProfile, parseContainer, coinsIn, readLiveState, bankOwner, PROFILE_FILE, EXPORT_DIR } from '../lib/live/runelite-state.mjs';
 import { renderLiveState, ageText } from '../commands/read-live-state.mjs';
 
 let pass = 0;
@@ -61,6 +61,17 @@ ok('containers and coins: bad lines skipped, platinum counted', () => {
   const items = parseContainer('{"id":995,"quantity":1500,"name":"Coins"}\nnope\n\n{"id":13204,"quantity":3,"name":"Platinum token"}\n{"id":4151}\n');
   assert.equal(items.length, 2);
   assert.equal(coinsIn(items, [{ id: 995, qty: 10 }]), 1500 + 3000 + 10);
+});
+
+ok('bankOwner: the export matches the stored bank of the trading account, another one, or none', () => {
+  const ids = (a, n) => Array.from({ length: n }, (_, i) => a + i), qh = l => esc(l.flatMap(i => [i, 1]));
+  const props = parseProperties([`geoffer.rsprofile.AAA.0=${offer(13190, 'SELLING', 1, 0, 11749000)}`, `questhelper.rsprofile.AAA.bankitems=${qh(ids(1000, 100))}`,
+    `shortestpath.rsprofile.BBB.lastSeenBankItems=${ids(1080, 20).map(i => i + '\\:1').join(',')}`, 'questhelper.rsprofile.CCC.bankitems=null'].join('\n'));
+  const bank = l => l.map(id => ({ id, qty: 1 }));
+  assert.equal(bankOwner(props, bank(ids(1000, 95))), 'trading');
+  assert.equal(bankOwner(props, bank(ids(1080, 19))), 'other', 'a small bank inside the big one is not the big one');
+  assert.equal(bankOwner(props, bank(ids(5000, 50))), null);
+  assert.equal(bankOwner(props, []), null); assert.equal(bankOwner(new Map(), bank(ids(1000, 95))), null);
 });
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ls1-'));

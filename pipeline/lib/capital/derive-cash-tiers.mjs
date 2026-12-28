@@ -58,11 +58,11 @@
  * D. Under-counts that heal at the next export write: an uncollected slot, part-sale proceeds of a sell open
  * at D, a deposit box. A mobile session is invisible. A manual re-anchor newer than D wins until the next write.
  * HOLDS (chooseAnchor): a drop over LIVE_DROP_TOLERANCE_GP with no bank save since waits for a bank (a deposit box).
- * A stated anchor stands against a larger drop for STATED_HOLD_HOURS: the exports name no account. Rises are taken.
+ * Another account's bank (bankOwner) is never an anchor. When the owner is unknown, a stated anchor stands against a larger
+ * drop for STATED_HOLD_HOURS. Rises are taken.
  * The first live anchor over a stated or unreadable one waits for the bank export to be the newer file.
  *
- * PURE (deriveCash, liveAnchor) + a thin fs loader (loadDerivedCash). Never a verdict/alert input — output-only,
- * like the cashstate figure it derives from. Node-only consumer → no APP_VERSION concern. */
+ * PURE (deriveCash, liveAnchor) + a thin fs loader (loadDerivedCash). Output-only, never a verdict/alert input. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { collapseOffers, dedupeSnapshots, sellNetEach } from '../reconstruct/reconstruct.mjs';
@@ -227,18 +227,19 @@ export const LIVE_DROP_TOLERANCE_GP = 1_000_000;
 export const STATED_HOLD_HOURS = 24;
 
 /* chooseAnchor(...) -> { anchor, accepted, held: reason|null }. PURE; *Liquid = each anchor's liquidCapital now. */
-export function chooseAnchor({ stored, candidate, bankMs, invMs, storedLiquid, candidateLiquid }) {
+export function chooseAnchor({ stored, candidate, bankMs, invMs, storedLiquid, candidateLiquid, owner = null }) {
   if (!candidate) return { anchor: stored, accepted: false, held: null };
   const storedMs = stored && stored.statedAt ? Date.parse(stored.statedAt) : NaN;
   if (storedMs >= Date.parse(candidate.statedAt)) return { anchor: stored, accepted: false, held: null };
+  if (owner === 'other') return { anchor: stored, accepted: false, held: "the newest RuneLite bank file is another account's; open the trading account's bank to re-anchor" };
   if (!stored) return { anchor: candidate, accepted: true, held: null };
   const fromLive = stored.source === 'runelite' && !stored.corrupt;
   if (!fromLive && !(bankMs >= invMs)) {
     return { anchor: stored, accepted: false, held: 'first RuneLite anchor waits for a bank save (bank export older than inventory)' };
   }
   const drop = storedLiquid - candidateLiquid;
-  if (!fromLive && !stored.corrupt && drop > LIVE_DROP_TOLERANCE_GP && Date.parse(candidate.statedAt) - storedMs < STATED_HOLD_HOURS * 3600e3) {
-    return { anchor: stored, accepted: false, held: `RuneLite coins read ${(drop / 1e6).toFixed(2)}m under your stated anchor; the exports do not say which account wrote them, so the stated amount stands for ${STATED_HOLD_HOURS}h (derive-cash.mjs clear takes the export)` };
+  if (owner !== 'trading' && !fromLive && !stored.corrupt && drop > LIVE_DROP_TOLERANCE_GP && Date.parse(candidate.statedAt) - storedMs < STATED_HOLD_HOURS * 3600e3) {
+    return { anchor: stored, accepted: false, held: `RuneLite coins read ${(drop / 1e6).toFixed(2)}m under your stated anchor; could not tell which account wrote them, so the stated amount stands for ${STATED_HOLD_HOURS}h (derive-cash.mjs clear takes the export)` };
   }
   const refBankMs = fromLive ? stored.bankMs : storedMs;
   if (drop > LIVE_DROP_TOLERANCE_GP && !(bankMs > refBankMs)) {
@@ -261,13 +262,13 @@ export function loadDerivedCash(repoDir = REPO_DIR, { marketRef = null, runelite
   const dir = runeliteDir !== undefined ? runeliteDir : (path.resolve(repoDir) === path.resolve(REPO_DIR) ? RUNELITE_DIR : null);
   if (dir) {
     try {
-      const { containers, coins } = readContainers(dir);
+      const { containers, coins, owner } = readContainers(dir);
       const candidate = liveAnchor(events, liveOffers, coins);
       if (candidate) {
         candidate.bankMs = containers.bank.mtimeMs;
         const liq = a => (a ? deriveCash(events, a, liveOffers).liquidCapital : null);
         const pick = chooseAnchor({ stored: anchor, candidate, bankMs: containers.bank.mtimeMs,
-          invMs: containers.inventory.mtimeMs, storedLiquid: liq(anchor), candidateLiquid: liq(candidate) });
+          invMs: containers.inventory.mtimeMs, storedLiquid: liq(anchor), candidateLiquid: liq(candidate), owner });
         if (pick.accepted) writeLiveAnchor(candidate, repoDir);
         anchor = pick.anchor; held = pick.held;
       }

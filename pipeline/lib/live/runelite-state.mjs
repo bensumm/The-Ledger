@@ -6,6 +6,8 @@
  *   - `~/.runelite/Data Exports/container_{bank,inventory,equipment}.json`: one `{id,quantity,name}` per line;
  *     the bank file refreshes only when the bank is opened.
  * The Exchange Logger stays the record of fills and times; this module answers what is true now.
+ *   - `questhelper.rsprofile.<id>.bankitems` and `shortestpath.rsprofile.<id>.lastSeenBankItems` in the same profile:
+ *     each account's last-seen bank. The exports name no account; matching item ids against these says whose bank it is.
  * Read-only. The account `<id>` is used to group keys and never returned. Every value carries its file's mtime.
  */
 import fs from 'node:fs';
@@ -46,7 +48,7 @@ function parseJson(v) { try { return JSON.parse(v); } catch { return null; } }
  * slots: [{ slot, side, state, phase, itemId, price, qty, filled, spent }], phase active|done|cancelled
  * (done and cancelled still occupy the slot until collected). tradeHistory: [{ side, itemId, qty, price, ts }]
  * oldest first, ts in unix seconds. The active account has offer keys; the newest trade breaks a tie. */
-export function parseProfile(props) {
+function activeAccount(props) {
   const acc = new Map();
   const get = id => acc.get(id) || acc.set(id, { slots: [], tradeHistory: [] }).get(id);
   for (const [k, v] of props) {
@@ -71,7 +73,29 @@ export function parseProfile(props) {
   const newest = a => a.tradeHistory.length ? a.tradeHistory[a.tradeHistory.length - 1].ts : -Infinity;
   const ranked = [...acc.values()].sort((a, b) => (b.slots.length > 0) - (a.slots.length > 0) || newest(b) - newest(a));
   const active = ranked[0] || { slots: [], tradeHistory: [] };
-  return { accounts: acc.size, slots: active.slots.sort((a, b) => a.slot - b.slot), tradeHistory: active.tradeHistory };
+  return { accounts: acc.size, active, id: [...acc].find(([, a]) => a === active)?.[0] ?? null };
+}
+export function parseProfile(props) {
+  const { accounts, active } = activeAccount(props);
+  return { accounts, slots: active.slots.sort((a, b) => a.slot - b.slot), tradeHistory: active.tradeHistory };
+}
+
+export const BANK_MATCH_MIN = 0.6;   // measured 2026-12-28: the owner's bank 0.93, the next account 0.18
+/* Whose bank the export is: 'trading' (the account parseProfile shows), 'other', or null when no stored bank matches.
+ * Match = shared item ids over all ids of both, so a small bank inside a big one does not match the big one. */
+export function bankOwner(props, bankItems) {
+  const ids = new Set((bankItems || []).map(i => i.id)), banks = new Map();
+  for (const [k, v] of props) {
+    const m = /^(questhelper|shortestpath)\.rsprofile\.([^.]+)\.(bankitems|lastSeenBankItems)$/.exec(k);
+    if (!m) continue;
+    const list = m[1] === 'questhelper' ? parseJson(v) : String(v).split(',').map(p => +p.split(':')[0]);
+    if (!Array.isArray(list)) continue;
+    const seen = new Set(m[1] === 'questhelper' ? list.filter((_, i) => i % 2 === 0) : list);
+    const shared = [...ids].filter(i => seen.has(i)).length, score = shared / (ids.size + seen.size - shared);
+    if (score > (banks.get(m[2]) ?? 0)) banks.set(m[2], score);
+  }
+  const best = [...banks].sort((a, b) => b[1] - a[1])[0];
+  return best && best[1] >= BANK_MATCH_MIN ? (best[0] === activeAccount(props).id ? 'trading' : 'other') : null;
 }
 
 /* A container export -> [{ id, qty, name }]; unparseable lines are skipped. */
@@ -103,15 +127,16 @@ function readFile(p) {
  * Returns { profile: {mtimeMs, accounts, slots, tradeHistory} | {err}, containers: {bank, inventory, equipment}
  * each {mtimeMs, items} | {err}, coins: {gp, asOfMs, newestMs} | null }. coins needs bank and inventory both
  * read; asOfMs is the older of the two files, newestMs the newer (the export rewrites a file on each change, so
- * the sum holds from the newer write on: the cash anchor dates it there, derive-cash-tiers.mjs). */
+ * the sum holds from the newer write on: the cash anchor dates it there, derive-cash-tiers.mjs). owner: bankOwner. */
 export function readLiveState(dir = RUNELITE_DIR) {
-  const pf = readFile(path.join(dir, PROFILE_FILE));
-  const profile = pf.err ? { err: pf.err } : { mtimeMs: pf.mtimeMs, ...parseProfile(parseProperties(pf.text)) };
-  return { profile, ...readContainers(dir) };
+  const pf = readFile(path.join(dir, PROFILE_FILE)), props = pf.err ? null : parseProperties(pf.text);
+  const profile = pf.err ? { err: pf.err } : { mtimeMs: pf.mtimeMs, ...parseProfile(props) };
+  return { profile, ...readContainers(dir, props) };
 }
 
-/* readContainers(dir) -> { containers, coins }: the export half of readLiveState, without the profile. */
-export function readContainers(dir = RUNELITE_DIR) {
+/* readContainers(dir, props) -> { containers, coins, owner }: the export half of readLiveState. */
+export function readContainers(dir = RUNELITE_DIR, props) {
+  if (props === undefined) { const pf = readFile(path.join(dir, PROFILE_FILE)); props = pf.err ? null : parseProperties(pf.text); }
   const containers = {};
   for (const c of CONTAINERS) {
     const f = readFile(path.join(dir, EXPORT_DIR, `container_${c}.json`));
@@ -121,5 +146,5 @@ export function readContainers(dir = RUNELITE_DIR) {
   const coins = bank.items && inventory.items
     ? { gp: coinsIn(bank.items, inventory.items), asOfMs: Math.min(bank.mtimeMs, inventory.mtimeMs),
         newestMs: Math.max(bank.mtimeMs, inventory.mtimeMs) } : null;
-  return { containers, coins };
+  return { containers, coins, owner: props && bank.items ? bankOwner(props, bank.items) : null };
 }

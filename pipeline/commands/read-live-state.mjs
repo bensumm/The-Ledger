@@ -43,7 +43,7 @@ export function renderLiveState(st, { nameOf = () => null, nowMs = Date.now() } 
     const x = st.containers[c];
     return x.err ? `${c} missing` : `${c} ${ageText(x.mtimeMs, nowMs)} (${fmt(x.items.length)} lines)`;
   }).join(' · '));
-  out.push(st.coins ? `coins  ${fmt(st.coins.gp)} in bank + inventory, as of ${ageText(st.coins.asOfMs, nowMs)} (coins in a GE slot not counted)`
+  out.push(st.coins ? `coins  ${fmt(st.coins.gp)} in bank + inventory, as of ${ageText(st.coins.asOfMs, nowMs)} (coins in a GE slot not counted)${st.owner === 'other' ? " · ⚠ another account's bank, not the one with the GE slots above" : ''}`
     : 'coins  unknown (bank or inventory export missing)');
   return out;
 }

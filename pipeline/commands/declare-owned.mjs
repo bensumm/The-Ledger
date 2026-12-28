@@ -59,7 +59,7 @@ function loadFillsEvents() {
 async function accountReader() {
   if (process.env.COFFER_OWNED_PATH) return null;
   const s = readLiveState();
-  if (s.containers.bank.err || s.containers.inventory.err) return null;
+  if (s.owner === 'other' || s.containers.bank.err || s.containers.inventory.err) return null;
   const map = await loadMapping();
   const age = Math.round((Date.now() - s.containers.bank.mtimeMs) / 60000), ageTxt = age < 120 ? `${age}m` : `${Math.round(age / 60)}h`;
   return name => `${accountQty(name, s.containers, s.profile.slots || [], id => map.byId[id]?.name).total} (exports + GE slots; bank saved ${ageTxt} ago)`;

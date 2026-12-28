@@ -364,4 +364,16 @@ ok('live: an unreadable anchor file is not "no anchor"; the bank-save wait still
   assert.equal(chooseAnchor({ stored, candidate, bankMs: LT * 1000, invMs: (LT - 60) * 1000, storedLiquid: null, candidateLiquid: 5e6 }).accepted, true);
 });
 
+ok("chooseAnchor: another account's bank is never the anchor; the trading account's drop is taken at once", () => {
+  const stored = { cashGp: 200e6, statedAt: new Date((LT - 60) * 1000).toISOString() }, candidate = { cashGp: 390_135, statedAt: new Date(LT * 1000).toISOString(), source: 'runelite' };
+  const args = { stored, candidate, storedLiquid: 200e6, candidateLiquid: 390_135, bankMs: LT * 1000, invMs: LT * 1000 };
+  const other = chooseAnchor({ ...args, owner: 'other' });
+  assert.deepEqual([other.accepted, other.anchor], [false, stored]); assert.match(other.held, /another account/);
+  assert.equal(chooseAnchor({ ...args, owner: 'other', candidateLiquid: 900e6 }).accepted, false, 'nor on a rise');
+  const late = new Date((LT + 9e5) * 1000).toISOString();
+  assert.equal(chooseAnchor({ ...args, owner: 'other', candidate: { ...candidate, statedAt: late }, bankMs: (LT + 9e5) * 1000 }).accepted, false, 'nor after the 24h hold');
+  assert.equal(chooseAnchor({ ...args, owner: 'other', stored: null }).anchor, null);
+  assert.equal(chooseAnchor({ ...args, owner: 'trading' }).accepted, true);
+});
+
 console.log(`\ncashderive: ${pass} checks passed.`);

@@ -6,8 +6,8 @@
  * excuse a shortfall (`inSlot`), as does `packed`: a piece held as its set, or a set held as a full run of its pieces (RECIPES). A gap prints only when the bank and inventory exports are both newer than the item's last fill;
  * otherwise the line says the read stands down. A declared keep (owned-items.json) widens the upper bound only: the
  * account may hold its keeps beside the lot. Prints the gap and the ready add-manual-fill lines; never names the
- * cause and never edits the book (ruling 5). The exports carry no account: with several in the profile, a whole
- * column of gaps means the other account wrote them. PURE (holdingsCheck) + one fs seam (loadHoldings). */
+ * cause and never edits the book (ruling 5). No check when the bank file is another account's
+ * (bankOwner); if the owner is unknown, a whole column of gaps means another account wrote it. PURE (holdingsCheck) + one fs seam (loadHoldings). */
 import fs from 'node:fs';
 import path from 'node:path';
 import { REPO_DIR } from '../paths.mjs';
@@ -88,7 +88,7 @@ export function loadHoldings(repoDir = REPO_DIR, { runeliteDir, nameFor = () => 
   const read = f => { try { return JSON.parse(fs.readFileSync(path.join(repoDir, f), 'utf8')); } catch { return null; } };
   const pos = read('positions.json'), fills = read('fills.json');
   const s = readLiveState(dir);
-  if (!pos || s.containers.bank.err || s.containers.inventory.err) return null;
+  if (!pos || s.owner === 'other' || s.containers.bank.err || s.containers.inventory.err) return null;
   return holdingsCheck({ open: pos.open, nameFor, containers: s.containers, slots: s.profile.slots || [],
     events: Array.isArray(fills) ? fills : (fills?.events || []), owned: loadOwned(path.join(repoDir, 'owned-items.json')) });
 }

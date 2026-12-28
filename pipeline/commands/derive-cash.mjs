@@ -25,9 +25,9 @@ import { readLiveState } from '../lib/live/runelite-state.mjs';
 const arg = process.argv[2];
 
 function accountNote() {
-  let n = 0;
-  try { n = readLiveState().profile.accounts || 0; } catch { /* no profile → no note */ }
-  return n > 1 ? ` · the exports name no account (profile holds ${n})` : '';
+  let s = null;
+  try { s = readLiveState(); } catch { /* no profile → no note */ }
+  return s && s.owner == null && s.profile.accounts > 1 ? ` · could not tell which of ${s.profile.accounts} accounts the bank file is from` : '';
 }
 
 function ageStr(statedAt) {
@@ -41,6 +41,7 @@ function ageStr(statedAt) {
 if (arg == null) {
   const d = loadDerivedCash();
   if (!d.known) {
+    if (d.liveAnchorHeld) console.log(`RuneLite anchor held: ${d.liveAnchorHeld}`);
     console.log('no cash anchor set — set one with:  node pipeline/commands/derive-cash.mjs <amount>  (e.g. 16m)');
     process.exit(0);
   }
@@ -73,4 +74,4 @@ if (!Number.isFinite(gp) || gp < 0) {
   process.exit(1);
 }
 const rec = writeCash(gp);
-console.log(`cash anchor set to ${fmtP(rec.cashGp)} · stated just now. Cash is now DERIVED forward from here (buys/sells/escrow); re-anchor only when you're short or spent gp off-ledger. A newer RuneLite bank save replaces it on a rise, or on a drop after ${STATED_HOLD_HOURS}h; \`derive-cash.mjs clear\` takes the export now.`);
+console.log(`cash anchor set to ${fmtP(rec.cashGp)} · stated just now. Cash is now DERIVED forward from here (buys/sells/escrow); re-anchor only when you're short or spent gp off-ledger. A newer bank save by the trading account replaces it (if the account cannot be told: a rise at once, a drop after ${STATED_HOLD_HOURS}h); \`derive-cash.mjs clear\` takes the export now.`);

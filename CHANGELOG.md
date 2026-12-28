@@ -9,6 +9,13 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
 
+## 2026-12-28 — Cash reading ignores another account's bank (pipeline-only)
+RuneLite's coin exports name no account, so a second account opening its bank overwrote the cash figure (200m read as 390k). The profile file keeps each
+account's last-seen bank; `bankOwner` matches the bank export's item ids against those (owner 0.93, next account 0.18 when measured). Another account's file
+is never taken as cash, on a rise or after the 24h hold, and the holdings check skips it. The trading account's own save is now taken at once, drops
+included. No clear match keeps the old rule. Limit: the inventory file cannot be attributed, so another account's carried coins can still count
+until the trading account's next save, when that account logs in without opening its bank.
+
 ## v0.78.0 — 2026-12-28 — 5–100m: first ask at what buyers usually pay, and a lower-the-bid line (on trial)
 An unlisted 5–100m lot under a week old lists at the usual buyer price (lower of the 24h median and the last 5 buyer readings, own fills out), never
 under break-even; it was the band top. A declared plan, a Swing plan, a cut or an own ask outranks it. A wholly unfilled 5–100m bid that no longer meets
