@@ -79,7 +79,7 @@ import { driftExitFrom } from '../../js/forecast.mjs'; // Chunk 1/2 — the fore
 import { structuralSupport, SUPPORT_LOOKBACK_DAYS } from '../lib/signal/levels.mjs';   // V2 support (description only)
 import { contextBlock, formatContextBlock } from '../lib/signal/context-block.mjs';
 import { open as openArchive } from '../lib/market/archive.mjs';
-import { recent5m } from '../lib/market/levelvol.mjs';
+import { recent5m, usualBuyer, firstAsk, bidCeiling, LOWER_STEP } from '../lib/market/levelvol.mjs';
 import { zoneAt } from './build-price-card.mjs';
 import { readCard } from '../lib/market/pricecard-cache.mjs';
 import { verifyBlock } from './verify-pick.mjs';
@@ -346,8 +346,8 @@ function recoveryReadFor(it) {
 // caller passes the ALREADY-computed mv (off lotCtxOf(it)) via a minimal ctx so nothing recomputes.
 // VN-1: the caller also passes the persistence-gated display read (it._display) so the note's
 // verdict line renders the SAME label as the table cell (RC4 — the two can never disagree).
-function heldAction(row, be, lotValue, ts5m, mv, display = null, thesis = null) {
-  return renderHeldVerdict({ market: { row }, intraday: { ts5m }, position: { be, lotValue, mv, display, thesis } }, { mode: 'verbose' });
+function heldAction(row, be, lotValue, ts5m, mv, display = null, thesis = null, lotCtx = null) {
+  return renderHeldVerdict({ market: { row }, intraday: { ts5m }, position: { be, lotValue, mv, display, thesis, lotCtx } }, { mode: 'verbose' });
 }
 
 // --- ACTION line for a WATCHED (not held) target. Buy-side, with the scalp entry gated.
@@ -394,6 +394,14 @@ export function bidShown(row, off, pathCtx, ec) {
   return { raw, verdict: 'PLAN', action: `PLAN decides (declared override) — bid ${fmtP(off.offer)} is below the 2h band low ${fmtP(row.optBuy)} (a line note under the plan, not a verdict).` };
 }
 
+// The lower price for a 5-100m bid with nothing filled that no longer meets the scan's minimum, or null. Never a raise;
+// a declared or Swing plan and a CANCEL-BID keep the bid's own line.
+export function bidLower(row, off, pathCtx, ec, buyer) {
+  if (off.qty > 0 || (ec && ec.playbook !== 'flip') || offerVerdict(row, off.offer, pathCtx) === 'CANCEL-BID') return null;
+  const top = bidCeiling(off.offer, buyer);
+  return top != null && off.offer - top >= LOWER_STEP * off.offer ? `lower to ${top.toLocaleString('en-US')} (buyers usually pay ${fmtP(buyer)}; above that the profit is under the scan minimum)` : null;
+}
+
 async function buildItem({ id, name, qty, avgCost, buyTs, fillTs = null, episodeTs, lots = null }, map, guide, ownBook = null) {
   const inp = await fetchItemInputs(id, { ts1h: true }); // ts1h feeds the window-context line
   // PLAN-VOL24: correct vol24 from the in-hand 1h series (rolling24, zero new fetch) — the /24h per-item
@@ -418,7 +426,7 @@ async function buildItem({ id, name, qty, avgCost, buyTs, fillTs = null, episode
 
 // V3 lot-context for momVerdict's Gate-D softening — { buyTs, askFilling } off a built held item.
 // Pure read; every held momVerdict call routes through this so the app/console share one lotCtx.
-const lotCtxOf = it => ({ buyTs: it.fillTs ?? it.buyTs, askFilling: it.askFilling, askPrice: it.askPrice ?? null, abort: it._abort ?? null });   // momVerdict's FRESH_HOURS reads the fill time
+const lotCtxOf = it => ({ buyTs: it.fillTs ?? it.buyTs, askFilling: it.askFilling, askPrice: it.askPrice ?? null, abort: it._abort ?? null, firstAsk: it.firstAsk ?? null });   // momVerdict's FRESH_HOURS reads the fill time
 
 // A held item is an ALERT on a confirmed CLEAR, a NO-READ / DIURNAL / SHOCK verdict, or underwater
 // (instabuy < break-even); CUT is a line verdict, never an alert. Reuses momVerdict. BT1: every alert ends `· cause: <gate>`, its one firing gate; the support level is the
@@ -434,7 +442,7 @@ export const briefRowLines = rows => rows.map(r => briefLine(r) + (r.suffix || '
 // The note/brief sell price before the exit card: the same lotPrice the plan line prints (one price per lot).
 export function heldSellAt(it, mv) {
   return lotPrice({ display: it._display, verdictText: rawHeldToken(it.row, it.be, mv), be: it.be,
-    listAt: heldListAt(it.row, it.be, mv), holdListAt: heldListAt(it.row, it.be, null) });
+    listAt: heldListAt(it.row, it.be, mv), holdListAt: heldListAt(it.row, it.be, null), firstAsk: it.firstAsk ?? null });
 }
 
 /* The exit card for one held lot on this surface; quote-items.mjs positionExitCard is its twin (same card, same lot). */
@@ -730,6 +738,12 @@ async function main() {
     if (n && !entryNotes.includes(`  ▣ ${n}`)) entryNotes.push(`  ▣ ${n}`);   // a sold keep's note once, however many bids carry its card
     return x;
   };
+  const buyerOf = it => usualBuyer({ archive: arch5m, live5m: it.ts5m, events: events(), itemId: it.id, row: it.row, nowMs });
+  for (const it of held) { const from = it.fillTs ?? it.buyTs;
+    it.firstAsk = firstAsk({ row: it.row, unitCost: it.avgCost, be: it.be, buyer: buyerOf(it), ownAsk: [...asks, ...suspectAsks].find(a => a.item === it.id)?.offer ?? null, ageDays: from != null ? (nowMs / 1000 - from) / 86400 : null }); }
+  const lowerNote = (it, off, ec) => { const low = bidLower(it.row, off, it._bidPathCtx, ec, buyerOf(it)), n = `  ▣ ${it.name} bid @ ${fmtP(off.offer)}: ${low}`;
+    if (low && !entryNotes.includes(n)) entryNotes.push(n);
+    return low; };
   const entryLines = x => formatEntryCard(x, fmtP).map(l => `    ${l}`);
   let daily = {};
   if (held.length) try { ({ series: daily } = await loadDaily(35, 6, { db: arch5m ?? undefined, noFetch: true })); } catch { daily = {}; }
@@ -1022,7 +1036,7 @@ async function main() {
     // fields (V1 delta / V2 support / V4 conviction) are computed inside, defaulting to null.
     const wl = windowLine(it.ts1h, { ask: ask ? ask.offer : null, compact: true, heldQty: it.qty, volDay: it.row.volDay });
     const mvHeld = momVerdict(row, be, lotValue, ts5m, undefined, lotCtxOf(it));
-    const verdictText = firstSentence(heldAction(row, be, lotValue, ts5m, mvHeld, it._display, it._thesis));
+    const verdictText = firstSentence(heldAction(row, be, lotValue, ts5m, mvHeld, it._display, it._thesis, lotCtxOf(it)));
     let conviction = null, delta = null, tripwire = null, recovery = null;
     try {
       delta = it._deltas ? deltaLine(it._deltas) : null;
@@ -1111,7 +1125,8 @@ async function main() {
     if (CYCLE && it._cycle) for (const l of cycleNoteLines(name, it._cycle)) notes.push(l);
     // FD4: bidSpecs skips held/target ids, so a held item's own still-open bid (accumulate-while-holding) is stale-checked here
     for (const l of staleBidNotes(it, bids.filter(b => b.item === it.id), { store: bidThesisStore, priorState, newState, nowMs })) notes.push(`    ${l}`);
-    for (const off of bids.filter(b => b.item === it.id)) notes.push(...entryLines(entryOf(it, off)));
+    for (const off of bids.filter(b => b.item === it.id)) { const ec = entryOf(it, off), low = lowerNote(it, off, ec);
+      notes.push(...entryLines(ec), ...(low ? [`    bid @ ${fmtP(off.offer)}: ${low}`] : [])); }
   }
 
   // asks with no booked lot yet (fresh buy still inside the sync window) — honest gap, no fake basis
@@ -1128,10 +1143,11 @@ async function main() {
     for (const off of it.bids) {
       const ec = entryOf(it, off);
       const { raw: rawVer, verdict: bidVer, action } = bidShown(row, off, it._bidPathCtx, ec);   // P5 path-aware; the ledger logs raw
+      const low = lowerNote(it, off, ec);
       const bidPos = `bid ${off.qty}/${fmt(off.max)} @ ${fmtP(off.offer)}`;
       const bidBe = row.quickBuy != null ? breakEven(off.offer) : null;
       // intended sell if the bid fills: the band top, floored at the fill's own break-even (state-sell-price-in-loop)
-      const bidListAt = (bidBe != null && row.optSell != null) ? Math.max(row.optSell, bidBe) : null;
+      const bidListAt = firstAsk({ unitCost: off.offer, be: bidBe, buyer: buyerOf(it) }) ?? ((bidBe != null && row.optSell != null) ? Math.max(row.optSell, bidBe) : null);
       tableRows.push([bidVer, name, bidPos,
         ...quoteCells(row), volCell(row), momArrow(row), regimeCell(row),
         bidBe != null ? fmtP(bidBe) : '—']);
@@ -1140,7 +1156,7 @@ async function main() {
       const wl = windowLine(it.ts1h, { bid: off.offer, compact: true });
       const bidPress = pressureText(row.pressure, { compact: true });
       const rest = restingAge(off.placedTs, nowMs);
-      notes.push(`- ${name} bid @ ${fmtP(off.offer)}: ${firstSentence(action)}${rest ? ` · resting ${rest}` : ''}${wl ? ` · window ${wl}` : ''}${bidPress ? ` · pressure ${bidPress}` : ''}${row.reliable ? '' : ` · ⚠ ${row.reliableReason}`}`);
+      notes.push(`- ${name} bid @ ${fmtP(off.offer)}: ${firstSentence(action)}${low ? ` · ${low}` : ''}${rest ? ` · resting ${rest}` : ''}${wl ? ` · window ${wl}` : ''}${bidPress ? ` · pressure ${bidPress}` : ''}${row.reliable ? '' : ` · ⚠ ${row.reliableReason}`}`);
       { const cx = formatContextBlock(contextBlock({ side: 'buy', price: off.offer, index: classIndex, zone: zoneAt(priceCard, 'buy', off.offer, it.ts5m, nowMs), series1h: it.ts1h, live: row.quickSell ?? null, liveAgeMin: row.quoteAgeMin?.sell ?? null,
           noRead: row.reliable ? null : row.reliableReason || 'unreliable quote', now: new Date(nowMs) }), { fmt: fmtP });
         if (cx) notes.push(`    ${cx}`); }
@@ -1197,7 +1213,8 @@ async function main() {
     const tgtPress = pressureText(row.pressure, { compact: true });
     notes.push(`- ${name}: ${firstSentence(targetAction(row, cls, be))}${tgtPress ? ` · pressure ${tgtPress}` : ''}`);
     const own = bids.filter(b => b.item === it.id);   // a resting bid's card replaces the candidate card
-    for (const x of own.length ? own.map(off => entryOf(it, off)) : [entryOf(it, null)]) notes.push(...entryLines(x));
+    if (!own.length) notes.push(...entryLines(entryOf(it, null)));
+    for (const off of own) { const x = entryOf(it, off), low = lowerNote(it, off, x); notes.push(...entryLines(x), ...(low ? [`    bid @ ${fmtP(off.offer)}: ${low}`] : [])); }
     for (const l of staleBidNotes(it, own, { store: bidThesisStore, priorState, newState, nowMs })) notes.push(`    ${l}`);
   }
   for (const { keep, it } of keepItems) {

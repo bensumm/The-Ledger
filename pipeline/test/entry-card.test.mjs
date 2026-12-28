@@ -12,7 +12,8 @@ import { SHORT_MAX_AGE_DAYS } from '../lib/reconstruct/reconstruct.mjs';
 import { reverseFlipPositionLines, soldKeepCards } from '../commands/quote-items.mjs';
 import { applyCard } from '../commands/screen-flip-niches.mjs';
 import { priceCardFor, CARD_MIN_ROI, BAND_MIN_ROI_PCT } from '../lib/market/levelvol.mjs';
-import { bidShown, bidAction } from '../commands/watch-positions.mjs';
+import { bidCeiling } from '../lib/market/levelvol.mjs';
+import { bidShown, bidAction, bidLower } from '../commands/watch-positions.mjs';
 import { breakEven } from '../../js/quotecore.js';
 import { fmtP } from '../../js/money-format.js';
 
@@ -135,6 +136,16 @@ ok('watch bid verdict: BID-BEHIND shows PLAN under a declared override; undeclar
     assert.deepEqual([s.verdict, s.action], [s.raw, bidAction(rr, o, null)], `${s.raw} is never demoted`);
   }
   assert.equal(breakEven(53_500_000) > 53_500_000, true);
+});
+
+ok('bidLower: only a wholly unfilled 5-100m flip bid over the minimum, never a raise, a plan or a CANCEL-BID', () => {
+  const r = { optBuy: 54_200_000, quickBuy: 54_600_000, mom: null, reliable: true }, off = { offer: 54_300_000, qty: 0, max: 1 }, ec = { playbook: 'flip' };
+  assert.match(bidLower(r, off, null, ec, 55_000_000), /^lower to 53,6\d\d,\d{3} \(buyers usually pay 55m/);
+  assert.match(bidLower(r, off, null, null, 55_000_000), /^lower to/, 'no entry card reads as an ordinary bid');
+  const top = bidCeiling(54_300_000, 55_000_000), at = d => bidLower(r, { ...off, offer: Math.round(top * (1 + d)) }, null, ec, 55e6);
+  assert.equal(at(0.002), null, 'under a 0.25% step it stays'); assert.match(at(0.003), /^lower to/);
+  const none = [[r, off, ec, 60_000_000], [r, { ...off, qty: 1, max: 3 }, ec, 55e6], [r, off, { playbook: 'override' }, 55e6], [r, off, { playbook: 'swing' }, 55e6], [{ ...r, mom: 'breakdown' }, off, ec, 55e6], [r, off, ec, null]];
+  for (const [rr, o, c, b] of none) assert.equal(bidLower(rr, o, null, c, b), null);
 });
 
 // CRD4: a sold keep's Reverse entry card — plan-record reversePlans (declared cycles and positions.json shorts, one plan per

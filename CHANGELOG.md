@@ -9,12 +9,24 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
 
+## v0.78.0 — 2026-12-28 — 5–100m: first ask at what buyers usually pay, and a lower-the-bid line (on trial)
+An unlisted 5–100m lot under a week old lists at the usual buyer price (lower of the 24h median and the last 5 buyer readings, own fills out), never
+under break-even; it was the band top. A declared plan, a Swing plan, a cut or an own ask outranks it. A wholly unfilled 5–100m bid that no longer meets
+the scan's 5m+ minimum prints `lower to X`; never a raise. Fourteen-month replay of this exact rule set, every bid counted, k gp per slot-day, slow to fast sales,
+old → new with the new minimum: calm weeks 38/71 → 73/154 (clear of zero), around major updates 14/44 → 34/109 (clear on fast sales only). March–June
+ran from a loss to a gain (-30/-4 → -23/50). Average hold 2.8 → 1.1 days. A 215m, 8-slot account at 5–100m, orders in random order: 0.24/0.50m → 0.39/0.76m a day
+(clear); ordered by estimated profit rate 0.27/0.47m → 0.40/0.68m (clear on fast sales only). Fill rule (Ben): a trade past the offer's price means it filled, so
+a 5m bar averaging past the price gives at least one unit. Counting sales with only half of the odd units still leaves calm weeks clear (30/59 → 58/132).
+Left out, judged on stricter fill counts: a two-hourly ask-lowering rule on every lot, a 12-hour step in place of the cooling step, an adaptive ask under 5m.
+Part of that set: a 2h breakup keeps its list-high price and an ask never goes under the live instasell (each a small gain), and a bid moves only in
+steps of 0.25% or more (a small cost at most, a little over half the nudges gone).
+The app only takes the number when given one, so its reads do not change. Trial `big-ticket-first-ask`.
+
 ## 2026-12-28 — Expected-profit minimum by price (pipeline-only)
-`EXPECT_BANDS`: 2% under 100k, 1% from 100k to 5m, 0.5% and 200k per item from 5m (was 0.5% everywhere and 100k from 5m). Whole-package replay with
-a fair half share of each 5m bar, calm weeks, k gp per slot-day, slow to fast sales: at 100k–5m the stricter bar beat the old one, also around updates; 2% under
-100k is the best estimate but borderline; 200k against 100k from 5m is not separated, it frees slots. On their own the new bars do not clearly beat
-the old ones in a 215m, 8-slot account. A higher percentage at 5–100m earned less. A bar on estimated profit per slot-day did no better in the account.
-Correction: the entry below used replays that rounded our share of a bar up, so every one-unit trade was ours. Its figures run high.
+`EXPECT_BANDS`: 2% under 100k, 1% from 100k to 5m, 0.5% and 200k per item from 5m (was 0.5% everywhere and 100k from 5m). Replay, calm weeks, k gp per
+slot-day, slow to fast sales, old → new: 100k–5m 43/51 → 52/60 (clear, also around updates); under 100k 8/14 → 23/29 (best estimate, borderline); 5–100m
+38/71 → 51/93 (borderline). On their own the new bars do not clearly beat the old ones in a 215m, 8-slot account. A higher percentage at 5–100m earned
+less, and a bar on estimated profit per slot-day did no better in the account.
 
 ## 2026-12-28 — The scan's expected profit reads at the price buyers usually pay (pipeline-only)
 The scan took a pick's profit at the price card's ask, a level near the top of the day's range. Over 14 months that sat 2.5–2.7% from what buyers paid

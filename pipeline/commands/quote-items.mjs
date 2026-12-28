@@ -44,7 +44,7 @@ import { warmOverride } from '../lib/market/warm-term-structure.mjs';   // COD-4
 import { loadWatchlistIds } from '../lib/config/watchlist.mjs';
 import { open as openArchive } from '../lib/market/archive.mjs';
 import { archiveSeries } from '../lib/market/archive-series.mjs';
-import { recent5m } from '../lib/market/levelvol.mjs';
+import { recent5m, usualBuyer } from '../lib/market/levelvol.mjs';
 import { dislocationRead, formatDislocation } from '../lib/signal/dislocation.mjs';
 import { loadMapping, loadGuide, fetchItemInputs, loadSnapshot, loadDaily, loadAll24hWarm, fetchTsCached, TS_TTL_1H, vol24FromInputs } from '../lib/market/marketfetch.mjs';   // SF-3 — warm-only bulk /24h read (fetch-free class convergence); fetchTsCached — Proposal C's targeted 1h read; vol24FromInputs (PLAN-VOL24) — corrected per-item rolling-24h volume off the in-hand ts1h
 import { staleExitRead, STALE_EXIT_RECENT_FRAC } from '../lib/timing/staleexit.mjs';   // Proposal C — stale declared-exit auto-flag (inform-only)
@@ -776,6 +776,7 @@ async function runPositions() {
         ask: askFromSnapshot(offers, itemId), bid: bidFromSnapshot(offers, itemId),
         // conviction covers underwater/breakdown/thesis persistence off the shared state.
         watchStatePrior: priorState['held:' + itemId] || null, nowMs, thesisEntry, abort: abortOf(episodeThesis(allPlans, itemId, episodeTs)), ownLots: lots, ownBook,
+        buyerOf: r => usualBuyer({ archive: snap?.archive ?? null, live5m: inp.ts5m, events: ownEvents, itemId, row: r, nowMs }),
       },
     });
     const row = ctx.market.row;
@@ -785,14 +786,16 @@ async function runPositions() {
     rfMarks.set(itemId, { mark: row.quickSell ?? null });
     rfInfoById[itemId] = { row, live: row.quickSell ?? null, ts1h: inp.ts1h ?? null };
     const v = renderHeldVerdict(ctx, { mode: 'compact' });   // the shared held-verdict renderer (P0)
+    let listAt;
     {
       const P = ctx.position, dl = P.deltas, fresh = !dl || dl.firstSeen || dl.reset;
-      const lot = { name, qty, be, display: P.display, verdictText: v, listAt: heldListAt(row, be, P.mv), holdListAt: heldListAt(row, be, null),
+      const lot = { name, qty, be, display: P.display, verdictText: v, listAt: heldListAt(row, be, P.mv), holdListAt: heldListAt(row, be, null), firstAsk: P.lotCtx.firstAsk,
         tripwire: thesisEntry && thesisEntry.tripwire,
         prev: fresh ? null : ((priorState['held:' + itemId] || {}).displayVerdict ?? null) };
       planLots.push(lot);
       lot.card = positionExitCard({ avgCost, be, row, display: P.display, thesisEntry, ts1h: inp.ts1h, daily: daily[itemId],
         swing: lane.swing.get(itemId) ?? null, verdictListAt: lotPrice(lot), nowMs });
+      listAt = lotPrice(lot);
       notes.push({ kind: 'exit', itemId, text: `${name}: ${formatExitCard(lot.card, fmtP).join('\n    ')}` });
     }
     // P2 validators — the level we'd list the held lot at (patient band top). Set the reach candidate
@@ -811,7 +814,7 @@ async function runPositions() {
     notes.push({ kind: 'regime', itemId, text: regimeLine(name, row, map.byId[itemId]?.limit ?? null, limWin) + (fallingAdjHeld ? ' → measured cell:' : '') });
     if (fallingAdjHeld) notes.push({ kind: 'dislocation', itemId, text: `${name}: ${dTxtHeld}` });
     { const s = staleLiveNote(name, itemId, row); if (s) notes.push(s); }
-    { const ownAsk = ctx.position.ask?.price ?? null, lvl = ownAsk ?? heldListAt(row, be, ctx.position.mv);
+    { const ownAsk = ctx.position.ask?.price ?? null, lvl = ownAsk ?? listAt;
       const cx = formatContextBlock(contextBlock({ side: 'held', level: lvl, own: ownAsk != null, index: classIndex, zone: zoneAt(priceCard, 'sell', lvl, inp.ts5m, nowMs), price: avgCost, series1h: inp.ts1h, m5: recent5m(snap?.archive ?? null, itemId, inp.ts5m, { nowMs }), live: row.quickSell ?? null,
         liveAgeMin: row.quoteAgeMin?.sell ?? null, heldSince: fillTs ?? buyTs ?? null, ownText: ctx.position.ownPrint?.ask?.text ?? null,
         noRead: row.reliable ? null : row.reliableReason || 'unreliable quote', now: new Date(nowMs) }), { fmt: fmtP });
@@ -1005,7 +1008,7 @@ async function runPositions() {
     // ADD-while-holding SOFT-BUY timing — the held-lot surface is exactly where the "should I add at the dip?"
     // decision lives. inp.ts1h is in hand (fetched at the vol24 parity step above), so this is zero new fetch.
     // fcHeld (the floorCeilingTrack just computed) drives the @floor floor-aware cue — caution on a breaking floor.
-    { const floor = pushSoftBuy(notes, { ts1h: inp.ts1h, live: row.quickBuy ?? null, itemId, fc: fcHeld, durable: durableFloorRead(vres), row }), ask = ctx.position.ask?.price ?? heldListAt(row, be, ctx.position.mv);
+    { const floor = pushSoftBuy(notes, { ts1h: inp.ts1h, live: row.quickBuy ?? null, itemId, fc: fcHeld, durable: durableFloorRead(vres), row }), ask = ctx.position.ask?.price ?? listAt;
       if (floor > 0 && ask > 0) softPairs.push({ itemId, name, bid: Math.round(row.quickBuy > 0 ? Math.min(floor, row.quickBuy) : floor), ask: Math.round(ask), mode: 'band' }); }
     // S2 morning-staleness watch (informational only — the Verdict column above is UNCHANGED). A resting
     // SELL is at risk of being stale/underwater by morning if it can't clear at profit now (instabuy <

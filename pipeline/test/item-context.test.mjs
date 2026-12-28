@@ -96,7 +96,7 @@ ok('positionStage derives break-even, lotValue, askFilling, lotCtx (held lot)', 
   assert.equal(ctx.position.lotValue, 1000);              // qty×avgCost
   assert.ok(ctx.position.be >= 100, 'break-even ≥ cost (after 2% tax)');
   assert.equal(ctx.position.askFilling, true);            // ask 105 > clear 90, filled>0
-  assert.deepEqual(ctx.position.lotCtx, { buyTs: null, askFilling: true, askPrice: 105, abort: null });
+  assert.deepEqual(ctx.position.lotCtx, { buyTs: null, askFilling: true, askPrice: 105, abort: null, firstAsk: null });
 });
 
 ok('positionStage askFilling=false when the ask is not above the clear / not filled', () => {

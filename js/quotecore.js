@@ -623,7 +623,8 @@ export function waitRead(row, breakEvenPrice, ts5m, now, lotCtx, gate){
   const days=buyTs!=null ? (nowSec-buyTs)/86400 : null;
   const down=1-instabuy/breakEvenPrice, downTxt=(down*100).toFixed(1)+'% under break-even';
   const his=(ts5m||[]).filter(p=>p && p.timestamp>nowSec-86400 && p.avgHighPrice).map(p=>p.avgHighPrice);
-  const quick=Math.max(breakEvenPrice, his.length>=3 ? Math.floor(quantileOf(his, WAIT_ASK_Q)) : 0);
+  const first=lotCtx && lotCtx.firstAsk>=breakEvenPrice ? lotCtx.firstAsk : null;   // the pipeline's 5-100m first ask; the app has none
+  const quick=first ?? Math.max(breakEvenPrice, his.length>=3 ? Math.floor(quantileOf(his, WAIT_ASK_Q)) : 0);
   const own=lotCtx && lotCtx.askPrice>=breakEvenPrice ? lotCtx.askPrice : null;   // the lot's own resting ask
   const out=(phase, listAt, tag, why)=>({action:'HOLD_WAIT', verdict:phase==='sell-option'?'WATCH — sell or hold':'HOLD — wait', listAt, cls:'gold', gate, phase, tag, why});
   if(days!=null && days>=WAIT_SELL_DAYS)
@@ -637,7 +638,7 @@ export function waitRead(row, breakEvenPrice, ts5m, now, lotCtx, gate){
       downTxt+', and the last 12h trade more than 1% under the 48h before. Your ask is already at or under '+fmtP(quick)+', the high end of what buyers paid in the last 24h. Leave it; do not sell at the instabuy ('+fmtP(instabuy)+').');
   if(row.cooling)
     return out('cooling', quick, own!=null ? 'market cooling — lower the ask to free the slot sooner' : 'market cooling — ask the quicker level',
-      'The last 12h trade more than 1% under the 48h before. '+(own!=null ? 'Lower the ask now to ' : 'Ask ')+fmtP(quick)+' (what buyers paid at the high end of the last 24h, never under break-even) rather than hold out. In the test this freed the slot about 2 days sooner for about the same gp per slot-day. Do not sell at the instabuy ('+fmtP(instabuy)+').');
+      'The last 12h trade more than 1% under the 48h before. '+(own!=null ? 'Lower the ask now to ' : 'Ask ')+fmtP(quick)+(first!=null ? ' (what buyers usually pay' : ' (what buyers paid at the high end of the last 24h')+', never under break-even) rather than hold out. In the test this freed the slot about 2 days sooner for about the same gp per slot-day. Do not sell at the instabuy ('+fmtP(instabuy)+').');
   return out('early', own ?? quick, (days==null ? 'lot age unknown' : 'under a week old')+(own!=null ? ' — keep your ask' : ' — ask here, not at a loss'),
     downTxt+'. A lot in this price range is normally under break-even at first (the spread and the tax), and selling this early lost to waiting in the 14-month test. '+(own!=null ? 'Keep your ask.' : 'Ask '+fmtP(quick)+'.')+' Do not sell at the instabuy ('+fmtP(instabuy)+').');
 }

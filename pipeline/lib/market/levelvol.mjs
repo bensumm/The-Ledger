@@ -6,7 +6,7 @@
 // whole range on the side that fills at once (`through`) the default is the last print; ≥3 nets the far side (`away`) it
 // stays and warns, except a conversion buy leg (urgent) takes the last print. No pace input, no price-class split.
 // Evidence and re-check recipe: ../coffer-reports/2026-12-10-card-replay/HARDENED-PLAN.md.
-import { breakEven } from '../../../js/quotecore.js';
+import { breakEven, isWaitUnit, WAIT_BE_DAYS } from '../../../js/quotecore.js';
 import { netMargin } from '../../../js/money-math.js';
 import { archiveSeries } from './archive-series.mjs';
 
@@ -186,6 +186,28 @@ export function expectedNet(bid, buyer, ask = null) {
   const net = netMargin(bid, fin(ask) ? Math.min(ask, buyer) : buyer);
   const band = expectBand(bid);
   return { buyer, net, roi: net / bid, ok: net >= band.roi * bid && net >= band.net };
+}
+
+// The 5-100m first ask and resting-bid cap (provisional: big-ticket-first-ask). usualBuyer: buyerPrice with own fills out;
+// null, so callers keep today's price, on a bond, an unreliable quote or a book that will not load.
+export function usualBuyer({ archive, live5m, events, itemId, row, nowMs }) {
+  if (!row || row.bond || !row.reliable || !events?.length) return null;
+  const endSec = Math.floor(nowMs / 1000), arch5m = archive ? archiveSeries(archive, itemId, '5m', { from: endSec - 2 * DAY, to: endSec }) : [];
+  return buyerPrice(itemBlocks({ arch5m, live5m, events, itemId, endSec }).m5, endSec);
+}
+// An unlisted lot under a week old lists at the usual buyer price, never under break-even or the live instasell (row).
+// null = today's price stands; a 2h breakup keeps its list-high price, which earned slightly more.
+export function firstAsk({ unitCost, be, buyer, ownAsk = null, ageDays = null, row = null }) {
+  if (!isWaitUnit(unitCost) || ownAsk != null || !fin(be) || !fin(buyer) || ageDays >= WAIT_BE_DAYS || row?.mom === 'breakup') return null;
+  return Math.max(Math.floor(buyer), Math.ceil(be), row?.quickBuy ?? 0);
+}
+export const LOWER_STEP = 0.0025;   // a bid less than this over its ceiling stays: smaller steps made no clear difference
+// The highest bid that still meets the 5m+ minimum at that buyer price; null outside the band or when none does.
+export function bidCeiling(bid, buyer) {
+  if (!isWaitUnit(bid) || !fin(buyer)) return null;
+  const { roi, net } = expectBand(bid), proceeds = netMargin(1, buyer) + 1;
+  const top = Math.floor(Math.min(proceeds - net, proceeds / (1 + roi)));
+  return isWaitUnit(top) ? top : null;
 }
 
 // The scan's price card for one item (applyCard) and the entry card's card bid (PLAN-CARDS CRD3): one computation, so the

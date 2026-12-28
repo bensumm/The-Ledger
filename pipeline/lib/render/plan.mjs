@@ -1,6 +1,6 @@
 /* plan.mjs — planLines(): the action-ordered, one-line-per-lot plan `quote-items.mjs --positions` prints even in quiet
  * mode. PURE. A lot is { name, qty, be, display (heldDisplay's result or null), verdictText, listAt (heldListAt with the
- * verdict), holdListAt (heldListAt without it, never under BE), tripwire, prev }; a frame lists display.frameExit.
+ * verdict), holdListAt (heldListAt without it, never under BE), firstAsk (levelvol.mjs, or null), tripwire, prev }; a frame lists display.frameExit.
  * Only a CUT/LIST/SELL word may print a price under break-even. A thesis-covered CUT/CLEAR keeps its raw word and
  * cause in the machinery parens (PLAN-BIG-TICKET ruling 7). A lot its exit card (`card`) puts on a Swing plan prints it. */
 import { fmtP } from '../../../js/money-format.js';
@@ -12,12 +12,18 @@ const groupOf = word => { const i = GROUPS.findIndex(r => r.test(word)); return 
 const headWord = t => String(t || '').split(/ @| \(| —| ·/)[0].trim() || 'HOLD';
 const clip = s => s.length > 70 ? s.slice(0, 69) + '…' : s;
 
-/** lotPrice(l) — the one list price for a lot: the plan line and the held-exit card both print it. */
+/** lotPrice(l) — the one list price for a lot: the plan line and the held-exit card both print it. A Swing plan, declared plan or exit word outranks firstAsk. */
 export function lotPrice(l) {
   const d = l.display, frame = d?.mvDisplay?.synthetic && d.mvDisplay.kind === 'frame';
   if (l.card?.plan.playbook === 'swing') return l.card.plan.price;
+  if (onFirstAsk(l)) return l.firstAsk;
   const exitWord = !frame && groupOf(headWord(d ? d.token : l.verdictText)) < WATCH;
   return exitWord ? l.listAt : frame ? frameListAt(d.frameExit, l.be, l.holdListAt) : l.listAt >= l.be ? l.listAt : l.holdListAt;
+}
+
+function onFirstAsk(l) {
+  const d = l.display, frame = d?.mvDisplay?.synthetic && d.mvDisplay.kind === 'frame';
+  return l.firstAsk != null && l.card?.plan.playbook !== 'swing' && !frame && groupOf(headWord(d ? d.token : l.verdictText)) >= WATCH;
 }
 
 export function planLine(l) {
@@ -38,6 +44,7 @@ export function planLine(l) {
   const cur = d?.state?.displayVerdict;
   const parts = [`${word} ${l.name} ×${l.qty}`, `list @ ${fmtP(price)} (BE ${fmtP(l.be)})`];
   if (reason) parts.push(clip(reason));
+  if (onFirstAsk(l)) parts.push(`no ask seen: first ask at ${l.firstAsk > Math.ceil(l.be) ? 'what buyers usually pay' : 'break-even, buyers usually pay less'}`);
   if (l.prev != null && cur != null && l.prev !== cur) parts.push(`was ${l.prev}`);
   return { g, line: parts.join(' · ') };
 }

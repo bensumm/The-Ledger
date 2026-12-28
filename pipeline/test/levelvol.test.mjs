@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { mergeM5, ownFillDeltas, subtractOwn, askFrontierRead, cardSize, rollingBlocks, liveRead, lastHours, frontier, levelDepth, spikeGiveback, buyerPrice, expectedNet } from '../lib/market/levelvol.mjs';
+import { mergeM5, ownFillDeltas, subtractOwn, askFrontierRead, cardSize, rollingBlocks, liveRead, lastHours, frontier, levelDepth, spikeGiveback, buyerPrice, expectedNet, firstAsk, bidCeiling, usualBuyer } from '../lib/market/levelvol.mjs';
 
 let pass = 0;
 const ok = (name, fn) => { fn(); pass++; console.log('  ✓ ' + name); };
@@ -158,6 +158,29 @@ ok('buyerPrice: the lower of the 24h median and the last 5 readings; a spike nev
   assert.equal(buyerPrice([row(60, 700), row(50, 710), row(40, 720)], END), 710, 'no print in 24h: the last readings');
   assert.equal(buyerPrice([...day, row(-1, 1), row(0.2, 1, 0)], END), 1000, 'the future and rows without buyers are left out');
   assert.equal(buyerPrice([], END), null);
+});
+ok('firstAsk: the usual buyer price, never under break-even; null with an ask, from day 7, outside 5-100m or with no buyer price', () => {
+  const b = { unitCost: 50_000_000, be: 51_020_408, buyer: 52_000_000.5, ageDays: 1 };
+  assert.equal(firstAsk(b), 52_000_000);
+  assert.equal(firstAsk({ ...b, buyer: 50_500_000 }), 51_020_408);
+  assert.equal(firstAsk({ ...b, ageDays: null }), 52_000_000, 'unknown age reads as new, as waitRead does');
+  for (const o of [{ ownAsk: 53_000_000 }, { ageDays: 7 }, { buyer: null }, { be: null }, { unitCost: 4_999_999 }, { unitCost: 100_000_001 }]) assert.equal(firstAsk({ ...b, ...o }), null, JSON.stringify(o));
+  assert.equal(firstAsk({ ...b, row: { mom: 'clean', quickBuy: 52_300_000 } }), 52_300_000, 'never under the live instasell');
+  assert.equal(firstAsk({ ...b, row: { mom: 'breakup', quickBuy: 51_000_000 } }), null, 'a breakup lists high');
+  for (const unitCost of [5_000_000, 100_000_000]) assert.equal(firstAsk({ ...b, unitCost }), 52_000_000);
+});
+ok('bidCeiling: the highest bid that meets the 5m+ minimum, 1 gp more fails; null outside 5-100m', () => {
+  for (const buyer of [5_400_000, 9_999_999, 30_123_457, 40_000_000, 41_000_001, 72_460_000, 101_000_000]) {
+    const top = bidCeiling(20_000_000, buyer);
+    assert.ok(expectedNet(top, buyer).ok && !expectedNet(top + 1, buyer).ok, `${buyer}: ${top}`);
+  }
+  for (const [bid, buyer] of [[4_999_999, 9e6], [100_000_001, 9e6], [20e6, null], [5_100_000, 5_200_000]]) assert.equal(bidCeiling(bid, buyer), null);
+});
+ok('usualBuyer: own fills out; null on a bond, an unreliable quote or no fill log', () => {
+  const now = 1_800_000_000, m5 = [5, 4, 3, 2, 1].map(i => ({ timestamp: now - i * 300, avgHighPrice: 50_000_000 + i, highPriceVolume: 2, avgLowPrice: 49_000_000, lowPriceVolume: 2 }));
+  const a = { archive: null, live5m: m5, events: [{ ts: 1, type: 'buy', itemId: 9, qty: 1, price: 1 }], itemId: 5, row: { reliable: true }, nowMs: now * 1000 };
+  assert.equal(usualBuyer(a), 50_000_003);
+  for (const o of [{ row: { reliable: true, bond: true } }, { row: { reliable: false } }, { row: null }, { events: [] }, { live5m: [] }]) assert.equal(usualBuyer({ ...a, ...o }), null, JSON.stringify(o));
 });
 ok('expectedNet: 2% under 100k, 1% to 5m, 0.5% and 200k from 5m; never above what the ask pays', () => {
   assert.equal(expectedNet(1000, 1040).ok, true);           // 1040 - 20 - 1000 = 20

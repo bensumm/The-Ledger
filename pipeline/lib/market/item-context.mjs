@@ -45,6 +45,7 @@ import { realityClause, diurnalTimedLap } from '../../../js/windowread.mjs';   /
 import { computeDeltas, advanceState, convictionGate, pathPersistence,
   verdictPersistence, VERDICT_PERSIST_MS } from '../thesis/watchstate.mjs';
 import { parseHorizonDate, thesisExpired } from '../thesis/holdthesis.mjs';   // TF3 — the ONE shape test for a date-valued horizon
+import { firstAsk } from './levelvol.mjs';
 import { ownFillRow, ownOfferPrint } from '../thesis/ownfill.mjs';   // BT18; BT22
 import { enumeratePaths, weighPaths } from '../../../js/held-item-strategy.mjs';
 
@@ -318,7 +319,7 @@ export function positionStage(ctx, {
   held = false, qty = null, avgCost = null, buyTs = null,
   ask = null, bid = null,
   watchStatePrior = null, nowMs = Date.now(), thesisEntry = null, abort = null, diurnalAsk = null,
-  peakReality = null, ownLots = null, ownBook = null,
+  peakReality = null, ownLots = null, ownBook = null, buyerOf = null,
 } = {}) {
   // BT18: the lot's own fill print is not a 2h break (one home: ownFillRow; watch applies it at build).
   const raw = ctx.market ? ctx.market.row : null;
@@ -331,7 +332,8 @@ export function positionStage(ctx, {
     : (row && row.quickBuy != null ? breakEven(row.quickBuy) : null);
   const lotValue = (held && qty != null && avgCost != null) ? qty * avgCost : null;
   const askFilling = askIsFilling(row, ask);
-  const lotCtx = { buyTs: buyTs ?? null, askFilling, askPrice: ask ? ask.price ?? null : null, abort: abort ?? abortOf(thesisEntry) };
+  const lotCtx = { buyTs: buyTs ?? null, askFilling, askPrice: ask ? ask.price ?? null : null, abort: abort ?? abortOf(thesisEntry),
+    firstAsk: held && buyerOf ? firstAsk({ row, unitCost: avgCost, be, buyer: buyerOf(row), ownAsk: ask ? ask.price ?? null : null, ageDays: buyTs != null ? (nowMs / 1000 - buyTs) / 86400 : null }) : null };
   // The ONE momVerdict both surfaces render — computed once, off the full lotCtx (the fork's cure).
   const mv = held ? momVerdict(row, be, lotValue, ts5m, undefined, lotCtx) : null;
 
@@ -482,7 +484,7 @@ export function heldMomVerdict(ctx) {
    quote-items.mjs verdict() so booked-lots output stays byte-identical; the only change is that `mv` now
    carries the askFilling softening (the HOLD — ask filling case quote could not previously reach). Tags key
    on the ACTION before the gate (BT1): a Gate-D hold never carries the Gate-D cut rationale. */
-function heldVerdictCompact(row, be, mv, thesis = null) {
+function heldVerdictCompact(row, be, mv, thesis = null, first = null) {
   const instabuy = row ? row.quickSell : null;
   // TF3 hard lapse (display-less call sites): full compact text, EXPIRED-wrapped.
   const wrap = s => (thesis && expiredPlanWrap(thesis, s)) || s;
@@ -502,6 +504,7 @@ function heldVerdictCompact(row, be, mv, thesis = null) {
     return wrap(`${mv.verdict}${at}${tag}`);
   }
   if (instabuy == null) return wrap('NO QUOTE');
+  if (first != null) return wrap(`HOLD — list @ ${fmtP(first)}`);
   const listAt = (row.optSell != null && row.optSell >= be) ? row.optSell
                : (instabuy >= be ? instabuy : be);
   if (listAt >= be && (row.optSell != null && row.optSell >= be)) return wrap(`HOLD — list @ ${fmtP(listAt)}`);
@@ -511,7 +514,7 @@ function heldVerdictCompact(row, be, mv, thesis = null) {
 
 /* VERBOSE — the watch-positions.mjs per-held action line. Body reproduced VERBATIM from the pre-P0 watch-positions.mjs
    heldAction() (it now takes the shared `mv` rather than recomputing it — same inputs, same result). */
-function heldActionVerbose(row, be, lotValue, ts5m, mv, thesis = null) {
+function heldActionVerbose(row, be, lotValue, ts5m, mv, thesis = null, first = null) {
   const instabuy = row ? row.quickSell : null;
   // TF3 hard lapse, verbose twin: EXPIRED wrap + the what-now sentence.
   const wrap = s => {
@@ -541,6 +544,7 @@ function heldActionVerbose(row, be, lotValue, ts5m, mv, thesis = null) {
       return wrap(`HOLD — watch; a lone 2h dip vs an uptrend on a small lot is usually noise.`);
   }
   if (instabuy == null) return wrap('NO QUOTE — cannot price; do not act blind.');
+  if (first != null) return wrap(`HOLD — list @ ${fmtP(first)} (what buyers usually pay, never under break-even).`);
   const listAt = (row.optSell != null && row.optSell >= be) ? row.optSell : Math.max(instabuy, be);
   const banded = row.optSell != null && row.optSell > instabuy;
   return wrap(`HOLD — list @ ${fmtP(listAt)} (break-even-floored${banded ? ', band top' : ''}). ` +
@@ -560,7 +564,9 @@ export function renderHeldVerdict(ctx, { mode = 'compact' } = {}) {
   const row = ctx && ctx.market ? ctx.market.row : null;
   const p = (ctx && ctx.position) || {};
   const disp = p.display || null;
-  const mv = disp ? disp.mvDisplay : heldMomVerdict(ctx);
+  const shown = disp ? disp.mvDisplay : heldMomVerdict(ctx), first = p.lotCtx?.firstAsk ?? null;
+  const mv = first != null && shown?.listAt != null && !['CUT', 'CLEAR'].includes(shown.action) ? { ...shown, listAt: first }
+    : shown?.action === 'HOLD_STRONG' && shown.listAt < p.be ? { ...shown, listAt: p.be } : shown;
   if (mv && mv.synthetic) {
     if (mv.kind === 'frame')
       return mode === 'verbose'
@@ -581,8 +587,8 @@ export function renderHeldVerdict(ctx, { mode = 'compact' } = {}) {
   const ts5m = ctx && ctx.intraday ? ctx.intraday.ts5m : null;
   const thesis = p.thesis || null;   // TF3: the display-less EXPIRED wrap
   return mode === 'verbose'
-    ? heldActionVerbose(row, p.be, p.lotValue, ts5m, mv, thesis)
-    : heldVerdictCompact(row, p.be, mv, thesis);
+    ? heldActionVerbose(row, p.be, p.lotValue, ts5m, mv, thesis, first)
+    : heldVerdictCompact(row, p.be, mv, thesis, first);
 }
 
 /* renderPathLine(ctx) — the ONE shared dominant-path line (V2-P4b), rendered ALONGSIDE the verdict

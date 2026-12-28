@@ -111,6 +111,7 @@ ok('a same-price re-bid: the merged lot keeps the earliest buyTs, the window key
 ok('Gate-D fresh entry reads the fill time on every pipeline caller (momVerdict untouched)', () => {
   const src = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
   assert.ok(src('../commands/watch-positions.mjs').includes('const lotCtxOf = it => ({ buyTs: it.fillTs ?? it.buyTs,'));
+  assert.ok(src('../commands/watch-positions.mjs').includes('firstAsk: it.firstAsk ?? null });'));
   assert.ok(src('../commands/quote-items.mjs').includes('held: true, qty, avgCost, buyTs: fillTs ?? buyTs,'));
   assert.ok(src('../commands/trigger-alerts.mjs').includes('{ buyTs: fillTs ?? buyTs ?? null, askFilling: false, abort: '));
 });

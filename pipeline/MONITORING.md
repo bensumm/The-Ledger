@@ -125,7 +125,8 @@ Print-only — it never writes trade data. Each run emits:
      reads the ask from the live exchange log, quote from the root `offers.json`; both render via the one
      `renderHeldVerdict`, so the verdict reads the same on each.
    - **WAIT — a 5–100m item under break-even** (`waitRead`, by unit cost; not bonds) → **HOLD — wait** in place of
-     SHOCK-WATCH, CUT and CUT-CANDIDATE. Keep the ask in week one; break-even from day 7; from day 14
+     SHOCK-WATCH, CUT and CUT-CANDIDATE. Unlisted: list at the usual buyer price (`firstAsk`, over break-even too). A bid the
+     scan minimum no longer covers prints `lower to X` (`bidLower`). Keep the ask in week one; break-even from day 7; from day 14
      **WATCH — sell or hold**. While the last 12h trade over 1% under the 48h before, lower the ask to the
      24h high end, never under break-even (provisional `cooling-ask`). A declared abort level overrides it, lapsed or
      not. Under 10 trades a day on the thinner side the cut rules stay.

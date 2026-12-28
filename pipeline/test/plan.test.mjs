@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /* plan.test.mjs — planLines() over the REAL heldDisplay / renderHeldVerdict / heldListAt chain. */
 import assert from 'node:assert/strict';
-import { planLines } from '../lib/render/plan.mjs';
-import { heldDisplay, renderHeldVerdict } from '../lib/market/item-context.mjs';
+import { planLines, lotPrice } from '../lib/render/plan.mjs';
+import { heldDisplay, renderHeldVerdict, positionStage } from '../lib/market/item-context.mjs';
+import { waitRead } from '../../js/quotecore.js';
 import { heldListAt } from '../lib/render/emit.mjs';
 
 let pass = 0;
@@ -56,6 +57,35 @@ ok('an arming CUT keeps the displayed word, never lists under break-even, and so
 ok('a framed lot sorts with HOLD even when the machinery says CUT', () => {
   const out = planLines([lot({ name: 'F', mv: CUT, thesis: THESIS }), lot({ name: 'C', mv: GATE2 })]);
   assert.deepEqual(out.map(l => l.match(/ ([FC]) ×/)[1]), ['C', 'F']);
+});
+ok('the 5-100m first ask prices a hold line; a declared plan, a cut, a list-to-clear and a Swing plan outrank it', () => {
+  // MUTANT: read l.firstAsk before the frame / exit-word test in onFirstAsk — red.
+  const at = o => ({ ...lot(o), firstAsk: 1_470_000 }), CLEAR = { verdict: 'LIST-TO-CLEAR', action: 'CLEAR', gate: 2, listAt: 1_300_000, reason: 'r' };
+  const [l] = planLines([at({})]);
+  assert.equal(price(l), '1.47m'); assert.match(l, /no ask seen: first ask at what buyers usually pay/);
+  assert.match(planLines([{ ...at({}), firstAsk: BE }])[0], /first ask at break-even, buyers usually pay less/);
+  for (const o of [{ mv: CUT, thesis: THESIS }, { mv: GATE2 }, { mv: CLEAR }]) assert.deepEqual(planLines([at(o)]), planLines([lot(o)]));
+  assert.equal(lotPrice({ ...at({}), card: { plan: { playbook: 'swing', price: 1_600_000 } } }), 1_600_000);
+});
+ok('5-100m: the table cell, the watch note and the plan line print one price (clean, breakup, fresh entry, underwater)', () => {
+  // MUTANT: drop the first argument from either renderer in item-context.mjs — red.
+  const base = { quickSell: 53_000_000, quickBuy: 51_500_000, optSell: 54_000_000, optBuy: 51_000_000, rawBandLo: 51_000_000, rawBandHi: 54_000_000, reliable: true, volDay: 40 };
+  for (const [row, days, want] of [[{ ...base, mom: 'clean' }, 1, '52.20m'], [{ ...base, mom: 'breakup' }, 1, null], [{ ...base, quickSell: 50_000_000, optSell: 50_000_000, rawBandHi: 50_000_000, mom: 'breakup' }, 1, null], [{ ...base, quickSell: 50_000_000, mom: 'clean' }, 0.01, '52.20m'], [{ ...base, quickSell: 50_000_000, mom: 'breakdown' }, 1, '52.20m']]) {
+    const ctx = { market: { row }, intraday: { ts5m: [] } };
+    positionStage(ctx, { held: true, qty: 1, avgCost: 50_000_000, buyTs: NOW / 1000 - days * 86400, nowMs: NOW, buyerOf: () => 52_200_000 });
+    const P = ctx.position, compact = renderHeldVerdict(ctx, { mode: 'compact' }), verbose = renderHeldVerdict(ctx, { mode: 'verbose' });
+    const line = planLines([{ name: 'X', qty: 1, be: P.be, display: P.display, verdictText: compact, listAt: heldListAt(row, P.be, P.mv), holdListAt: heldListAt(row, P.be, null), firstAsk: P.lotCtx.firstAsk }])[0];
+    if (want) assert.equal(price(line), want, line); else assert.doesNotMatch(line, /first ask/);
+    for (const t of [compact, verbose]) { const at = /(?:list|high|wait|entry|WATCH)[^@]*@ ([\d.]+m)/.exec(t); assert.ok(at, t); assert.equal(at[1], price(line), `${t} vs ${line}`); }
+  }
+});
+ok('the wait text and the plan line name the same first ask', () => {
+  const row = { quickSell: 49_500_000, quickBuy: 49_000_000, optSell: 50_000_000, optBuy: 48_900_000, reliable: true, mom: 'breakdown', volDay: 40 }, be = 51_020_408, first = 52_000_000;
+  for (const cooling of [false, true]) {
+    const mv = waitRead({ ...row, cooling }, be, [], NOW, { buyTs: NOW / 1000 - 86400, askPrice: null, firstAsk: first }, 2);
+    assert.equal(mv.listAt, first); assert.ok(mv.why.includes('52m')); assert.ok(!mv.why.includes('high end of the last 24h'));
+    assert.equal(lotPrice({ display: null, verdictText: mv.verdict, listAt: mv.listAt, holdListAt: be, be, firstAsk: first }), first);
+  }
 });
 const UP = { ...ROW, quickSell: 1_600_000, optSell: 1_620_000, rawBandHi: 1_620_000 };
 ok('a falling lot prints the same line as a flat one: the label is no order', () => {
