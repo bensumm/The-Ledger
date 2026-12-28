@@ -1,6 +1,6 @@
 ---
 name: positions
-version: 2.21
+version: 2.22
 description: Review Ben's held GE positions against the live market and produce a prioritized cut/list/hold action plan. Triggers — "how are my positions", "check the market against what I hold", "am I underwater", "should I cut/hold anything", "review my holds", "positions".
 ---
 
@@ -78,7 +78,7 @@ one line, `overriding: <script's> → <yours> — <rule>`, then how the plan pla
   override line; it breaks on a print ~0.5% through it or one that persists, not a graze.
   While overriding, watch the clear price: if it decays, step the ask down, not all-or-nothing.
 - **`HOLD — wait`** _(judgment: measured, 14 months; `waitRead` in `js/quotecore.js`)_ replaces every cut on
-  an underwater 5–100m item: relay it. `market cooling`: lower the ask today.
+  an underwater item ≤100m: relay it. `market cooling`: lower the ask today.
   `first ask`: list there now. `WATCH — sell or hold` (day 14 on) is Ben's call. A declared abort wins.
 - **Fresh entry.** _(judgment: spread and tax)_ `WATCH — fresh entry` prints under `FRESH_HOURS` old. A bare
   `UNDERWATER` on a new buy is normal.

@@ -186,14 +186,14 @@ function scorePath(key, ctx) {
       break;
     }
     case PATH_KEYS.LIST_TO_CLEAR: {
-      if (waitBand) { add(-WAIT_BAND_CUT_PENALTY, 'wait-band', '5-100m item under break-even — clearing at market is a cut'); break; }
+      if (waitBand) { add(-WAIT_BAND_CUT_PENALTY, 'wait-band', 'under break-even — clearing at market is a cut'); break; }
       if (decay) add(+DECAY_EXIT_BONUS, 'decay', 'decay phase — bank it before it bleeds further');
       if (breakdown) add(+BREAKDOWN_EXIT_BONUS, 'breakdown', 'live 2h breakdown adds urgency to clear');
       if (!haveRegime && !havePhase) nodata('no regime/phase read — clear-at-market stays a neutral fallback');
       break;
     }
     case PATH_KEYS.CUT: {
-      if (waitBand) { add(-WAIT_BAND_CUT_PENALTY, 'wait-band', '5-100m item under break-even — waiting beat cutting'); break; }
+      if (waitBand) { add(-WAIT_BAND_CUT_PENALTY, 'wait-band', 'under break-even — waiting beat cutting'); break; }
       if (decay) add(+DECAY_EXIT_BONUS, 'decay', 'decay phase — the knife is still falling');
       if (breakdown) add(+BREAKDOWN_EXIT_BONUS, 'breakdown', 'live 2h breakdown confirms the cut');
       if (underwater) add(+UNDERWATER_ESCAPE_BONUS, 'underwater', 'already underwater — cutting caps the loss');

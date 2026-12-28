@@ -90,7 +90,7 @@ Print-only — it never writes trade data. Each run emits:
    `momVerdict()` gate tree in `js/quotecore.js` (identical in `watch-positions.mjs`,
    `quote-items.mjs --positions`, and the app's position review — the tooling emits it, you don't
    hand-run it). Each gate defers **only on positive evidence**; ambiguity always falls
-   through to the cut discipline. **Not on an underwater 5–100m item:** see WAIT below.
+   through to the cut discipline. **Not on an underwater item ≤100m:** see WAIT below.
    - **GATE 0 — is this reading even a price?** A **stale** (`/latest` aged past a
      print-interval-scaled threshold), **inverted** (a crossed feed — live instasell above the
      live instabuy, so `quoteOrdered()` fails; Q1), **one-sided**, or **too-sparse** quote →
@@ -124,16 +124,15 @@ Print-only — it never writes trade data. Each run emits:
      *genuinely breaks down* still CUTs outside the WAIT band. Watch
      reads the ask from the live exchange log, quote from the root `offers.json`; both render via the one
      `renderHeldVerdict`, so the verdict reads the same on each.
-   - **WAIT — a 5–100m item under break-even** (`waitRead`, by unit cost; not bonds) → **HOLD — wait** in place of
-     SHOCK-WATCH, CUT and CUT-CANDIDATE. Unlisted: list at the usual buyer price (`firstAsk`, over break-even too). A bid the
+   - **WAIT — an item ≤100m under break-even** (`waitRead`, by unit cost; not bonds) → **HOLD — wait** in place of
+     SHOCK-WATCH, CUT and CUT-CANDIDATE. Unlisted 5m+: list at the usual buyer price (`firstAsk`). A bid the
      scan minimum no longer covers prints `lower to X` (`bidLower`). Keep the ask in week one; break-even from day 7; from day 14
-     **WATCH — sell or hold**. While the last 12h trade over 1% under the 48h before, lower the ask to the
+     **WATCH — sell or hold**. At 5m+, while the last 12h trade over 1% under the 48h before, lower the ask to the
      24h high end, never under break-even (provisional `cooling-ask`). A declared abort level overrides it, lapsed or
      not. Under 10 trades a day on the thinner side the cut rules stay.
    - **regime falling** with no live break prints no verdict of its own (RL2): the lot reads HOLD or
      UNDERWATER like any other, and the label stays in the Regime cell.
-   - **24h-cycle guard (unchanged) — input vs. decision.** The guard still governs its own
-     question: *"the price is genuinely lower; is there a **proven, backtested hour-of-day
+   - **24h-cycle guard (unchanged) — input vs. decision.** Outside WAIT, the guard asks: *"the price is genuinely lower; is there a **proven, backtested hour-of-day
      recovery pattern** that justifies holding?"* — default **cut** unless proven. Daily/hourly
      cycles are usually noise; the guard exists to avoid cutting the rare item with a real
      daily rhythm, not to rationalize holding losers. Gates 0–1 govern a **different**
@@ -695,7 +694,7 @@ block format is for passes where something is held, alerted, or changed.
 `watch-positions.mjs` never frames a sell-side move as out-running the market. A downward reprice is one
 of exactly two things, and the tool says which:
 
-- **Downtrend (a live breakdown)** → repricing down is **controlled loss-taking**: you're
+- **Downtrend (a live breakdown, outside WAIT)** → repricing down is **controlled loss-taking**: you're
   choosing to stop the bleed and free the capital, not beating the market. `CUT`/`LIST-TO-CLEAR`
   at the instabuy.
 - **Ranging (flat regime, wide band)** → listing at the band top **realizes the band**; that's

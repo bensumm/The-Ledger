@@ -9,6 +9,16 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
 
+## v0.79.0 — 2026-12-28 — Cutting is no longer the default under break-even, at any price up to 100m
+An underwater lot of a bulk or cheap item now reads **HOLD — wait** where it read CUT or CUT-CANDIDATE: keep the ask at or over break-even, break-even
+from day 7, and from day 14 selling is a fair option. This was the rule for 5-100m items since v0.77.0. Fourteen-month replay on liquid bulk items, lots
+at the price card's size, k gp per slot-day (slow / fast sales): 100k-5m waiting 52/60 against cutting 29/51 in calm weeks. Under 100k cutting was a
+little ahead in calm weeks (29/44 against 23/29) and behind around updates (-8/4 against 21/27), neither clear, so waiting there is a trial
+(`cheap-wait`). The 100k-5m lead is clear only on slow sales, and around updates the two are level (-10/-4 against -23/2). Items under 5m trading less than
+50m gp a day were not in the replay and wait too. These lots no longer raise an UNDERWATER headline. The cost is time: the average hold went from about 17 hours to 3 days at 100k-5m. The first ask, the bid ceiling and the cooling step stay 5-100m only.
+Still cut by the old rules: over 100m, bonds, under 10 trades a day on the thinner side, and a lot at or under its declared abort. LIST-TO-CLEAR in profit is
+unchanged. The replay's cut rule approximates the tool's.
+
 ## 2026-12-28 — Cash reading ignores another account's bank (pipeline-only)
 RuneLite's coin exports name no account, so a second account opening its bank overwrote the cash figure (200m read as 390k). The profile file keeps each
 account's last-seen bank; `bankOwner` matches the bank export's item ids against those (owner 0.93, next account 0.18 when measured). Another account's file

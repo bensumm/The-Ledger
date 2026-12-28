@@ -79,6 +79,14 @@ ok('5-100m: the table cell, the watch note and the plan line print one price (cl
     for (const t of [compact, verbose]) { const at = /(?:list|high|wait|entry|WATCH)[^@]*@ ([\d.]+m)/.exec(t); assert.ok(at, t); assert.equal(at[1], price(line), `${t} vs ${line}`); }
   }
 });
+ok('a bulk lot under break-even plans a HOLD at or over break-even on a 2h break; a very thin one still cuts', () => {
+  const plan = volDay => { const row = { ...ROW, quickSell: 97_200, quickBuy: 96_900, optSell: 98_000, optBuy: 97_000, rawBandLo: 97_000, rawBandHi: 98_000, mom: 'breakdown', volDay }, ctx = { market: { row }, intraday: { ts5m: [] } };
+    positionStage(ctx, { held: true, qty: 200, avgCost: 105_000, buyTs: Date.now() / 1000 - 2 * 86400, nowMs: Date.now() });
+    const P = ctx.position;
+    return [planLines([{ name: 'X', qty: 200, be: P.be, display: P.display, verdictText: renderHeldVerdict(ctx, { mode: 'compact' }), listAt: heldListAt(row, P.be, P.mv), holdListAt: heldListAt(row, P.be, null), firstAsk: P.lotCtx.firstAsk }])[0], P.mv]; };
+  const [l, mv] = plan(50_000);
+  assert.match(l, /^HOLD X/); assert.equal(mv.action, 'HOLD_WAIT'); assert.ok(mv.listAt >= 107_142, l); assert.match(plan(9)[0], /^CUT X/);
+});
 ok('the wait text and the plan line name the same first ask', () => {
   const row = { quickSell: 49_500_000, quickBuy: 49_000_000, optSell: 50_000_000, optBuy: 48_900_000, reliable: true, mom: 'breakdown', volDay: 40 }, be = 51_020_408, first = 52_000_000;
   for (const cooling of [false, true]) {

@@ -23,7 +23,7 @@ const causeCount = msg => (msg.match(/cause: /g) || []).length;
 
 const BE = 1_100;
 const row = o => ({ quickSell: 1_000, quickBuy: 990, optSell: 1_020, optBuy: 980, rawBandLo: 980, rawBandHi: 1_020,
-  reliable: true, ordered: true, mom: 'clean', falling: false, rising: false, regime: { ok: true }, ...o });
+  reliable: true, ordered: true, mom: 'clean', falling: false, rising: false, regime: { ok: true }, volDay: 9, ...o });   // very thin: the cut matrix, not the wait rule
 const held = (r, extra = {}) => ({ name: 'X', row: r, be: BE, avgCost: 1_080, lotValue: 50e6, ts5m: null, gate: null, ...extra });
 
 console.log('BT1 cause tokens:');

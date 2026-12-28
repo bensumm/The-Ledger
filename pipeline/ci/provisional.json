@@ -419,5 +419,13 @@
       "js/quotecore.js",
       "pipeline/commands/watch-positions.mjs"
     ]
+  },
+  {
+    "id": "cheap-wait",
+    "decideBy": "2027-04-15",
+    "passTest": "Replay 5m archive days after 2026-12-28 on items under 100k with at least 50m gp traded a day, lots at the price card's size, a 5m bar averaging past the price filling half its volume and at least one unit: waiting (break-even ask from day 7, sell from day 14) must earn no less gp per slot-day than the cut rules it replaced (2h break or persistence under break-even), pooled over all days and in at least half the months; otherwise isWaited starts at WAIT_CHEAP_GP",
+    "files": [
+      "js/quotecore.js"
+    ]
   }
 ]

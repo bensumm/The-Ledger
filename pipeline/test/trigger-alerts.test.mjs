@@ -27,7 +27,7 @@ const ok = (name, fn) => { fn(); pass++; console.log('  ✓ ' + name); };
 
 // A held-lot quote row shaped like computeQuote's output; overrides tune the verdict.
 const row = o => ({ quickSell: 90, mom: 'clean', momPct: 0, reliable: true, ordered: true,
-                    falling: false, rising: false, optSell: null, rawBandHi: 100, ...o });
+                    falling: false, rising: false, optSell: null, rawBandHi: 100, volDay: 9, ...o });   // very thin: the cut matrix, not the wait rule
 const BE = 100;                      // break-even 100 → quickSell 90 is underwater
 const SMALL_LOT = 1000;              // < BIG_TICKET_GP so the shock branch could apply (we pass ts5m=null to skip it)
 

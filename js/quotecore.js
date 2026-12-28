@@ -121,17 +121,19 @@ export const isBigTicketLot = value => value != null && value >= BIG_TICKET_GP;
 // chosen 1h start) — monitor the real loop cadence and tune; cited nowhere as calibrated. Softens
 // ONLY Gate-D; it NEVER touches the Gate-2 breakdown CUT.
 export const FRESH_HOURS = 1;
-// WAIT BAND — an underwater lot of a 5-100m item is not cut on a 2h break or on persistence in its first two weeks.
+// WAIT — an underwater lot of an item up to 100m is not cut on a 2h break or on persistence in its first two weeks.
 // Fourteen-month 5m replay (2025-11 to 2026-12), sales asked at the instabuy: both triggers lost to waiting, and a
-// sale of what is still under break-even on day 14 gained a little outside major updates. Not measured outside the
-// band, on bonds, or on very thin items: those keep the cut matrix. The replay
+// sale of what is still under break-even on day 14 gained a little outside major updates (5-100m; no clear gain below).
+// Under 100k cutting and waiting were close in calm weeks (provisional: cheap-wait). Over 100m, bonds and very thin items keep the cut matrix.
+// Under 5m the replay needed 50m gp traded a day; quieter items wait untested. The replay
 // asked for 25 trades a day over 14 days; WAIT_MIN_VOL reads ONE day, so it sits lower to keep a verdict from flipping.
-export const WAIT_MIN_GP = 5_000_000, WAIT_MAX_GP = 100_000_000, WAIT_MIN_VOL = 10;
+export const WAIT_CHEAP_GP = 100_000, WAIT_MIN_GP = 5_000_000, WAIT_MAX_GP = 100_000_000, WAIT_MIN_VOL = 10;
 export const WAIT_BE_DAYS = 7;       // from this lot age the ask goes to break-even
 export const WAIT_SELL_DAYS = 14;    // from this age, still under break-even, selling at the instabuy is an option
 export const COOLING_RATIO = 0.99;   // last 12h mid under this share of the prior 48h mid = cooling (provisional: cooling-ask)
 export const WAIT_ASK_Q = 0.85;      // the quicker ask: this quantile of the last 24h of instabuy prints
-export const isWaitUnit = unitCost => unitCost != null && unitCost >= WAIT_MIN_GP && unitCost <= WAIT_MAX_GP;
+export const isWaitUnit = unitCost => unitCost != null && unitCost >= WAIT_MIN_GP && unitCost <= WAIT_MAX_GP;   // the 5-100m rules: first ask, bid ceiling, cooling step
+export const isWaited = unitCost => unitCost > 0 && unitCost <= WAIT_MAX_GP;
 
 // --- PLAN-3 underwater-triage tunables (named, not magic numbers) --------------------------
 // GATE 0 (quote reliability). A live /latest print older than STALE_QUOTE_MIN minutes is stale
@@ -612,11 +614,12 @@ export function isCooling(ts6h){
   const last=mid(2,0), prior=mid(10,2);
   return last!=null && prior!=null ? last<COOLING_RATIO*prior : null;
 }
-/* waitRead — the underwater verdict inside the wait band; null outside it, on a bond or a very thin item, or at/under the lot's
+/* waitRead — the underwater verdict on an item up to 100m; null above it, on a bond or a very thin item, or at/under the lot's
    declared abort (lotCtx.abort), where the cut matrix answers. The ask is never under break-even. */
 export function waitRead(row, breakEvenPrice, ts5m, now, lotCtx, gate){
   const instabuy=row.quickSell, abort=lotCtx && lotCtx.abort;
-  if(row.bond || instabuy==null || breakEvenPrice==null || instabuy>=breakEvenPrice || !isWaitUnit(Math.floor(breakEvenPrice*0.98))) return null;
+  const unit=breakEvenPrice!=null ? Math.floor(breakEvenPrice*0.98) : null, cooling=row.cooling && isWaitUnit(unit);   // under 5m the cooling step was mixed (better at 100k-1m, worse at 1-5m)
+  if(row.bond || instabuy==null || breakEvenPrice==null || instabuy>=breakEvenPrice || !isWaited(unit)) return null;
   if(row.volDay!=null && row.volDay<WAIT_MIN_VOL) return null;
   if(abort!=null && instabuy<=abort) return null;
   const nowSec=((now!=null)?now:Date.now())/1000, buyTs=lotCtx && lotCtx.buyTs;
@@ -629,18 +632,18 @@ export function waitRead(row, breakEvenPrice, ts5m, now, lotCtx, gate){
   const out=(phase, listAt, tag, why)=>({action:'HOLD_WAIT', verdict:phase==='sell-option'?'WATCH — sell or hold':'HOLD — wait', listAt, cls:'gold', gate, phase, tag, why});
   if(days!=null && days>=WAIT_SELL_DAYS)
     return out('sell-option', breakEvenPrice, 'day '+Math.floor(days)+' — ask '+fmtP(instabuy)+' to free the slot, or hold',
-      downTxt+' after '+Math.floor(days)+' days. In the 14-month test, asking the instabuy ('+fmtP(instabuy)+') from day 14 earned slightly more per slot-day than holding on in calm weeks, and no more within about a week of a major update. Sell if you can use the slot; otherwise hold the ask at break-even ('+fmtP(breakEvenPrice)+').');
+      downTxt+' after '+Math.floor(days)+' days. In the 14-month test, asking the instabuy ('+fmtP(instabuy)+') from day 14 '+(isWaitUnit(unit) ? 'earned slightly more per slot-day than holding on in calm weeks, and no more within about a week of a major update' : 'earned about the same per slot-day as holding on')+'. Sell if you can use the slot; otherwise hold the ask at break-even ('+fmtP(breakEvenPrice)+').');
   if(days!=null && days>=WAIT_BE_DAYS)
     return out('break-even', breakEvenPrice, 'day '+Math.floor(days)+' — ask at break-even',
       downTxt+' on day '+Math.floor(days)+'. After a week the ask goes to break-even ('+fmtP(breakEvenPrice)+'); from day 14 selling becomes an option.');
-  if(row.cooling && own!=null && own<=quick)
+  if(cooling && own!=null && own<=quick)
     return out('cooling', own, 'market cooling — your ask is already at the quicker level',
       downTxt+', and the last 12h trade more than 1% under the 48h before. Your ask is already at or under '+fmtP(quick)+', the high end of what buyers paid in the last 24h. Leave it; do not sell at the instabuy ('+fmtP(instabuy)+').');
-  if(row.cooling)
+  if(cooling)
     return out('cooling', quick, own!=null ? 'market cooling — lower the ask to free the slot sooner' : 'market cooling — ask the quicker level',
       'The last 12h trade more than 1% under the 48h before. '+(own!=null ? 'Lower the ask now to ' : 'Ask ')+fmtP(quick)+(first!=null ? ' (what buyers usually pay' : ' (what buyers paid at the high end of the last 24h')+', never under break-even) rather than hold out. In the test this freed the slot about 2 days sooner for about the same gp per slot-day. Do not sell at the instabuy ('+fmtP(instabuy)+').');
   return out('early', own ?? quick, (days==null ? 'lot age unknown' : 'under a week old')+(own!=null ? ' — keep your ask' : ' — ask here, not at a loss'),
-    downTxt+'. A lot in this price range is normally under break-even at first (the spread and the tax), and selling this early lost to waiting in the 14-month test. '+(own!=null ? 'Keep your ask.' : 'Ask '+fmtP(quick)+'.')+' Do not sell at the instabuy ('+fmtP(instabuy)+').');
+    downTxt+'. A lot is normally under break-even at first (the spread and the tax), and selling this early '+(unit<WAIT_CHEAP_GP ? 'was not clearly better than waiting in the 14-month test (under 100k the two were close). ' : 'lost to waiting in calm weeks of the 14-month test. ')+(own!=null ? 'Keep your ask.' : 'Ask '+fmtP(quick)+'.')+' Do not sell at the instabuy ('+fmtP(instabuy)+').');
 }
 /* --- GATE 2: shock vs bleed shape of the last-2h down-move (PLAN-3, interpretations B/C) ---
    'shock'     = drop concentrated in ≤ SHOCK_MAX_NEWLOWS new-low windows on a volume spike,
@@ -688,7 +691,7 @@ export function askIsFilling(row, ask){
              actively filling above the clear price → HOLD — ask filling. These softenings apply
              ONLY to this Gate-D CUT-CANDIDATE; they NEVER reach the Gate-2 breakdown CUT above,
              so the byte-identical breakdown-cut invariant holds (V3 regression fixture proves it).
-     WAIT    an underwater 5-100m item (waitRead) → HOLD — wait (day 14 on: WATCH — sell or hold), in place of the SHOCK / CUT / CUT-CANDIDATE
+     WAIT    an underwater item up to 100m (waitRead) → HOLD — wait (day 14 on: WATCH — sell or hold), in place of the SHOCK / CUT / CUT-CANDIDATE
              rows above. Gates 0 and 1, a breakup, a filling ask and a fresh entry still answer first.
      else    null → caller keeps its existing regime-based verdict
    Params: row (a computeQuote row — needs .mom/.quickSell/.rawBandHi/.optSell/.rising/.reliable/.ordered),

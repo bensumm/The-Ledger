@@ -53,6 +53,8 @@ const ok = (name, fn) => { fn(); pass++; console.log('  ✓ ' + name); };
 
 console.log('PLAN-3 quotecore acceptance:');
 
+const thin = r => ({ ...r, volDay: 9 });   // under WAIT_MIN_VOL: the cut matrix still answers
+
 // --- 0. SF-1: type-7 quantile/median is the ONE shared home ---------------------------------
 // Pins the byte-identical contract of both shapes so termstructure's quantile re-export and
 // retrojoin's quantileOf alias (which the SF-1 consolidation rewired to import from here) can
@@ -137,7 +139,7 @@ ok('seed fixture at a LIQUID window (defense spent) → falls through → CUT', 
   const ts5m = seedSeries(true);                  // current window now busy → not quiet
   assert.equal(diurnalRead(ts5m, NOW_MS).quiet, false);
   const latest = { low: 28400, high: 29000, lowTime: FRESH, highTime: FRESH };
-  const row = rowOf(latest, ts5m);
+  const row = thin(rowOf(latest, ts5m));
   const be = breakEven(30000);
   const mv = momVerdict(row, be, 1_000_000, ts5m, NOW_MS);
   assert.equal(mv.action, 'CUT');
@@ -152,7 +154,7 @@ ok('bludgeon (volume-qualified bleed, liquid hours, big-ticket, underwater) → 
   });
   assert.equal(moveShape(ts5m), 'bleed');
   const latest = { low: 96900, high: 97200, lowTime: FRESH, highTime: FRESH };
-  const row = rowOf(latest, ts5m);
+  const row = thin(rowOf(latest, ts5m));
   assert.equal(row.reliable, true);
   assert.equal(row.mom, 'breakdown');
   const be = breakEven(105000);                   // 107143 > instabuy 97200 → underwater
@@ -174,7 +176,7 @@ ok('ambiguous breakdown, underwater → matrix → CUT (no softening)', () => {
   });
   assert.equal(moveShape(ts5m), 'ambiguous');
   const latest = { low: 4900, high: 4930, lowTime: FRESH, highTime: FRESH };
-  const row = rowOf(latest, ts5m);
+  const row = thin(rowOf(latest, ts5m));
   assert.equal(row.mom, 'breakdown');
   const be = breakEven(5000);                     // 5103 > 4930 → underwater
   const mv = momVerdict(row, be, 50_000, ts5m, NOW_MS);
@@ -192,7 +194,7 @@ ok('small-lot shock (spike then stabilized) → SHOCK-WATCH', () => {
   });
   assert.equal(moveShape(ts5m), 'shock');
   const latest = { low: 4650, high: 4720, lowTime: FRESH, highTime: FRESH };
-  const row = rowOf(latest, ts5m);
+  const row = thin(rowOf(latest, ts5m));
   assert.equal(row.mom, 'breakdown');
   const be = breakEven(5000);                     // 5103 > 4720 → underwater
   const mv = momVerdict(row, be, 50_000, ts5m, NOW_MS);   // small lot, regime intact (ts6h empty)
@@ -204,7 +206,7 @@ ok('small-lot shock (spike then stabilized) → SHOCK-WATCH', () => {
 ok('clean+underwater through a liquid peak → CUT-CANDIDATE (gate D)', () => {
   const ts5m = mk5m(() => ({ low: 4850, high: 4950, vol: 500 }));  // avgHigh 4950 < break-even for the whole span
   const latest = { low: 4880, high: 4900, lowTime: FRESH, highTime: FRESH };  // inside the band → mom clean
-  const row = rowOf(latest, ts5m);
+  const row = thin(rowOf(latest, ts5m));
   assert.equal(row.mom, 'clean');
   const be = breakEven(5000);                     // 5103 > 4900 → underwater
   const mv = momVerdict(row, be, 50_000, ts5m, NOW_MS);
@@ -274,7 +276,7 @@ const OLD_BUY   = NOW_SEC - (FRESH_HOURS + 1) * 3600; // bought > FRESH_HOURS ag
 function cleanUnderwaterRow() {
   const ts5m = mk5m(() => ({ low: 4850, high: 4950, vol: 500 }));   // avgHigh 4950 < break-even span
   const latest = { low: 4880, high: 4900, lowTime: FRESH, highTime: FRESH };  // in-band → mom clean
-  const row = rowOf(latest, ts5m);
+  const row = thin(rowOf(latest, ts5m));
   return { row, ts5m, be: breakEven(5000) };         // 5103 > instabuy 4900 → underwater
 }
 
@@ -289,7 +291,7 @@ ok('V3 INVARIANT: breakdown CUT byte-identical with vs without lotCtx (fresh + a
   });
   assert.equal(moveShape(ts5m), 'bleed');
   const latest = { low: 96900, high: 97200, lowTime: FRESH, highTime: FRESH };
-  const row = rowOf(latest, ts5m);
+  const row = thin(rowOf(latest, ts5m));
   assert.equal(row.mom, 'breakdown');
   const be = breakEven(105000), lotValue = 200 * 105000;
   const base    = momVerdict(row, be, lotValue, ts5m, NOW_MS);
@@ -350,7 +352,7 @@ ok('V3: lotCtx does not leak into Gate 0 (stale → NO-READ regardless of lotCtx
   assert.equal(mv.action, 'NO_READ');   // Gate 0 fires first; lotCtx never consulted
 });
 
-// WAIT BAND — a 5-100m item under break-even is waited out; outside the band the cut matrix is unchanged.
+// WAIT — an item up to 100m under break-even is waited out; over that, on a bond or a very thin item the cut matrix is unchanged.
 const WAIT_COST = 20_000_000;
 const waitSeries = (drop) => mk5m((ha, i) => {
   const base = WAIT_COST * 0.985;
@@ -365,7 +367,7 @@ const waitRow = (drop, { ts6h = [], live = null } = {}) => {
 };
 const cool6h = r => Array.from({ length: 12 }, (_, i) => { const k = i >= 10 ? r : 1; return { timestamp: NOW_SEC - (12 - i) * 21600, avgLowPrice: 100 * k, avgHighPrice: 102 * k }; });
 const ago = d => NOW_SEC - d * 86400;
-ok('WAIT: a 2h breakdown under break-even on a 20m item holds, never CUT; a 105k item still cuts', () => {
+ok('WAIT: a 2h breakdown under break-even on a 20m item holds, never CUT', () => {
   const { row, ts5m, be } = waitRow(true);
   assert.equal(row.mom, 'breakdown');
   const mv = momVerdict(row, be, WAIT_COST, ts5m, NOW_MS, { buyTs: ago(2) });
@@ -398,7 +400,7 @@ ok('WAIT: cooling lowers the ask to the 24h 85th percentile, floored at break-ev
   assert.equal(own(be + 900_000), be + 500_000, 'lowered'); assert.equal(own(be + 100_000), be + 100_000, 'never raised');
   assert.equal(momVerdict(row, be, WAIT_COST, waitSeries(false), NOW_MS, { buyTs: ago(2) }).listAt, be, 'never under break-even');
 });
-ok('WAIT: gives way at the declared abort, on a bond, outside 5-100m, and to a fresh or filling lot', () => {
+ok('WAIT: gives way at the declared abort, on a bond, over 100m, and to a fresh or filling lot', () => {
   const { row, ts5m, be } = waitRow(true);
   const act = (r, b, ctx) => momVerdict(r, b, WAIT_COST, ts5m, NOW_MS, ctx).action;
   assert.equal(act(row, be, { buyTs: ago(2), abort: row.quickSell }), 'CUT');
@@ -411,6 +413,22 @@ ok('WAIT: gives way at the declared abort, on a bond, outside 5-100m, and to a f
   const c = waitRow(false);
   assert.equal(momVerdict(c.row, c.be, WAIT_COST, c.ts5m, NOW_MS, { buyTs: FRESH_BUY }).action, 'HOLD_FRESH');
   assert.equal(momVerdict(c.row, c.be, WAIT_COST, c.ts5m, NOW_MS, { buyTs: ago(2), askFilling: true }).action, 'HOLD_FILLING');
+});
+
+ok('WAIT: cheap and bulk items are waited out too, on a 2h break and on persistence', () => {
+  const lat = (low, high) => ({ low, high, lowTime: FRESH, highTime: FRESH });
+  const bleed = k => mk5m((ha, i) => { const low = (ha >= 2 ? 99000 : 99000 - (23 - i) * 90) * k; return { low, high: low + 200 * k, vol: 500 }; });
+  for (const k of [0.01, 1, 30]) {                 // about 1k, 105k and 3.1m a unit
+    const ts5m = bleed(k), row = { ...rowOf(lat(96900 * k, 97200 * k), ts5m), volDay: 50_000 }, be = breakEven(105000 * k);
+    assert.equal(row.mom, 'breakdown');
+    const at = d => momVerdict(row, be, 21_000_000, ts5m, NOW_MS, { buyTs: ago(d) });
+    assert.equal(at(2).verdict, 'HOLD — wait'); assert.ok(at(2).listAt >= be); assert.equal(at(7).phase, 'break-even'); assert.equal(at(14).phase, 'sell-option');
+    assert.match(at(2).why, k < 1 ? /not clearly better than waiting/ : /lost to waiting in calm weeks/); assert.match(at(14).why, /about the same per slot-day/);
+    assert.notEqual(momVerdict({ ...row, cooling: true }, be, 21_000_000, ts5m, NOW_MS, { buyTs: ago(2) }).phase, 'cooling', 'the cooling step stays 5-100m');
+    assert.equal(momVerdict({ ...row, volDay: 9 }, be, 21_000_000, ts5m, NOW_MS, { buyTs: ago(2) }).action, 'CUT');
+  }
+  const c = cleanUnderwaterRow(), clean = { ...c.row, volDay: 50_000 };
+  assert.equal(momVerdict(clean, c.be, 50_000, c.ts5m, NOW_MS, { buyTs: ago(2) }).action, 'HOLD_WAIT');
 });
 
 // ============================================================================================
@@ -433,7 +451,7 @@ ok('P4a INVARIANT: lotCtx.path does NOT alter the breakdown CUT, alone or with V
     return { low, high: low + 200, vol: 500 };
   });
   const latest = { low: 96900, high: 97200, lowTime: FRESH, highTime: FRESH };
-  const row = rowOf(latest, ts5m);
+  const row = thin(rowOf(latest, ts5m));
   const be = breakEven(105000), lotValue = 200 * 105000;
   const base    = momVerdict(row, be, lotValue, ts5m, NOW_MS);
   const withPath = momVerdict(row, be, lotValue, ts5m, NOW_MS, { path: 'cut', buyTs: FRESH_BUY, askFilling: true });

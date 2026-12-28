@@ -233,7 +233,7 @@ function actionText(verdict, mv, row, be, listAt) {
       case 'HOLD_FRESH': return B('Hold @ ' + at, 'a fresh (&lt;1h) patient fill is definitionally underwater on the instant read — give the thesis its window; don’t cut a brand-new lot.');
     }
   }
-  if (verdict === 'UNDERWATER') return B('Hold @ ' + fmtP(be), 'below break-even — list at break-even or better; cut on a confirmed break.');
+  if (verdict === 'UNDERWATER') return B('Hold @ ' + fmtP(be), 'below break-even — list at break-even or better.');
   if (verdict === 'NO-QUOTE') return B('No quote', 'no live instabuy to price against — re-check at a liquid window.');
   return B('List @ ' + at, 'band top, break-even-floored. A ranging market earns the premium.');
 }

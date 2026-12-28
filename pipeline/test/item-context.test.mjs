@@ -157,7 +157,7 @@ ok('PIN: HOLD — ask filling renders the SAME verdict on quote (compact) + watc
 ok('PIN control: WITHOUT the filling ask, the same lot is NOT HOLD — ask filling', () => {
   const now = Date.now();
   const ts5m = underwaterSeries(now, 30, 90, 88, 200);
-  const ctx = { identity: { id: 1, name: 'Pin item' }, market: { row: heldRow() }, history: {}, intraday: { ts5m } };
+  const ctx = { identity: { id: 1, name: 'Pin item' }, market: { row: heldRow({ volDay: 9 }) }, history: {}, intraday: { ts5m } };
   positionStage(ctx, {
     held: true, qty: 100, avgCost: 100, buyTs: Math.floor(now / 1000) - 6 * 3600,
     ask: null, watchStatePrior: null, nowMs: now,
@@ -173,7 +173,7 @@ ok('PIN control: WITHOUT the filling ask, the same lot is NOT HOLD — ask filli
 ok('CONVICTION PIN: armed-not-escalated Gate-D CUT-CANDIDATE is consistent on both surfaces', () => {
   const now = Date.now();
   const ts5m = underwaterSeries(now, 30, 90, 88, 200);
-  const ctx = { identity: { id: 2, name: 'Conv item' }, market: { row: heldRow() }, history: {}, intraday: { ts5m } };
+  const ctx = { identity: { id: 2, name: 'Conv item' }, market: { row: heldRow({ volDay: 9 }) }, history: {}, intraday: { ts5m } };
   positionStage(ctx, {
     held: true, qty: 100, avgCost: 100, buyTs: Math.floor(now / 1000) - 6 * 3600,
     ask: null,                                    // no filling ask → Gate-D persistence CUT-CANDIDATE
@@ -194,7 +194,7 @@ ok('CONVICTION PIN: armed-not-escalated Gate-D CUT-CANDIDATE is consistent on bo
 ok('CONVICTION PIN: once the underwater streak has persisted ≥ ALERT_PERSIST_MS it ESCALATES', () => {
   const now = Date.now();
   const ts5m = underwaterSeries(now, 30, 90, 88, 200);
-  const ctx = { market: { row: heldRow() }, intraday: { ts5m } };
+  const ctx = { market: { row: heldRow({ volDay: 9 }) }, intraday: { ts5m } };
   // a prior state entry whose underwater streak began well over the persist window ago
   const prior = {
     ts: now - 60_000, identity: 'hld:100:100', instabuy: 90, mom: 'clean', bandTop: 96, breakEven: 102,

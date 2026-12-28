@@ -485,7 +485,7 @@ function heldAlertCore(it) {
   const fillTs = it.fillTs ?? it.buyTs;
   if (fillTs != null && Date.now() - fillTs * 1000 < FRESH_HOURS * 3600_000) return null;   // a fresh fill is underwater by construction
   if (instabuy != null && be != null && instabuy < be && !(it.own && it.own.ask))
-    return { level: 'UNDERWATER', cause: 'underwater', msg: `UNDERWATER ${name} — live sell ${fmtP(instabuy)} < break-even ${fmtP(be)}. List at break-even or better; cut on a confirmed break, not the regime label.` };
+    return { level: 'UNDERWATER', cause: 'underwater', msg: `UNDERWATER ${name} — live sell ${fmtP(instabuy)} < break-even ${fmtP(be)}. List at break-even or better.` };
   return null;
 }
 
