@@ -398,6 +398,14 @@
     ]
   },
   {
+    "id": "near-game-update", "warnRules": ["nearGameUpdate"],
+    "decideBy": "2027-04-15",
+    "passTest": "replay the Masori body plan (coffer-reports 2026-12-28-dip-recover, scripts/20-wide.mjs and 26-update.mjs) on 5m archive days after 2026-12-28: over the major updates added to strategy-forward.json before their date, 5m+ buys filled in the 8 days before must earn less % per slot-day than buys in the remaining weeks, for most updates and pooled, and the 7 days after are scored the same way on their own; a side that fails is deleted alone, both failing deletes nearGameUpdate and updateNear. No new update dated by then: the owner decides",
+    "files": [
+      "pipeline/commands/verify-pick.mjs"
+    ]
+  },
+  {
     "id": "expected-profit-minimum", "warnRules": ["expectedUnderMinimum"],
     "decideBy": "2027-04-15",
     "passTest": "replay the picks in pipeline/.expect-log.jsonl from 2026-12-28 on archived 5m prices with the exit.mjs rules (coffer-reports 2026-12-24-ranking-validation), at least 300 picks a group: with a 5m bar averaging past the price filling half its volume and at least one unit, those past the minimum of their price band (EXPECT_BANDS) must earn more gp per slot-day than those under it, pooled and in at least two of the three price groups (under 100k, 100k-5m, 5m+), and the buyer price must rank picks no worse than the ask profit; otherwise the digest goes back to the ask profit and the card alone (delete expectedNet's bar)",

@@ -9,6 +9,15 @@ recent block; the ordering below preserves the original CLAUDE.md sequence.
 For anything older or not captured here, the commit history + `git show <sha>` is canonical.
 
 
+## 2026-12-28 — Verify warns on 5m+ picks around a major game update (pipeline-only)
+A 5m+ bid from 8 days before to 7 days after an update in `strategy-forward.json` now carries an `entry:` warning naming it, on the scan digest, `--scan`
+and hand checks (`nearGameUpdate`; never a gate, bonds skipped). Replayed on 5-120m items trading 10+ a day (Masori body and Venator ring left out),
+June to December 2026: buys near four updates earned about half a point of the price less per slot-day than buys in quiet weeks (a quarter point without
+the October raid). The days before are the firm half; the days after lost clearly only in June and October, and the warning says so. Masori body and
+Venator ring did about the same near updates as away from them. Four updates, two overlapping, so it is on trial (`near-game-update`), each side scored
+apart. The calendar is kept by hand; the scan's Swing block already says when it holds no future update. A bulk size cap was tested in the same study
+and not built: the owner's own large lots did not lose.
+
 ## v0.79.0 — 2026-12-28 — Cutting is no longer the default under break-even, at any price up to 100m
 An underwater lot of a bulk or cheap item now reads **HOLD — wait** where it read CUT or CUT-CANDIDATE: keep the ask at or over break-even, break-even
 from day 7, and from day 14 selling is a fair option. This was the rule for 5-100m items since v0.77.0. Fourteen-month replay on liquid bulk items, lots

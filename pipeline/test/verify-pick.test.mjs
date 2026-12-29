@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { subtractOwn } from '../lib/market/levelvol.mjs';
 import { trailLow24, trailFrontier, bidOrders, parsePick, judge, formatLine, formatWhy, fieldsFrom, RULES, RULE_META, isGate, sideOf, noLivePrint, bidAboveFrontier, askNeverReached, staleLivePrint, foldUnderBreakEven,
-  askReachFading, spikeGivingBack, buyersUnderBreakEven, expectedUnderMinimum, hourInstabuy, BULK_MIN_LIMIT, noMarginAfterTax, bidNotTouched, buyLimitSpent, noListedLimit, reachUnscored, trioArgs, dumpRefusal, scanCandidates, scanReport, mapLimit, verifyEntry, ownOffersOn } from '../commands/verify-pick.mjs';
+  askReachFading, spikeGivingBack, buyersUnderBreakEven, expectedUnderMinimum, nearGameUpdate, updateNear, UPDATE_MIN_GP, hourInstabuy, BULK_MIN_LIMIT, noMarginAfterTax, bidNotTouched, buyLimitSpent, noListedLimit, reachUnscored, trioArgs, dumpRefusal, scanCandidates, scanReport, mapLimit, verifyEntry, ownOffersOn } from '../commands/verify-pick.mjs';
 import { digestVerify, contextLine, pickLines, SHOWN } from '../commands/verify-pick.mjs';
 import { breakEven, maxBuyForExit, QUICK_FRESH_MIN } from '../../js/quotecore.js';
 import { netMargin } from '../../js/money-math.js';
@@ -23,7 +23,7 @@ const base = (o = {}) => ({
   peak: { resolved: true, window: { start: 18, end: 22 }, bid: leg(), ask: leg(), rarelyPrints: false, gap: -5, level: 1105 },
   fold: { estSell: 1080, estSellForward: 1085.4, confidence: { beFloored: false } },
   limit: { limit: 10000, boughtInWindow: 0, remaining: 10000 },
-  giveback: { flag: false, peak: 1000, base: 1000, now: 1000 }, expect: { buyer: 1100, net: 78, ok: true }, hourBuy: 1090,
+  giveback: { flag: false, peak: 1000, base: 1000, now: 1000 }, expect: { buyer: 1100, net: 78, ok: true }, hourBuy: 1090, update: null,
   ...o,
 });
 const day = o => ({ ...base().day, ...o });
@@ -67,6 +67,23 @@ ok('buyersUnderBreakEven: bulk only, equal to BE is clean, never a gate; the hou
   assert.equal(hourInstabuy([w(3700, 7_800, 9)], 10_000), null);
   assert.equal(hourInstabuy(null, 10_000), null);
 });
+ok('nearGameUpdate: 5m+ only, bonds out, both window edges, an upcoming update named over a past one, an unreadable calendar is unknown', () => {
+  const cfg = { rule: { standAsideBeforeDays: 8, standAsideAfterDays: 7 }, updates: [{ name: 'Raid', date: '2027-03-10' }] }, at = (d, h = 0, m = 0) => updateNear(new Date(2027, 2, d, h, m), () => cfg);
+  assert.equal(at(1, 23), null, 'nine days before');
+  assert.equal(at(2)?.ahead, true, 'eight days before');
+  assert.equal(at(10, 1)?.ahead, false);
+  assert.equal(at(16, 23)?.name, 'Raid');
+  assert.equal(at(17, 1), null, 'seven days after');
+  const two = { ...cfg, updates: [{ name: 'Old', date: '2027-03-05' }, ...cfg.updates] };
+  assert.equal(updateNear(new Date(2027, 2, 9), () => two).name, 'Raid');
+  assert.equal(updateNear(new Date(2027, 2, 11), () => two).name, 'Raid', 'both past: the latest');
+  assert.equal(fieldsFrom({ name: 'x', bid: 6e6, ask: 7e6, now: new Date(2026, 9, 15) }).update?.date, '2026-10-20', 'the live calendar reaches the rule');
+  assert.equal(updateNear(new Date(), () => { throw new Error('gone'); }), undefined);
+  assert.deepEqual(nearGameUpdate(base({ bid: UPDATE_MIN_GP - 1, update: at(10) })), {});
+  assert.deepEqual(nearGameUpdate(base({ bid: UPDATE_MIN_GP, bond: true, update: at(10) })), {});
+  const j = judge(base({ bid: UPDATE_MIN_GP, maxBuy: UPDATE_MIN_GP, update: at(5) }));
+  assert.equal(j.status, 'PASS'); assert.match(j.warns.join(), /entry: before the Raid update \(2027-03-10\)/);
+});
 ok('every warning names its side', () => {
   assert.match(judge(base({ limit: { limit: null, boughtInWindow: 0, remaining: null } })).warns[0], /^data: no buy limit listed/);
   assert.match(judge(base({ fold: { estSell: 1000, estSellForward: 1085, confidence: {} } })).warns[0], /^margin: reach-fold 1,000 under BE/);
@@ -89,6 +106,7 @@ const cases = [
   [askNeverReached, 'ask printed on 1 of 14 finished days', { day: day({ ask: leg({ hit: 1, n: 14 }) }), askPrinted24h: false }, /ask reached on only 1\/14 finished days/, { day: day({ ask: leg({ n: 9 }) }) }],
   [buyersUnderBreakEven, 'the last hour paid under break-even', { hourBuy: 1019.6 }, /median instabuy 1,020 is under BE 1,021/, { hourBuy: null }],
   [expectedUnderMinimum, 'buyers pay too little', { expect: { buyer: 1022, net: 2, ok: false } }, /expected \+2 at the price buyers usually pay, 1,022/, { expect: null }],
+  [nearGameUpdate, 'a 5m+ bid just after an update', { bid: UPDATE_MIN_GP, update: { name: 'Raid', date: '2027-03-10', ahead: false, before: 8, after: 7 } }, /just after the Raid update \(2027-03-10\): 5m\+ buys in the 7 days after did worse for some/, { bid: UPDATE_MIN_GP, update: undefined }],
   [noMarginAfterTax, 'no net after tax', { net: 0 }, /no margin after tax/, { net: null }],
   [noMarginAfterTax, 'ask under break-even', { ask: 1020, net: -1 }, /ask 1,020 vs BE 1,021/, { be: null }],
   [noMarginAfterTax, 'bid above the back-solved buy', { maxBuy: 999 }, /bid 1,000 above max profitable buy 999/, { net: null }],

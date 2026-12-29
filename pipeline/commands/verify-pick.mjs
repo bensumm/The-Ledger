@@ -30,6 +30,7 @@ import { contextBlock, formatContextBlock } from '../lib/signal/context-block.mj
 import { readCard } from '../lib/market/pricecard-cache.mjs';
 import { readIndex } from '../lib/market/classindex.mjs';
 import { zoneAt } from './build-price-card.mjs';
+import { laneCalendar, loadLaneConfig } from '../lib/market/strategy-lane.mjs';
 
 const TRIO = path.join(path.dirname(fileURLToPath(import.meta.url)), 'read-window-range.mjs');
 const USAGE = `usage: node pipeline/commands/verify-pick.mjs "<item>@<bid>:<ask>[@<flip-niche>]" [...more] [--why]   niche: ${MODE_KEYS.join('|')} (default band)
@@ -84,6 +85,21 @@ export function buyersUnderBreakEven(f) {
 export function expectedUnderMinimum(f) {
   if (!f.expect) return { unknown: 'no buyer price' };
   return f.expect.ok ? {} : { fail: `expected ${signed(f.expect.net)} at the price buyers usually pay, ${fmt(f.expect.buyer)}, is under the scan's minimum (${expectBand(f.bid).label})` };
+}
+
+export const UPDATE_MIN_GP = 5_000_000;
+export function updateNear(now = new Date(), load = loadLaneConfig) {
+  try {
+    const cfg = load(), ts = +now / 1000, near = cfg.updates.map(u => laneCalendar({ ...cfg, updates: [u] }, ts).event).filter(Boolean);
+    const event = near.find(e => ts < e.t) ?? near.at(-1);
+    return event ? { name: event.name, date: event.date, ahead: ts < event.t, before: cfg.rule.standAsideBeforeDays, after: cfg.rule.standAsideAfterDays } : null;
+  } catch { return undefined; }
+}
+export function nearGameUpdate(f) {
+  if (!(f.bid >= UPDATE_MIN_GP) || f.bond) return {};
+  if (f.update === undefined) return { unknown: 'game update calendar unreadable' };
+  const u = f.update;
+  return u ? { fail: `${u.ahead ? 'before' : 'just after'} the ${u.name} update (${u.date}): ${u.ahead ? `5m+ buys in the ${u.before} days before an update did worse than in quiet weeks` : `5m+ buys in the ${u.after} days after did worse for some updates, not all`}` } : {};
 }
 
 export function bidAboveFrontier(f) {
@@ -151,10 +167,10 @@ export function noListedLimit(f) { return f.limit && f.limit.limit == null ? { f
 export const RULE_META = {
   noLivePrint: { side: 'data', gate: true }, noMarginAfterTax: { side: 'margin', gate: true }, buyLimitSpent: { side: 'entry', gate: true },
   staleLivePrint: { side: 'data' }, foldUnderBreakEven: { side: 'margin' }, askNeverReached: { side: 'exit' }, askReachFading: { side: 'exit' },
-  spikeGivingBack: { side: 'entry' }, buyersUnderBreakEven: { side: 'margin' }, expectedUnderMinimum: { side: 'margin' }, bidAboveFrontier: { side: 'entry' }, bidNotTouched: { side: 'entry' }, noListedLimit: { side: 'data' }, reachUnscored: { side: 'data' },
+  spikeGivingBack: { side: 'entry' }, buyersUnderBreakEven: { side: 'margin' }, expectedUnderMinimum: { side: 'margin' }, nearGameUpdate: { side: 'entry' }, bidAboveFrontier: { side: 'entry' }, bidNotTouched: { side: 'entry' }, noListedLimit: { side: 'data' }, reachUnscored: { side: 'data' },
 };
 export const RULES = [noLivePrint, staleLivePrint, foldUnderBreakEven, askNeverReached, askReachFading, spikeGivingBack,
-  noMarginAfterTax, buyersUnderBreakEven, expectedUnderMinimum, bidAboveFrontier, bidNotTouched, buyLimitSpent, noListedLimit, reachUnscored];
+  noMarginAfterTax, buyersUnderBreakEven, expectedUnderMinimum, nearGameUpdate, bidAboveFrontier, bidNotTouched, buyLimitSpent, noListedLimit, reachUnscored];
 export const isGate = r => RULE_META[r.name]?.gate === true;
 export const sideOf = r => RULE_META[r.name]?.side;
 export function judge(f) {
@@ -289,7 +305,7 @@ export function fieldsFrom({ itemId = null, name, bid, ask, niche = null, trio, 
   const trioLeg = (l, hit) => l ? { hit, n: l.nDays, recency: l.recency, rm: l.reachMargin } : null;
   const pk = trio?.windowScored?.peak, own = ownEvents ?? book?.events, clean = m5?.length ? subtractOwn(m5, { buy: ownFillDeltas(itemId, own), sell: ownFillDeltas(itemId, own, 'sell') }) : m5;
   return {
-    itemId, name, bid, ask, niche, bond, own: latest && book ? ownOfferPrint(itemId, { low: latest.low, high: latest.high }, book, +now) : null, base: isBigTicketUnit(bid) ? baseRange(deep, latest) : null, be: breakEven(bid), net: netMargin(bid, ask), maxBuy: trio?.exit?.maxBuy, live, fold: trio?.fold ?? null, limit, seriesCachedAgeMs: trio?.seriesCachedAgeMs ?? null,
+    itemId, name, bid, ask, niche, bond, update: updateNear(now), own: latest && book ? ownOfferPrint(itemId, { low: latest.low, high: latest.high }, book, +now) : null, base: isBigTicketUnit(bid) ? baseRange(deep, latest) : null, be: breakEven(bid), net: netMargin(bid, ask), maxBuy: trio?.exit?.maxBuy, live, fold: trio?.fold ?? null, limit, seriesCachedAgeMs: trio?.seriesCachedAgeMs ?? null,
     trail24: series?.length ? trailLow24(series, now) : null,
     trailSized: series?.length ? atBand(trailFrontier(clean, { trail: trailLow24(series, now), size: trailSize ?? limit?.remaining, endSec: Math.floor(+now / 300000) * 300, ask }), bid, trailLow24(series, now)) : null,
     atCard,
